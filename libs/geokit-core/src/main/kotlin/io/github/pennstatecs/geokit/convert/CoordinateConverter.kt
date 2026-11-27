@@ -1,7 +1,6 @@
 package io.github.pennstatecs.geokit.convert
 
 import io.github.pennstatecs.geokit.datum.CoordinateEpoch
-import io.github.pennstatecs.geokit.datum.FrameTransformationLookup
 import io.github.pennstatecs.geokit.datum.FrameTransformationRegistry
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
 import io.github.pennstatecs.geokit.geoid.Geoid18Grid
@@ -44,13 +43,7 @@ public class CoordinateConverter(
         val src = GeodeticPosition(source.latDeg, source.lonDeg, source.ellipsoidalHeightM ?: 0.0)
         val epoch = CoordinateEpoch(source.epochYear)
         // A source already in the needed frame is used as is; otherwise the registry's verified chain.
-        fun inFrame(datum: GeodeticDatum): GeodeticPosition =
-            if (datum.frame.coordinatesFrame == source.datum.frame.coordinatesFrame) src
-            else when (val t = frames.find(source.datum.frame, datum.frame, epoch)) {
-                is FrameTransformationLookup.Available -> t.apply(src)
-                is FrameTransformationLookup.Unavailable ->
-                    throw IllegalStateException("${t.source} → ${t.target}: ${t.reason}: ${t.explanation}")
-            }
+        fun inFrame(datum: GeodeticDatum): GeodeticPosition = source.datum.transformTo(datum, src, epoch, frames)
         // Each datum computed only when needed.
         val nad by lazy(LazyThreadSafetyMode.NONE) { inFrame(GeodeticDatum.NAD83_2011) }
 

@@ -2,7 +2,8 @@ package app.surrealar.coords
 
 import io.github.pennstatecs.geokit.convert.Epsg
 import io.github.pennstatecs.geokit.convert.GeodeticDatum
-import io.github.pennstatecs.geokit.datum.Itrf2014ToNad83
+import io.github.pennstatecs.geokit.convert.transformTo
+import io.github.pennstatecs.geokit.datum.CoordinateEpoch
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
 
 /** EPSG codes recorded in Coordinate.crsEpsg for the datum of stored lat/lon/height. */
@@ -58,7 +59,13 @@ object StoredDatum {
             crsEpsg = if (e.crsEpsg == NAD83_2011_2D) WGS84_2D else WGS84_3D)
     }
 
+    /**
+     * The one datum step of the conversions (GeoKit's [transformTo] through the default verified registry):
+     * NAD83(2011) → WGS84 (ITRF2014) is the reverse ITRF2014 ⇄ NAD83(2011) edge, i.e. exactly
+     * Itrf2014ToNad83.inverse at the capture epoch (StoredEpochAndFrameTest pins it with delta 0).
+     */
     private fun nad83ToWgs84(lat: Double, lon: Double, height: Double, timestamp: Long): GeodeticPosition =
-        Itrf2014ToNad83.inverse(GeodeticPosition(lat, lon, height), Itrf2014ToNad83.decimalYear(timestamp))
+        GeodeticDatum.NAD83_2011.transformTo(GeodeticDatum.WGS84_ITRF2014, GeodeticPosition(lat, lon, height),
+            CoordinateEpoch.fromEpochMillis(timestamp))
 }
 
