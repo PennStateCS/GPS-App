@@ -6,7 +6,14 @@ import app.surrealar.settings.model.OutputDatum
 import app.surrealar.settings.model.VerticalReference
 import io.github.pennstatecs.geokit.convert.GeodeticDatum
 
-/** A measured position as stored/received, plus what is needed to convert it correctly. */
+/**
+ * A measured position as stored/received, plus what is needed to convert it correctly: the app's
+ * compatibility shape of GeoKit's [io.github.pennstatecs.geokit.convert.SourcePosition] ([toGeoSource]).
+ * It is kept (rather than aliased) because its constructor and `copy` take the historical `isNad83` and
+ * `receiverMslM` parameters used across the app and pinned by CoordinateConverterGoldenTest; [isNad83] is
+ * redundant with [datum] and checked against it. New code can pass GeoKit's type straight to
+ * [CoordinateConverter.convert].
+ */
 data class SourcePosition(
     val latDeg: Double,
     val lonDeg: Double,
@@ -28,6 +35,15 @@ data class SourcePosition(
         require(isNad83 == (datum == GeodeticDatum.NAD83_2011)) { "isNad83=$isNad83 contradicts datum $datum" }
     }
 }
+
+/** The app's source position as GeoKit's (field for field; [SourcePosition.isNad83] is implied by the datum). */
+fun SourcePosition.toGeoSource(): io.github.pennstatecs.geokit.convert.SourcePosition =
+    io.github.pennstatecs.geokit.convert.SourcePosition(
+        latDeg = latDeg, lonDeg = lonDeg,
+        ellipsoidalHeightM = ellipsoidalHeightM, receiverMslHeightM = receiverMslM,
+        datum = datum,
+        epochYear = epochYear,
+    )
 
 /** A position expressed in the user's chosen coordinate system. Lengths are in [unit]. */
 data class ConvertedPosition(

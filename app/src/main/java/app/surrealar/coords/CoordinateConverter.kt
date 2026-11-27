@@ -98,7 +98,12 @@ class CoordinateConverter(
         geoid2022 = { geoid2022Lookup },
     )
 
-    fun convert(src: SourcePosition, settings: CoordinateSystemSettings): ConvertedPosition {
+    /** Converts the app's [SourcePosition] (see [toGeoSource]). */
+    fun convert(src: SourcePosition, settings: CoordinateSystemSettings): ConvertedPosition =
+        convert(src.toGeoSource(), settings)
+
+    /** Converts GeoKit's source position into the configured coordinate system. */
+    fun convert(src: GeoSourcePosition, settings: CoordinateSystemSettings): ConvertedPosition {
         val s = settings.forConversion()
         val beta = s.nsrs2022Preview && (s.horizontal == HorizontalSystem.SPCS2022 || s.datum.isBeta)
         val zone = if (beta && s.horizontal == HorizontalSystem.SPCS2022) {
@@ -122,7 +127,7 @@ class CoordinateConverter(
                 else BetaTarget.Geographic(checkNotNull(s.datum.frame2022) { "${s.datum} is not a 2022 frame" })
             HorizontalOutput.Beta(target)
         } else HorizontalOutput.Legacy(output.horizontal, output.datum)
-        val result = pipeline.convert(src.toGeoSource(), ConversionRequest(horizontal, height, output.unit, s.nsrs2022Preview))
+        val result = pipeline.convert(src, ConversionRequest(horizontal, height, output.unit, s.nsrs2022Preview))
         val r = checkNotNull(result.legacy)
         val unit = if (zone != null && s.unit == LinearUnit.US_SURVEY_FEET) LinearUnit.INTERNATIONAL_FEET else s.unit
         // Preserve the existing two-step rounding when SPCS2022 changes a non-ellipsoidal height's unit.
@@ -172,6 +177,10 @@ class CoordinateConverter(
     }
     /** Display-only height details for a converted position. */
     fun elevation(src: SourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition = convert(src, settings)): ElevationDetail =
+        elevation(src.toGeoSource(), settings, p)
+
+    /** [elevation] for GeoKit's source position. */
+    fun elevation(src: GeoSourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition = convert(src, settings)): ElevationDetail =
         elevationMapper.map(src, settings, p)
 
     private companion object {
@@ -179,11 +188,3 @@ class CoordinateConverter(
     }
 
 }
-
-/** The app's source position as geokit-core's. */
-fun SourcePosition.toGeoSource(): GeoSourcePosition = GeoSourcePosition(
-    latDeg = latDeg, lonDeg = lonDeg,
-    ellipsoidalHeightM = ellipsoidalHeightM, receiverMslHeightM = receiverMslM,
-    datum = datum,
-    epochYear = epochYear,
-)

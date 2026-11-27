@@ -16,6 +16,7 @@ import io.github.pennstatecs.geokit.geoid.GeoidModel
 import io.github.pennstatecs.geokit.geoid.GeoidModelId
 import io.github.pennstatecs.geokit.geoid.GlobalGeoidModels
 import java.util.Locale
+import io.github.pennstatecs.geokit.convert.SourcePosition as GeoSourcePosition
 
 /** Maps GeoKit height components to the app's display-only elevation details. */
 internal class CoordinateElevationMapper(
@@ -25,11 +26,11 @@ internal class CoordinateElevationMapper(
     private val globalGeoid: (GeoidModelId) -> GeoidModel?,
     private val geoid2022: () -> TimeDependentGeoid?,
 ) {
-    fun map(src: SourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition): ElevationDetail {
+    fun map(src: GeoSourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition): ElevationDetail {
         val s = settings.forConversion()
         val unit = p.unit
         fun u(m: Double?) = m?.let { unit.fromMeters(it) }
-        val geoSrc = src.toGeoSource()
+        val geoSrc = src
         val common = ElevationDetail(
             unit = unit, vertical = s.vertical, ellipsoidalHeight = null, ellipsoidalFrame = null,
             orthometricHeight = p.height, undulation = null, geoidModel = null, geoidVersion = null,
