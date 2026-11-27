@@ -1,22 +1,20 @@
 package app.surrealar.coords
 
 import io.github.pennstatecs.geokit.geoid.Geoid2022Model
-import io.github.pennstatecs.geokit.geoid.GeoidModelInfo
-import io.github.pennstatecs.geokit.geoid.GeoidResult
 import java.time.LocalDate
 import java.util.Locale
 
-interface TimeDependentGeoid : io.github.pennstatecs.geokit.geoid.TimeDependentGeoid
+/**
+ * GeoKit's time-dependent geoid contract, under its historical app name (the app interface only re-declared
+ * it). Existing call sites and `object : TimeDependentGeoid { … }` implementations compile unchanged.
+ */
+typealias TimeDependentGeoid = io.github.pennstatecs.geokit.geoid.TimeDependentGeoid
 
-class Geoid2022TimeDependent(
-    model: Geoid2022Model,
-    guard: (() -> GeoidResult) -> GeoidResult = { it() },
-) : TimeDependentGeoid {
-    private val delegate = io.github.pennstatecs.geokit.geoid.Geoid2022TimeDependent(model, guard)
-    override val info: GeoidModelInfo get() = delegate.info
-    override fun undulationAt(latDeg: Double, lonDeg: Double, epochYear: Double): GeoidResult =
-        delegate.undulationAt(latDeg, lonDeg, epochYear)
-}
+/**
+ * GeoKit's GEOID2022 time-dependent lookup (UTC calendar day of the decimal-year epoch, optional loading
+ * guard), under its historical app name; the app class only delegated to it.
+ */
+typealias Geoid2022TimeDependent = io.github.pennstatecs.geokit.geoid.Geoid2022TimeDependent
 
 /** Coordinate epoch → calendar day, for NGS's day-based GEOID2022 time formula. */
 object Geoid2022Epoch {
