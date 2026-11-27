@@ -23,8 +23,8 @@ Package root `io.github.pennstatecs.geokit`:
 | `.heading` | `HeadingMath` (true heading, display-rotation remap, upright detection), `Compass.point8` |
 | `.stats` | `RunningStats` (Welford mean / variance) |
 | `.stakeout` | `StakeoutGuidance` (status within tolerance, relative arrow angle, heading source, direction word; takes distance and bearing from `Geodesic`), `StakeoutGuidanceState`, `StakeoutFeedbackGate` (arrival fires once, navigation pulses throttled; clock injected) |
-| `.validation` | `LatLonValidation.isValidLatLon` (finite, in range, not the 0,0 "null island" placeholder) |
-| `.convert` | `ConversionPipeline` (legacy and beta horizontal systems and model heights), `CoordinateConverter` (legacy API), `BetaCoordinateConverter`, `ModelHeightConverter`, `SourcePosition`, `OutputSystem`, `GeodeticDatum`, `LengthUnit`, `GeoidLookup`, `Epsg` |
+| `.validation` | `LatLonValidation.isValidLatLon` (finite, in range, not the 0,0 "null island" placeholder), and its parts `isValidLatitude`, `isValidLongitude`, `isNullIsland` for per-field messages |
+| `.convert` | `ConversionPipeline` (legacy and beta horizontal systems and model heights), `CoordinateConverter` (legacy API), `BetaCoordinateConverter`, `ModelHeightConverter`, `GeodeticDatum.transformTo` (the one datum step), `SourcePosition`, `OutputSystem`, `GeodeticDatum`, `LengthUnit`, `GeoidLookup`, `Epsg` |
 
 Conventions: angles in degrees, lengths in metres, `Double` everywhere, units in parameter names
 (`latDeg`, `heightM`, `epochYear`), `null` means unknown. No `java.time` types in the public API
@@ -96,7 +96,7 @@ val pipeline = ConversionPipeline(
             else -> null
         }
     },
-    geoid2022Model = { geoid2022 },
+    geoid2022 = { geoid2022 },   // the one GEOID2022 input (a TimeDependentGeoid); null = not available
 )
 val result = pipeline.convert(
     SourcePosition(40.7934, -77.86, 350.0, null, GeodeticDatum.WGS84_ITRF2014, 2026.886),
@@ -114,9 +114,50 @@ The result includes the source coordinate epoch, actual frame, zone metadata and
 dataset provenance. Heights and grid values are also available in metres (`heightM`, `eastingM`,
 `northingM`). SPCS2022 requests for US survey feet use international feet, as required by NGS.
 `ModelHeight.Value.info` and `ModelHeight.GeoidUnavailable.info` retain the supplied model's version
-and provenance for EGM models and for `geoid2022Model`. The lower-level `geoid2022` lookup parameter
-does not carry metadata, so its result's `info` is null; if both providers are supplied, the typed
-`geoid2022Model` provider is used without falling back to the raw lookup.
+and provenance for EGM models and GEOID2022. GEOID2022 has a single input, `geoid2022: () ->
+TimeDependentGeoid?`, resolved only when a GEOID2022 height is requested for a position with an
+ellipsoidal height. A raw `(lat, lon, epoch) -> GeoidResult` lookup is wrapped explicitly with
+`TimeDependentGeoid.of(info, lookup)` so its provenance is stated:
+
+```kotlin
+val wrapped = TimeDependentGeoid.of(Geoid2022Model.INFO) { lat, lon, epoch -> myLookup(lat, lon, epoch) }
+ConversionPipeline(geoid18, betaFrames = frames, geoid2022 = { wrapped })
+```
+
+Every request type in one place:
+
+```kotlin
+// Legacy: geographic / UTM / SPCS83 with ellipsoidal, GEOID18 or receiver heights (no opt-in needed).
+pipeline.convert(src, ConversionRequest(HorizontalOutput.Legacy(TargetSystem.StatePlane(6562), GeodeticDatum.NAD83_2011),
+    HeightOutput.Legacy(VerticalReference.GEOID18_ORTHOMETRIC), LengthUnit.US_SURVEY_FOOT))
+// Global model height on any legacy output: H = h(WGS84 (ITRF2014)) - N(EGM).
+pipeline.convert(src, ConversionRequest(HorizontalOutput.Legacy(TargetSystem.UtmAuto, GeodeticDatum.WGS84_ITRF2014),
+    HeightOutput.Global(GeoidModelId.EGM2008)))
+// Beta (explicit opt-in + a registry with beta edges): NATRF2022 geographic at the source epoch.
+pipeline.convert(src, ConversionRequest(HorizontalOutput.Beta(BetaTarget.Geographic(ReferenceFrame.NATRF2022)),
+    HeightOutput.Legacy(VerticalReference.ELLIPSOIDAL), allowBeta = true))
+```
+
+Results never substitute: `heightM == null` comes with `heightUnavailableReason` (legacy heights) or a typed
+`modelHeight` (`MissingEllipsoidalHeight`, `MissingModel`, `GeoidUnavailable`, `FrameUnavailable`). A
+legacy request needs no opt-in; a beta horizontal system or GEOID2022 without `allowBeta = true` throws
+`IllegalArgumentException`, and a beta horizontal system without a verified path in `betaFrames` throws
+`IllegalStateException`.
+
+The datum step itself is public as `GeodeticDatum.transformTo(target, position, epoch, frames)`: the same
+call `CoordinateConverter` makes, returning the same instance when the position is already in the
+target's coordinates. Use it for single positions (e.g. stored NAD83(2011) points shown on a WGS84 map)
+instead of calling `Itrf2014ToNad83` directly:
+
+```kotlin
+val wgs = GeodeticDatum.NAD83_2011.transformTo(GeodeticDatum.WGS84_ITRF2014,
+    GeodeticPosition(lat, lon, h), CoordinateEpoch.fromEpochMillis(captureMillis))
+```
+
+Split with SurReal AR: GeoKit owns every number (datum steps, projections, geoid subtraction, unit
+division, the SPCS2022 international-foot rule); the app owns settings mapping, model loading and
+main-thread policy, labels and wording, the zone-loading fallback, and one display rule (a height that is
+not the SPCS2022 frame's ellipsoidal height is shown through the chosen unit when SPCS2022 replaces it).
 
 Beta outputs require both `allowBeta = true` and a registry with the relevant verified beta edges;
 the default registry never opts in. GEOID2022 uses ITRF2020 and the coordinate epoch; the supplied
