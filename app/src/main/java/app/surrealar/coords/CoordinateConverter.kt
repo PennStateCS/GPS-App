@@ -8,17 +8,14 @@ import io.github.pennstatecs.geokit.convert.HorizontalOutput
 import io.github.pennstatecs.geokit.convert.GeoidLookup
 import io.github.pennstatecs.geokit.convert.HeightUnavailableReason
 import io.github.pennstatecs.geokit.convert.ModelHeight
-import io.github.pennstatecs.geokit.convert.ModelHeightConverter
 import io.github.pennstatecs.geokit.geoid.GeoidModel
 import io.github.pennstatecs.geokit.geoid.GeoidModelId
 import io.github.pennstatecs.geokit.datum.FrameTransformationRegistry
 
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.HorizontalSystem
-import app.surrealar.settings.model.LinearUnit
 import app.surrealar.settings.model.OutputDatum
 import app.surrealar.settings.model.VerticalReference
-import io.github.pennstatecs.geokit.convert.CoordinateConverter as GeoConverter
 import io.github.pennstatecs.geokit.convert.SourcePosition as GeoSourcePosition
 
 /**
@@ -62,10 +59,10 @@ import io.github.pennstatecs.geokit.convert.SourcePosition as GeoSourcePosition
  */
 class CoordinateConverter(
     geoidN: (latDeg: Double, lonDeg: Double) -> Double?,
-    private val globalGeoid: (GeoidModelId) -> GeoidModel?,
+    globalGeoid: (GeoidModelId) -> GeoidModel?,
     geoid2022: () -> TimeDependentGeoid?,
-    private val frames: FrameTransformationRegistry,
-    private val betaFrames: FrameTransformationRegistry = FrameTransformationRegistry.NSRS2022_BETA,
+    frames: FrameTransformationRegistry,
+    betaFrames: FrameTransformationRegistry = FrameTransformationRegistry.NSRS2022_BETA,
     private val spcs2022Zone: (String) -> Spcs2022ZoneLookup = { id ->
         Nsrs2022Registries.spcs2022Zone(id)?.let { Spcs2022ZoneLookup.Found(it) } ?: Spcs2022ZoneLookup.Unknown
     },
@@ -86,10 +83,6 @@ class CoordinateConverter(
      */
     constructor(geoidN: (latDeg: Double, lonDeg: Double) -> Double?) : this(geoidN, AppGeoidModels::model)
 
-    private val engine = GeoConverter(GeoidLookup { lat, lon -> geoidN(lat, lon) }, frames)
-    private val globalHeights = ModelHeightConverter(frames)
-    private val betaHeights = ModelHeightConverter(betaFrames)
-    private val elevationMapper = CoordinateElevationMapper(engine, globalHeights, betaHeights, globalGeoid) { geoid2022Lookup }
     private val pipeline = ConversionPipeline(
         geoid18 = GeoidLookup { lat, lon -> geoidN(lat, lon) },
         frames = frames,
@@ -97,6 +90,7 @@ class CoordinateConverter(
         globalModel = globalGeoid,
         geoid2022 = { geoid2022Lookup },
     )
+    private val elevationMapper = CoordinateElevationMapper(pipeline)
 
     /** Converts the app's [SourcePosition] (see [toGeoSource]). */
     fun convert(src: SourcePosition, settings: CoordinateSystemSettings): ConvertedPosition =
@@ -129,15 +123,18 @@ class CoordinateConverter(
         } else HorizontalOutput.Legacy(output.horizontal, output.datum)
         val result = pipeline.convert(src, ConversionRequest(horizontal, height, output.unit, s.nsrs2022Preview))
         val r = checkNotNull(result.legacy)
-        val unit = if (zone != null && s.unit == LinearUnit.US_SURVEY_FEET) LinearUnit.INTERNATIONAL_FEET else s.unit
-        // Preserve the existing two-step rounding when SPCS2022 changes a non-ellipsoidal height's unit.
+        // The output unit is GeoKit's (SPCS2022 shows US survey feet as international feet).
+        val unit = result.unit.toLinearUnit()
+        // App display rule, kept bit for bit (Nsrs2022OutputTest): when SPCS2022 replaces the unit, a height that
+        // is not the SPCS2022 frame's ellipsoidal height is first expressed in the chosen unit, then re-expressed
+        // in the output unit (two roundings), as before the pipeline existed.
         val displayedHeight = if (unit != s.unit && s.vertical != VerticalReference.ELLIPSOIDAL)
             result.heightM?.let { unit.fromMeters(s.unit.fromMeters(it) * s.unit.metersPerUnit) }
-        else result.heightM?.let { unit.fromMeters(it) }
+        else result.height
         val base = ConvertedPosition(
             horizontal = s.horizontal, datum = result.beta?.let { checkNotNull(outputDatumOf2022(it.frame)) } ?: s.effectiveDatum, unit = unit,
             latDeg = result.latDeg, lonDeg = result.lonDeg,
-            easting = result.eastingM?.let { unit.fromMeters(it) }, northing = result.northingM?.let { unit.fromMeters(it) },
+            easting = result.easting, northing = result.northing,
             zoneLabel = zone?.let { Nsrs2022FrameLabels.zoneLabel(it) } ?: r.zoneLabel,
             vertical = s.vertical, height = displayedHeight,
             heightUnavailableReason = result.heightUnavailableReason?.description,
