@@ -24,6 +24,13 @@ fun LinearUnit.toLengthUnit(): LengthUnit = when (this) {
     LinearUnit.INTERNATIONAL_FEET -> LengthUnit.INTERNATIONAL_FOOT
 }
 
+/** Inverse of [toLengthUnit]: the settings unit of a GeoKit result unit. */
+fun LengthUnit.toLinearUnit(): LinearUnit = when (this) {
+    LengthUnit.METRE -> LinearUnit.METERS
+    LengthUnit.US_SURVEY_FOOT -> LinearUnit.US_SURVEY_FEET
+    LengthUnit.INTERNATIONAL_FOOT -> LinearUnit.INTERNATIONAL_FEET
+}
+
 /**
  * The legacy geokit conversion engine's datum. NSRS 2022 beta frames use the separate beta conversion API;
  * [CoordinateSystemSettings.forConversion] / [toOutputSystem]
