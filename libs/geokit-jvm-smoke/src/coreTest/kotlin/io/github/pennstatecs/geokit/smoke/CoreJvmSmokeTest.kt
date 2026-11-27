@@ -16,7 +16,7 @@ class CoreJvmSmokeTest {
         val zone = (CrsRegistry(frameRegistry = frames).byId("spcs2022:421001") as CrsLookup.Found).definition
         val model = Geoid2022TimeDependent(Geoid2022Model.bundled())
         val converter = ConversionPipeline(GeoidLookup.of(Geoid18Grid.fromClasspath()),
-            betaFrames = frames, geoid2022Model = { model })
+            betaFrames = frames, geoid2022 = { model })
         val source = SourcePosition(40.7934, -77.86, 350.0, null, GeodeticDatum.WGS84_ITRF2014, 2026.886)
         val result = converter.convert(source, ConversionRequest(
             HorizontalOutput.Beta(BetaTarget.StatePlane(zone)), HeightOutput.Geoid2022, allowBeta = true))

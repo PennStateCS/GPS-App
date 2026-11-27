@@ -4,7 +4,6 @@ import io.github.pennstatecs.geokit.datum.FrameTransformationRegistry
 import io.github.pennstatecs.geokit.datum.ReferenceFrame
 import io.github.pennstatecs.geokit.geoid.GeoidModel
 import io.github.pennstatecs.geokit.geoid.GeoidModelId
-import io.github.pennstatecs.geokit.geoid.GeoidResult
 import io.github.pennstatecs.geokit.geoid.TimeDependentGeoid
 
 /** Horizontal choices accepted by [ConversionPipeline]. */
@@ -70,16 +69,23 @@ public data class PipelineCoordinate(
 /**
  * Unified JVM conversion entry point. The caller supplies data models and registries; no model is
  * substituted when unavailable. The default beta registry contains no beta transformations.
- * [geoid2022Model], when supplied, takes precedence over [geoid2022] and retains model metadata;
- * a missing typed model does not fall back to the raw lookup.
+ *
+ * @param geoid18 GEOID18 undulation lookup for [VerticalReference.GEOID18_ORTHOMETRIC].
+ * @param frames verified transformations for legacy output and EGM heights.
+ * @param betaFrames registry for NSRS 2022 beta output and GEOID2022 heights; must explicitly contain the
+ *   beta edges (e.g. [FrameTransformationRegistry.NSRS2022_BETA]) for those to be available.
+ * @param globalModel EGM96 / EGM2008 models by id; null = not available (never substituted).
+ * @param geoid2022 the one GEOID2022 input: the time-dependent model, resolved only when a GEOID2022 height
+ *   is requested for a position with an ellipsoidal height; null = not available
+ *   ([ModelHeight.MissingModel]). Its [TimeDependentGeoid.info] is kept in [ModelHeight] results. A raw
+ *   `(lat, lon, epoch) -> GeoidResult` lookup can be wrapped with [TimeDependentGeoid.of].
  */
 public class ConversionPipeline(
     geoid18: GeoidLookup,
     frames: FrameTransformationRegistry = FrameTransformationRegistry.DEFAULT,
     betaFrames: FrameTransformationRegistry = FrameTransformationRegistry.DEFAULT,
     private val globalModel: (GeoidModelId) -> GeoidModel? = { null },
-    private val geoid2022: () -> ((Double, Double, Double) -> GeoidResult)? = { null },
-    private val geoid2022Model: (() -> TimeDependentGeoid?)? = null,
+    private val geoid2022: () -> TimeDependentGeoid? = { null },
 ) {
     private val legacy: CoordinateConverter = CoordinateConverter(geoid18, frames)
     private val globalHeights: ModelHeightConverter = ModelHeightConverter(frames)
@@ -106,9 +112,7 @@ public class ConversionPipeline(
         val modelHeight = when (val choice = request.height) {
             is HeightOutput.Legacy -> null
             is HeightOutput.Global -> globalHeights.global(source, choice.model, globalModel)
-            HeightOutput.Geoid2022 -> if (geoid2022Model != null)
-                betaHeights.geoid2022Model(source, request.allowBeta, geoid2022Model)
-            else betaHeights.geoid2022(source, request.allowBeta, geoid2022)
+            HeightOutput.Geoid2022 -> betaHeights.geoid2022Model(source, request.allowBeta, geoid2022)
         }
         val height = when {
             modelHeight != null -> (modelHeight as? ModelHeight.Value)?.heightM

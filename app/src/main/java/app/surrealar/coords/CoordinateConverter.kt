@@ -95,7 +95,7 @@ class CoordinateConverter(
         frames = frames,
         betaFrames = betaFrames,
         globalModel = globalGeoid,
-        geoid2022Model = { geoid2022Lookup },
+        geoid2022 = { geoid2022Lookup },
     )
 
     fun convert(src: SourcePosition, settings: CoordinateSystemSettings): ConvertedPosition {

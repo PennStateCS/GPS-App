@@ -7,8 +7,21 @@ import kotlin.math.floor
 
 /** A time-dependent geoid lookup at a decimal-year coordinate epoch. */
 public interface TimeDependentGeoid {
+    /** Identity, version and coverage of the model (kept as provenance in height results). */
     public val info: GeoidModelInfo
+
+    /** Undulation at the position (degrees, in the model's frame) and decimal-year [epochYear]. */
     public fun undulationAt(latDeg: Double, lonDeg: Double, epochYear: Double): GeoidResult
+
+    public companion object {
+        /** A [TimeDependentGeoid] described by [info] whose undulations come from [lookup], unchanged. */
+        public fun of(info: GeoidModelInfo, lookup: (latDeg: Double, lonDeg: Double, epochYear: Double) -> GeoidResult): TimeDependentGeoid =
+            object : TimeDependentGeoid {
+                override val info: GeoidModelInfo = info
+                override fun undulationAt(latDeg: Double, lonDeg: Double, epochYear: Double): GeoidResult =
+                    lookup(latDeg, lonDeg, epochYear)
+            }
+    }
 }
 
 /**
