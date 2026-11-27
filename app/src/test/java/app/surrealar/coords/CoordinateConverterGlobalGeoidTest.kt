@@ -188,4 +188,18 @@ class CoordinateConverterGlobalGeoidTest {
         assertNotNull(AppGeoidModels.model(GeoidModelId.EGM2008))
         assertNull(AppGeoidModels.model(GeoidModelId.GEOID18))
     }
+
+    @Test fun `an injected registry without a verified datum path is not silently replaced`() {
+        val disconnected = CoordinateConverter({ _, _ -> null }, { egm96 }, { null },
+            FrameTransformationRegistry(emptyList()))
+        val src = SourcePosition(41.3477, -76.0226, 390.0, null, isNad83 = true, epochYear = 2026.886)
+        val horizontal = CoordinateSystemSettings(datum = OutputDatum.WGS84)
+        val global = CoordinateSystemSettings(datum = OutputDatum.NAD83_2011, vertical = VerticalReference.EGM96)
+        assertTrue(runCatching { disconnected.convert(src, horizontal) }.exceptionOrNull() is IllegalStateException)
+        assertTrue(runCatching { disconnected.convert(src, global) }.exceptionOrNull() is IllegalStateException)
+        val elevation = CoordinateSystemSettings(datum = OutputDatum.NAD83_2011, vertical = VerticalReference.NAVD88_GEOID18)
+        val displayed = disconnected.convert(src, elevation)
+        val wgsSource = src.copy(isNad83 = false, datum = io.github.pennstatecs.geokit.convert.GeodeticDatum.WGS84_ITRF2014)
+        assertTrue(runCatching { disconnected.elevation(wgsSource, elevation, displayed) }.exceptionOrNull() is IllegalStateException)
+    }
 }

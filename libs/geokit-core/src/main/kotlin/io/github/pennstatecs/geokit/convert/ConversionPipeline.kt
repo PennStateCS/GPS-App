@@ -1,0 +1,136 @@
+package io.github.pennstatecs.geokit.convert
+
+import io.github.pennstatecs.geokit.datum.FrameTransformationRegistry
+import io.github.pennstatecs.geokit.datum.ReferenceFrame
+import io.github.pennstatecs.geokit.geoid.GeoidModel
+import io.github.pennstatecs.geokit.geoid.GeoidModelId
+import io.github.pennstatecs.geokit.geoid.GeoidResult
+import io.github.pennstatecs.geokit.geoid.TimeDependentGeoid
+
+/** Horizontal choices accepted by [ConversionPipeline]. */
+public sealed interface HorizontalOutput {
+    /** Geographic, automatic UTM, or SPCS83; SPCS83 fixes the datum to NAD83(2011). */
+    public data class Legacy(val system: TargetSystem, val datum: GeodeticDatum) : HorizontalOutput
+
+    /** Explicitly opted-in NSRS 2022 beta geographic or SPCS2022 output. */
+    public data class Beta(val target: BetaTarget) : HorizontalOutput
+}
+
+/** Height choices accepted by [ConversionPipeline]. */
+public sealed interface HeightOutput {
+    /** Ellipsoidal, GEOID18, or receiver-reported height. */
+    public data class Legacy(val reference: VerticalReference) : HeightOutput
+
+    /** EGM96 or EGM2008 orthometric height. */
+    public data class Global(val model: GeoidModelId) : HeightOutput {
+        init {
+            require(model == GeoidModelId.EGM96 || model == GeoidModelId.EGM2008) { "Not a global EGM model: $model" }
+        }
+    }
+
+    /** Time-dependent GEOID2022 orthometric height, a beta product. */
+    public data object Geoid2022 : HeightOutput
+}
+
+/** Requested horizontal, height and units. Beta products require [allowBeta]. */
+public data class ConversionRequest(
+    val horizontal: HorizontalOutput,
+    val height: HeightOutput,
+    val unit: LengthUnit = LengthUnit.METRE,
+    val allowBeta: Boolean = false,
+)
+
+/**
+ * Result of [ConversionPipeline]; all *M values are metres and the other lengths use [unit].
+ * [legacy] is the legacy-engine intermediate: for beta horizontal output it is a geographic WGS84
+ * result used to calculate legacy heights. For model heights it contains the intermediate ellipsoidal
+ * height, not the requested model height; use [heightM], [height], and [modelHeight] for the final
+ * height and its availability.
+ */
+public data class PipelineCoordinate(
+    val frame: ReferenceFrame,
+    val epochYear: Double,
+    val latDeg: Double,
+    val lonDeg: Double,
+    val eastingM: Double?,
+    val northingM: Double?,
+    val heightM: Double?,
+    val unit: LengthUnit,
+    val outsideZone: Boolean,
+    val legacy: ConvertedCoordinate?,
+    val beta: BetaCoordinate?,
+    val heightUnavailableReason: HeightUnavailableReason?,
+    val modelHeight: ModelHeight?,
+) {
+    public val easting: Double? get() = eastingM?.let(unit::fromMetres)
+    public val northing: Double? get() = northingM?.let(unit::fromMetres)
+    public val height: Double? get() = heightM?.let(unit::fromMetres)
+}
+
+/**
+ * Unified JVM conversion entry point. The caller supplies data models and registries; no model is
+ * substituted when unavailable. The default beta registry contains no beta transformations.
+ * [geoid2022Model], when supplied, takes precedence over [geoid2022] and retains model metadata;
+ * a missing typed model does not fall back to the raw lookup.
+ */
+public class ConversionPipeline(
+    geoid18: GeoidLookup,
+    frames: FrameTransformationRegistry = FrameTransformationRegistry.DEFAULT,
+    betaFrames: FrameTransformationRegistry = FrameTransformationRegistry.DEFAULT,
+    private val globalModel: (GeoidModelId) -> GeoidModel? = { null },
+    private val geoid2022: () -> ((Double, Double, Double) -> GeoidResult)? = { null },
+    private val geoid2022Model: (() -> TimeDependentGeoid?)? = null,
+) {
+    private val legacy: CoordinateConverter = CoordinateConverter(geoid18, frames)
+    private val globalHeights: ModelHeightConverter = ModelHeightConverter(frames)
+    private val betaHeights: ModelHeightConverter = ModelHeightConverter(betaFrames)
+    private val betaCoordinates: BetaCoordinateConverter = BetaCoordinateConverter(betaFrames)
+
+    /** Convert a position without applying any application fallback or presentation policy. */
+    public fun convert(source: SourcePosition, request: ConversionRequest): PipelineCoordinate {
+        if (request.horizontal is HorizontalOutput.Beta || request.height == HeightOutput.Geoid2022) {
+            require(request.allowBeta) { "Beta products require explicit opt-in" }
+        }
+        val horizontal = request.horizontal
+        val legacyHorizontal = horizontal as? HorizontalOutput.Legacy
+        val legacyHeight = (request.height as? HeightOutput.Legacy)?.reference ?: VerticalReference.ELLIPSOIDAL
+        val base = legacy.convert(source, OutputSystem(
+            horizontal = legacyHorizontal?.system ?: TargetSystem.Geographic,
+            datum = legacyHorizontal?.datum ?: GeodeticDatum.WGS84_ITRF2014,
+            unit = request.unit,
+            vertical = legacyHeight,
+        ))
+        val beta = (horizontal as? HorizontalOutput.Beta)?.let {
+            betaCoordinates.convert(source, it.target, request.allowBeta)
+        }
+        val modelHeight = when (val choice = request.height) {
+            is HeightOutput.Legacy -> null
+            is HeightOutput.Global -> globalHeights.global(source, choice.model, globalModel)
+            HeightOutput.Geoid2022 -> if (geoid2022Model != null)
+                betaHeights.geoid2022Model(source, request.allowBeta, geoid2022Model)
+            else betaHeights.geoid2022(source, request.allowBeta, geoid2022)
+        }
+        val height = when {
+            modelHeight != null -> (modelHeight as? ModelHeight.Value)?.heightM
+            beta != null && legacyHeight == VerticalReference.ELLIPSOIDAL -> beta.ellipsoidalHeightM
+            else -> base.heightM
+        }
+        val unit = if (horizontal is HorizontalOutput.Beta && horizontal.target is BetaTarget.StatePlane &&
+            request.unit == LengthUnit.US_SURVEY_FOOT) LengthUnit.INTERNATIONAL_FOOT else request.unit
+        return PipelineCoordinate(
+            frame = beta?.frame ?: base.datum.frame,
+            epochYear = source.epochYear,
+            latDeg = beta?.latDeg ?: base.latDeg,
+            lonDeg = beta?.lonDeg ?: base.lonDeg,
+            eastingM = if (beta != null) beta.eastingM else base.eastingM,
+            northingM = if (beta != null) beta.northingM else base.northingM,
+            heightM = height,
+            unit = unit,
+            outsideZone = beta?.outsideZone ?: base.outsideZone,
+            legacy = base,
+            beta = beta,
+            heightUnavailableReason = if (modelHeight == null) base.heightUnavailableReason else null,
+            modelHeight = modelHeight,
+        )
+    }
+}
