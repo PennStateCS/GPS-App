@@ -29,7 +29,7 @@ class ConversionPipelineTest {
             GeoidModelId.EGM2008 -> egm2008
             else -> null
         }
-    }, geoid2022Model = { g2022 })
+    }, geoid2022 = { g2022 })
 
     @Test fun `legacy systems and units match the original engine exactly`() {
         val old = CoordinateConverter(geoid)
@@ -116,15 +116,13 @@ class ConversionPipelineTest {
         }
         val request = ConversionRequest(HorizontalOutput.Legacy(TargetSystem.Geographic, GeodeticDatum.WGS84_ITRF2014),
             HeightOutput.Geoid2022, allowBeta = true)
-        val p = ConversionPipeline(geoid, betaFrames = frames, geoid2022 = { error("must not fall back") },
-            geoid2022Model = { unavailable })
+        val p = ConversionPipeline(geoid, betaFrames = frames, geoid2022 = { unavailable })
         val result = p.convert(source, request).modelHeight as ModelHeight.GeoidUnavailable
         assertEquals(unavailable.info, result.info)
         assertEquals(GeoidUnavailableReason.DATA_LOADING, result.result.reason)
-        val missing = ConversionPipeline(geoid, betaFrames = frames, geoid2022 = { error("must not fall back") },
-            geoid2022Model = { null })
+        val missing = ConversionPipeline(geoid, betaFrames = frames, geoid2022 = { null })
         assertSame(ModelHeight.MissingModel, missing.convert(source, request).modelHeight)
-        val noHeight = ConversionPipeline(geoid, betaFrames = frames, geoid2022Model = { error("must not load") })
+        val noHeight = ConversionPipeline(geoid, betaFrames = frames, geoid2022 = { error("must not load") })
         assertSame(ModelHeight.MissingEllipsoidalHeight,
             noHeight.convert(source.copy(ellipsoidalHeightM = null), request).modelHeight)
     }
