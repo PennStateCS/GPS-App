@@ -14,7 +14,19 @@ public object LatLonValidation {
      * captured or imported position.
      */
     public fun isValidLatLon(latDeg: Double, lonDeg: Double): Boolean =
-        latDeg.isFinite() && lonDeg.isFinite() &&
-            latDeg in -90.0..90.0 && lonDeg in -180.0..180.0 &&
-            !(abs(latDeg) < NULL_ISLAND_EPSILON_DEG && abs(lonDeg) < NULL_ISLAND_EPSILON_DEG)
+        isValidLatitude(latDeg) && isValidLongitude(lonDeg) && !isNullIsland(latDeg, lonDeg)
+
+    /** True when [latDeg] is finite and within -90..90 degrees (edges included). */
+    public fun isValidLatitude(latDeg: Double): Boolean = latDeg.isFinite() && latDeg in -90.0..90.0
+
+    /** True when [lonDeg] is finite and within -180..180 degrees (edges included). */
+    public fun isValidLongitude(lonDeg: Double): Boolean = lonDeg.isFinite() && lonDeg in -180.0..180.0
+
+    /**
+     * True when both coordinates are closer than [NULL_ISLAND_EPSILON_DEG] to 0 (the 0,0 placeholder);
+     * false for NaN. Callers that report each problem separately use this with [isValidLatitude] /
+     * [isValidLongitude]; [isValidLatLon] combines all three.
+     */
+    public fun isNullIsland(latDeg: Double, lonDeg: Double): Boolean =
+        abs(latDeg) < NULL_ISLAND_EPSILON_DEG && abs(lonDeg) < NULL_ISLAND_EPSILON_DEG
 }

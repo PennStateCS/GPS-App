@@ -23,4 +23,21 @@ class LatLonValidationTest {
         assertFalse(LatLonValidation.isValidLatLon(5e-8, -5e-8))
         assertTrue(LatLonValidation.isValidLatLon(2e-7, 0.0))
     }
+
+    @Test fun `the per-field parts compose to the whole-position gate`() {
+        val values = listOf(Double.NaN, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, -181.0, -180.0, -90.5,
+            -90.0, -1e-7, -5e-8, 0.0, -0.0, 5e-8, 1e-7, 2e-7, 41.0, 90.0, 90.5, 180.0, 181.0)
+        for (lat in values) for (lon in values) {
+            val legacyGate = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 &&
+                !(kotlin.math.abs(lat) < LatLonValidation.NULL_ISLAND_EPSILON_DEG &&
+                    kotlin.math.abs(lon) < LatLonValidation.NULL_ISLAND_EPSILON_DEG)
+            assertTrue("$lat $lon", legacyGate == LatLonValidation.isValidLatLon(lat, lon))
+            assertTrue("$lat $lon", LatLonValidation.isValidLatLon(lat, lon) == (LatLonValidation.isValidLatitude(lat) &&
+                LatLonValidation.isValidLongitude(lon) && !LatLonValidation.isNullIsland(lat, lon)))
+        }
+        assertFalse(LatLonValidation.isNullIsland(Double.NaN, 0.0))
+        assertTrue(LatLonValidation.isNullIsland(-0.0, 5e-8))
+        assertFalse(LatLonValidation.isValidLatitude(90.0000001))
+        assertTrue(LatLonValidation.isValidLongitude(-180.0))
+    }
 }

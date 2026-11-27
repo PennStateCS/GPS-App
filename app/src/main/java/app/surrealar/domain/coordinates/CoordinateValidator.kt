@@ -2,7 +2,6 @@ package app.surrealar.domain.coordinates
 
 import app.surrealar.domain.model.Coordinate
 import io.github.pennstatecs.geokit.validation.LatLonValidation
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -24,27 +23,20 @@ data class ValidationResult(
  */
 object CoordinateValidator {
 
-    /**
-     * Coordinates closer than this to 0,0 are treated as the invalid "null island" default. The plain
-     * lat/lon gate is geokit-core's [LatLonValidation.isValidLatLon].
-     */
-    private const val NULL_ISLAND_EPSILON_DEG = LatLonValidation.NULL_ISLAND_EPSILON_DEG
-
     /** Validates lat/lon bounds and name; emits quality warnings for accuracy/HDOP/satellite count. */
     fun validate(coordinate: Coordinate): ValidationResult {
         val errors = mutableListOf<String>()
         val warnings = mutableListOf<String>()
 
-        // Basic validation
-        if (!coordinate.latitude.isFinite() || coordinate.latitude !in -90.0..90.0) {
+        // Basic validation: geokit-core's lat/lon checks, one message per problem (the app's wording).
+        if (!LatLonValidation.isValidLatitude(coordinate.latitude)) {
             errors.add("Latitude must be between -90 and 90 degrees")
         }
-        if (!coordinate.longitude.isFinite() || coordinate.longitude !in -180.0..180.0) {
+        if (!LatLonValidation.isValidLongitude(coordinate.longitude)) {
             errors.add("Longitude must be between -180 and 180 degrees")
         }
         // Reject the 0,0 null-island default (a common "no fix" / emulator placeholder).
-        if (abs(coordinate.latitude) < NULL_ISLAND_EPSILON_DEG &&
-            abs(coordinate.longitude) < NULL_ISLAND_EPSILON_DEG) {
+        if (LatLonValidation.isNullIsland(coordinate.latitude, coordinate.longitude)) {
             errors.add("Coordinate is at 0,0 (no valid location fix)")
         }
         // Altitude is ellipsoidal height in metres and must be a real number. A non-finite value
