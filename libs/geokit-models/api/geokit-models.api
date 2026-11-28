@@ -311,7 +311,6 @@ public final class io/github/pennstatecs/geokit/models/glb/GlbContainer$Companio
 	public final fun check ([B)Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
 	public final fun pad4 ([BB)[B
 	public final fun parse ([B)Lio/github/pennstatecs/geokit/models/glb/GlbContainer;
-	public final fun readHead (Ljava/io/RandomAccessFile;)Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Head;
 	public final fun readIntLE ([BI)I
 	public final fun unsigned (I)J
 }

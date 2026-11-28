@@ -35,11 +35,6 @@ public final class io/github/pennstatecs/geokit/convert/BetaCoordinate {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/pennstatecs/geokit/convert/BetaCoordinateConverter {
-	public fun <init> (Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;)V
-	public final fun convert (Lio/github/pennstatecs/geokit/convert/SourcePosition;Lio/github/pennstatecs/geokit/convert/BetaTarget;Z)Lio/github/pennstatecs/geokit/convert/BetaCoordinate;
-}
-
 public abstract interface class io/github/pennstatecs/geokit/convert/BetaTarget {
 }
 
@@ -352,15 +347,6 @@ public final class io/github/pennstatecs/geokit/convert/ModelHeight$Value : io/g
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/pennstatecs/geokit/convert/ModelHeightConverter {
-	public fun <init> ()V
-	public fun <init> (Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;)V
-	public synthetic fun <init> (Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun geoid2022 (Lio/github/pennstatecs/geokit/convert/SourcePosition;ZLkotlin/jvm/functions/Function0;)Lio/github/pennstatecs/geokit/convert/ModelHeight;
-	public final fun geoid2022Model (Lio/github/pennstatecs/geokit/convert/SourcePosition;ZLkotlin/jvm/functions/Function0;)Lio/github/pennstatecs/geokit/convert/ModelHeight;
-	public final fun global (Lio/github/pennstatecs/geokit/convert/SourcePosition;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Lkotlin/jvm/functions/Function1;)Lio/github/pennstatecs/geokit/convert/ModelHeight;
-}
-
 public final class io/github/pennstatecs/geokit/convert/OutputSystem {
 	public fun <init> ()V
 	public fun <init> (Lio/github/pennstatecs/geokit/convert/TargetSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/LengthUnit;Lio/github/pennstatecs/geokit/convert/VerticalReference;)V
@@ -382,16 +368,15 @@ public final class io/github/pennstatecs/geokit/convert/OutputSystem {
 }
 
 public final class io/github/pennstatecs/geokit/convert/PipelineCoordinate {
-	public fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/ConvertedCoordinate;Lio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;)V
-	public synthetic fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/ConvertedCoordinate;Lio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
-	public final fun component10 ()Lio/github/pennstatecs/geokit/convert/ConvertedCoordinate;
-	public final fun component11 ()Lio/github/pennstatecs/geokit/convert/BetaCoordinate;
-	public final fun component12 ()Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
-	public final fun component13 ()Lio/github/pennstatecs/geokit/convert/ModelHeight;
+	public final fun component10 ()Lio/github/pennstatecs/geokit/convert/BetaCoordinate;
+	public final fun component11 ()Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public final fun component12 ()Lio/github/pennstatecs/geokit/convert/ModelHeight;
+	public final fun component13 ()Ljava/lang/String;
 	public final fun component14 ()Ljava/lang/String;
-	public final fun component15 ()Ljava/lang/String;
-	public final fun component16 ()Lio/github/pennstatecs/geokit/convert/HeightDetail;
+	public final fun component15 ()Lio/github/pennstatecs/geokit/convert/HeightDetail;
 	public final fun component2 ()D
 	public final fun component3 ()D
 	public final fun component4 ()D
@@ -400,8 +385,8 @@ public final class io/github/pennstatecs/geokit/convert/PipelineCoordinate {
 	public final fun component7 ()Ljava/lang/Double;
 	public final fun component8 ()Lio/github/pennstatecs/geokit/convert/LengthUnit;
 	public final fun component9 ()Z
-	public final fun copy (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/ConvertedCoordinate;Lio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;)Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;
-	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/ConvertedCoordinate;Lio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;
+	public final fun copy (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;)Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBeta ()Lio/github/pennstatecs/geokit/convert/BetaCoordinate;
 	public final fun getEasting ()Ljava/lang/Double;
@@ -413,7 +398,6 @@ public final class io/github/pennstatecs/geokit/convert/PipelineCoordinate {
 	public final fun getHeightM ()Ljava/lang/Double;
 	public final fun getHeightUnavailableReason ()Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
 	public final fun getLatDeg ()D
-	public final fun getLegacy ()Lio/github/pennstatecs/geokit/convert/ConvertedCoordinate;
 	public final fun getLonDeg ()D
 	public final fun getModelHeight ()Lio/github/pennstatecs/geokit/convert/ModelHeight;
 	public final fun getNorthing ()Ljava/lang/Double;
@@ -1464,22 +1448,6 @@ public final class io/github/pennstatecs/geokit/projection/HomA : io/github/penn
 	public fun getParameters ()Ljava/util/Map;
 }
 
-public final class io/github/pennstatecs/geokit/projection/HomB : io/github/pennstatecs/geokit/projection/SpcsProjection {
-	public fun <init> (DDDDDDD)V
-	public fun forward (DD)Lkotlin/Pair;
-	public fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
-	public fun getParameters ()Ljava/util/Map;
-	public final fun inverse (DD)Lkotlin/Pair;
-}
-
-public final class io/github/pennstatecs/geokit/projection/Lcc1 : io/github/pennstatecs/geokit/projection/SpcsProjection {
-	public fun <init> (DDDDD)V
-	public fun forward (DD)Lkotlin/Pair;
-	public fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
-	public fun getParameters ()Ljava/util/Map;
-	public final fun inverse (DD)Lkotlin/Pair;
-}
-
 public final class io/github/pennstatecs/geokit/projection/Lcc2 : io/github/pennstatecs/geokit/projection/SpcsProjection {
 	public fun <init> (DDDDDD)V
 	public fun forward (DD)Lkotlin/Pair;
@@ -1521,7 +1489,7 @@ public final class io/github/pennstatecs/geokit/projection/SpcsZone {
 	public static final field Companion Lio/github/pennstatecs/geokit/projection/SpcsZone$Companion;
 	public fun <init> (IILjava/lang/String;Lio/github/pennstatecs/geokit/projection/SpcsProjection;[D)V
 	public final fun contains (DD)Z
-	public final fun getAreaOfUse ()[D
+	public final fun getAreaOfUse ()Ljava/util/List;
 	public final fun getEpsg ()I
 	public final fun getLabel ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
@@ -1716,12 +1684,12 @@ public final class io/github/pennstatecs/geokit/stakeout/StakeoutGuidanceState {
 	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/stakeout/StakeoutGuidanceState;ZLjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/stakeout/HeadingSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLio/github/pennstatecs/geokit/stakeout/StakeoutStatus;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/stakeout/StakeoutGuidanceState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBearingToTargetDeg ()Ljava/lang/Double;
-	public final fun getDeltaEastMeters ()Ljava/lang/Double;
-	public final fun getDeltaNorthMeters ()Ljava/lang/Double;
-	public final fun getDistanceMeters ()Ljava/lang/Double;
+	public final fun getDeltaEastM ()Ljava/lang/Double;
+	public final fun getDeltaNorthM ()Ljava/lang/Double;
+	public final fun getDistanceM ()Ljava/lang/Double;
 	public final fun getHeadingDeg ()Ljava/lang/Double;
 	public final fun getHeadingSource ()Lio/github/pennstatecs/geokit/stakeout/HeadingSource;
-	public final fun getHorizontalAccuracyMeters ()Ljava/lang/Double;
+	public final fun getHorizontalAccuracyM ()Ljava/lang/Double;
 	public final fun getLowAccuracy ()Z
 	public final fun getRelativeBearingDeg ()Ljava/lang/Double;
 	public final fun getStatus ()Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;

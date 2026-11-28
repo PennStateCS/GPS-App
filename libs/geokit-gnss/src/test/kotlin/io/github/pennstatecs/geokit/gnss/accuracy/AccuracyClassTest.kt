@@ -48,25 +48,25 @@ class AccuracyClassTest {
     @Test fun `stamped survey and device fixes estimate exactly like unstamped external and internal ones`() {
         modes.forEach { m ->
             assertEquals(
-                AccuracyEstimator.estimate1SigmaMeters(fix(Provider.EXTERNAL_TCP, m), table),
-                AccuracyEstimator.estimate1SigmaMeters(fix(Provider.EXTERNAL_TCP, m, AccuracyClass.SURVEY_MULTIBAND), table),
+                AccuracyEstimator.estimate(fix(Provider.EXTERNAL_TCP, m), table),
+                AccuracyEstimator.estimate(fix(Provider.EXTERNAL_TCP, m, AccuracyClass.SURVEY_MULTIBAND), table),
             )
             assertEquals(
-                AccuracyEstimator.estimate1SigmaMeters(fix(Provider.INTERNAL, m), table),
-                AccuracyEstimator.estimate1SigmaMeters(fix(Provider.INTERNAL, m, AccuracyClass.DEVICE), table),
+                AccuracyEstimator.estimate(fix(Provider.INTERNAL, m), table),
+                AccuracyEstimator.estimate(fix(Provider.INTERNAL, m, AccuracyClass.DEVICE), table),
             )
         }
     }
 
     @Test fun `the fix's class wins over its provider (generic NMEA over TCP)`() {
-        val generic = AccuracyEstimator.estimate1SigmaMeters(fix(Provider.EXTERNAL_TCP, RtkStatus.SINGLE, AccuracyClass.SINGLE_FREQUENCY), table)
+        val generic = AccuracyEstimator.estimate(fix(Provider.EXTERNAL_TCP, RtkStatus.SINGLE, AccuracyClass.SINGLE_FREQUENCY), table)
         // HDOP 1.2 × 5.0 m × 1.515/√2, VDOP 1.8 × 5.0 m.
-        assertEquals(1.2 * 5.0 * 1.515 / kotlin.math.sqrt(2.0), generic.horizontalMeters!!, 1e-9)
-        assertEquals(9.0, generic.verticalMeters!!, 1e-9)
+        assertEquals(1.2 * 5.0 * 1.515 / kotlin.math.sqrt(2.0), generic.horizontalM!!, 1e-9)
+        assertEquals(9.0, generic.verticalM!!, 1e-9)
     }
 
     @Test fun `receiver-reported accuracy is used whatever the class`() {
         val f = fix(Provider.EXTERNAL_TCP, RtkStatus.FIX, AccuracyClass.SINGLE_FREQUENCY).copy(hAccM = 0.014, vAccM = 0.02)
-        assertEquals(AccuracyEstimator.Accuracy1Sigma(0.014, 0.02), AccuracyEstimator.estimate1SigmaMeters(f, table))
+        assertEquals(AccuracyEstimator.AccuracyEstimate(0.014, 0.02), AccuracyEstimator.estimate(f, table))
     }
 }

@@ -594,7 +594,7 @@ internal class StakeoutController(
             txtStakeoutHeadingNote?.visibility = View.GONE
         }
         val status = io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.status(
-            hasTarget = true, hasPosition = true, distanceMeters = distanceMeters, toleranceMeters = s.toleranceMeters
+            hasTarget = true, hasPosition = true, distanceM = distanceMeters, toleranceM = s.toleranceMeters
         )
         val feedback = feedbackGate.onUpdate(status, clock.nowMs())
         val suppressArrival = suppressNextArrivalCue

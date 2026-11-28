@@ -150,8 +150,8 @@ class GeoKitConsumerTest {
     /** 6. Receiver-independent quality: reported vs estimated accuracy, invalid heights, correction age. */
     @Test fun `receiver-independent quality assessment`() {
         val fix = recordedFixes("reach_nmea_capture.txt").first { it.rtkStatus == RtkStatus.FIX }
-        val estimate = AccuracyEstimator.estimate1SigmaMeters(fix.copy(hAccM = null, vAccM = null), UereTable())
-        assertNotNull("DOP x UERE estimate", estimate.horizontalMeters)
+        val estimate = AccuracyEstimator.estimate(fix.copy(hAccM = null, vAccM = null), UereTable())
+        assertNotNull("DOP x UERE estimate", estimate.horizontalM)
         assertEquals(VerticalAccuracyStatus.INVALID, VerticalAccuracyValidity.classify(999.0, null))
         val monitor = CorrectionAgeMonitor(agingS = 10.0, staleS = 15.0, marginS = 2.0, holdMs = 3_000)
         assertEquals(CorrectionAgeState.STALE, monitor.update(true, 20.0, RtkStatus.FIX, 0))

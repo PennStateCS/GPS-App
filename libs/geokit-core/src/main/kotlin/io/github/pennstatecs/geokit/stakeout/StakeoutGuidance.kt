@@ -30,15 +30,15 @@ public enum class HeadingSource { COMPASS, COURSE_OVER_GROUND, NORTH_UP }
 public data class StakeoutGuidanceState(
     val isActive: Boolean = false,
     val targetName: String? = null,
-    val distanceMeters: Double? = null,
+    val distanceM: Double? = null,
     val bearingToTargetDeg: Double? = null,
     /** Arrow angle relative to where the device is pointing; null when no heading reference. */
     val relativeBearingDeg: Double? = null,
     val headingDeg: Double? = null,
     val headingSource: HeadingSource = HeadingSource.NORTH_UP,
-    val horizontalAccuracyMeters: Double? = null,
-    val deltaNorthMeters: Double? = null,
-    val deltaEastMeters: Double? = null,
+    val horizontalAccuracyM: Double? = null,
+    val deltaNorthM: Double? = null,
+    val deltaEastM: Double? = null,
     val lowAccuracy: Boolean = false,
     val status: StakeoutStatus = StakeoutStatus.NO_TARGET,
 )
@@ -61,23 +61,23 @@ public object StakeoutGuidance {
     public fun status(
         hasTarget: Boolean,
         hasPosition: Boolean,
-        distanceMeters: Double?,
-        toleranceMeters: Double,
+        distanceM: Double?,
+        toleranceM: Double,
     ): StakeoutStatus {
         if (!hasTarget) return StakeoutStatus.NO_TARGET
-        if (!hasPosition || distanceMeters == null) return StakeoutStatus.WAITING_FOR_POSITION
-        val tol = if (toleranceMeters > 0.0) toleranceMeters else 1e-6
+        if (!hasPosition || distanceM == null) return StakeoutStatus.WAITING_FOR_POSITION
+        val tol = if (toleranceM > 0.0) toleranceM else 1e-6
         return when {
-            distanceMeters <= tol * AT_TARGET_TOLERANCE_FRACTION -> StakeoutStatus.AT_TARGET
-            distanceMeters <= tol -> StakeoutStatus.WITHIN_TOLERANCE
+            distanceM <= tol * AT_TARGET_TOLERANCE_FRACTION -> StakeoutStatus.AT_TARGET
+            distanceM <= tol -> StakeoutStatus.WITHIN_TOLERANCE
             else -> StakeoutStatus.NAVIGATING
         }
     }
 
     /** True when a known horizontal accuracy is worse than the warning threshold. Never blocks stakeout. */
-    public fun isLowAccuracy(horizontalAccuracyMeters: Double?, warningAccuracyMeters: Double): Boolean {
-        val acc = horizontalAccuracyMeters ?: return false
-        return acc > warningAccuracyMeters
+    public fun isLowAccuracy(horizontalAccuracyM: Double?, warningAccuracyM: Double): Boolean {
+        val acc = horizontalAccuracyM ?: return false
+        return acc > warningAccuracyM
     }
 
     /**

@@ -257,7 +257,7 @@ public class ObservationSession(
                     lastHdop = fix.hDop
                     lastVDop = fix.vDop
                     lastPDop = fix.pDop
-                    val (h, v) = AccuracyEstimator.estimate1SigmaMeters(fix, uere)
+                    val (h, v) = AccuracyEstimator.estimate(fix, uere)
                     lastHAcc = h
                     // AccuracyEstimator returns the fix's own values whenever either is present.
                     val reported = fix.hAccM != null || fix.vAccM != null

@@ -376,7 +376,7 @@ object GnssToolbarStateMapper {
         // capture uses, marked with "~" so it is never mistaken for a reported value. Many phones'
         // NMEA has no GST, so without this the internal source never showed an accuracy.
         val reportedH = fix.hAccM
-        val hAcc = reportedH ?: AccuracyEstimator.estimate1SigmaMeters(fix, uereTable).horizontalMeters
+        val hAcc = reportedH ?: AccuracyEstimator.estimate(fix, uereTable).horizontalM
         val estimated = reportedH == null
         // Vertical (1σ) alongside it for an external receiver that reports it, like the Home card;
         // never estimated, and never for internal GNSS (Android's vertical accuracy is unreliable).
