@@ -26,7 +26,7 @@ class HorizontalAccuracyTest {
         assertEquals(5.14, HorizontalAccuracy.r68FromHorizontalRms(1.2 * 4.0), 0.005)   // SM-X940
     }
 
-    /** Dr. Bolkas's form, r68 = 1.071 × sqrt(σlat² + σlon²), with the exact factor 1.515/√2. */
+    /** Bolkas's form, r68 = 1.071 × sqrt(σlat² + σlon²), with the exact factor 1.515/√2. */
     private fun bolkasR68(sigmaLat: Double, sigmaLon: Double) =
         HorizontalAccuracy.R68_PER_HORIZONTAL_RMS * sqrt(sigmaLat * sigmaLat + sigmaLon * sigmaLon)
 

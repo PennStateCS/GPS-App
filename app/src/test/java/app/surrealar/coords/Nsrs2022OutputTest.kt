@@ -227,6 +227,30 @@ class Nsrs2022OutputTest {
         assertEquals(LinearUnit.INTERNATIONAL_FEET, e.unit)
     }
 
+    @Test fun `SPCS2022 preserves legacy height rounding for every vertical reference`() {
+        val source = src(samples[0], 2026.886)
+        val full = CoordinateConverter({ _, _ -> 30.0 },
+            { id -> when (id) {
+                io.github.pennstatecs.geokit.geoid.GeoidModelId.EGM96 -> io.github.pennstatecs.geokit.geoid.GlobalGeoidModels.egm96()
+                io.github.pennstatecs.geokit.geoid.GeoidModelId.EGM2008 -> io.github.pennstatecs.geokit.geoid.GlobalGeoidModels.egm2008()
+                else -> null
+            } },
+            { Geoid2022TimeDependent(io.github.pennstatecs.geokit.geoid.Geoid2022Model.bundled()) },
+            FrameTransformationRegistry.DEFAULT)
+        for (vertical in VerticalReference.entries.filter { it != VerticalReference.ELLIPSOIDAL }) {
+            val settings = spcs("421003", LinearUnit.US_SURVEY_FEET, vertical)
+            val legacy = full.convert(source, settings.copy(horizontal = HorizontalSystem.GEOGRAPHIC, datum = OutputDatum.WGS84))
+            val result = full.convert(source, settings)
+            assertNotNull("$vertical height", legacy.height)
+            val expected = LinearUnit.INTERNATIONAL_FEET.fromMeters(
+                legacy.height!! * LinearUnit.US_SURVEY_FEET.metersPerUnit)
+            assertEquals("$vertical", expected, result.height!!, 0.0)
+            assertEquals(legacy.heightUnavailableReason, result.heightUnavailableReason)
+            assertEquals(legacy.verticalLabel, result.verticalLabel)
+            assertEquals(legacy.heightModelNote, result.heightModelNote)
+        }
+    }
+
     @Test fun `SPCS2022 summary names the zone, frame and epoch, beta datasets, and heights stay separate`() {
         val out = converter.convert(src(samples[0], 2026.886), spcs("420001", v = VerticalReference.NAVD88_GEOID18))
         val legacy = converter.convert(src(samples[0], 2026.886), CoordinateSystemSettings(vertical = VerticalReference.NAVD88_GEOID18))
