@@ -446,8 +446,8 @@ object GnssToolbarStateMapper {
             hAccEstimated = estimated,
             corrections = correctionHealth,
             reference = reference,
-            // Same rule as the Home card (the receiver's vAcc is an invalid marker).
-            vAccInvalid = io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyValidity.classify(fix.vAccM) ==
+            // Same rule as the Home card and capture (vAcc or the vertical std dev is an invalid marker).
+            vAccInvalid = io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyValidity.classify(fix) ==
                 io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus.INVALID,
         )) else null
         // RTK Fix is green only when the shared interpretation is GOOD with no warning at all (reported hAcc within

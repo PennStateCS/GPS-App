@@ -105,8 +105,9 @@ object HomeFieldStatusInputs {
             nmeaParseErrors = recentParseErrors,
             hasRecentFix = fixValid,
             receiverModel = model,
-            vAccInvalid = externalLive && vAcc != null &&
-                (vAcc >= VerticalAccuracyValidity.INVALID_AT_OR_ABOVE_M || vAcc <= 0.0),
+            // The capture rule (vAcc or the vertical std dev is an invalid marker, NaN included).
+            vAccInvalid = externalLive && VerticalAccuracyValidity.classify(vAcc, snapshot.stdAltM) ==
+                io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus.INVALID,
             positionReference = if (!externalSelected || tilt == null) null else
                 HomeFieldStatusMapper.positionReferenceOf(tilt.applicable, tilt.reference, tilt.compensatedOutput),
             // Fix.hAccM is the receiver's own report (GST / $..ACCURACY); Home never substitutes an estimate.
