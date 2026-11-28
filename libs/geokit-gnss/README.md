@@ -30,7 +30,7 @@ Conventions: units in names (`latDeg`, `altMslM`, `diffAgeS`), `null` means unkn
 
 | Package | Contents |
 |---|---|
-| `io.github.pennstatecs.geokit.gnss.nmea.parse` | `NmeaRegistry`, `DefaultNmeaRegistry` (standard parsers + `extraParsers`), `SentenceParser`, `NmeaFields` (field helpers for vendor parsers) and one parser per sentence |
+| `io.github.pennstatecs.geokit.gnss.nmea.parse` | `NmeaRegistry`, `DefaultNmeaRegistry` (standard parsers + `extraParsers`), `SentenceParser`, `NmeaFields` (field helpers for vendor parsers), one parser per sentence, and `NmeaFraming` (strict text-only framing + checksum, address, talker-agnostic formatter; independent of parsing, for raw recording, statistics and probes) |
 | `io.github.pennstatecs.geokit.gnss.nmea.sentence` | `NmeaSentence`, `FlaggedNmeaSentence`, `GGA`, `RMC`, `GSA`, `GSV`, `ZDA`, `GST`, `ACCURACY` |
 | `io.github.pennstatecs.geokit.gnss.bus.adapters` | `NmeaFuser` (+ `FuserTimingStats`, `ExtraSentenceStats`), `GsvMessage`, source contracts (`NmeaSource`, `Startable`, `RawNmeaProvider`, `SourceAdapter`, `SkyProvider`) |
 | `io.github.pennstatecs.geokit.gnss.link` | `TcpNmeaSource` (one TCP connection per start, dead-link detection, GST hold ticker), `ReconnectingNmeaAdapter` (exponential-backoff reconnect, health checks, sky, per-fix stamping hook), `LinkLog` / `GnssLinkLog` / `LinkLogLevel` (connection lines with keyed throttles) |
@@ -38,10 +38,10 @@ Conventions: units in names (`latDeg`, `altMslM`, `diffAgeS`), `null` means unkn
 | `io.github.pennstatecs.geokit.gnss.receiver` | `ReceiverDevice`, `ReceiverDiscovery`, `DiscoveredReceiver`, neutral status models, `AccuracyClass`, `ReceiverCapabilities`, `AntennaGeometry` (pole / camera heights + phase-centre offset) |
 | `io.github.pennstatecs.geokit.gnss.model` | `Fix`, `RtkStatus`, `Provider`, `TimestampSource`, `SkySnapshot`, `SatInfo`, `SkyGeometry`, `Constellation`, `FixSnapshot` |
 | `io.github.pennstatecs.geokit.gnss.satellites` | `SatelliteInventory` (smoothed SNR, used flags, stale eviction → `SkySnapshot`) |
-| `io.github.pennstatecs.geokit.gnss.accuracy` | `AccuracyEstimator`, `UereTable`, `VerticalAccuracyValidity` (invalid markers such as Emlid's 999 m) |
+| `io.github.pennstatecs.geokit.gnss.accuracy` | `AccuracyEstimator`, `UereTable`, `VerticalAccuracyValidity` (invalid markers such as 999 m; `classify(vAccM, stdDevUpM)` for snapshots), `CorrectionAgeMonitor` + `CorrectionAgeState` (correction-age classification with fail-closed hysteresis; every threshold is the caller's) |
 | `io.github.pennstatecs.geokit.gnss.height` | `ReceiverHeights` (receiver H with model unknown, N, h = H + N trust status; see docs/geodesy/rs4-nmea-heights.md) |
 | `io.github.pennstatecs.geokit.gnss.datum` | `FixDatum` (`ITRF2014`, `NAD83_2011`), `FixDatumNormalizer` (receiver output → WGS84 / ITRF2014) |
-| `io.github.pennstatecs.geokit.gnss.capture` | `ObservationSession` (averaging), `AveragingPolicy`, `CapturePreset`, `CaptureResult`, `FixFreshnessGate`, `GnssCaptureSettings` |
+| `io.github.pennstatecs.geokit.gnss.capture` | `ObservationSession` (averaging; with fresh corrections required, an epoch without a correction age is rejected), `AveragingPolicy`, `CapturePreset`, `CaptureResult` (incl. `hAccReported` / `vAccReported`: receiver report vs DOP × UERE estimate), `FixFreshnessGate`, `GnssCaptureSettings`; admission filters composed in front of the session: `HeightAdmission` (invalid vertical accuracy rejects the whole epoch, structured transitions) and `EpochReference` + `ReferenceEvidence` + `OccupationReferenceGate` (antenna and pole-tip epochs never averaged together; vendor modules supply the evidence) |
 | `io.github.pennstatecs.geokit.gnss.log` | `GnssLog`, `GnssLogger`, `NmeaDebugSampler` (periodic raw-sentence samples in debug traces) |
 
 ## Feeding it
