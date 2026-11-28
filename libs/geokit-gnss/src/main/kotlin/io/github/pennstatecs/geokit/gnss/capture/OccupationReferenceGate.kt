@@ -43,7 +43,10 @@ public data class ReferenceEvidence(
  * stops. Composes in front of [ObservationSession] like [HeightAdmission].
  *
  * Per epoch:
- * - NOT_APPLICABLE: admitted, no binding.
+ * - NOT_APPLICABLE: admitted, no binding — except in an occupation already bound to the pole tip with epochs
+ *   averaged: a receiver / profile change to one without tilt would mix antenna-reduced epochs into a pole-tip average,
+ *   so it stops ([StopReason.REFERENCE_CHANGED]). (NOT_APPLICABLE epochs use the antenna reduction, so they are
+ *   compatible with an antenna occupation.)
  * - Antenna / pole tip before anything was averaged: (re)binds to that group and is admitted (a pole-tip epoch with a
  *   receiver warning is excluded: degraded compensation is never averaged).
  * - The *other* group once epochs were averaged: [Decision.Stop] ([StopReason.REFERENCE_CHANGED]).
@@ -54,10 +57,26 @@ public data class ReferenceEvidence(
  *     ([StopReason.REFERENCE_CHANGED]); unmatched → excluded.
  *   - Before anything was averaged: excluded; when nothing admissible arrived for [noValidEpochsMs] while such epochs
  *     keep arriving → stop ([StopReason.MAY_BE_COMPENSATED]).
+ * - Suspension: once epochs were averaged, every excluded epoch suspends averaging. A single late or dropped tilt
+ *   message is tolerated, but when nothing admissible arrived for [referenceLossMs] the occupation stops
+ *   ([StopReason.REFERENCE_UNCERTAIN], or [StopReason.RECEIVER_WARNING] when the receiver's warning is the cause). A
+ *   pole-tip epoch with a receiver warning also counts towards [referenceLossMs] before anything was averaged. An
+ *   admitted epoch of the bound group resets the timer.
  *
- * @param noValidEpochsMs how long possibly-compensated epochs may arrive, with nothing admitted, before stopping.
+ * Accept vs averaged: [decide] answers for the reference rules only; other filters (height, freshness, correction
+ * age, solution type) may still reject the epoch. Call [commit] for each epoch the session actually averaged — the
+ * provenance ([uncertainAveraged]) comes only from those. [bound] can only change before anything was averaged.
+ *
+ * Time is the caller's monotonic clock (ms).
+ *
+ * @param noValidEpochsMs how long possibly-compensated epochs may arrive, with nothing admitted and nothing averaged,
+ *   before stopping.
+ * @param referenceLossMs how long averaging may stay suspended (excluded epochs only) before stopping.
  */
-public class OccupationReferenceGate(private val noValidEpochsMs: Long) {
+public class OccupationReferenceGate(
+    private val noValidEpochsMs: Long,
+    private val referenceLossMs: Long = noValidEpochsMs,
+) {
 
     /** Why the occupation was stopped; [code] is a stable diagnostics token. */
     public enum class StopReason(public val code: String) {
@@ -65,6 +84,10 @@ public class OccupationReferenceGate(private val noValidEpochsMs: Long) {
         TILT_LOST("tilt_state_lost"),
         MAY_BE_COMPENSATED("may_be_compensated"),
         FIRMWARE_UNKNOWN("firmware_unknown"),
+        /** Averaging stayed suspended for [referenceLossMs]: the reference could not be confirmed any more. */
+        REFERENCE_UNCERTAIN("reference_uncertain"),
+        /** The receiver kept reporting a compensation warning for [referenceLossMs]. */
+        RECEIVER_WARNING("receiver_warning_persistent"),
     }
 
     public sealed interface Decision {
@@ -77,37 +100,57 @@ public class OccupationReferenceGate(private val noValidEpochsMs: Long) {
     public var bound: EpochReference? = null
         private set
 
-    /** True when an [EpochReference.ANTENNA_UNCERTAIN] epoch was admitted. */
+    /** True when an [EpochReference.ANTENNA_UNCERTAIN] epoch passed [decide] (not necessarily averaged). */
+    @Deprecated("Gate acceptance does not mean the epoch was averaged; use uncertainAveraged.", ReplaceWith("uncertainAveraged"))
     public var uncertainAdmitted: Boolean = false
         private set
+
+    /** True when an averaged epoch ([commit]) was [EpochReference.ANTENNA_UNCERTAIN]: the saved result is uncertain. */
+    public var uncertainAveraged: Boolean = false
+        private set
+
+    /** Epochs averaged ([commit]) per reference. */
+    public val averagedByReference: Map<EpochReference, Int> get() = averagedCounts.toMap()
+    private val averagedCounts = HashMap<EpochReference, Int>()
 
     /** Epochs excluded so far. */
     public var excluded: Int = 0
         private set
 
     private var firstUnadmittedMs: Long? = null
+    private var suspendedSinceMs: Long? = null
+
+    /** Records that the session averaged an epoch whose evidence was [e] (after [decide] accepted it). */
+    public fun commit(e: ReferenceEvidence) {
+        averagedCounts[e.reference] = (averagedCounts[e.reference] ?: 0) + 1
+        if (e.reference == EpochReference.ANTENNA_UNCERTAIN) uncertainAveraged = true
+    }
 
     /**
      * @param averaged epochs the occupation has already averaged (the session's accepted count).
      * @param nowMs monotonic time (ms), for the no-valid-epochs timeout.
      */
     public fun decide(e: ReferenceEvidence, averaged: Int, nowMs: Long): Decision {
+        val occupied = averaged > 0
         val group = when (e.reference) {
-            EpochReference.NOT_APPLICABLE -> return Decision.Accept
+            EpochReference.NOT_APPLICABLE -> return if (occupied && bound == EpochReference.POLE_TIP)
+                Decision.Stop(StopReason.REFERENCE_CHANGED, "pole tip → not applicable (no tilt reference)")
+            else Decision.Accept
             EpochReference.ANTENNA, EpochReference.ANTENNA_UNCERTAIN -> EpochReference.ANTENNA
             EpochReference.POLE_TIP -> EpochReference.POLE_TIP
             EpochReference.MAY_BE_COMPENSATED -> null
         }
-        val occupied = averaged > 0
         if (group == null) return mayBeCompensated(e, occupied, nowMs)
         if (occupied && bound != null && bound != group) {
             return Decision.Stop(StopReason.REFERENCE_CHANGED, "${label(bound)} → ${label(group)}")
         }
         bound = group
         if (group == EpochReference.POLE_TIP && e.receiverWarning) {
-            return exclude("receiver tilt warning", nowMs, countsAsUnadmitted = false)
+            return suspend(exclude("receiver tilt warning", nowMs, countsAsUnadmitted = false), nowMs, warning = true)
         }
         firstUnadmittedMs = null
+        suspendedSinceMs = null
+        @Suppress("DEPRECATION")
         if (e.reference == EpochReference.ANTENNA_UNCERTAIN) uncertainAdmitted = true
         return Decision.Accept
     }
@@ -127,13 +170,21 @@ public class OccupationReferenceGate(private val noValidEpochsMs: Long) {
                 }
                 else -> Unit
             }
-            return exclude("may be compensated ($match)", nowMs, countsAsUnadmitted = false)
+            return suspend(exclude("may be compensated ($match)", nowMs, countsAsUnadmitted = false), nowMs, warning = false)
         }
         val d = exclude("may be compensated ($match)", nowMs, countsAsUnadmitted = true)
         val since = firstUnadmittedMs
         return if (since != null && nowMs - since >= noValidEpochsMs) {
             Decision.Stop(StopReason.MAY_BE_COMPENSATED, "${e.reason} for ${nowMs - since} ms")
         } else d
+    }
+
+    /** An excluded epoch suspends averaging; stops once suspended for [referenceLossMs]. */
+    private fun suspend(d: Decision, nowMs: Long, warning: Boolean): Decision {
+        val since = suspendedSinceMs ?: nowMs.also { suspendedSinceMs = it }
+        if (nowMs - since < referenceLossMs) return d
+        return if (warning) Decision.Stop(StopReason.RECEIVER_WARNING, "receiver tilt warning for ${nowMs - since} ms")
+        else Decision.Stop(StopReason.REFERENCE_UNCERTAIN, "no confirmed reference for ${nowMs - since} ms (${(d as? Decision.Exclude)?.why})")
     }
 
     private fun exclude(why: String, nowMs: Long, countsAsUnadmitted: Boolean): Decision {

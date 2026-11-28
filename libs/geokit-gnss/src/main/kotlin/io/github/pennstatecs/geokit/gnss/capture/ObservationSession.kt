@@ -51,6 +51,12 @@ public class ObservationSession(
     private val wallNow: () -> Instant = Instant::now,
     /** Monotonic clock in milliseconds (never jumps with clock corrections). Injectable for tests. */
     private val monotonicNowMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    /**
+     * Called (on [scope]) for each fix actually averaged, after every policy gate. Upstream filters (height, position
+     * reference) only *admit* a fix; this says it contributed, so provenance can be derived from averaged epochs
+     * only (e.g. OccupationReferenceGate.commit).
+     */
+    private val onAveraged: (Fix) -> Unit = {},
 ) {
 
     /**
@@ -234,6 +240,7 @@ public class ObservationSession(
                      */
                     val (x, y, z) = Ellipsoid.WGS84.toEcef(fix.latDeg, fix.lonDeg, fix.altEllipsoidalM!!)
                     xs.push(x); ys.push(y); zs.push(z)
+                    onAveraged(fix)
                     val r = ref ?: Triple(x, y, z).also { ref = it; refLatLon = fix.latDeg to fix.lonDeg }
                     val (rl, rn) = refLatLon!!
                     val (de, dn, du) = LocalEnu(rl, rn).enuFromEcefDelta(x - r.first, y - r.second, z - r.third)
