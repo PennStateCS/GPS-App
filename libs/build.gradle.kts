@@ -68,7 +68,8 @@ subprojects {
             apply(plugin = "maven-publish")
             extensions.configure<JavaPluginExtension> { withSourcesJar() }
             tasks.named<Jar>("jar") {
-                from(licenseFile, noticeFile) { into("META-INF") }
+                from(licenseFile) { into("META-INF") }
+                from(noticeFile) { into("META-INF") }
                 manifest {
                     attributes(
                         "Implementation-Title" to project.name,
@@ -77,7 +78,10 @@ subprojects {
                     )
                 }
             }
-            tasks.named<Jar>("sourcesJar") { from(licenseFile, noticeFile) { into("META-INF") } }
+            tasks.named<Jar>("sourcesJar") {
+                from(licenseFile) { into("META-INF") }
+                from(noticeFile) { into("META-INF") }
+            }
             extensions.configure<PublishingExtension> {
                 publications {
                     create<MavenPublication>("maven") {
