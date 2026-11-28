@@ -77,14 +77,9 @@ object GnssModule {
     @Provides
     @Singleton
     fun provideNmeaRegistry(): NmeaRegistry =
-        // Live sources (Emlid TCP, Android internal NMEA) always send "*CS". Requiring it rejects a
-        // partial line that readLine() returns when the socket drops mid-sentence. Replay builds its
+        // Checksum required, every profile's vendor parsers; shared with the connection probe. Replay builds its
         // own lenient registry so checksum-less log files still play.
-        DefaultNmeaRegistry.create(
-            verifyChecksum = true,
-            requireChecksum = true,
-            extraParsers = app.surrealar.settings.model.ExternalReceiverProfile.allExtraParsers(),
-        )
+        app.surrealar.gnss.external.LiveNmeaRegistry.create()
 
     /** Which endpoint the external NMEA source connected to (stabilization item 4: live source identity). */
     @Provides
