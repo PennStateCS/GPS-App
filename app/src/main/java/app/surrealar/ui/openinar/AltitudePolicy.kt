@@ -1,21 +1,26 @@
 package app.surrealar.ui.openinar
 
-import io.github.pennstatecs.geokit.gnss.model.RtkStatus
+import io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus
+import io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyValidity
 
 /**
  * How each point's AR anchor gets its height (Settings → AR Display → Default Altitude Mode, and the
- * AR toolbar button).
+ * AR toolbar button). The height used is always the **target point's own** stored WGS84 ellipsoidal height (a ground
+ * mark), never the user's current antenna or camera height; visualization never changes a stored coordinate.
  *
- *  - [AUTO] (default): per point. A point whose stored height is trustworthy — vertical accuracy
- *    ≤ [MAX_VERTICAL_ACCURACY_M], or an RTK FIX/FLOAT capture without an accuracy figure — is anchored
- *    at its stored ellipsoidal height (cm-level with RTK). Anything else (internal-GPS captures with
- *    metres of vertical error, points with no height) is anchored on terrain and snapped to the
- *    ground ARCore detects, so it doesn't float or sink.
- *  - [STORED]: every point at its stored height (fallback: the user's current height; with neither,
- *    the point goes on terrain — never 0 m HAE, see [storedAnchorHeightM]).
+ *  - [AUTO] (default): per point. The stored height is used only when it is finite **and** its vertical accuracy is
+ *    a valid figure (geokit [VerticalAccuracyValidity]: finite, > 0, not an invalid marker such as 999 m) of at most
+ *    [MAX_VERTICAL_ACCURACY_M]. A missing accuracy is unverified — the RTK status alone (FIX / FLOAT) is not
+ *    evidence of vertical accuracy — so such a point, like an inaccurate or invalid one or one without a height, is
+ *    anchored on terrain and snapped to the ground ARCore detects.
+ *  - [STORED]: explicit user override — every point with a finite stored height uses it, whatever its accuracy
+ *    (unverified accuracy is accepted on purpose). A point with no stored height goes on terrain
+ *    ([Choice.TERRAIN_STORED_UNAVAILABLE]) and the user is told so.
  *  - [TERRAIN]: every point on terrain, ignoring stored heights.
  *
- * Pure (no ARCore types) → unit-tested.
+ * A stored height of exactly 0.0 m is a real height (not "missing"); only null / NaN / infinite is missing.
+ * Pure (no ARCore types) → unit-tested. Behaviour change 2026-11-28: AUTO no longer trusts RTK FIX/FLOAT without an
+ * accuracy figure, rejects invalid (≤ 0, NaN, marker) accuracies, and no height falls back to the live fix height.
  */
 object AltitudePolicy {
     const val AUTO = "AUTO"
@@ -35,33 +40,33 @@ object AltitudePolicy {
 
     /** Why a point got the height it did (logs). */
     enum class Choice(val onTerrain: Boolean) {
-        STORED_ACCURATE(false),      // AUTO: vertical accuracy within limit
-        STORED_RTK(false),           // AUTO: RTK FIX/FLOAT, no accuracy figure
-        STORED_FORCED(false),        // STORED mode
-        TERRAIN_INACCURATE(true),    // AUTO: vertical accuracy too poor / non-RTK without figure
-        TERRAIN_NO_HEIGHT(true),     // AUTO: no stored height
-        TERRAIN_FORCED(true),        // TERRAIN mode
+        STORED_ACCURATE(false),            // AUTO: valid vertical accuracy within the limit
+        STORED_FORCED(false),              // STORED mode, stored height present (accuracy not checked: user override)
+        TERRAIN_INACCURATE(true),          // AUTO: valid vertical accuracy above the limit
+        TERRAIN_ACCURACY_INVALID(true),    // AUTO: accuracy ≤ 0, NaN/infinite or an invalid marker (e.g. 999 m)
+        TERRAIN_ACCURACY_UNVERIFIED(true), // AUTO: no vertical accuracy recorded (RTK status alone is not evidence)
+        TERRAIN_NO_HEIGHT(true),           // AUTO: no stored height
+        TERRAIN_STORED_UNAVAILABLE(true),  // STORED mode, but the point has no stored height
+        TERRAIN_FORCED(true),              // TERRAIN mode
     }
 
-    /**
-     * Height (WGS84 ellipsoidal, m) for a point whose [Choice] is not on terrain: its stored height, else
-     * the user's current fix height [fixHaeM]. Null when neither exists: the caller anchors the point on
-     * terrain instead. Never substitutes 0 m HAE, which would bury or float the model by the local
-     * ellipsoid height (tens of metres).
-     */
-    fun storedAnchorHeightM(storedAltM: Double?, fixHaeM: Double?): Double? =
-        storedAltM?.takeIf { it.isFinite() } ?: fixHaeM?.takeIf { it.isFinite() }
+    /** The point's stored ellipsoidal height when it is usable (finite; 0.0 is a real height), else null. */
+    fun storedAnchorHeightM(storedAltM: Double?): Double? = storedAltM?.takeIf { it.isFinite() }
 
-    fun choose(mode: String, storedAltM: Double?, verticalAccuracyM: Double?, rtkStatus: RtkStatus?): Choice =
-        when (normalize(mode)) {
-            STORED -> Choice.STORED_FORCED
+    fun choose(mode: String, storedAltM: Double?, verticalAccuracyM: Double?): Choice {
+        val hasHeight = storedAnchorHeightM(storedAltM) != null
+        return when (normalize(mode)) {
+            STORED -> if (hasHeight) Choice.STORED_FORCED else Choice.TERRAIN_STORED_UNAVAILABLE
             TERRAIN -> Choice.TERRAIN_FORCED
             else -> when {
-                storedAltM == null || !storedAltM.isFinite() -> Choice.TERRAIN_NO_HEIGHT
-                verticalAccuracyM != null && verticalAccuracyM.isFinite() ->
-                    if (verticalAccuracyM <= MAX_VERTICAL_ACCURACY_M) Choice.STORED_ACCURATE else Choice.TERRAIN_INACCURATE
-                rtkStatus == RtkStatus.FIX || rtkStatus == RtkStatus.FLOAT -> Choice.STORED_RTK
-                else -> Choice.TERRAIN_INACCURATE
+                !hasHeight -> Choice.TERRAIN_NO_HEIGHT
+                else -> when (VerticalAccuracyValidity.classify(verticalAccuracyM)) {
+                    VerticalAccuracyStatus.NOT_REPORTED -> Choice.TERRAIN_ACCURACY_UNVERIFIED
+                    VerticalAccuracyStatus.INVALID -> Choice.TERRAIN_ACCURACY_INVALID
+                    VerticalAccuracyStatus.VALID ->
+                        if (verticalAccuracyM!! <= MAX_VERTICAL_ACCURACY_M) Choice.STORED_ACCURATE else Choice.TERRAIN_INACCURATE
+                }
             }
         }
+    }
 }
