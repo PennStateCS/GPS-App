@@ -8,6 +8,8 @@
 // Java 17 (every Kotlin/JVM module): compiled against the Java 17 API (`release` / `-Xjdk-release`), not only to
 // Java 17 bytecode, so a newer JDK running Gradle cannot let a JDK 18+ API call through.
 //
+// API baseline (production modules): `./gradlew -p libs checkKotlinAbi` / `updateKotlinAbi` (see below).
+//
 // Local publishing (the five production modules only; never to a remote repository):
 //   ./gradlew -p libs publishAllPublicationsToLocalTestRepository   → libs/build/local-repo
 //   ./gradlew -p libs publishToMavenLocal                            → ~/.m2 (optional)
@@ -39,6 +41,14 @@ subprojects {
         }
 
         if (project.name in productionModules) {
+            // Public API baseline (KGP's built-in, experimental ABI validation; no extra plugin): the reference dump
+            // libs/<module>/api/<module>.api is committed, `checkKotlinAbi` fails on any difference and
+            // `updateKotlinAbi` rewrites it, so every public API change shows up in review. No stability promise.
+            extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
+                @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
+                abiValidation()
+            }
+            tasks.named("check") { dependsOn("checkKotlinAbi") }
             apply(plugin = "maven-publish")
             extensions.configure<JavaPluginExtension> { withSourcesJar() }
             tasks.named<Jar>("jar") {
