@@ -6,15 +6,49 @@ Android, Hilt, Room or the app.
 
 Group `io.github.pennstatecs.geokit`. All five artifacts share one version, `GEOKIT_VERSION` in
 `libs/gradle.properties` (currently `0.1.0-SNAPSHOT`). `libs/` is its own Gradle build (no Android
-SDK needed); the app uses it through `includeBuild("libs")`. Publishing isn't set up yet.
+SDK needed); the app uses it through `includeBuild("libs")`. The artifacts can be published to a local
+Maven repository for testing ([Local artifacts](#local-artifacts)); nothing is published remotely yet, and the API
+is a developer preview (no stability promise before 1.0).
 
 | Artifact | Gradle project / directory | Package root | What it is |
 |---|---|---|---|
 | [`geokit-core`](geokit-core/README.md) | `:geokit-core`, `libs/geokit-core` | `io.github.pennstatecs.geokit` | Earth math: ellipsoids/ECEF, ITRF2014⇄NAD83(2011), TM/LCC/HOM/UTM/State Plane, GEOID18, the coordinate-conversion engine (`convert`: datum + epoch, geographic/UTM/State Plane, ellipsoidal/GEOID18/receiver-MSL heights, units), local ENU, WGS84 geodesics, the 68 % accuracy convention, heading, running statistics, stakeout guidance, lat/lon validation |
-| [`geokit-gnss`](geokit-gnss/README.md) | `:geokit-gnss`, `libs/geokit-gnss` | `io.github.pennstatecs.geokit.gnss` | NMEA 0183 parsing and epoch fusion into fixes, satellite inventory, accuracy estimation (DOP × UERE by accuracy class), averaged capture, a TCP NMEA source with automatic reconnect, NMEA replay, antenna geometry, the `ReceiverDevice` contract, `GnssLog` |
-| [`geokit-receiver-emlid`](geokit-receiver-emlid/README.md) | `:geokit-receiver-emlid`, `libs/geokit-receiver-emlid` | `io.github.pennstatecs.geokit.receiver.emlid` | Emlid Reach RS2+/RS4/RS4 Pro status (battery, device info, corrections) over HTTP and socket.io, as a `ReceiverDevice`; network scan (`ReachNetworkScan`); antenna phase-centre offsets per model; Emlid NMEA sentences EBP/ETC (`EmlidNmea.parsers`, `EmlidNmeaDiagnostics`) |
-| [`geokit-ar`](geokit-ar/README.md) | `:geokit-ar`, `libs/geokit-ar` | `io.github.pennstatecs.geokit.ar` | AR positioning maths without ARCore or Filament: named frame conventions (anchor East-Up-South ⇄ ENU, glTF +Z → north), model bounds, placement and move types, the model transform (compose / inverse), touch-gesture maths, screen projection, AR-vs-GNSS offsets and expected placement error, floor selection |
+| [`geokit-gnss`](geokit-gnss/README.md) | `:geokit-gnss`, `libs/geokit-gnss` | `io.github.pennstatecs.geokit.gnss` | NMEA 0183 framing/checksum (`NmeaFraming`), parsing and epoch fusion into fixes, satellite inventory, accuracy estimation (DOP × UERE by accuracy class), correction-age monitoring with hysteresis, averaged capture with composable admission filters (height validity, one position reference per occupation), a TCP NMEA source with automatic reconnect, NMEA replay, antenna geometry, the `ReceiverDevice` contract, `GnssLog` |
+| [`geokit-receiver-emlid`](geokit-receiver-emlid/README.md) | `:geokit-receiver-emlid`, `libs/geokit-receiver-emlid` | `io.github.pennstatecs.geokit.receiver.emlid` | Emlid Reach RS2+/RS4/RS4 Pro status (battery, device info, corrections) over HTTP and socket.io, as a `ReceiverDevice`; network scan (`ReachNetworkScan`); antenna phase-centre offsets per model; Emlid NMEA sentences EBP/ETC (`EmlidNmea.parsers`, `EmlidNmeaDiagnostics`); tilt-state association and position-reference rules (antenna / pole tip / possibly compensated, `EmlidEpochReference`) |
+| [`geokit-ar`](geokit-ar/README.md) | `:geokit-ar`, `libs/geokit-ar` | `io.github.pennstatecs.geokit.ar` | AR positioning maths without ARCore or Filament: named frame conventions (anchor East-Up-South ⇄ ENU, glTF +Z → north), model bounds, placement and move types, the model transform (compose / inverse / vertical extent), touch-gesture maths, screen projection, AR-vs-GNSS offsets and a rough placement error estimate, floor selection and ground-height stabilisation |
 | [`geokit-models`](geokit-models/README.md) | `:geokit-models`, `libs/geokit-models` | `io.github.pennstatecs.geokit.models` | Portable glTF/GLB processing: one GLB container reader, glTF facts (bounds, units, extensions, textures), resource-URI parsing, external sidecar listing/copying (`GltfSidecars`), embedded-georeference detection and ENU reprojection |
+
+## Getting started (no SurReal AR needed)
+
+1. Publish locally (above) or include `libs/` as a composite build ([below](#using-geokit-from-another-gradle-project)).
+2. Convert a position:
+
+```kotlin
+val pipeline = ConversionPipeline(geoid18 = GeoidLookup.of(Geoid18Grid.fromClasspath()))
+val out = pipeline.convert(
+    SourcePosition(40.7934, -77.86, 350.0, null, GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886),
+    ConversionRequest(HorizontalOutput.Legacy(TargetSystem.UtmAuto, GeodeticDatum.NAD83_2011),
+        HeightOutput.Legacy(VerticalReference.GEOID18_ORTHOMETRIC)),
+)
+out.easting; out.northing; out.height; out.zoneLabel; out.verticalDatumName
+```
+
+3. Turn an NMEA stream into fixes and average a point:
+
+```kotlin
+val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 64)
+val fuser = NmeaFuser(Provider.EXTERNAL_TCP, DefaultNmeaRegistry.create(verifyChecksum = true, requireChecksum = true),
+    onFix = { fixes.tryEmit(it) }, onGsv = {})
+val heights = HeightAdmission()
+val session = ObservationSession(scope, fixes.filter { heights.admit(it).admitted },
+    AveragingPolicy(minDurationSec = 30, minSamples = 30, requiredMinStatus = RtkStatus.FIX))
+session.start()
+lines.forEach(fuser::accept)          // one reader thread, in stream order
+```
+
+Every result type states what it is and whether it is available; nothing unknown is reported as 0. The
+[consumer check](consumer-check/src/test/kotlin/consumer/GeoKitConsumerTest.kt) has a runnable example for each
+module.
 
 ## How they stack
 
@@ -109,8 +143,22 @@ The artifacts are `geokit-core`, `geokit-gnss`, `geokit-receiver-emlid`, `geokit
 `geokit-models` (version `GEOKIT_VERSION` in `libs/gradle.properties`). Dependencies between them come
 along transitively.
 
-**Later**: publish to Maven Central or JitPack under the `io.github.pennstatecs` namespace. That isn't
-set up yet.
+### Local artifacts
+
+The five production modules publish binary and sources JARs, a POM (GPL-3.0) and Gradle module metadata to a
+build-directory repository — never to a remote one:
+
+```
+.\gradlew.bat -p libs publishAllPublicationsToLocalTestRepository   # → libs/build/local-repo
+.\gradlew.bat -p libs publishToMavenLocal                            # optional: ~/.m2
+```
+
+A consumer adds that directory as a Maven repository and depends on `io.github.pennstatecs.geokit:geokit-…:0.1.0-SNAPSHOT`.
+[`consumer-check/`](consumer-check/README.md) is such a project (Kotlin examples for every capability plus a
+Java smoke test); CI builds it against the published artifacts, so wrong dependency metadata fails there.
+
+**Later**: Maven Central under the `io.github.pennstatecs` namespace, after the milestones in
+[RELEASE-READINESS.md](RELEASE-READINESS.md). Not set up.
 
 ## Build and test
 
@@ -127,8 +175,9 @@ never configures the app.
 
 `geokit-jvm-smoke` (`libs/geokit-jvm-smoke`, not published) uses the libraries as a plain desktop JVM
 project would: its test suites depend on one library each (`test` → `geokit-receiver-emlid`,
-`modelsTest` → `geokit-models`) and nothing else, so they run with only the runtime dependencies those
-libraries declare. They go through org.json code paths (GLB facts, detection and reprojection; a Reach
+`modelsTest` → `geokit-models`, `coreTest` → `geokit-core`) and nothing else, so they run with only the runtime
+dependencies those libraries declare. `coreTest` also holds `ArchitectureGuardTest` (no Android / app / DI imports,
+only the allowed module directions, no vendor names in geokit-gnss). They go through org.json code paths (GLB facts, detection and reprojection; a Reach
 `/battery` JSON read from a local HTTP server) and fail with `NoClassDefFoundError` if a library stops
 shipping `org.json:json` at runtime. Both libraries compile and test against android-json and ship
 `org.json:json` 20240303 as `runtimeOnly`; the app excludes it and uses Android's own copy.
@@ -144,6 +193,13 @@ name `libs`:
 The libraries' Kotlin version (2.4.21, in `libs/settings.gradle.kts`) must stay equal to the root
 `kotlin-gradle-plugin` pin in `build.gradle.kts`.
 
-## Licence
+## Licence and bundled data
 
-GPL-3.0, like the rest of the repository (see the repository `LICENSE`).
+GPL-3.0, like the rest of the repository (see the repository `LICENSE`; each JAR carries it in `META-INF`). Any
+program that links GeoKit must therefore be GPL-3.0-compatible — decide this before an external release.
+
+Third-party code: GeographicLib (MIT), kotlinx-coroutines (Apache-2.0), socket.io-client (MIT, Emlid module),
+org.json `json` 20240303 (public domain, runtime only). The `geokit-core` JAR (~16.6 MB) bundles NGS GEOID18,
+GEOID2022 (beta_v0a, a pre-release NGS product) and the SPCS2022 catalog (US-government works), EGM96 / EGM2008
+packs (NGA via PROJ-data, public domain) and SPCS83 zone data; sources and generators are listed in the
+[geokit-core README](geokit-core/README.md) and its `tools/` folders.

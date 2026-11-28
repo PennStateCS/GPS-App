@@ -137,4 +137,15 @@ class ReceiverHeightsTest {
         assertEquals(VerticalAccuracyStatus.INVALID, VerticalAccuracyValidity.classify(0.0))
         assertEquals(VerticalAccuracyStatus.INVALID, VerticalAccuracyValidity.classify(-1.0))
     }
+
+    @Test
+    fun `vAcc and vertical std dev together follow the Fix rule`() {
+        fun c(v: Double?, s: Double?) = VerticalAccuracyValidity.classify(v, s)
+        assertEquals(VerticalAccuracyStatus.NOT_REPORTED, c(null, null))
+        assertEquals(VerticalAccuracyStatus.VALID, c(0.02, null))
+        assertEquals(VerticalAccuracyStatus.VALID, c(null, 0.02))
+        assertEquals("either invalid wins", VerticalAccuracyStatus.INVALID, c(0.02, 999.0))
+        assertEquals(VerticalAccuracyStatus.INVALID, c(999.0, 0.02))
+        assertEquals(VerticalAccuracyStatus.INVALID, c(Double.NaN, null))
+    }
 }

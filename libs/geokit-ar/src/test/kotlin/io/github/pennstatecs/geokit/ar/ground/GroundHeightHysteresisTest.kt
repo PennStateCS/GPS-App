@@ -1,12 +1,12 @@
-package app.surrealar.ui.openinar
+package io.github.pennstatecs.geokit.ar.ground
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class FloorHysteresisTest {
+class GroundHeightHysteresisTest {
 
-    private fun h() = FloorHysteresis(deadbandM = 0.03f, stableFrames = 3)
+    private fun h() = GroundHeightHysteresis(deadbandM = 0.03f, stableUpdates = 3)
 
     @Test
     fun firstHeight_isTakenImmediately() {

@@ -31,12 +31,27 @@ class PositionReferencePolicyTest {
         recentTiltOn: Boolean = false,
     ) = PositionReferencePolicy.evaluate(profile, output, firmware, tilt, recentTiltOn)
 
-    @Test fun rs2PlusAndGeneric_areNotApplicable_withoutCallingTheClassifier() {
+    @Test fun rs2PlusAndGeneric_areNotApplicable_whileNoEtcIsSeen() {
         for (p in listOf(ExternalReceiverProfile.REACH_RS2_PLUS, ExternalReceiverProfile.GENERIC_NMEA_TCP, null)) {
-            val c = eval(profile = p ?: ExternalReceiverProfile.REACH_RS2_PLUS, tilt = matched(EmlidTiltState.ACTIVE))
-                .takeIf { p != null } ?: PositionReferencePolicy.evaluate(null, CompensatedOutputSetting.ENABLED, "34.10", matched(EmlidTiltState.ACTIVE), true)
+            val c = PositionReferencePolicy.evaluate(p, CompensatedOutputSetting.ENABLED, "34.10", unmatched(TiltMatch.NO_ETC_SEEN), true)
             assertEquals(EpochReference.NOT_APPLICABLE, c.reference)
             assertNull(c.result)
+        }
+    }
+
+    /** R1 (2026-11-28): ETC under a profile without tilt means an IMU receiver under the wrong profile. */
+    @Test fun rs2PlusAndGeneric_withEtc_areInterpretedLikeAnUnreadableProfile() {
+        for (p in listOf(ExternalReceiverProfile.REACH_RS2_PLUS, ExternalReceiverProfile.GENERIC_NMEA_TCP, null)) {
+            for (out in CompensatedOutputSetting.entries) {
+                assertEquals("$p $out", EpochReference.MAY_BE_COMPENSATED,
+                    PositionReferencePolicy.evaluate(p, out, "34.10", matched(EmlidTiltState.ACTIVE), false).reference)
+                assertEquals("$p $out", EpochReference.MAY_BE_COMPENSATED,
+                    PositionReferencePolicy.evaluate(p, out, "34.10", unmatched(TiltMatch.ETC_STREAM_STALE), true).reference)
+                assertEquals("$p $out", EpochReference.ANTENNA,
+                    PositionReferencePolicy.evaluate(p, out, "34.10", matched(EmlidTiltState.OFF), false).reference)
+                for (state in EmlidTiltState.entries) assertTrue(
+                    PositionReferencePolicy.evaluate(p, out, "34.10", matched(state), true).reference != EpochReference.POLE_TIP)
+            }
         }
     }
 
@@ -87,7 +102,7 @@ class PositionReferencePolicyTest {
     @Test fun unknownSetting_tiltEngineOn_isMayBeCompensated_appPolicy() {
         val c = eval(output = CompensatedOutputSetting.UNKNOWN, tilt = matched(EmlidTiltState.ACTIVE))
         assertEquals(EmlidPositionReference.Reason.OUTPUT_SETTING_UNKNOWN, c.result?.reason)
-        assertEquals(false, c.result?.mayBeCompensated)   // the library's own flag is unchanged
+        assertEquals(true, c.result?.mayBeCompensated)   // geokit applies the conservative rule itself (R3)
         assertEquals(EpochReference.MAY_BE_COMPENSATED, c.reference)
         assertEquals(EpochReference.MAY_BE_COMPENSATED,
             eval(output = CompensatedOutputSetting.UNKNOWN, tilt = matched(EmlidTiltState.ALIGNING)).reference)

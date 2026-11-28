@@ -77,18 +77,30 @@ private const val DEFAULT_COORDINATE_COLOR = 0xFF155DA8.toInt()
  */
 @AndroidEntryPoint
 class AddCoordinateDialogFragment(
-    private val dbModels: List<Model> = emptyList(),
-    private val onPointAdded: (Coordinate) -> Unit
+    private var dbModels: List<Model> = emptyList(),
+    private var onPointAdded: (Coordinate) -> Unit
 ) : DialogFragment() {
 
     /**
-     * Used only by Android when it rebuilds the dialog (process death, theme/dark-mode change). The
-     * caller's models and callback are gone then, so the dialog closes itself instead of crashing
-     * with Fragment.InstantiationException; the user reopens Add Coordinate.
+     * Used only by Android when it rebuilds the dialog (theme/dark-mode, font size or locale change, process death).
+     * The caller's models and callback are gone then: the host re-attaches them ([bindHost]) and a running occupation
+     * continues (its CaptureViewModel is retained across the recreation). Without a host (process death, no host
+     * fragment) the dialog closes itself in onStart instead of saving nowhere.
      */
     constructor() : this(emptyList(), {}) { recreatedBySystem = true }
 
     private var recreatedBySystem = false
+    private var hostBound = false
+
+    /** Re-attaches the host's model list and save callback after the system recreated this dialog. */
+    fun bindHost(models: List<Model>, onPointAdded: (Coordinate) -> Unit) {
+        dbModels = models
+        this.onPointAdded = onPointAdded
+        hostBound = true
+    }
+
+    /** The model list the dialog currently offers. */
+    fun currentModels(): List<Model> = dbModels
 
     @Inject lateinit var fixSwitchboard: FixSwitchboard
     @Inject lateinit var coordinateSystemService: app.surrealar.coords.CoordinateSystemService
@@ -184,14 +196,20 @@ class AddCoordinateDialogFragment(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setStyle(STYLE_NORMAL, 0)
-        if (recreatedBySystem) {
-            DiagnosticsLogger.i(DiagTags.CAPTURE, "Add Coordinate dialog closed: recreated by the system")
-            dismissAllowingStateLoss()
-        }
     }
 
     override fun onStart() {
         super.onStart()
+        if (recreatedBySystem && !hostBound) {
+            // Host fragments create their views before any fragment starts, so a host that will re-attach has done so.
+            DiagnosticsLogger.i(DiagTags.CAPTURE, "Add Coordinate dialog closed: recreated by the system without a host")
+            dismissAllowingStateLoss()
+            return
+        }
+        if (recreatedBySystem) {
+            recreatedBySystem = false
+            DiagnosticsLogger.i(DiagTags.CAPTURE, "Add Coordinate dialog restored after recreation state=${captureVm.state.value::class.simpleName}")
+        }
         // DialogFragment with onCreateView() defaults to an overly-narrow wrap_content width.
         // Compute the same effective width that MaterialAlertDialogBuilder uses: ~82% of screen
         // width on phones, capped at 560 dp on larger screens.
@@ -394,8 +412,10 @@ class AddCoordinateDialogFragment(
 
     override fun onDestroyView() {
         super.onDestroyView()
-        // Cancel any running session when the dialog is dismissed
-        if (captureVm.state.value !is ObservationSession.State.Complete) {
+        // Cancel any running session when the dialog is dismissed, but not when the activity is only being recreated
+        // (configuration change): the retained CaptureViewModel keeps averaging and the restored dialog shows it.
+        val recreating = activity?.isChangingConfigurations == true
+        if (!recreating && captureVm.state.value !is ObservationSession.State.Complete) {
             captureVm.cancel()
         }
         nameEdit = null; noteEdit = null; locationText = null
@@ -514,11 +534,10 @@ class AddCoordinateDialogFragment(
                 tvSamples?.text = "${result.samples}"
                 tvFixStatus?.text = shortFix(result.rtkStatus?.name ?: "")
                 // CaptureResult.hAccM/vAccM are AccuracyEstimator output (receiver-reported when the
-                // receiver supplied GST, otherwise a DOP/UERE estimate). The result carries no source
-                // flag, so use the last live fix's GST presence to label each axis honestly — defaulting
-                // to "estimated" when unknown rather than over-claiming "reported".
-                val hReported = lastLiveFix?.hAccM != null
-                val vReported = lastLiveFix?.vAccM != null
+                // receiver supplied GST, otherwise a DOP/UERE estimate); the result says which, for the last
+                // accepted epoch (not the latest live fix, which can be a rejected one).
+                val hReported = result.hAccReported
+                val vReported = result.vAccReported
                 renderPositionQuality(
                     reportedHM = if (hReported) result.hAccM else null,
                     estimatedHM = if (hReported) null else result.hAccM,

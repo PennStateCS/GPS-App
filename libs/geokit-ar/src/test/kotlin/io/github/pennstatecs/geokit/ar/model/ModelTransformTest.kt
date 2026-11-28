@@ -73,4 +73,31 @@ class ModelTransformTest {
         assertEquals(1f, ry[5], 0f)
         assertEquals(1f, ry[15], 0f)
     }
+
+    /** verticalExtent (readiness, Double) must agree with the renderer's compose on the 8 corners. */
+    @Test fun `verticalExtent matches compose on the bounding-box corners`() {
+        val bounds = ModelBounds(Vec3(-1.2f, -0.4f, -3.0f), Vec3(2.5f, 1.8f, 0.7f))
+        for (origin in ModelPlacementOrigin.entries) for (scale in listOf(0.5f, 1f, 2.5f))
+            for (pitch in listOf(0f, -90f, 12.5f)) for (roll in listOf(0f, 33f, -7f)) {
+                val ap = bounds.resolveOffsets(origin, Vec3(0.1f, 0.2f, 0.3f), 0f).anchorPoint
+                val composed = ModelTransform.compose(ModelCorrectionMatrix.base(scale, ap.x, ap.y, ap.z), 41f, pitch, roll, 0f, 0f, 0f)
+                var lo = Float.POSITIVE_INFINITY; var hi = Float.NEGATIVE_INFINITY
+                for (c in 0 until 8) {
+                    val p = ModelCorrectionMatrix.transformPoint(composed,
+                        if (c and 1 == 0) bounds.min.x else bounds.max.x,
+                        if (c and 2 == 0) bounds.min.y else bounds.max.y,
+                        if (c and 4 == 0) bounds.min.z else bounds.max.z)
+                    lo = minOf(lo, p[1]); hi = maxOf(hi, p[1])
+                }
+                val ext = ModelTransform.verticalExtent(bounds, ap, scale.toDouble(), pitch.toDouble(), roll.toDouble())
+                assertEquals("$origin s=$scale p=$pitch r=$roll bottom", lo.toDouble(), ext.bottomM, 1e-4)
+                assertEquals("$origin s=$scale p=$pitch r=$roll top", hi.toDouble(), ext.topM, 1e-4)
+            }
+    }
+
+    @Test fun `Double normalizationScale follows the Float rule`() {
+        for (h in listOf(0.5, 1999.0, 2000.0, 2000.5, 1e6)) {
+            assertEquals(ModelTransform.normalizationScale(h.toFloat()).toDouble(), ModelTransform.normalizationScale(h), 1e-9)
+        }
+    }
 }

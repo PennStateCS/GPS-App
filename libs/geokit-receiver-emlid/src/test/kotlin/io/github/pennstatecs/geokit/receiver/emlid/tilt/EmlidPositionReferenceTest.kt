@@ -142,6 +142,36 @@ class EmlidPositionReferenceTest {
     }
 
     @Test
+    fun `unknown output with the tilt engine possibly on is flagged mayBeCompensated (conservative)`() {
+        for (m in rs4Models) {
+            // Matched ETC: the engine is on in any state but OFF (OFF returns ANTENNA earlier).
+            for (s in EmlidTiltState.entries - EmlidTiltState.OFF) {
+                val r = EmlidPositionReference.classify(m, UNKNOWN, "34.10", matched(s))
+                assertEquals("$m $s", PositionReference.UNKNOWN, r.reference)
+                assertTrue("$m $s", r.mayBeCompensated)
+            }
+            // Unmatched / stale: the last reading before the epoch decides, even when the stream has gone stale.
+            for (match in listOf(TiltMatch.ETC_STREAM_STALE, TiltMatch.NOT_MATCHED, TiltMatch.AMBIGUOUS, TiltMatch.MALFORMED)) {
+                assertTrue("$m $match", EmlidPositionReference.classify(m, UNKNOWN, "34.10", unmatched(match), tiltOnBeforeEpoch = true).mayBeCompensated)
+                assertFalse("$m $match", EmlidPositionReference.classify(m, UNKNOWN, "34.10", unmatched(match), tiltOnBeforeEpoch = false).mayBeCompensated)
+            }
+            // No ETC ever (or no fix time): no sign of the engine.
+            for (match in listOf(TiltMatch.NO_ETC_SEEN, TiltMatch.NO_FIX_TIME)) {
+                assertFalse("$m $match", EmlidPositionReference.classify(m, UNKNOWN, "34.10", unmatched(match), tiltOnBeforeEpoch = true).mayBeCompensated)
+            }
+        }
+        // The input only matters for the UNKNOWN setting.
+        val disabled = EmlidPositionReference.classify(EmlidReachModel.RS4, DISABLED, "34.10", unmatched(TiltMatch.ETC_STREAM_STALE), tiltOnBeforeEpoch = true)
+        assertEquals(PositionReference.ANTENNA, disabled.reference)
+        assertFalse(disabled.mayBeCompensated)
+    }
+
+    @Test
+    fun `hasImu matches the documented tilt-capable models`() {
+        assertEquals(setOf(EmlidReachModel.RS4, EmlidReachModel.RS4_PRO), EmlidReachModel.entries.filter { it.hasImu }.toSet())
+    }
+
+    @Test
     fun `pole tip carries the receiver warning through`() {
         fun active(n: io.github.pennstatecs.geokit.receiver.emlid.nmea.EtcNotification) = EmlidTiltAssociation(
             EmlidTiltState.ACTIVE,

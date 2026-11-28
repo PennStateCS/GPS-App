@@ -763,12 +763,6 @@ class ArFilamentRenderer {
                 // projected coordinates baked into the vertices). Real site/building models of a few
                 // hundred metres must stay true scale — the old 50 m threshold shrank them to 1 m.
                 val ns = ModelTransform.normalizationScale(maxHalfExtent)
-                // Center: pull models whose geometry is far from their local origin back
-                // to the anchor.  Small offsets (< BB_CENTER_THRESHOLD_M) are left alone
-                // so models intentionally pivoted at their base remain ground-level.
-                val needsCenter = Math.abs(bbc[0]) > BB_CENTER_THRESHOLD_M ||
-                    Math.abs(bbc[1]) > BB_CENTER_THRESHOLD_M ||
-                    Math.abs(bbc[2]) > BB_CENTER_THRESHOLD_M
                 val isTestKey = pose.key.startsWith(TEST_GRID_KEY_PREFIX)
                 if (!isTestKey) {
                     val f: (Float) -> String = { "%.2f".format(it) }
@@ -859,9 +853,9 @@ class ArFilamentRenderer {
                 DevLog.d(TAG) { "pose ${pose.key} → ADDED TO SCENE ($reason)" +
                     "  entities=${cached.asset.entities.size}" +
                     "  bbCenter=(%.2f,%.2f,%.2f)  halfExtent=(%.2f,%.2f,%.2f)" +
-                    "  ns=%.6f  center=%b  northFacing=%b".format(
+                    "  ns=%.6f  northFacing=%b".format(
                         bbc[0], bbc[1], bbc[2], bbh[0], bbh[1], bbh[2],
-                        ns, needsCenter, !isTestKey) }
+                        ns, !isTestKey) }
             }
             // Asset is in scene — update its world transform every frame.
             val tm = engine.transformManager
@@ -1166,11 +1160,5 @@ class ArFilamentRenderer {
          * Every load logs MODEL_SCALE with the resulting world size and the cause of any non-1 scale.
          */
         private const val BB_NORMALIZE_THRESHOLD_M = ModelTransform.NORMALIZE_HALF_EXTENT_M  // 2000 m, single-sourced in geokit-ar
-        /**
-         * Bounding-box centre threshold (metres) above which the model's geometry is considered
-         * offset from its local origin and the centre is snapped to the anchor position.
-         * Models pivoted intentionally at their base (small offset) are left unchanged.
-         */
-        private const val BB_CENTER_THRESHOLD_M = 1.0f
     }
 }

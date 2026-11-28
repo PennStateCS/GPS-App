@@ -118,6 +118,13 @@ class FixSwitchboard(
      */
     @Volatile private var bindGeneration = 0
 
+    /**
+     * Serialises "check generation, then publish" against a rebind's "bump generation, then clear". The datum
+     * transform runs between a collector's first check and its publish (on a multi-threaded dispatcher), so the
+     * first check alone cannot stop a superseded fix from landing after the clear.
+     */
+    private val publishLock = Any()
+
     /** Fixes dropped in a row because [fixTransform] threw (collector coroutine only); reset on success / rebind. */
     private var consecutiveTransformFailures = 0
 
@@ -241,18 +248,23 @@ class FixSwitchboard(
 
         // Advance the generation so any in-flight emission from the old provider's
         // (now-cancelled) collector is dropped instead of updating currentFix/fixes.
-        val generation = ++bindGeneration
-
         /*
          * Clear all live state from the OUTGOING provider:
          *  - currentFix → null, so a guaranteed-current-only consumer reads "no fix yet"
          *    until the new provider emits (never the previous source's coordinates).
          *  - the replay=1 fix buffer, so late SharedFlow subscribers don't replay the old fix.
          *  - sky → EmptySky, so satellite counts don't carry over.
+         * The bump and the clear happen under [publishLock], the same lock every publish takes after re-checking
+         * its generation, so an old collector that passed its first check before the transform cannot publish
+         * after this clear.
          */
-        _currentFix.value = null
-        _fixes.resetReplayCache()
-        _sky.value = EmptySky
+        val generation = synchronized(publishLock) {
+            val g = ++bindGeneration
+            _currentFix.value = null
+            _fixes.resetReplayCache()
+            _sky.value = EmptySky
+            g
+        }
         debugFixesInWindow = 0
         debugWindowStartMs = monotonicNowMs()
         consecutiveTransformFailures = 0
@@ -313,8 +325,14 @@ class FixSwitchboard(
                         "GNSS fixes resumed adapter=${next::class.simpleName}"
                     }
                 }
-                _currentFix.value = out
-                _fixes.emit(out)
+                // Re-check after the transform, atomically with the publish (see publishLock). tryEmit never fails
+                // here: the buffer drops oldest, so it is what emit did without suspending.
+                synchronized(publishLock) {
+                    if (generation == bindGeneration) {
+                        _currentFix.value = out
+                        _fixes.tryEmit(out)
+                    }
+                }
             }
         }
 
@@ -327,9 +345,13 @@ class FixSwitchboard(
                 if (monotonicNowMs() - last > fixStaleAfterMs) {
                     // Stop presenting the last position as live. Pages watching currentFix show
                     // "waiting"; late subscribers to fixes don't get the frozen fix replayed.
-                    _fixStale.value = true
-                    _currentFix.value = null
-                    _fixes.resetReplayCache()
+                    synchronized(publishLock) {
+                        if (generation == bindGeneration) {
+                            _fixStale.value = true
+                            _currentFix.value = null
+                            _fixes.resetReplayCache()
+                        }
+                    }
                     app.surrealar.gnss.debug.GnssDebugLog.event("switchboard") {
                         "STALE: no fix for ${monotonicNowMs() - last} ms from ${next::class.simpleName} — currentFix cleared"
                     }
@@ -343,7 +365,7 @@ class FixSwitchboard(
         skyJob = if (skyFlow != null) {
             scope.launch {
                 skyFlow.collect { snapshot ->
-                    _sky.value = snapshot
+                    synchronized(publishLock) { if (generation == bindGeneration) _sky.value = snapshot }
                 }
             }
         } else {

@@ -137,7 +137,7 @@ class ModelReadinessRepository internal constructor(
         validationErrors = model.validationErrors,
         units = model.units,
         defaultScale = model.defaultScale,
-        links = links.map { it.toLinkFacts() },
+        links = links.map { it.toLinkFacts(model) },
     )
 
     private fun gltfFacts(file: File): GltfFacts {
@@ -153,7 +153,8 @@ class ModelReadinessRepository internal constructor(
         const val UPRIGHT_PITCH_DEG = -90.0
         const val GLTF_CACHE_SIZE = 16
 
-        fun Coordinate.toLinkFacts(): LinkFacts = LinkFacts(
+        /** As AR resolves it (ModelPlacement.resolve): per-point values, else the model's defaults, plus the saved move. */
+        fun Coordinate.toLinkFacts(model: Model? = null): LinkFacts = LinkFacts(
             coordinateId = id,
             coordinateName = name,
             placementOrigin = modelPlacementOrigin,
@@ -162,9 +163,10 @@ class ModelReadinessRepository internal constructor(
             pitchDeg = modelPitchDeg,
             rollDeg = modelRollDeg,
             verticalOffsetM = modelVerticalOffsetM,
-            originOffsetXM = modelOriginOffsetXM,
-            originOffsetYM = modelOriginOffsetYM,
-            originOffsetZM = modelOriginOffsetZM,
+            originOffsetXM = modelOriginOffsetXM ?: model?.originOffsetXM,
+            originOffsetYM = modelOriginOffsetYM ?: model?.originOffsetYM,
+            originOffsetZM = modelOriginOffsetZM ?: model?.originOffsetZM,
+            moveUpM = modelMoveUpM,
         )
     }
 }

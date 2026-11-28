@@ -46,7 +46,13 @@ mechanism (see geokit-gnss's README, "Proprietary sentences"):
   (0.05 s) and it was received within 1 s of the fix; otherwise UNKNOWN with a `TiltMatch` reason.
 - `EmlidPositionReference.classify`: ANTENNA, RECEIVER_COMPENSATED_POLE_TIP (only with compensated NMEA
   output declared on, firmware >= 34.7 and a matched compensating ETC) or UNKNOWN. An ETC alone never means
-  pole tip. Evidence and app rules: `docs/geodesy/rs4-pro-tilt.md`.
+  pole tip. Evidence and app rules: `docs/geodesy/rs4-pro-tilt.md`. With the output setting UNKNOWN the result
+  is flagged `mayBeCompensated` whenever the tilt engine may be on (matched ETC not OFF, or for an unmatched /
+  stale epoch the last reading, `tiltOnBeforeEpoch`): conservative, so a library user never averages a possibly
+  compensated position as the antenna. `EmlidReachModel.hasImu` says which models can send ETC.
+- `EmlidEpochReference`: maps a classification to geokit-gnss's neutral `EpochReference` and the
+  `ReferenceEvidence` its `OccupationReferenceGate` needs, so an occupation can be kept to one reference with
+  library types only (`EmlidOccupationIntegrityTest` drives the recorded RS4 capture through it).
 
 The tests replay geokit-gnss's Reach captures (its `src/test/resources` is a test-resource directory
 here, so the fixtures exist once) and check against the pre-move goldens that the fixes are unchanged
