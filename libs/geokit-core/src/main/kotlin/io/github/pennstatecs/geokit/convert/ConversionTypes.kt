@@ -213,6 +213,10 @@ public data class OutputSystem(
  * @property verticalDatumName for [VerticalReference.GEOID18_ORTHOMETRIC], the orthometric datum
  *   GEOID18 yields at the position ("NAVD88", "PRVD02" or "VIVD09"), named even when the height is
  *   unavailable; null for the other vertical references.
+ * @property geoid18EllipsoidalHeightM for [VerticalReference.GEOID18_ORTHOMETRIC] with an ellipsoidal height: the
+ *   NAD83(2011) ellipsoidal height h the GEOID18 height was computed from (metres); null otherwise.
+ * @property geoid18UndulationM for [VerticalReference.GEOID18_ORTHOMETRIC]: the GEOID18 undulation N used (metres,
+ *   H = h − N); null otherwise or where GEOID18 has no value.
  */
 public data class ConvertedCoordinate(
     val system: OutputSystem,
@@ -229,6 +233,8 @@ public data class ConvertedCoordinate(
     val heightM: Double?,
     val heightUnavailableReason: HeightUnavailableReason?,
     val verticalDatumName: String?,
+    val geoid18EllipsoidalHeightM: Double? = null,
+    val geoid18UndulationM: Double? = null,
 ) {
     /** Unit of [easting], [northing] and [height] (the requested [OutputSystem.unit]). */
     public val unit: LengthUnit get() = system.unit

@@ -78,13 +78,14 @@ public class CoordinateConverter(
         }
 
         var reason: HeightUnavailableReason? = null
+        var geoid18N: Double? = null
         val heightM: Double? = when (output.vertical) {
             VerticalReference.ELLIPSOIDAL ->
                 if (source.ellipsoidalHeightM == null) { reason = HeightUnavailableReason.NO_ELLIPSOIDAL_HEIGHT; null }
                 else geo.heightM
             VerticalReference.GEOID18_ORTHOMETRIC ->
                 if (source.ellipsoidalHeightM == null) { reason = HeightUnavailableReason.NO_ELLIPSOIDAL_HEIGHT; null }
-                else geoid.undulationM(nad.latDeg, nad.lonDeg)?.let { n -> nad.heightM - n }
+                else geoid.undulationM(nad.latDeg, nad.lonDeg)?.let { n -> geoid18N = n; nad.heightM - n }
                     ?: run { reason = HeightUnavailableReason.OUTSIDE_GEOID18_COVERAGE; null }
             VerticalReference.RECEIVER_MSL ->
                 source.receiverMslHeightM ?: run { reason = HeightUnavailableReason.NO_RECEIVER_MSL; null }
@@ -100,6 +101,9 @@ public class CoordinateConverter(
             heightM = heightM, heightUnavailableReason = reason,
             verticalDatumName = if (output.vertical == VerticalReference.GEOID18_ORTHOMETRIC)
                 Geoid18Grid.verticalDatumName(nad.latDeg, nad.lonDeg) else null,
+            geoid18EllipsoidalHeightM = if (output.vertical == VerticalReference.GEOID18_ORTHOMETRIC && source.ellipsoidalHeightM != null)
+                nad.heightM else null,
+            geoid18UndulationM = geoid18N,
         )
     }
 }
