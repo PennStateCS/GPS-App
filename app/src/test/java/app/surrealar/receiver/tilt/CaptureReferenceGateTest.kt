@@ -9,8 +9,8 @@ import io.github.pennstatecs.geokit.receiver.emlid.tilt.TiltMatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import app.surrealar.receiver.tilt.CaptureReferenceGate.Decision
-import app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason
+import io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision
+import io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason
 
 class CaptureReferenceGateTest {
 

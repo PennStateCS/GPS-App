@@ -585,7 +585,7 @@ class CaptureViewModel @Inject constructor(
         if (st is ObservationSession.State.Complete || st is ObservationSession.State.Paused) return false
         val averaged = (st as? ObservationSession.State.Capturing)?.samples ?: 0
         return when (val d = gate.decide(c, averaged, System.nanoTime() / 1_000_000L)) {
-            is app.surrealar.receiver.tilt.CaptureReferenceGate.Decision.Accept -> {
+            is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Accept -> {
                 if (_positionReference.value != gate.bound) {
                     _positionReference.value = gate.bound
                     DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture position reference bound reference=${gate.bound} " +
@@ -593,7 +593,7 @@ class CaptureViewModel @Inject constructor(
                 }
                 true
             }
-            is app.surrealar.receiver.tilt.CaptureReferenceGate.Decision.Exclude -> {
+            is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Exclude -> {
                 val now = System.currentTimeMillis()
                 if (now - lastReferenceExcludeLogMs >= 10_000L) {
                     lastReferenceExcludeLogMs = now
@@ -601,12 +601,12 @@ class CaptureViewModel @Inject constructor(
                 }
                 false
             }
-            is app.surrealar.receiver.tilt.CaptureReferenceGate.Decision.Stop -> {
+            is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Stop -> {
                 val message = when (d.reason) {
-                    app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason.REFERENCE_CHANGED -> REFERENCE_CHANGED_MESSAGE
-                    app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason.TILT_LOST -> TILT_LOST_MESSAGE
-                    app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason.MAY_BE_COMPENSATED -> MAY_BE_COMPENSATED_MESSAGE
-                    app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason.FIRMWARE_UNKNOWN -> FIRMWARE_UNKNOWN_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.REFERENCE_CHANGED -> REFERENCE_CHANGED_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.TILT_LOST -> TILT_LOST_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.MAY_BE_COMPENSATED -> MAY_BE_COMPENSATED_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.FIRMWARE_UNKNOWN -> FIRMWARE_UNKNOWN_MESSAGE
                 }
                 interrupt(d.reason.code, message, d.detail)
                 false
