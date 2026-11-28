@@ -115,6 +115,8 @@ public class TcpNmeaSource(
     /** Debug builds: periodic raw-sentence samples from the receiver (developer log only). Reader thread only. */
     private val debugSampler = NmeaDebugSampler("nmea-ext")
 
+    /** Guards [start]/[stop] so a start is claimed before its coroutine runs (no double connection). */
+    private val lifecycleLock = Any()
     private var connectionJob: Job? = null
     /** Open socket, so [stop] can close it and unblock a pending readLine() immediately. */
     @Volatile private var activeSocket: Socket? = null
@@ -133,8 +135,10 @@ public class TcpNmeaSource(
      * The connection streams lines until the remote closes it, a read error occurs, or [stop]
      * is called. Reconnection with exponential back-off is the responsibility of [ReconnectingNmeaAdapter].
      */
-    override fun start() {
-        if (started) return
+    override fun start(): Unit = synchronized(lifecycleLock) {
+        // The claim is synchronous: a second start() while the first attempt is still resolving the endpoint
+        // (before `started` is set inside the coroutine) must not launch a second connection.
+        if (started || connectionJob?.isActive == true) return
         GnssLog.d(TAG) { "Starting TCP NMEA source (single-connect)" }
         connectionJob = scope.launch(Dispatchers.IO) {
             try {
@@ -172,11 +176,13 @@ public class TcpNmeaSource(
 
     override fun stop() {
         GnssLog.d(TAG) { "Stopping TCP NMEA source" }
-        generation++            // first: an in-flight sentence from the old reader is now discarded
-        started = false
-        firstDataLogged = false
-        connectionJob?.cancel()
-        connectionJob = null
+        synchronized(lifecycleLock) {
+            generation++            // first: an in-flight sentence from the old reader is now discarded
+            started = false
+            firstDataLogged = false
+            connectionJob?.cancel()
+            connectionJob = null
+        }
         // Closing the socket unblocks readLine() now, so the old reader can't keep feeding the
         // fuser (or hold a receiver client slot) for up to SOCKET_TIMEOUT_MS after a stop/reconnect.
         activeSocket?.let { runCatching { it.close() } }
