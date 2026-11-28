@@ -13,6 +13,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -127,6 +128,57 @@ class FixSwitchboardTest {
         val externalFix = fix(Provider.EXTERNAL_TCP)
         external.emit(externalFix); advanceUntilIdle()
         assertEquals(externalFix, sb.currentFix.value)
+    }
+
+    /**
+     * Regression (multi-threaded, like production's Dispatchers.Default): a fix already inside the transform when
+     * the switch happens passed the collector's first generation check. It must still not be published after the
+     * switch cleared the live state.
+     */
+    @Test fun `a fix still in the transform when the source switches is never published`() {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + pool.asCoroutineDispatcher())
+        try {
+            val (flow, src) = settings(ProviderChoice.INTERNAL)
+            val internal = FakeSourceAdapter(); val external = FakeSourceAdapter()
+            val inTransform = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            val returned = java.util.concurrent.CountDownLatch(1)
+            val sb = FixSwitchboard(scope, src,
+                mapOf(ProviderChoice.INTERNAL to internal, ProviderChoice.EXTERNAL_TCP to external),
+                fixTransform = { f ->
+                    if (f.provider == Provider.INTERNAL) {
+                        inTransform.countDown(); release.await(5, java.util.concurrent.TimeUnit.SECONDS); returned.countDown()
+                    }
+                    f
+                })
+            val published = java.util.Collections.synchronizedList(mutableListOf<Fix>())
+            scope.launch { sb.fixes.collect { published += it } }
+            sb.start()
+            assertTrue(waitFor { internal.startCount == 1 })
+
+            internal.emit(fix(Provider.INTERNAL))
+            assertTrue("transform entered", inTransform.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            flow.value = ProviderChoice.EXTERNAL_TCP
+            assertTrue("switch completed", waitFor { external.startCount == 1 && internal.stopCount == 1 })
+            release.countDown()
+            assertTrue(returned.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            // Give a late publish, if any, the time it would need (it would happen right after the transform returns).
+            waitFor(500) { sb.currentFix.value != null || published.isNotEmpty() }
+
+            assertNull("superseded fix must not become current", sb.currentFix.value)
+            assertTrue("superseded fix must not be emitted", published.none { it.provider == Provider.INTERNAL })
+            assertTrue(sb.fixes.replayCache.isEmpty())
+        } finally {
+            scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+            pool.shutdownNow()
+        }
+    }
+
+    private fun waitFor(timeoutMs: Long = 5_000, cond: () -> Boolean): Boolean {
+        val end = System.nanoTime() + timeoutMs * 1_000_000
+        while (System.nanoTime() < end) { if (cond()) return true; Thread.sleep(5) }
+        return cond()
     }
 
     @Test fun `internal fixes are ignored after switching to external (wrong-provider gating)`() = runTest(UnconfinedTestDispatcher()) {
