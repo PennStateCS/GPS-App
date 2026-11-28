@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.ground.GroundHeightHysteresis
+
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
 import com.google.ar.core.Session
@@ -20,8 +22,9 @@ import kotlin.math.hypot
  *     user is assumed locally level), else
  *  3. null — the caller keeps the anchor's own height (e.g. the terrain-model height for far models).
  *
- * Heights are steadied with [FloorHysteresis] (the main floor, and per content key in [groundY]) so
- * content doesn't jump when the chosen plane flickers between frames.
+ * Heights are steadied with geokit-ar's [GroundHeightHysteresis] (the main floor, and per content key in [groundY]) so
+ * content doesn't jump when the chosen plane flickers between frames; the app picks [FLOOR_DEADBAND_M] and
+ * [FLOOR_STABLE_FRAMES] (frame-count based: ~0.5 s at ARCore's 30 fps).
  *
  * GL thread only. Call [update] once per frame before querying [groundY].
  */
@@ -30,9 +33,9 @@ internal class GroundSnapper {
 
     private var planes: List<Plane> = emptyList()
     private var mainFloorY: Float? = null
-    private val mainFloorHysteresis = FloorHysteresis()
+    private val mainFloorHysteresis = floorHysteresis()
     /** Per content key (coordinate id): the snapped height last used for it. */
-    private val keyHysteresis = HashMap<String, FloorHysteresis>()
+    private val keyHysteresis = HashMap<String, GroundHeightHysteresis>()
     private var camX = 0f
     private var camZ = 0f
     /** Logging only: true once a floor has been seen, so "lost" is reported only after a detection. */
@@ -84,7 +87,7 @@ internal class GroundSnapper {
     fun groundY(x: Float, z: Float, key: String?): Float? {
         val raw = rawGroundY(x, z)
         if (key == null) return raw
-        return keyHysteresis.getOrPut(key) { FloorHysteresis() }.update(raw)
+        return keyHysteresis.getOrPut(key) { floorHysteresis() }.update(raw)
     }
 
     /** Unkeyed [groundY] (no per-point hold; the main floor is still steadied). */
@@ -101,7 +104,13 @@ internal class GroundSnapper {
         return null
     }
 
+    private fun floorHysteresis() = GroundHeightHysteresis(FLOOR_DEADBAND_M, FLOOR_STABLE_FRAMES)
+
     companion object {
+        /** Plane height refinements smaller than this are ignored. */
+        const val FLOOR_DEADBAND_M = 0.03f
+        /** ~0.5 s at ARCore's 30 fps before a different floor is adopted. */
+        const val FLOOR_STABLE_FRAMES = 15
         /** Surfaces must be at least this far below the camera (excludes the plane the tablet rests on). */
         const val MIN_BELOW_CAMERA_M = 0.3f
         /** Points within this horizontal distance of the camera use the main floor when not over a surface. */
