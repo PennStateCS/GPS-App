@@ -118,11 +118,11 @@ class ArDebugReportBranchesTest {
         assertTrue(text, text.contains("· Optics   tex 640x480 · cam FOV 60°×45° · screen 60°×45° (shows 100%×100% of image)"))
     }
 
-    @Test fun `AR vs GNSS line grades and shows expected error at the farthest model`() {
+    @Test fun `AR vs GNSS line grades and shows the rough error estimate at the farthest model`() {
         val good = ArVsGnss(0.3, 90.0, 0.12, 0.5, 2.0, 50.0, 1.8, 0.0)
         val text = ArDebugReport.build(input(arVsGnss = good, gateProfile = "RTK (h≤0.1m)"))
         assertTrue(text, text.contains("✓ AR↔GNSS  H 0.30m → 90° V +0.12m  GOOD"))
-        assertTrue(text, text.contains("expected error at 50m point ≈ ±1.8m (AR H±0.5m yaw±2°)"))
+        assertTrue(text, text.contains("rough error estimate at 50m point ≈ 1.8m (AR H±0.5m yaw±2°)"))
         assertTrue(text, text.contains("· Gate     RTK (h≤0.1m)"))
 
         val fair = ArDebugReport.build(input(arVsGnss = ArVsGnss(1.0, 0.0, null, null, null, null, null, 1.2)))

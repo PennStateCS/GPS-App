@@ -5,10 +5,11 @@ import io.github.pennstatecs.geokit.ar.accuracy.ArPlacementError
 
 /**
  * How far ARCore's idea of where the camera is (Earth `cameraGeospatialPose`) is from the GNSS feed's
- * fix — the live measure of AR placement accuracy, since models are placed in ARCore's frame.
+ * fix: a measured AR-versus-GNSS disagreement, not a placement accuracy. It indicates ARCore's
+ * localization error only when the GNSS fix is itself accurate (RTK Fixed) and the user stands still.
  *
- * With an RTK receiver the fix is ~cm-accurate, so the horizontal offset IS ARCore's localization
- * error (plus the antenna-to-tablet lever arm, which the user keeps small by holding the tablet near
+ * With an RTK FIX the fix is typically cm-level, so the horizontal offset then approximates ARCore's
+ * localization error (plus the antenna-to-tablet lever arm, which the user keeps small by holding the tablet near
  * the pole). Vertical compares camera altitudes: the antenna height minus "Antenna Height Above
  * Tablet". Only meaningful when standing still (the fix and the camera pose are sampled at slightly
  * different instants), so [speedMps] is carried for the reader.
@@ -23,10 +24,10 @@ data class ArVsGnss(
     val bearingDeg: Double,
     /** ARCore camera altitude − GNSS camera altitude (m); null without both heights. */
     val verticalM: Double?,
-    /** ARCore's own 1σ horizontal / yaw accuracy at this moment. */
+    /** ARCore's own horizontal (68 % radius, as ARCore reports it) / yaw accuracy estimates at this moment. */
     val arHAccM: Double?,
     val arYawAccDeg: Double?,
-    /** Expected sideways error at the farthest anchored model (h + d·tan yaw), and that distance. */
+    /** Rough sideways error estimate at the farthest anchored model (ArPlacementError), and that distance. */
     val farthestModelM: Double?,
     val expectedErrAtFarthestM: Double?,
     val speedMps: Double?,
