@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
-import org.junit.Ignore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -149,13 +148,10 @@ class TcpNmeaSourceLifecycleTest {
     }
 
     /**
-     * SUSPECTED BUG (not fixed here, tests-only change): start() guards on a `started` flag that is
-     * set inside the launched coroutine, after `endpoint()` returns. Two start() calls before that
-     * point launch two connections; `connectionJob`/`activeSocket` keep only the second, so stop()
-     * leaves the first reader running until its dead-link timeout. Remove @Ignore once start() is
-     * idempotent.
+     * Regression: start() used to guard only on a `started` flag set inside the launched coroutine, after
+     * `endpoint()` returned, so two start() calls before that point launched two connections and stop()
+     * closed only the second. start() now claims the connection synchronously.
      */
-    @Ignore("Suspected race in TcpNmeaSource.start(): two rapid calls open two connections")
     @Test
     fun `two rapid start calls open a single connection`() {
         val server = ServerSocket(0, 5, InetAddress.getLoopbackAddress()).also { servers += it }

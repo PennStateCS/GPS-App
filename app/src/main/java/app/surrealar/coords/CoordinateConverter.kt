@@ -107,7 +107,6 @@ class CoordinateConverter(
         } else null
         val model = s.vertical.globalGeoidModel()
         val result = pipeline.convert(src, s.toConversionRequest(zone))
-        val r = checkNotNull(result.legacy)
         // The output unit is GeoKit's (SPCS2022 shows US survey feet as international feet).
         val unit = result.unit.toLinearUnit()
         // App display rule, kept bit for bit (Nsrs2022OutputTest): when SPCS2022 replaces the unit, a height that
@@ -120,11 +119,11 @@ class CoordinateConverter(
             horizontal = s.horizontal, datum = result.beta?.let { checkNotNull(outputDatumOf2022(it.frame)) } ?: s.effectiveDatum, unit = unit,
             latDeg = result.latDeg, lonDeg = result.lonDeg,
             easting = result.easting, northing = result.northing,
-            zoneLabel = zone?.let { Nsrs2022FrameLabels.zoneLabel(it) } ?: r.zoneLabel,
+            zoneLabel = zone?.let { Nsrs2022FrameLabels.zoneLabel(it) } ?: result.zoneLabel,
             vertical = s.vertical, height = displayedHeight,
             heightUnavailableReason = result.heightUnavailableReason?.description,
             outsideZone = result.outsideZone,
-            verticalLabel = r.verticalDatumName ?: s.vertical.shortLabel,
+            verticalLabel = result.verticalDatumName ?: s.vertical.shortLabel,
             epochYear = if (beta || s.effectiveDatum == OutputDatum.ITRF2020) src.epochYear else null,
             frameNote = if (beta) Nsrs2022FrameLabels.note(spcs2022 = zone != null) else null,
         )

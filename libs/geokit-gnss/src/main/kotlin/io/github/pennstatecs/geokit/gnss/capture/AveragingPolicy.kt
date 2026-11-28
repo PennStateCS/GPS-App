@@ -58,7 +58,8 @@ public data class AveragingPolicy(
     /**
      * The correction-age gate ([maxDiffAgeSec]) applies only when the capture requires corrections
      * (DGPS, FLOAT or FIX). For SINGLE-or-better captures an old age (e.g. an SBAS age on device
-     * GNSS GGA) must not reject every fix.
+     * GNSS GGA) must not reject every fix. When it applies, an epoch that reports no correction age is
+     * rejected (fail closed): a missing age does not show the corrections are fresh.
      */
     val requiresFreshCorrections: Boolean
         get() = requiredMinStatus.qualityRank() > RtkStatus.SINGLE.qualityRank()

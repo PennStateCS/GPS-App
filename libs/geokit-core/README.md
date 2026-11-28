@@ -138,6 +138,11 @@ pipeline.convert(src, ConversionRequest(HorizontalOutput.Beta(BetaTarget.Geograp
     HeightOutput.Legacy(VerticalReference.ELLIPSOIDAL), allowBeta = true))
 ```
 
+Final values are on the result itself: `latDeg`/`lonDeg`, `eastingM`/`northingM`, `heightM`, `unit`, `zoneLabel`,
+`verticalDatumName`, `outsideZone`, `frame`, and `epochYear` (the source's coordinate epoch, carried unchanged).
+`legacy` is the legacy-engine intermediate (WGS84 geographic for beta output; the ellipsoidal height for model
+heights; its unit is the requested one, which SPCS2022 may replace) — do not read final values from it.
+
 Results never substitute: `heightM == null` comes with `heightUnavailableReason` (legacy heights) or a typed
 `modelHeight` (`MissingEllipsoidalHeight`, `MissingModel`, `GeoidUnavailable`, `FrameUnavailable`). A
 legacy request needs no opt-in; a beta horizontal system or GEOID2022 without `allowBeta = true` throws
@@ -310,7 +315,7 @@ README; they need Python 3 with pyproj.
 
 `GeoidModel` is the common interface: `undulation(lat, lon)` returns `GeoidResult.Value` (N in metres, the
 model that produced it, the vertical datum name) or `GeoidResult.Unavailable` with a reason
-(`INVALID_POSITION`, `OUTSIDE_COVERAGE`, `TILE_NOT_AVAILABLE`, `LOAD_FAILED`). H = h − N. A model never
+(`INVALID_POSITION`, `OUTSIDE_COVERAGE`, `TILE_NOT_AVAILABLE`, `LOAD_FAILED`, `DATA_LOADING`). H = h − N. A model never
 substitutes another one: falling back from EGM2008 to EGM96 is the caller's explicit choice, and the height is
 then labelled with the model that produced it.
 

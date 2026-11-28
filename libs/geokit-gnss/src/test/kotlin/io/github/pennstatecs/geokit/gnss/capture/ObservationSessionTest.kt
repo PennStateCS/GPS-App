@@ -160,6 +160,49 @@ class ObservationSessionTest {
     }
 
     @Test
+    fun `missing correction age is rejected when corrections are required (fail closed)`() = runTest {
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+        val p = policy(minDur = 0, maxDur = 100, minSamples = 1).copy(requiredMinStatus = RtkStatus.FIX, maxDiffAgeSec = 10)
+        val session = ObservationSession(backgroundScope, fixes, p)
+        session.start(); runCurrent()
+        fixes.emit(validFix(rtk = RtkStatus.FIX).copy(diffAgeS = null))
+        runCurrent()
+        assertTrue("no age = not shown fresh", session.state.value !is ObservationSession.State.Complete)
+        fixes.emit(validFix(rtk = RtkStatus.FIX).copy(diffAgeS = 1.0))
+        runCurrent()
+        assertTrue("a fresh age is accepted", session.state.value is ObservationSession.State.Complete)
+    }
+
+    @Test
+    fun `the result says whether its accuracy was reported or estimated`() = runTest {
+        suspend fun capture(f: Fix): CaptureResult {
+            val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+            val session = ObservationSession(backgroundScope, fixes, policy(minDur = 0, maxDur = 100, minSamples = 1))
+            session.start(); runCurrent()
+            fixes.emit(f); runCurrent()
+            return (session.state.value as ObservationSession.State.Complete).result
+        }
+        val reported = capture(validFix())
+        assertTrue(reported.hAccReported); assertTrue(reported.vAccReported)
+        assertEquals(0.02, reported.hAccM!!, 0.0)
+        val estimated = capture(validFix().copy(hAccM = null, vAccM = null))
+        assertFalse("DOP x UERE is an estimate", estimated.hAccReported)
+        assertFalse(estimated.vAccReported)
+        assertTrue(estimated.hAccM != null)
+    }
+
+    @Test
+    fun `missing correction age is fine when corrections are not required`() = runTest {
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+        val p = policy(minDur = 0, maxDur = 100, minSamples = 1).copy(requiredMinStatus = RtkStatus.SINGLE)
+        val session = ObservationSession(backgroundScope, fixes, p)
+        session.start(); runCurrent()
+        fixes.emit(validFix(rtk = RtkStatus.SINGLE).copy(diffAgeS = null))
+        runCurrent()
+        assertTrue(session.state.value is ObservationSession.State.Complete)
+    }
+
+    @Test
     fun `dead-reckoned fixes never satisfy a capture requirement`() {
         for (req in listOf(RtkStatus.SINGLE, RtkStatus.DGPS, RtkStatus.FIX, RtkStatus.NONE)) {
             assertFalse("DR must not meet $req", RtkStatus.DEAD_RECKONING.meetsOrExceeds(req))

@@ -227,8 +227,12 @@ class CaptureViewModel @Inject constructor(
         // Product decision (2026-11-25): only genuine uncertainty needs an acknowledgment. An unreadable profile counts
         // only once the stream itself showed an IMU receiver (Emlid ETC seen); a conventional RS2+ stream (no ETC)
         // keeps its usual capture behaviour. RS4 / RS4 Pro with the output setting Unknown stays uncertain.
-        val warning = if (snap?.externalProfile == null) PROFILE_UNREADABLE_WARNING.takeIf { unknownProfileEtcSeen }
-            else referenceWarningFor(snap)
+        val profile = snap?.externalProfile
+        val warning = when {
+            profile == null -> PROFILE_UNREADABLE_WARNING.takeIf { unknownProfileEtcSeen }
+            !app.surrealar.receiver.tilt.PositionReferencePolicy.appliesTo(profile) -> PROFILE_MISMATCH_WARNING.takeIf { unknownProfileEtcSeen }
+            else -> referenceWarningFor(snap)
+        }
         // …and only when an epoch of uncertain reference was actually averaged.
         return warning?.takeIf { gate.uncertainAdmitted }
     }
@@ -551,7 +555,9 @@ class CaptureViewModel @Inject constructor(
         val profile = startSettings?.externalProfile
         // Unreadable profile: the conservative UNKNOWN-output rules (never a pole tip), not a pass-through.
         val profileKnown = profile != null
-        if (profileKnown && !app.surrealar.receiver.tilt.PositionReferencePolicy.appliesTo(profile)) return true
+        // A profile without tilt (RS2+, generic) still goes through classify: it passes straight through (no wait)
+        // while the stream carries no ETC, and is interpreted conservatively if ETC shows an IMU receiver.
+        val tiltProfile = profileKnown && app.surrealar.receiver.tilt.PositionReferencePolicy.appliesTo(profile)
         val output = startSettings?.compensatedOutput ?: app.surrealar.settings.model.CompensatedOutputSetting.DEFAULT
         // The fix's arrival time (recorded by the feed) pairs it with its ETC, so this chain's processing lag never
         // accumulates; no wait where the ETC cannot change the reference. Firmware: as at the occupation start
@@ -559,7 +565,14 @@ class CaptureViewModel @Inject constructor(
         val c = monitor.classify(fix, profile, output, firmware = occupationFirmware ?: monitor.currentFirmware(),
             profileKnown = profileKnown, waitOnlyWhenNeeded = true)
         if (owner == null || owner !== session) return false
-        // Unreadable profile: an ETC in the stream shows an IMU receiver, so the reference is genuinely uncertain.
+        if (profileKnown && !tiltProfile && c.reference == app.surrealar.receiver.tilt.EpochReference.NOT_APPLICABLE) return true
+        // Unreadable profile, or a profile without tilt: an ETC in the stream shows an IMU receiver, so the reference
+        // is genuinely uncertain.
+        if (profileKnown && !tiltProfile && !unknownProfileEtcSeen) {
+            unknownProfileEtcSeen = true
+            _referenceWarning.value = PROFILE_MISMATCH_WARNING
+            DiagnosticsLogger.w(DiagTags.CAPTURE, "Capture position reference unconfirmed: profile=${profile?.prefKey} has no tilt but ETC seen")
+        }
         if (!profileKnown && !unknownProfileEtcSeen &&
             c.tilt?.match?.let { it != io.github.pennstatecs.geokit.receiver.emlid.tilt.TiltMatch.NO_ETC_SEEN &&
                 it != io.github.pennstatecs.geokit.receiver.emlid.tilt.TiltMatch.NO_FIX_TIME } == true) {
@@ -572,7 +585,7 @@ class CaptureViewModel @Inject constructor(
         if (st is ObservationSession.State.Complete || st is ObservationSession.State.Paused) return false
         val averaged = (st as? ObservationSession.State.Capturing)?.samples ?: 0
         return when (val d = gate.decide(c, averaged, System.nanoTime() / 1_000_000L)) {
-            is app.surrealar.receiver.tilt.CaptureReferenceGate.Decision.Accept -> {
+            is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Accept -> {
                 if (_positionReference.value != gate.bound) {
                     _positionReference.value = gate.bound
                     DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture position reference bound reference=${gate.bound} " +
@@ -580,7 +593,7 @@ class CaptureViewModel @Inject constructor(
                 }
                 true
             }
-            is app.surrealar.receiver.tilt.CaptureReferenceGate.Decision.Exclude -> {
+            is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Exclude -> {
                 val now = System.currentTimeMillis()
                 if (now - lastReferenceExcludeLogMs >= 10_000L) {
                     lastReferenceExcludeLogMs = now
@@ -588,12 +601,12 @@ class CaptureViewModel @Inject constructor(
                 }
                 false
             }
-            is app.surrealar.receiver.tilt.CaptureReferenceGate.Decision.Stop -> {
+            is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Stop -> {
                 val message = when (d.reason) {
-                    app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason.REFERENCE_CHANGED -> REFERENCE_CHANGED_MESSAGE
-                    app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason.TILT_LOST -> TILT_LOST_MESSAGE
-                    app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason.MAY_BE_COMPENSATED -> MAY_BE_COMPENSATED_MESSAGE
-                    app.surrealar.receiver.tilt.CaptureReferenceGate.StopReason.FIRMWARE_UNKNOWN -> FIRMWARE_UNKNOWN_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.REFERENCE_CHANGED -> REFERENCE_CHANGED_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.TILT_LOST -> TILT_LOST_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.MAY_BE_COMPENSATED -> MAY_BE_COMPENSATED_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.FIRMWARE_UNKNOWN -> FIRMWARE_UNKNOWN_MESSAGE
                 }
                 interrupt(d.reason.code, message, d.detail)
                 false
@@ -734,7 +747,11 @@ class CaptureViewModel @Inject constructor(
      */
     fun noteSavedPoint(pointId: Any) {
         val warning = _referenceWarning.value ?: return
-        val why = if (warning == PROFILE_UNREADABLE_WARNING) "receiver profile unreadable" else "RS4 Compensated NMEA output unknown"
+        val why = when (warning) {
+            PROFILE_UNREADABLE_WARNING -> "receiver profile unreadable"
+            PROFILE_MISMATCH_WARNING -> "receiver profile has no tilt but ETC seen"
+            else -> "RS4 Compensated NMEA output unknown"
+        }
         val line = "Capture saved with unconfirmed position reference id=$pointId" +
             (captureDiag?.let { " capture=${it.id}" } ?: "") + " reason=\"$why\" heights=antenna reduction applied" +
             " acknowledged=$referenceAcknowledged captureMethod=$CAPTURE_METHOD_REFERENCE_UNCONFIRMED"
@@ -913,6 +930,9 @@ class CaptureViewModel @Inject constructor(
         /** [referenceWarning]: the receiver profile could not be read at the start. */
         const val PROFILE_UNREADABLE_WARNING = "Receiver profile couldn't be read: heights use the antenna reduction. For an RS4, set 'Compensated NMEA output' in Settings → Receiver — if Emlid Flow streams compensated positions, heights would be reduced twice."
 
+        /** [referenceWarning]: the selected profile has no tilt (RS2+, generic NMEA) but the stream carries Emlid ETC. */
+        const val PROFILE_MISMATCH_WARNING = "This receiver is streaming tilt data (an RS4?) but the selected profile has no tilt: heights use the antenna reduction. Select the right receiver in Settings → Receiver — if Emlid Flow streams compensated positions, heights would be reduced twice."
+
         /** A different correction base id must be carried by this many epochs before it counts as a base change. */
         const val STATION_CHANGE_MIN_EPOCHS = 3
         /** … or persist for this long (GNSS time), whichever comes first (1 Hz streams). */
@@ -961,10 +981,14 @@ class CaptureViewModel @Inject constructor(
          * that a verified setting needs a new capture. Claims nothing about accuracy.
          */
         fun referenceAckMessage(warning: String): String {
-            val why = if (warning == PROFILE_UNREADABLE_WARNING)
-                "The receiver profile couldn't be read when this capture started, so the app can't confirm which point the receiver streamed."
-            else
-                "\"Compensated NMEA output\" is set to Unknown for this RS4 receiver, so the app can't confirm which point the receiver streamed."
+            val why = when (warning) {
+                PROFILE_UNREADABLE_WARNING ->
+                    "The receiver profile couldn't be read when this capture started, so the app can't confirm which point the receiver streamed."
+                PROFILE_MISMATCH_WARNING ->
+                    "The receiver streamed tilt data, but the selected receiver profile has no tilt, so the app can't confirm which point the receiver streamed."
+                else ->
+                    "\"Compensated NMEA output\" is set to Unknown for this RS4 receiver, so the app can't confirm which point the receiver streamed."
+            }
             return why + "\n\n" +
                 "This point is saved with the antenna reduction (pole height + antenna offset subtracted). " +
                 "If Emlid Flow was streaming tilt-compensated positions, the position is the pole tip and the height " +

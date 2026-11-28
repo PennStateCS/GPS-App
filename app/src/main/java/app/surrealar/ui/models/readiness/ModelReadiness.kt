@@ -1,6 +1,5 @@
 package app.surrealar.ui.models.readiness
 
-import io.github.pennstatecs.geokit.ar.model.Vec3
 import java.io.File
 
 /*
@@ -52,8 +51,12 @@ data class ReadinessReport(
     val summary: String,
 )
 
-/** Model-local axis-aligned bounds (metres, glTF Y-up), before any app scale. */
-data class Bounds(val min: Vec3, val max: Vec3)
+/**
+ * Model-local axis-aligned bounds (metres, glTF Y-up), before any app scale: geokit-ar's ModelBounds (the renderer's
+ * type). The app's [GltfFacts] maps geokit-models' Double bounds onto it, since geokit-models and geokit-ar stay
+ * independent of each other.
+ */
+typealias Bounds = io.github.pennstatecs.geokit.ar.model.ModelBounds
 
 /** Facts read from the glTF/GLB file itself (no rendering). Null fields = could not be determined. */
 data class GltfFacts(
@@ -94,6 +97,11 @@ data class LinkFacts(
     val originOffsetXM: Double?,
     val originOffsetYM: Double?,
     val originOffsetZM: Double?,
+    /**
+     * Saved AR "move model" shift up (metres, null = none). AR adds it to the placement nudge
+     * (ModelTransform.compose), so the rendered model sits this much higher than the placement alone puts it.
+     */
+    val moveUpM: Double? = null,
 )
 
 data class ModelFacts(

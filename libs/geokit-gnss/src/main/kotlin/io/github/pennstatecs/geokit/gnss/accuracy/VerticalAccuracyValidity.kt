@@ -45,9 +45,15 @@ public object VerticalAccuracyValidity {
      * Classifies [fix]: INVALID when either [Fix.vAccM] or [Fix.stdDevUpM] is invalid, VALID when at least
      * one is valid and neither is invalid, NOT_REPORTED otherwise.
      */
-    public fun classify(fix: Fix): VerticalAccuracyStatus {
-        val a = classify(fix.vAccM)
-        val b = classify(fix.stdDevUpM)
+    public fun classify(fix: Fix): VerticalAccuracyStatus = classify(fix.vAccM, fix.stdDevUpM)
+
+    /**
+     * The [classify] (Fix) rule for the two values on their own (e.g. a FixSnapshot's verticalAccuracyM and
+     * stdAltM): INVALID when either is invalid, VALID when at least one is valid, NOT_REPORTED otherwise.
+     */
+    public fun classify(vAccM: Double?, stdDevUpM: Double?): VerticalAccuracyStatus {
+        val a = classify(vAccM)
+        val b = classify(stdDevUpM)
         return when {
             a == VerticalAccuracyStatus.INVALID || b == VerticalAccuracyStatus.INVALID -> VerticalAccuracyStatus.INVALID
             a == VerticalAccuracyStatus.VALID || b == VerticalAccuracyStatus.VALID -> VerticalAccuracyStatus.VALID

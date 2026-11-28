@@ -15,7 +15,9 @@ import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 fun ModelPlacement.Companion.resolve(coordinate: CoordinateEntity, model: ModelEntity?): ModelPlacement {
     if (model == null) return ModelPlacement()
     return ModelPlacement(
-        scale           = (coordinate.modelScale ?: model.defaultScale).toFloat(),
+        // An invalid stored scale (<= 0, NaN, infinite) is drawn at 1, like model readiness judges it: 0 would collapse
+        // the model and a negative scale mirror it. Saving validates scale > 0, so this only guards bad stored data.
+        scale           = (coordinate.modelScale ?: model.defaultScale).toFloat().takeIf { it.isFinite() && it > 0f } ?: 1f,
         yawDeg          = (coordinate.modelYawDeg ?: model.defaultYawDeg).toFloat(),
         pitchDeg        = (coordinate.modelPitchDeg ?: 0.0).toFloat(),
         rollDeg         = (coordinate.modelRollDeg ?: 0.0).toFloat(),
