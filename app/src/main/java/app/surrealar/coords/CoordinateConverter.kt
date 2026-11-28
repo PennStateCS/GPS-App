@@ -4,6 +4,7 @@ import io.github.pennstatecs.geokit.convert.ConversionPipeline
 import io.github.pennstatecs.geokit.convert.GeoidLookup
 import io.github.pennstatecs.geokit.convert.HeightUnavailableReason
 import io.github.pennstatecs.geokit.convert.ModelHeight
+import io.github.pennstatecs.geokit.convert.PipelineCoordinate
 import io.github.pennstatecs.geokit.geoid.GeoidModel
 import io.github.pennstatecs.geokit.geoid.GeoidModelId
 import io.github.pennstatecs.geokit.datum.FrameTransformationRegistry
@@ -86,23 +87,34 @@ class CoordinateConverter(
         globalModel = globalGeoid,
         geoid2022 = { geoid2022Lookup },
     )
-    private val elevationMapper = CoordinateElevationMapper(pipeline)
+    /**
+     * One conversion: the displayed [position] and the GeoKit [result] it was mapped from (null only for a SPCS2022
+     * zone that is loading / unknown, whose fallback carries its own result). Elevation details are mapped from the
+     * same result ([elevation]), so position and details always come from one calculation.
+     */
+    class Detailed internal constructor(val position: ConvertedPosition, internal val result: PipelineCoordinate?)
 
     /** Converts the app's [SourcePosition] (see [toGeoSource]). */
     fun convert(src: SourcePosition, settings: CoordinateSystemSettings): ConvertedPosition =
         convert(src.toGeoSource(), settings)
 
     /** Converts GeoKit's source position into the configured coordinate system. */
-    fun convert(src: GeoSourcePosition, settings: CoordinateSystemSettings): ConvertedPosition {
+    fun convert(src: GeoSourcePosition, settings: CoordinateSystemSettings): ConvertedPosition = convertDetailed(src, settings).position
+
+    /** [convert] plus the result its elevation details are mapped from. */
+    fun convertDetailed(src: SourcePosition, settings: CoordinateSystemSettings): Detailed = convertDetailed(src.toGeoSource(), settings)
+
+    /** [convert] plus the result its elevation details are mapped from. */
+    fun convertDetailed(src: GeoSourcePosition, settings: CoordinateSystemSettings): Detailed {
         val s = settings.forConversion()
         val beta = s.usesBetaHorizontal
         val zone = if (beta && s.horizontal == HorizontalSystem.SPCS2022) {
             when (val z = spcs2022Zone(s.spcs2022Zone.orEmpty())) {
                 is Spcs2022ZoneLookup.Found -> z.definition
-                Spcs2022ZoneLookup.Loading -> return convert(src, s.copy(horizontal = HorizontalSystem.GEOGRAPHIC, datum = OutputDatum.WGS84))
-                    .copy(systemNote = SPCS2022_LOADING)
-                Spcs2022ZoneLookup.Unknown -> return convert(src, s.copy(horizontal = HorizontalSystem.GEOGRAPHIC, datum = OutputDatum.WGS84))
-                    .copy(systemNote = "SPCS2022 zone ${s.spcs2022Zone} is not available")
+                Spcs2022ZoneLookup.Loading -> return convertDetailed(src, s.copy(horizontal = HorizontalSystem.GEOGRAPHIC, datum = OutputDatum.WGS84))
+                    .let { Detailed(it.position.copy(systemNote = SPCS2022_LOADING), it.result) }
+                Spcs2022ZoneLookup.Unknown -> return convertDetailed(src, s.copy(horizontal = HorizontalSystem.GEOGRAPHIC, datum = OutputDatum.WGS84))
+                    .let { Detailed(it.position.copy(systemNote = "SPCS2022 zone ${s.spcs2022Zone} is not available"), it.result) }
             }
         } else null
         val model = s.vertical.globalGeoidModel()
@@ -129,20 +141,20 @@ class CoordinateConverter(
         )
         if (s.vertical == VerticalReference.GEOID2022) {
             val g = checkNotNull(result.modelHeight).toAppHeight(GeoidModelId.GEOID2022, Geoid2022Labels.VERTICAL_LABEL)
-            return base.copy(
+            return Detailed(base.copy(
                 heightUnavailableReason = g.reason,
                 verticalLabel = Geoid2022Labels.VERTICAL_LABEL,
                 heightModelNote = Geoid2022Labels.note(src.epochYear),
                 heightLoading = g.loading,
-            )
+            ), result)
         }
-        if (model == null) return base
+        if (model == null) return Detailed(base, result)
         val g = checkNotNull(result.modelHeight).toAppHeight(model, model.token)
-        return base.copy(
+        return Detailed(base.copy(
             heightUnavailableReason = g.reason,
             verticalLabel = g.label,
             heightLoading = g.loading,
-        )
+        ), result)
     }
 
     private class HeightDisplay(val reason: String?, val label: String, val loading: Boolean = false)
@@ -156,13 +168,27 @@ class CoordinateConverter(
             loading = result.reason == io.github.pennstatecs.geokit.geoid.GeoidUnavailableReason.DATA_LOADING)
         is ModelHeight.FrameUnavailable -> HeightDisplay("no verified transformation to ITRF2020 (${result.explanation})", label)
     }
-    /** Display-only height details for a converted position. */
-    fun elevation(src: SourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition = convert(src, settings)): ElevationDetail =
-        elevation(src.toGeoSource(), settings, p)
+    /** Display-only height details of one conversion (one calculation for the position and its details). */
+    fun elevation(src: SourcePosition, settings: CoordinateSystemSettings): ElevationDetail =
+        convertDetailed(src, settings).let { elevation(src, settings, it) }
+
+    /**
+     * Height details of [d] (from [convertDetailed] of the same source and settings). [p] is the position as shown
+     * (e.g. with a loading mark); its numbers must be [d]'s.
+     */
+    fun elevation(src: SourcePosition, settings: CoordinateSystemSettings, d: Detailed, p: ConvertedPosition = d.position): ElevationDetail =
+        CoordinateElevationMapper.map(src.toGeoSource(), settings, p, d.result)
+
+    /**
+     * Compatibility form: height details shown with the position [p] (e.g. marked as loading). Converts once for the
+     * numbers; prefer [convertDetailed] + [elevation] with the [Detailed] result when the position is converted anyway.
+     */
+    fun elevation(src: SourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition): ElevationDetail =
+        elevation(src, settings, convertDetailed(src, settings), p)
 
     /** [elevation] for GeoKit's source position. */
-    fun elevation(src: GeoSourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition = convert(src, settings)): ElevationDetail =
-        elevationMapper.map(src, settings, p)
+    fun elevation(src: GeoSourcePosition, settings: CoordinateSystemSettings): ElevationDetail =
+        convertDetailed(src, settings).let { CoordinateElevationMapper.map(src, settings, it.position, it.result) }
 
     private companion object {
         const val SPCS2022_LOADING = "SPCS2022 zone data is loading"

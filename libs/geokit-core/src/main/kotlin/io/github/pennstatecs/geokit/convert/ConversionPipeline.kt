@@ -40,6 +40,24 @@ public data class ConversionRequest(
 )
 
 /**
+ * How the final height was obtained, in metres (one calculation: never re-derived from displayed or rounded values).
+ * Null fields do not apply or are unavailable.
+ *
+ * @property ellipsoidalHeightM the ellipsoidal height h the final height is based on.
+ * @property ellipsoidalFrame the reference frame of [ellipsoidalHeightM] (it can differ from the horizontal frame:
+ *   GEOID18 uses the NAD83(2011) h, EGM models the WGS84 (ITRF2014) h, GEOID2022 the ITRF2020 h at the epoch).
+ * @property undulationM the geoid undulation N used (H = h − N).
+ * @property geoidModel the geoid model of [undulationM] (for GEOID2022 / EGM, [PipelineCoordinate.modelHeight] also
+ *   carries the dataset info and typed availability).
+ */
+public data class HeightDetail(
+    val ellipsoidalHeightM: Double?,
+    val ellipsoidalFrame: ReferenceFrame?,
+    val undulationM: Double?,
+    val geoidModel: GeoidModelId?,
+)
+
+/**
  * Result of [ConversionPipeline]; all *M values are metres and the other lengths use [unit].
  *
  * Final values: [frame], [latDeg]/[lonDeg], [eastingM]/[northingM], [heightM] (and the unit views), [zoneLabel],
@@ -55,6 +73,7 @@ public data class ConversionRequest(
  *   SPCS2022 zone is in [beta]).
  * @property verticalDatumName vertical datum of a GEOID18 height (NAVD88, or PRVD02 / VIVD09 in PR / VI); null for
  *   other heights (model heights carry theirs in [modelHeight]).
+ * @property heightDetail h, its frame, N and the geoid model behind the final height (see [HeightDetail]).
  */
 public data class PipelineCoordinate(
     val frame: ReferenceFrame,
@@ -66,12 +85,15 @@ public data class PipelineCoordinate(
     val heightM: Double?,
     val unit: LengthUnit,
     val outsideZone: Boolean,
+    @Deprecated("Legacy-engine intermediate: its height can be the intermediate ellipsoidal height and its unit the " +
+        "requested one. Read the final values on PipelineCoordinate (heightM, zoneLabel, verticalDatumName, heightDetail).")
     val legacy: ConvertedCoordinate,
     val beta: BetaCoordinate?,
     val heightUnavailableReason: HeightUnavailableReason?,
     val modelHeight: ModelHeight?,
     val zoneLabel: String? = null,
     val verticalDatumName: String? = null,
+    val heightDetail: HeightDetail? = null,
 ) {
     public val easting: Double? get() = eastingM?.let(unit::fromMetres)
     public val northing: Double? get() = northingM?.let(unit::fromMetres)
@@ -133,6 +155,7 @@ public class ConversionPipeline(
         }
         val unit = if (horizontal is HorizontalOutput.Beta && horizontal.target is BetaTarget.StatePlane &&
             request.unit == LengthUnit.US_SURVEY_FOOT) LengthUnit.INTERNATIONAL_FOOT else request.unit
+        @Suppress("DEPRECATION")
         return PipelineCoordinate(
             frame = beta?.frame ?: base.datum.frame,
             epochYear = source.epochYear,
@@ -149,6 +172,29 @@ public class ConversionPipeline(
             modelHeight = modelHeight,
             zoneLabel = base.zoneLabel,
             verticalDatumName = base.verticalDatumName,
+            heightDetail = heightDetail(source, request, legacyHeight, base, beta, modelHeight, height),
         )
+    }
+
+    private fun heightDetail(
+        source: SourcePosition, request: ConversionRequest, legacyHeight: VerticalReference,
+        base: ConvertedCoordinate, beta: BetaCoordinate?, modelHeight: ModelHeight?, finalHeightM: Double?,
+    ): HeightDetail? = when (val choice = request.height) {
+        is HeightOutput.Global, HeightOutput.Geoid2022 -> {
+            val frame = if (choice == HeightOutput.Geoid2022) ReferenceFrame.ITRF2020 else GeodeticDatum.WGS84_ITRF2014.frame
+            val model = if (choice is HeightOutput.Global) choice.model else GeoidModelId.GEOID2022
+            when (modelHeight) {
+                is ModelHeight.Value -> HeightDetail(modelHeight.ellipsoidalHeightM, frame, modelHeight.undulationM, model)
+                is ModelHeight.GeoidUnavailable -> HeightDetail(modelHeight.ellipsoidalHeightM, frame, null, model)
+                else -> HeightDetail(null, null, null, model)
+            }
+        }
+        is HeightOutput.Legacy -> when (legacyHeight) {
+            VerticalReference.ELLIPSOIDAL -> HeightDetail(finalHeightM, if (finalHeightM == null) null else (beta?.frame ?: base.datum.frame), null, null)
+            VerticalReference.GEOID18_ORTHOMETRIC -> HeightDetail(base.geoid18EllipsoidalHeightM,
+                if (base.geoid18EllipsoidalHeightM == null) null else GeodeticDatum.NAD83_2011.frame, base.geoid18UndulationM, GeoidModelId.GEOID18)
+            VerticalReference.RECEIVER_MSL -> HeightDetail(source.ellipsoidalHeightM,
+                if (source.ellipsoidalHeightM == null) null else source.datum.frame, null, null)
+        }
     }
 }

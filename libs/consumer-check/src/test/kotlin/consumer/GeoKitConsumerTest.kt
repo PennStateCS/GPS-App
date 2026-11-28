@@ -106,6 +106,10 @@ class GeoKitConsumerTest {
             HorizontalOutput.Legacy(TargetSystem.Geographic, GeodeticDatum.NAD83_2011), HeightOutput.Legacy(VerticalReference.GEOID18_ORTHOMETRIC)))
         assertEquals("NAVD88", navd88.verticalDatumName)
         assertNotNull(navd88.heightM)
+        // The h (NAD83(2011)) and N behind the height, from the same calculation — no intermediate object needed.
+        val d = navd88.heightDetail!!
+        assertEquals(GeoidModelId.GEOID18, d.geoidModel)
+        assertEquals(navd88.heightM!!, d.ellipsoidalHeightM!! - d.undulationM!!, 0.0)
         val egm = pipeline.convert(source, ConversionRequest(
             HorizontalOutput.Legacy(TargetSystem.Geographic, GeodeticDatum.WGS84_ITRF2014), HeightOutput.Global(GeoidModelId.EGM2008)))
         val h = egm.modelHeight as ModelHeight.Value
