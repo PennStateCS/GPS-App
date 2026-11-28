@@ -3,6 +3,7 @@ package app.surrealar.receiver.tilt
 import app.surrealar.settings.model.CompensatedOutputSetting
 import app.surrealar.settings.model.ExternalReceiverProfile
 import io.github.pennstatecs.geokit.receiver.emlid.EmlidReachModel
+import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidPositionReference
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltAssociation
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltState
@@ -70,15 +71,9 @@ object PositionReferencePolicy {
             else evaluateUnknownProfile(firmware, tilt, lastTiltOn)
         }
         val r = EmlidPositionReference.classify(modelFor(profile), output.toGeokit(), firmware, tilt, lastTiltOn)
-        val ref = when (r.reference) {
-            PositionReference.ANTENNA -> EpochReference.ANTENNA
-            PositionReference.RECEIVER_COMPENSATED_POLE_TIP -> EpochReference.POLE_TIP
-            // geokit flags mayBeCompensated for declared-ENABLED epochs it cannot classify and, conservatively, for
-            // an UNKNOWN setting while the tilt engine may be on.
-            PositionReference.UNKNOWN ->
-                if (r.mayBeCompensated) EpochReference.MAY_BE_COMPENSATED else EpochReference.ANTENNA_UNCERTAIN
-        }
-        return EpochClassification(ref, r, tilt)
+        // geokit flags mayBeCompensated for declared-ENABLED epochs it cannot classify and, conservatively, for an
+        // UNKNOWN setting while the tilt engine may be on.
+        return EpochClassification(EmlidEpochReference.of(r), r, tilt)
     }
 
     /**
