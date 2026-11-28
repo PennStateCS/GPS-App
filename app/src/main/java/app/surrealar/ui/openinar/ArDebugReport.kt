@@ -160,14 +160,14 @@ internal object ArDebugReport {
                 if (f.coordsValid) "" else "  ⚠ INVALID COORDS")
         }
 
-        // ARCore ↔ GNSS agreement: the live accuracy of where models are drawn.
+        // ARCore ↔ GNSS disagreement (measured): indicates ARCore's localization error only with an RTK fix, standing still.
         i.arVsGnss?.let { c ->
             val mark = when (c.grade) { "GOOD" -> OK; "FAIR" -> WAIT; else -> FAIL }
             val v = c.verticalM?.let { " V ${"%+.2f".format(it)}m" } ?: ""
             val moving = if ((c.speedMps ?: 0.0) > 0.5) "  (moving — stand still to judge)" else ""
             appendLine("$mark AR↔GNSS  H ${"%.2f".format(c.horizontalM)}m → ${"%.0f".format(c.bearingDeg)}°$v  ${c.grade}$moving")
             if (c.expectedErrAtFarthestM != null && c.farthestModelM != null) {
-                appendLine("           expected error at ${"%.0f".format(c.farthestModelM)}m point ≈ ±${"%.1f".format(c.expectedErrAtFarthestM)}m " +
+                appendLine("           rough error estimate at ${"%.0f".format(c.farthestModelM)}m point ≈ ${"%.1f".format(c.expectedErrAtFarthestM)}m " +
                     "(AR H${acc(c.arHAccM)} yaw${deg(c.arYawAccDeg)})")
             }
         }

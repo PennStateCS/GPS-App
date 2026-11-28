@@ -51,5 +51,10 @@ class ArGnssOffsetTest {
         assertNull(ArPlacementError.expectedErrorM(Double.NaN, 5.0, 20.0))
         assertNull(ArPlacementError.expectedErrorM(1.0, Double.NaN, 20.0))
         assertNull(ArPlacementError.expectedErrorM(1.0, 5.0, Double.NaN))
+        // Outside tan's meaningful range, or a negative distance: no estimate (field yaw accuracy of 55-90 deg was seen).
+        assertNull(ArPlacementError.expectedErrorM(1.0, 90.0, 20.0))
+        assertNull(ArPlacementError.expectedErrorM(1.0, 135.0, 20.0))
+        assertNull(ArPlacementError.expectedErrorM(1.0, -1.0, 20.0))
+        assertNull(ArPlacementError.expectedErrorM(1.0, 5.0, -1.0))
     }
 }

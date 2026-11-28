@@ -41,14 +41,18 @@ public data class ArGnssOffset(
     }
 }
 
-/** Expected AR placement error from ARCore's own accuracy estimates. */
+/** A rough AR placement error estimate from ARCore's own accuracy estimates (not a measurement). */
 public object ArPlacementError {
     /**
-     * Worst-case sideways placement error (m) of a model [distanceM] away, from ARCore's horizontal
-     * accuracy plus the heading error's lever: h + d·tan(yaw). Null when any input is not finite.
+     * Rough sideways placement error estimate (m) of a model [distanceM] away: ARCore's horizontal accuracy plus
+     * the heading accuracy's lever, h + d·tan(yaw). It is neither a worst case nor a confidence bound (the two
+     * terms have different statistical meanings and are simply added), and it says nothing about GNSS error,
+     * the antenna-to-camera offset or timing. Null when any input is not finite, the distance is negative, or the
+     * yaw accuracy is outside [0°, 90°) (tan has no meaningful value there).
      */
     public fun expectedErrorM(horizontalAccuracyM: Double, yawAccuracyDeg: Double, distanceM: Double): Double? {
         if (!horizontalAccuracyM.isFinite() || !yawAccuracyDeg.isFinite() || !distanceM.isFinite()) return null
+        if (yawAccuracyDeg < 0.0 || yawAccuracyDeg >= 90.0 || distanceM < 0.0) return null
         return horizontalAccuracyM + distanceM * kotlin.math.tan(Math.toRadians(yawAccuracyDeg))
     }
 }
