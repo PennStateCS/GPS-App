@@ -1,6 +1,5 @@
 package app.surrealar.receiver.selection
 
-import app.surrealar.settings.model.ExternalReceiverProfile
 import io.github.pennstatecs.geokit.gnss.nmea.parse.DefaultNmeaRegistry
 import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaRegistry
 import io.github.pennstatecs.geokit.gnss.nmea.sentence.GGA
@@ -74,12 +73,8 @@ class NmeaProbeClassifier(
          */
         private val SHAPE = Regex("""^\$[A-Z][A-Z0-9]{2,9},[\x20-\x7E]*\*[0-9A-Fa-f]{2}$""")
 
-        /** The live TCP source's registry configuration (GnssModule.provideNmeaRegistry). */
-        fun liveRegistry(): NmeaRegistry = DefaultNmeaRegistry.create(
-            verifyChecksum = true,
-            requireChecksum = true,
-            extraParsers = ExternalReceiverProfile.allExtraParsers(),
-        )
+        /** The live TCP source's registry configuration (the same factory GnssModule.provideNmeaRegistry uses). */
+        fun liveRegistry(): NmeaRegistry = app.surrealar.gnss.external.LiveNmeaRegistry.create()
 
         /** True: a position; false: explicitly none; null: the sentence does not say. */
         internal fun position(s: NmeaSentence): Boolean? = when (s) {
