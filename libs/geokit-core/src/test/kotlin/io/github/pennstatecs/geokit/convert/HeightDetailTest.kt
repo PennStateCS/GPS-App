@@ -68,3 +68,22 @@ class HeightDetailTest {
         assertEquals(GeoidModelId.EGM2008, egm.geoidModel)
     }
 }
+
+/** SourcePosition rejects invalid input instead of converting it into a plausible-looking result. */
+class SourcePositionValidationTest {
+    private fun src(lat: Double = 40.0, lon: Double = -77.0, h: Double? = 300.0, msl: Double? = null, epoch: Double = 2026.5) =
+        SourcePosition(lat, lon, h, msl, GeodeticDatum.WGS84_ITRF2014, epoch)
+
+    @Test fun `invalid coordinates, epochs and heights are caller errors`() {
+        for (bad in listOf<() -> Any>(
+            { src(lat = 90.000001) }, { src(lat = -91.0) }, { src(lat = Double.NaN) },
+            { src(lon = 180.5) }, { src(lon = Double.NEGATIVE_INFINITY) },
+            { src(epoch = Double.NaN) }, { src(h = Double.NaN) }, { src(h = Double.POSITIVE_INFINITY) }, { src(msl = Double.NaN) },
+        )) assertEquals(IllegalArgumentException::class, runCatching(bad).exceptionOrNull()?.let { it::class })
+    }
+
+    @Test fun `edges, zero and negative heights and unknown heights are valid`() {
+        src(lat = 90.0, lon = 180.0); src(lat = -90.0, lon = -180.0)
+        src(h = 0.0); src(h = -33.1); src(h = null, msl = null)
+    }
+}
