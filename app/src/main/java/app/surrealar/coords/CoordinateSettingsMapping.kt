@@ -5,7 +5,12 @@ import app.surrealar.settings.model.HorizontalSystem
 import app.surrealar.settings.model.LinearUnit
 import app.surrealar.settings.model.OutputDatum
 import app.surrealar.settings.model.VerticalReference
+import io.github.pennstatecs.geokit.convert.BetaTarget
+import io.github.pennstatecs.geokit.convert.ConversionRequest
 import io.github.pennstatecs.geokit.convert.GeodeticDatum
+import io.github.pennstatecs.geokit.convert.HeightOutput
+import io.github.pennstatecs.geokit.convert.HorizontalOutput
+import io.github.pennstatecs.geokit.crs.CrsDefinition
 import io.github.pennstatecs.geokit.convert.LengthUnit
 import io.github.pennstatecs.geokit.convert.OutputSystem
 import io.github.pennstatecs.geokit.convert.TargetSystem
@@ -95,3 +100,31 @@ fun CoordinateSystemSettings.toOutputSystem(): OutputSystem = OutputSystem(
     unit = unit.toLengthUnit(),
     vertical = vertical.toGeoVerticalReference(),
 )
+
+/**
+ * True when these (already [CoordinateSystemSettings.forConversion]) settings ask for an NSRS 2022 beta horizontal
+ * output: a 2022 datum or SPCS2022, and only with the preview ON (the explicit beta opt-in).
+ */
+val CoordinateSystemSettings.usesBetaHorizontal: Boolean
+    get() = nsrs2022Preview && (horizontal == HorizontalSystem.SPCS2022 || datum.isBeta)
+
+/**
+ * The GeoKit [ConversionRequest] for these (already [CoordinateSystemSettings.forConversion]) settings.
+ * [spcs2022Zone] is the resolved SPCS2022 zone when [usesBetaHorizontal] and the horizontal system is SPCS2022
+ * (CoordinateConverter resolves it and handles a loading/unknown zone first); null otherwise.
+ */
+fun CoordinateSystemSettings.toConversionRequest(spcs2022Zone: CrsDefinition?): ConversionRequest {
+    val output = toOutputSystem()
+    val model = vertical.globalGeoidModel()
+    val height = when {
+        vertical == VerticalReference.GEOID2022 -> HeightOutput.Geoid2022
+        model != null -> HeightOutput.Global(model)
+        else -> HeightOutput.Legacy(output.vertical)
+    }
+    val horizontal = if (usesBetaHorizontal) {
+        val target = if (spcs2022Zone != null) BetaTarget.StatePlane(spcs2022Zone)
+            else BetaTarget.Geographic(checkNotNull(datum.frame2022) { "$datum is not a 2022 frame" })
+        HorizontalOutput.Beta(target)
+    } else HorizontalOutput.Legacy(output.horizontal, output.datum)
+    return ConversionRequest(horizontal, height, output.unit, nsrs2022Preview)
+}
