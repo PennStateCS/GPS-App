@@ -61,13 +61,9 @@ public data class HeightDetail(
  * Result of [ConversionPipeline]; all *M values are metres and the other lengths use [unit].
  *
  * Final values: [frame], [latDeg]/[lonDeg], [eastingM]/[northingM], [heightM] (and the unit views), [zoneLabel],
- * [verticalDatumName], [outsideZone], and the height's availability ([heightUnavailableReason] for legacy heights,
- * [modelHeight] for EGM / GEOID2022 heights). [epochYear] is the source's coordinate epoch, carried unchanged.
- *
- * [legacy] is the legacy-engine intermediate, kept for callers that need the legacy engine's own output: for beta
- * horizontal output it is a geographic WGS84 result, and for model heights its height is the intermediate
- * ellipsoidal height, not the requested model height. Its [ConvertedCoordinate.unit] is the requested unit, which
- * can differ from [unit] (SPCS2022 reports US survey feet as international feet). Do not read final values from it.
+ * [verticalDatumName], [outsideZone], [heightDetail] and the height's availability ([heightUnavailableReason] for
+ * legacy heights, [modelHeight] for EGM / GEOID2022 heights). [epochYear] is the source's coordinate epoch, carried
+ * unchanged. Intermediate results of the engines are not exposed.
  *
  * @property zoneLabel the legacy grid zone ("UTM 18N", "SPCS 3701"); null for geographic and beta output (a beta
  *   SPCS2022 zone is in [beta]).
@@ -85,9 +81,6 @@ public data class PipelineCoordinate(
     val heightM: Double?,
     val unit: LengthUnit,
     val outsideZone: Boolean,
-    @Deprecated("Legacy-engine intermediate: its height can be the intermediate ellipsoidal height and its unit the " +
-        "requested one. Read the final values on PipelineCoordinate (heightM, zoneLabel, verticalDatumName, heightDetail).")
-    val legacy: ConvertedCoordinate,
     val beta: BetaCoordinate?,
     val heightUnavailableReason: HeightUnavailableReason?,
     val modelHeight: ModelHeight?,
@@ -155,7 +148,6 @@ public class ConversionPipeline(
         }
         val unit = if (horizontal is HorizontalOutput.Beta && horizontal.target is BetaTarget.StatePlane &&
             request.unit == LengthUnit.US_SURVEY_FOOT) LengthUnit.INTERNATIONAL_FOOT else request.unit
-        @Suppress("DEPRECATION")
         return PipelineCoordinate(
             frame = beta?.frame ?: base.datum.frame,
             epochYear = source.epochYear,
@@ -166,7 +158,6 @@ public class ConversionPipeline(
             heightM = height,
             unit = unit,
             outsideZone = beta?.outsideZone ?: base.outsideZone,
-            legacy = base,
             beta = beta,
             heightUnavailableReason = if (modelHeight == null) base.heightUnavailableReason else null,
             modelHeight = modelHeight,

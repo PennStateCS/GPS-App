@@ -24,7 +24,6 @@ class OccupationReferenceGateTest {
         val g = gate()
         assertEquals(Decision.Accept, g.decide(ev(EpochReference.ANTENNA_UNCERTAIN), 0, 0))
         assertEquals(EpochReference.ANTENNA, g.bound)
-        assertTrue(g.uncertainAdmitted)
         val stop = g.decide(ev(EpochReference.POLE_TIP, matched = true), averaged = 3, nowMs = 1)
         assertEquals(StopReason.REFERENCE_CHANGED, (stop as Decision.Stop).reason)
         assertEquals("antenna → pole tip", stop.detail)

@@ -33,7 +33,7 @@ public data class BetaCoordinate(
 )
 
 /** Converts to NSRS 2022 beta horizontal systems using explicitly injected verified transformations. */
-public class BetaCoordinateConverter(private val frames: FrameTransformationRegistry) {
+internal class BetaCoordinateConverter(private val frames: FrameTransformationRegistry) {
     /**
      * Converts at the source coordinate epoch. No datum, zone, or beta transformation is substituted.
      * A missing ellipsoidal height is treated as zero for the horizontal transformation only.

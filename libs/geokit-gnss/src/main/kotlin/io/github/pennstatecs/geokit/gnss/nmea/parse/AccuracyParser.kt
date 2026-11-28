@@ -6,7 +6,7 @@ import io.github.pennstatecs.geokit.gnss.nmea.sentence.ACCURACY
  * Parses MediaTek `$..ACCURACY,<hAcc>,<?>,<speedAcc>,<vAcc>` (see [ACCURACY]).
  * Non-positive or non-numeric accuracies are treated as unknown (null), never 0.0.
  */
-public class AccuracyParser : SentenceParser<ACCURACY> {
+internal class AccuracyParser : SentenceParser<ACCURACY> {
     override val tag: String = "ACCURACY"
 
     override fun parse(talker: String, fields: List<String>): ACCURACY? {

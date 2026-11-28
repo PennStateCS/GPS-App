@@ -22,7 +22,7 @@ import io.github.pennstatecs.geokit.gnss.nmea.sentence.GGA
  * [13]=age of diff (seconds, optional)
  * [14]=station ID (optional)
  */
-public class GgaParser : SentenceParser<GGA> {
+internal class GgaParser : SentenceParser<GGA> {
     override val tag: String = "GGA"
 
     override fun parse(talker: String, fields: List<String>): GGA? {

@@ -16,7 +16,7 @@ import io.github.pennstatecs.geokit.gnss.nmea.sentence.GST
  * [7] Standard deviation of longitude error (meters)
  * [8] Standard deviation of altitude error (meters)
  */
-public class GstParser : SentenceParser<GST> {
+internal class GstParser : SentenceParser<GST> {
     override val tag: String = "GST"
 
     override fun parse(talker: String, fields: List<String>): GST? {

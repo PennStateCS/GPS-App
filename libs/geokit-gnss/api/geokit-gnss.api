@@ -1,17 +1,17 @@
 public final class io/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator;
-	public final fun estimate1SigmaMeters (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$Accuracy1Sigma;
+	public final fun estimate (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate;
 }
 
-public final class io/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$Accuracy1Sigma {
+public final class io/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate {
 	public fun <init> (Ljava/lang/Double;Ljava/lang/Double;)V
 	public final fun component1 ()Ljava/lang/Double;
 	public final fun component2 ()Ljava/lang/Double;
-	public final fun copy (Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$Accuracy1Sigma;
-	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$Accuracy1Sigma;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$Accuracy1Sigma;
+	public final fun copy (Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getHorizontalMeters ()Ljava/lang/Double;
-	public final fun getVerticalMeters ()Ljava/lang/Double;
+	public final fun getHorizontalM ()Ljava/lang/Double;
+	public final fun getVerticalM ()Ljava/lang/Double;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -524,7 +524,6 @@ public final class io/github/pennstatecs/geokit/gnss/capture/OccupationReference
 	public final fun getAveragedByReference ()Ljava/util/Map;
 	public final fun getBound ()Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
 	public final fun getExcluded ()I
-	public final fun getUncertainAdmitted ()Z
 	public final fun getUncertainAveraged ()Z
 }
 
@@ -1120,39 +1119,11 @@ public final class io/github/pennstatecs/geokit/gnss/model/TimestampSource : jav
 	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
 }
 
-public final class io/github/pennstatecs/geokit/gnss/nmea/parse/AccuracyParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
-	public fun <init> ()V
-	public fun getTag ()Ljava/lang/String;
-	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/ACCURACY;
-	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
-}
-
 public final class io/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry;
 	public final fun create (ZZLjava/util/Map;Ljava/util/Set;)Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;
 	public static synthetic fun create$default (Lio/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry;ZZLjava/util/Map;Ljava/util/Set;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;
 	public final fun standardParsers ()Ljava/util/Map;
-}
-
-public final class io/github/pennstatecs/geokit/gnss/nmea/parse/GgaParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
-	public fun <init> ()V
-	public fun getTag ()Ljava/lang/String;
-	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GGA;
-	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
-}
-
-public final class io/github/pennstatecs/geokit/gnss/nmea/parse/GsaParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
-	public fun <init> ()V
-	public fun getTag ()Ljava/lang/String;
-	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSA;
-	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
-}
-
-public final class io/github/pennstatecs/geokit/gnss/nmea/parse/GstParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
-	public fun <init> ()V
-	public fun getTag ()Ljava/lang/String;
-	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GST;
-	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/nmea/parse/GsvParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
@@ -1192,23 +1163,9 @@ public final class io/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry {
 	public final fun parse (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
 }
 
-public final class io/github/pennstatecs/geokit/gnss/nmea/parse/RmcParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
-	public fun <init> ()V
-	public fun getTag ()Ljava/lang/String;
-	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
-	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/RMC;
-}
-
 public abstract interface class io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
 	public abstract fun getTag ()Ljava/lang/String;
 	public abstract fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
-}
-
-public final class io/github/pennstatecs/geokit/gnss/nmea/parse/ZdaParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
-	public fun <init> ()V
-	public fun getTag ()Ljava/lang/String;
-	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
-	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/ZDA;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/ACCURACY : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {

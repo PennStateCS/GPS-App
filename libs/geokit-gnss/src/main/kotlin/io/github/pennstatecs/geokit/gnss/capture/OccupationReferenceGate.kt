@@ -100,11 +100,6 @@ public class OccupationReferenceGate(
     public var bound: EpochReference? = null
         private set
 
-    /** True when an [EpochReference.ANTENNA_UNCERTAIN] epoch passed [decide] (not necessarily averaged). */
-    @Deprecated("Gate acceptance does not mean the epoch was averaged; use uncertainAveraged.", ReplaceWith("uncertainAveraged"))
-    public var uncertainAdmitted: Boolean = false
-        private set
-
     /** True when an averaged epoch ([commit]) was [EpochReference.ANTENNA_UNCERTAIN]: the saved result is uncertain. */
     public var uncertainAveraged: Boolean = false
         private set
@@ -150,8 +145,6 @@ public class OccupationReferenceGate(
         }
         firstUnadmittedMs = null
         suspendedSinceMs = null
-        @Suppress("DEPRECATION")
-        if (e.reference == EpochReference.ANTENNA_UNCERTAIN) uncertainAdmitted = true
         return Decision.Accept
     }
 

@@ -40,7 +40,7 @@ class ArGnssGateTest {
         for (rtk in listOf(RtkStatus.FIX, RtkStatus.FLOAT, RtkStatus.DGPS, RtkStatus.SINGLE)) {
             for (cls in AccuracyClass.entries) {
                 val f = fix(rtk, hDop = 1.3, cls = cls)
-                assertEquals("$rtk/$cls", AccuracyEstimator.estimate1SigmaMeters(f, table).horizontalMeters, ArGnssGate.accuracyM(f))
+                assertEquals("$rtk/$cls", AccuracyEstimator.estimate(f, table).horizontalM, ArGnssGate.accuracyM(f))
             }
         }
     }

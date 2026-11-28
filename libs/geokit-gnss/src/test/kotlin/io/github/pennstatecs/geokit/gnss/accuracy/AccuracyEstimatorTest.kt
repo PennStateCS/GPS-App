@@ -39,79 +39,79 @@ class AccuracyEstimatorTest {
     // ── GST-reported accuracy is preferred over DOP×UERE ──────────────────────────────────────
 
     @Test fun `receiver-reported GST is used directly and ignores DOP`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(
+        val r = AccuracyEstimator.estimate(
             fix(hAccM = 0.5, vAccM = 0.8, hDop = 99.0, vDop = 99.0), UereTable()
         )
-        assertEquals(0.5, r.horizontalMeters!!, tol)
-        assertEquals(0.8, r.verticalMeters!!, tol)
+        assertEquals(0.5, r.horizontalM!!, tol)
+        assertEquals(0.8, r.verticalM!!, tol)
     }
 
     @Test fun `partial GST (only horizontal) keeps the present axis and nulls the other`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(fix(hAccM = 0.42, hDop = 1.0), UereTable())
-        assertEquals(0.42, r.horizontalMeters!!, tol)
-        assertNull(r.verticalMeters)   // not back-filled from DOP when any GST axis is present
+        val r = AccuracyEstimator.estimate(fix(hAccM = 0.42, hDop = 1.0), UereTable())
+        assertEquals(0.42, r.horizontalM!!, tol)
+        assertNull(r.verticalM)   // not back-filled from DOP when any GST axis is present
     }
 
     // ── Fallback: DOP × UERE ──────────────────────────────────────────────────────────────────
 
     @Test fun `internal single falls back to DOP times internal UERE`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(
+        val r = AccuracyEstimator.estimate(
             fix(provider = Provider.INTERNAL, rtkStatus = RtkStatus.SINGLE, hDop = 1.5, vDop = 2.0),
             UereTable()
         )
-        assertEquals(R68 * 1.5 * 4.0, r.horizontalMeters!!, tol)   // HDOP × UERE is a horizontal RMS → ×1.071 for the 68 % radius
-        assertEquals(2.0 * 4.0, r.verticalMeters!!, tol)
+        assertEquals(R68 * 1.5 * 4.0, r.horizontalM!!, tol)   // HDOP × UERE is a horizontal RMS → ×1.071 for the 68 % radius
+        assertEquals(2.0 * 4.0, r.verticalM!!, tol)
     }
 
     @Test fun `no fix gives no accuracy estimate rather than a number`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(
+        val r = AccuracyEstimator.estimate(
             fix(provider = Provider.EXTERNAL_TCP, rtkStatus = RtkStatus.NONE, hDop = 1.5, vDop = 2.0),
             UereTable()
         )
-        assertNull(r.horizontalMeters)
-        assertNull(r.verticalMeters)
+        assertNull(r.horizontalM)
+        assertNull(r.verticalM)
     }
 
     @Test fun `first Emlid fix before any GST uses the standalone RS2 UERE`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(
+        val r = AccuracyEstimator.estimate(
             fix(provider = Provider.EXTERNAL_TCP, rtkStatus = RtkStatus.SINGLE, hDop = 0.8), UereTable()
         )
-        assertEquals(R68 * 0.8 * 2.5, r.horizontalMeters!!, tol)
+        assertEquals(R68 * 0.8 * 2.5, r.horizontalM!!, tol)
     }
 
     @Test fun `DOP fallback examples - Emlid first fix and SM-X940`() {
-        val emlid = AccuracyEstimator.estimate1SigmaMeters(
+        val emlid = AccuracyEstimator.estimate(
             fix(provider = Provider.EXTERNAL_TCP, rtkStatus = RtkStatus.SINGLE, hDop = 1.0), UereTable())
-        assertEquals(2.68, emlid.horizontalMeters!!, 0.005)        // HDOP 1.0 × 2.5 m × 1.071
-        val tablet = AccuracyEstimator.estimate1SigmaMeters(
+        assertEquals(2.68, emlid.horizontalM!!, 0.005)        // HDOP 1.0 × 2.5 m × 1.071
+        val tablet = AccuracyEstimator.estimate(
             fix(provider = Provider.INTERNAL, rtkStatus = RtkStatus.SINGLE, hDop = 1.2), UereTable())
-        assertEquals(5.14, tablet.horizontalMeters!!, 0.005)       // HDOP 1.2 × 4 m × 1.071
+        assertEquals(5.14, tablet.horizontalM!!, 0.005)       // HDOP 1.2 × 4 m × 1.071
     }
 
     @Test fun `RS2 RTK fixed uses the tight rs2 UERE`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(
+        val r = AccuracyEstimator.estimate(
             fix(provider = Provider.EXTERNAL_TCP, rtkStatus = RtkStatus.FIX, hDop = 0.8), UereTable()
         )
-        assertEquals(R68 * 0.8 * 0.02, r.horizontalMeters!!, tol)   // rs2[FIX] = 0.02, ×1.071 → 68 % radius
-        assertNull(r.verticalMeters)                          // no vDop → no vertical estimate
+        assertEquals(R68 * 0.8 * 0.02, r.horizontalM!!, tol)   // rs2[FIX] = 0.02, ×1.071 → 68 % radius
+        assertNull(r.verticalM)                          // no vDop → no vertical estimate
     }
 
     @Test fun `no GST and no DOP yields null estimates (not a crash)`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(fix(), UereTable())
-        assertNull(r.horizontalMeters)
-        assertNull(r.verticalMeters)
+        val r = AccuracyEstimator.estimate(fix(), UereTable())
+        assertNull(r.horizontalM)
+        assertNull(r.verticalM)
     }
 
     @Test fun `zero DOP yields zero estimate (degenerate but non-crashing)`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(fix(hDop = 0.0), UereTable())
-        assertEquals(0.0, r.horizontalMeters!!, tol)
+        val r = AccuracyEstimator.estimate(fix(hDop = 0.0), UereTable())
+        assertEquals(0.0, r.horizontalM!!, tol)
     }
 
     @Test fun `high DOP scales the estimate up`() {
-        val r = AccuracyEstimator.estimate1SigmaMeters(
+        val r = AccuracyEstimator.estimate(
             fix(provider = Provider.INTERNAL, rtkStatus = RtkStatus.SINGLE, hDop = 50.0), UereTable()
         )
-        assertEquals(R68 * 200.0, r.horizontalMeters!!, tol)
+        assertEquals(R68 * 200.0, r.horizontalM!!, tol)
     }
 
     // ── UereTable mapping + fallbacks ─────────────────────────────────────────────────────────
