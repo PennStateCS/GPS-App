@@ -1,0 +1,468 @@
+public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence : java/lang/Enum {
+	public static final field HIGH Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
+	public static final field LOW Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
+	public static final field MEDIUM Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceRules {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules;
+	public static final field METHOD Ljava/lang/String;
+	public final fun reject (DDDLio/github/pennstatecs/geokit/models/georef/PositionSpan;)Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection : java/lang/Enum {
+	public static final field HEIGHT_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection;
+	public static final field LATITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection;
+	public static final field LONGITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection;
+	public static final field NULL_ISLAND Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection;
+	public static final field SPAN_TOO_LARGE Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GeoreferenceRules$Rejection;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeightM ()D
+	public final fun getLatitudeDeg ()D
+	public final fun getLongitudeDeg ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector;
+	public static final field MAX_JSON_BYTES I
+	public final fun detect (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result;
+}
+
+public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Found : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/models/georef/PositionSpan;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Found;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Found;Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Found;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConfidence ()Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
+	public final fun getSpan ()Lio/github/pennstatecs/geokit/models/georef/PositionSpan;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/models/georef/PositionSpan;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public final fun getSpan ()Lio/github/pennstatecs/geokit/models/georef/PositionSpan;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason : java/lang/Enum {
+	public static final field HEIGHT_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field LATITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field LONGITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field NO_ACCESSOR Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field NO_ATTRIBUTES Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field NO_MESH Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field NO_MIN_MAX Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field NO_POSITION Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field NO_PRIMITIVE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field NULL_ISLAND Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static final field SPAN_TOO_LARGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;Ljava/lang/Integer;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMagic ()Ljava/lang/Integer;
+	public final fun getReason ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason : java/lang/Enum {
+	public static final field EXTENSION Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;
+	public static final field MAGIC Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;
+	public static final field UNREADABLE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGlb$Reason;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;Ljava/lang/Integer;Ljava/lang/Exception;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;Ljava/lang/Integer;Ljava/lang/Exception;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Exception;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;Ljava/lang/Integer;Ljava/lang/Exception;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;Ljava/lang/Integer;Ljava/lang/Exception;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Ljava/lang/Exception;
+	public final fun getReason ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public final fun getValue ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason : java/lang/Enum {
+	public static final field FAILED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public static final field FIRST_CHUNK_NOT_JSON Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public static final field JSON_CHUNK_LENGTH Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public static final field JSON_PARSE_ERROR Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public static final field TRUNCATED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public static final field UNSUPPORTED_VERSION Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Rejected$Reason;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector;
+	public static final field MAX_FILE_BYTES I
+	public static final field REPROJECTION_MARKER_KEY Ljava/lang/String;
+	public static final field REPROJECTION_MARKER_VALUE Ljava/lang/String;
+	public final fun isCandidate (Ljava/lang/String;J)Z
+	public final fun reproject ([B)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision {
+	public fun <init> (DD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLatResM ()D
+	public final fun getLonResM ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Failed : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public fun <init> (Ljava/lang/Exception;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;)V
+	public final fun component1 ()Ljava/lang/Exception;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+	public final fun copy (Ljava/lang/Exception;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Failed;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Failed;Ljava/lang/Exception;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getError ()Ljava/lang/Exception;
+	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Malformed : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Malformed;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Malformed;Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Malformed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getProblem ()Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason : java/lang/Enum {
+	public static final field HEIGHT_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field LATITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field LONGITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field NO_ACCESSORS Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field NO_BUFFERS Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field NO_BUFFER_VIEWS Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field NO_MESHES Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field NO_MIN_MAX Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field NO_POSITION Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field NULL_ISLAND Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static final field SPAN_TOO_LARGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGlb : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGlb;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+	public final fun getReason ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason : java/lang/Enum {
+	public static final field BAD_ACCESSOR Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field BAD_BUFFER Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field BAD_BUFFER_VIEW Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field BAD_STRIDE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field EXTERNAL_BUFFER Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field NORMALIZED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field NOT_FLOAT Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field NOT_VEC3 Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field NO_VERTICES Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field OUT_OF_BOUNDS Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field OVERLAPPING Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field SPARSE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Reprojected : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public fun <init> ([BLio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;Ljava/lang/String;)V
+	public synthetic fun <init> ([BLio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBytes ()[B
+	public final fun getConfidence ()Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
+	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/PositionSpan {
+	public fun <init> (DD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lio/github/pennstatecs/geokit/models/georef/PositionSpan;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/georef/PositionSpan;DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/georef/PositionSpan;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getSpanX ()D
+	public final fun getSpanZ ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/glb/GlbContainer {
+	public static final field CHUNK_BIN I
+	public static final field CHUNK_JSON I
+	public static final field Companion Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Companion;
+	public static final field HEAD_BYTES I
+	public static final field MAGIC I
+	public static final field VERSION_2 I
+	public final fun getBin ()Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Chunk;
+	public final fun getBytes ()[B
+	public final fun getChunks ()Ljava/util/List;
+	public final fun getJson ()Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Chunk;
+	public final fun rewriteJson ([B)[B
+	public final fun text (Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Chunk;)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/glb/GlbContainer$Chunk {
+	public fun <init> (III)V
+	public final fun getContentStart ()I
+	public final fun getLength ()I
+	public final fun getType ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/glb/GlbContainer$Companion {
+	public final fun alignedLength (I)I
+	public final fun check ([B)Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public final fun pad4 ([BB)[B
+	public final fun parse ([B)Lio/github/pennstatecs/geokit/models/glb/GlbContainer;
+	public final fun readHead (Ljava/io/RandomAccessFile;)Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Head;
+	public final fun readIntLE ([BI)I
+	public final fun unsigned (I)J
+}
+
+public final class io/github/pennstatecs/geokit/models/glb/GlbContainer$Head {
+	public final fun getAvailable ()I
+	public final fun getDeclaredLength ()I
+	public final fun getFirstChunkLength ()I
+	public final fun getFirstChunkType ()I
+	public final fun getMagic ()I
+	public final fun getVersion ()I
+	public final fun require (I)V
+}
+
+public final class io/github/pennstatecs/geokit/models/glb/GlbContainer$Problem : java/lang/Enum {
+	public static final field BAD_CHUNK_LENGTH Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public static final field BAD_CHUNK_ORDER Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public static final field BAD_MAGIC Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public static final field BAD_VERSION Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public static final field LENGTH_MISMATCH Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public static final field MISALIGNED_CHUNK Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public static final field TOO_SHORT Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/glb/GlbContainer$Problem;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/Base64Decoder {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/Base64Decoder;
+	public final fun decode (Ljava/lang/String;)[B
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfBounds {
+	public fun <init> (DDDDDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun component5 ()D
+	public final fun component6 ()D
+	public final fun copy (DDDDDD)Lio/github/pennstatecs/geokit/models/gltf/GltfBounds;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/gltf/GltfBounds;DDDDDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/gltf/GltfBounds;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxX ()D
+	public final fun getMaxY ()D
+	public final fun getMaxZ ()D
+	public final fun getMinX ()D
+	public final fun getMinY ()D
+	public final fun getMinZ ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfFacts {
+	public fun <init> (JLio/github/pennstatecs/geokit/models/gltf/GltfBounds;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (JLio/github/pennstatecs/geokit/models/gltf/GltfBounds;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component10 ()Ljava/util/List;
+	public final fun component11 ()Ljava/util/List;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/models/gltf/GltfBounds;
+	public final fun component3 ()Ljava/lang/Long;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun component5 ()Ljava/lang/Integer;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun component7 ()Ljava/lang/Integer;
+	public final fun component8 ()Ljava/lang/Long;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (JLio/github/pennstatecs/geokit/models/gltf/GltfBounds;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/gltf/GltfFacts;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/gltf/GltfFacts;JLio/github/pennstatecs/geokit/models/gltf/GltfBounds;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/gltf/GltfFacts;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBounds ()Lio/github/pennstatecs/geokit/models/gltf/GltfBounds;
+	public final fun getEstimatedTextureBytes ()Ljava/lang/Long;
+	public final fun getExtensionsRequired ()Ljava/util/List;
+	public final fun getExtensionsUsed ()Ljava/util/List;
+	public final fun getFileSizeBytes ()J
+	public final fun getMaxTextureSidePx ()Ljava/lang/Integer;
+	public final fun getMeshCount ()Ljava/lang/Integer;
+	public final fun getMissingResources ()Ljava/util/List;
+	public final fun getParseError ()Ljava/lang/String;
+	public final fun getTextureCount ()Ljava/lang/Integer;
+	public final fun getTriangleCount ()Ljava/lang/Long;
+	public final fun getVertexCount ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfFactsReader {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfFactsReader;
+	public final fun read (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/gltf/GltfFacts;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfSidecars {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfSidecars;
+	public final fun copy (Ljava/io/File;Ljava/io/File;Ljava/util/Set;)Lio/github/pennstatecs/geokit/models/gltf/GltfSidecars$CopyReport;
+	public final fun resourcePaths-IoAF18A (Ljava/lang/String;)Ljava/lang/Object;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfSidecars$CopyReport {
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/Exception;)V
+	public final fun getFailed ()Ljava/util/List;
+	public final fun getFirstError ()Ljava/lang/Exception;
+	public final fun getMissing ()Ljava/util/List;
+	public final fun getProblems ()I
+	public final fun getUnsafe ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfUris {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfUris;
+	public final fun decode (Ljava/lang/String;)Ljava/lang/String;
+	public final fun externalResourceUris-IoAF18A (Ljava/lang/String;)Ljava/lang/Object;
+	public final fun isDataUri (Ljava/lang/String;)Z
+	public final fun isInside (Ljava/io/File;Ljava/io/File;)Z
+	public final fun relativePath (Ljava/lang/String;)Ljava/lang/String;
+	public final fun resolve (Ljava/io/File;Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution;
+}
+
+public abstract class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Embedded : io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Embedded;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Found : io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
+	public fun <init> (Ljava/io/File;)V
+	public final fun component1 ()Ljava/io/File;
+	public final fun copy (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Found;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Found;Ljava/io/File;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Found;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFile ()Ljava/io/File;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Missing : io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
+	public fun <init> (Ljava/io/File;)V
+	public final fun component1 ()Ljava/io/File;
+	public final fun copy (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Missing;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Missing;Ljava/io/File;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Missing;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFile ()Ljava/io/File;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$NotRelative : io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$NotRelative;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Outside : io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Outside;
+}
+
