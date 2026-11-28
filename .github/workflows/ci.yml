@@ -44,6 +44,16 @@ jobs:
           ANDROID_HOME: ''
           ANDROID_SDK_ROOT: ''
 
+      # Publish to a build-directory Maven repository (never remote) and build a separate consumer project
+      # against those artifacts only, so wrong or missing dependency metadata fails CI.
+      - name: Publish locally and run the standalone consumer
+        run: |
+          ./gradlew -p libs publishAllPublicationsToLocalTestRepository
+          ./gradlew -p libs/consumer-check test
+        env:
+          ANDROID_HOME: ''
+          ANDROID_SDK_ROOT: ''
+
       - name: Upload coverage reports
         uses: actions/upload-artifact@v4
         with:
