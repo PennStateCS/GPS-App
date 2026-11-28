@@ -44,7 +44,7 @@ results; RTK Fixed is never treated as verified accuracy by the libraries.
    — in place (KGP built-in ABI validation).
 3. **API stabilisation (`0.9`)** — trim the public surface (make parsers, byte helpers and pipeline internals
    `internal`); one error-handling convention per kind (programming error → exception, unavailable data → typed
-   result); naming pass (`…M` units: `distanceMeters` / `Accuracy1Sigma` renames with deprecations); Java-friendly
+   result); naming pass (done for `AccuracyEstimate` and stakeout `…M`; continue module by module); Java-friendly
    entry points where worthwhile (`@JvmStatic`, alternatives to value-class parameters); thread-safety notes on every
    public stateful type.
 4. **Independent distribution** — Maven Central under `io.github.pennstatecs`; consider a standalone `libs/` checkout
