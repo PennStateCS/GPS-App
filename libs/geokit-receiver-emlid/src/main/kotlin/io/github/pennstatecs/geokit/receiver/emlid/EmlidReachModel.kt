@@ -9,15 +9,20 @@ package io.github.pennstatecs.geokit.receiver.emlid
  * @property phaseCenterOffsetM ARP to L1 APC, metres; null when Emlid hasn't published one separately
  *   (the user has to enter it).
  */
-public enum class EmlidReachModel(public val label: String, public val phaseCenterOffsetM: Double?) {
+public enum class EmlidReachModel(
+    public val label: String,
+    public val phaseCenterOffsetM: Double?,
+    /** Has an IMU, so it can stream ETC and tilt-compensated NMEA (Emlid documents tilt for RS4 / RS4 Pro only). */
+    public val hasImu: Boolean,
+) {
     /** Reach RS2. Emlid RS2/RS2+ manual: ARP → APC 134 mm. */
-    RS2("Reach RS2", 0.134),
+    RS2("Reach RS2", 0.134, hasImu = false),
     /** Reach RS2+. Same antenna as the RS2: 134 mm. */
-    RS2_PLUS("Reach RS2+", 0.134),
+    RS2_PLUS("Reach RS2+", 0.134, hasImu = false),
     /** Reach RS4. Emlid RS4 specs: L1 phase-centre offset 95 mm. */
-    RS4("Reach RS4", 0.095),
+    RS4("Reach RS4", 0.095, hasImu = true),
     /** Reach RS4 Pro. Not confirmed separately from the RS4, so unknown. */
-    RS4_PRO("Reach RS4 Pro", null);
+    RS4_PRO("Reach RS4 Pro", null, hasImu = true);
 
     public companion object {
         private val SEPARATORS = Regex("[\\s_\\-./]+")
