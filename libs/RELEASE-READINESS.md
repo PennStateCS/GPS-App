@@ -1,4 +1,4 @@
-# GeoKit release readiness (assessed 2026-11-28)
+# GeoKit release readiness (assessed 2026-11-28, updated after the integrity / API pass)
 
 GeoKit is at `0.1.0-SNAPSHOT`. This is an honest snapshot of where it stands as an SDK, what is verified and what
 is not, and what each release milestone still needs. It makes no API-stability promise and no survey-grade claim.
@@ -8,17 +8,17 @@ is not, and what each release milestone still needs. It makes no API-stability p
 | Area | State |
 |---|---|
 | Architectural separation | Good. Five modules, acyclic graph, enforced by `ArchitectureGuardTest` (imports, directions, no vendor names in geokit-gnss). Mechanisms live in GeoKit; field-tuned values, wording and workflow stay in SurReal AR. |
-| Public API cohesion | Fair. Coherent per module, but ~865 public declarations include implementation details (standard NMEA parsers, GLB byte helpers, geoid grid internals, `ModelHeightConverter` / `BetaCoordinateConverter` behind `ConversionPipeline`). Error handling is mixed (exceptions for programming errors and beta opt-in, nulls for some lookups, sealed results elsewhere). |
+| Public API cohesion | Fair → good. Engine intermediates (`PipelineCoordinate.legacy`, `ModelHeightConverter`, `BetaCoordinateConverter`), the standard NMEA parsers, SPCS internals and GLB byte helpers are no longer public; final results (`heightDetail`) are authoritative; naming follows units-in-names. A committed ABI baseline (`checkKotlinAbi`) makes every change visible. Error handling follows documented conventions (ARCHITECTURE.md). Remaining: some lookups still return `null` where a typed reason would help. |
 | Numerical correctness | Good where verified independently (see below); the rest is behaviour-pinned, not independently verified. |
 | Measurement integrity | Good. Fail-closed correction age, invalid-height admission, one position reference per occupation, conservative Emlid unknown-output rule, reported vs estimated accuracy carried on capture results. |
 | Dependency management | Good. `api`/`implementation` scopes checked by an outside consumer build; org.json runtime-only; Java 17 API enforced. |
 | Standalone usability | Good. Builds and tests with no Android SDK; local Maven publishing; `consumer-check` uses only published artifacts. |
 | Thread safety / resources | Fair. Contracts documented per class (single-threaded mechanisms; `TcpNmeaSource` lifecycle now synchronised). No systematic concurrency test suite beyond the TCP and switchboard regressions. |
-| Documentation | Fair. Module READMEs, architecture, getting started; no generated API site for the libraries yet (Dokka runs for the app only). |
+| Documentation | Good. Module READMEs, architecture and conventions, getting started, CHANGELOG, NOTICE, and a generated Dokka reference for the five libraries published under `/geokit/` on the developer site. |
 | Automated testing | Good. 1,235 library tests (+ smoke, guards, consumer); line coverage 95.9–99.4 %, branch 79.5–93.1 % per module. |
-| Dataset distribution | Open question. ~12 MB of geoid/SPCS data inside the `geokit-core` JAR (16.6 MB); GEOID2022 is an NGS beta product. |
-| Licensing | Decision needed. GPL-3.0 makes every consumer GPL; a library SDK usually wants LGPL/Apache — the copyright holders must decide. |
-| Versioning | One version for all modules (`GEOKIT_VERSION`); no changelog or API-compatibility check yet. |
+| Dataset distribution | Documented (NOTICE.md: source, version, coverage, size, checksum, terms per dataset); ~12 MB of data in the 16.6 MB `geokit-core` JAR, kept for offline use. GEOID2022 / SPCS2022 are NGS beta products; redistribution of beta data is an open question. |
+| Licensing | Decision needed before an external release. GPL-3.0 obligations attach to *distribution*: private or in-house use carries none, but distributing GeoKit, or a program combined with it, requires GPL-3.0-compatible terms and corresponding source. Whether an SDK should stay GPL-3.0 (or move to LGPL / Apache-2.0) is the copyright holders' decision — see the open questions in NOTICE.md. |
+| Versioning | One version for all modules (`GEOKIT_VERSION`); CHANGELOG.md with a lightweight release process; ABI baseline check. |
 
 ## Independently verified vs behaviour-pinned
 
@@ -37,11 +37,11 @@ results; RTK Fixed is never treated as verified accuracy by the libraries.
 ## Milestones
 
 1. **Developer preview (`0.1.x`, local artifacts)** — reached: local publishing, consumer check, guards, docs.
-   Remaining: CHANGELOG; Dokka for the libraries; decide the licence.
+   Done since: CHANGELOG, NOTICE, Dokka for the libraries, ABI baseline. Remaining: decide the licence.
 2. **Pre-release (`0.2.0`, first external artifacts, e.g. a GitHub release or Maven snapshot)** — needs the licence
    decision; a NOTICE with dataset provenance and checksums; optional data packaging (keep `geokit-core` small:
    geoid/SPCS data as a classifier JAR or opt-in pack, without a sixth module); signing; a public-API dump check
-   (binary-compatibility-validator) to see every API change in review.
+   — in place (KGP built-in ABI validation).
 3. **API stabilisation (`0.9`)** — trim the public surface (make parsers, byte helpers and pipeline internals
    `internal`); one error-handling convention per kind (programming error → exception, unavailable data → typed
    result); naming pass (`…M` units: `distanceMeters` / `Accuracy1Sigma` renames with deprecations); Java-friendly
