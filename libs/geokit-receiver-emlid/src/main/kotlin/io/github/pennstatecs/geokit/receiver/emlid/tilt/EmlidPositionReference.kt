@@ -87,8 +87,9 @@ public object EmlidPositionReference {
      * @property reason why.
      * @property antennaMayBeTilted true when the position is the antenna but the pole may not be plumb
      *   (tilt engine on, or its state unknown): warn the user to level the pole.
-     * @property mayBeCompensated true when compensated output is declared ENABLED but this epoch could not
-     *   be classified (reference UNKNOWN): the GGA may already be the pole tip. The app must NOT apply its own
+     * @property mayBeCompensated true when this epoch could not be classified (reference UNKNOWN) and the GGA
+     *   may already be the pole tip: compensated output declared ENABLED, or the output setting UNKNOWN while the
+     *   tilt engine may be on (Emlid Flow could be streaming compensated NMEA). The app must NOT apply its own
      *   pole-height reduction to such an epoch (that would double-correct by ≈ the pole height) — exclude or
      *   refuse it, and never average it with epochs of another reference.
      * @property hasWarning the matched ETC carries a receiver notification (e.g. fast motion, poor GNSS):
@@ -107,15 +108,20 @@ public object EmlidPositionReference {
      * @param compensatedOutput declared Emlid Flow output setting.
      * @param firmware receiver firmware string (e.g. ReceiverDeviceInfo.firmware, "34.7", "v34.10.1"); null if unknown.
      * @param tilt the fix's tilt association from [EmlidTiltTracker.associate].
+     * @param tiltOnBeforeEpoch the most recent ETC reading seen before this epoch (live or stale; see
+     *   [EmlidTiltTracker.latestReading]) showed the tilt engine on (any state but OFF). Used only when the output
+     *   setting is UNKNOWN and this epoch's own ETC could not be matched: a stale or dropped ETC stream does not
+     *   show that the engine was switched off.
      */
     public fun classify(
         model: EmlidReachModel?,
         compensatedOutput: CompensatedNmeaOutput,
         firmware: String?,
         tilt: EmlidTiltAssociation,
+        tiltOnBeforeEpoch: Boolean = false,
     ): Result {
         val matched = tilt.match == TiltMatch.MATCHED
-        val noImu = model == EmlidReachModel.RS2 || model == EmlidReachModel.RS2_PLUS
+        val noImu = model != null && !model.hasImu
         if (noImu) {
             return if (tilt.match == TiltMatch.NO_ETC_SEEN) Result(PositionReference.ANTENNA, Reason.NO_IMU_MODEL)
             else Result(PositionReference.UNKNOWN, Reason.ETC_ON_NO_IMU_MODEL)
@@ -129,7 +135,8 @@ public object EmlidPositionReference {
                 Reason.COMPENSATED_OUTPUT_DISABLED,
                 antennaMayBeTilted = true,
             )
-            CompensatedNmeaOutput.UNKNOWN -> Result(PositionReference.UNKNOWN, Reason.OUTPUT_SETTING_UNKNOWN)
+            CompensatedNmeaOutput.UNKNOWN -> Result(PositionReference.UNKNOWN, Reason.OUTPUT_SETTING_UNKNOWN,
+                mayBeCompensated = tiltEngineMayBeOn(tilt, tiltOnBeforeEpoch))
             CompensatedNmeaOutput.ENABLED -> when {
                 !firmwareAtLeast(firmware, MIN_COMPENSATED_FIRMWARE) ->
                     Result(PositionReference.UNKNOWN, Reason.FIRMWARE_UNKNOWN_OR_TOO_OLD, mayBeCompensated = true)
@@ -140,6 +147,17 @@ public object EmlidPositionReference {
                 else -> Result(PositionReference.UNKNOWN, Reason.TILT_NOT_COMPENSATING, mayBeCompensated = true)
             }
         }
+    }
+
+    /**
+     * Whether the tilt engine may be on for an epoch (conservative): a matched ETC that is not OFF (OFF returned
+     * earlier), or for an unmatched / stale / ambiguous / malformed association the last reading before it.
+     * No ETC ever seen, or a fix without a time, gives no sign of the engine.
+     */
+    private fun tiltEngineMayBeOn(tilt: EmlidTiltAssociation, tiltOnBeforeEpoch: Boolean): Boolean = when (tilt.match) {
+        TiltMatch.MATCHED -> tilt.state != EmlidTiltState.OFF
+        TiltMatch.NO_ETC_SEEN, TiltMatch.NO_FIX_TIME -> false
+        TiltMatch.ETC_STREAM_STALE, TiltMatch.NOT_MATCHED, TiltMatch.AMBIGUOUS, TiltMatch.MALFORMED -> tiltOnBeforeEpoch
     }
 
     /**
