@@ -160,6 +160,31 @@ class ObservationSessionTest {
     }
 
     @Test
+    fun `missing correction age is rejected when corrections are required (fail closed)`() = runTest {
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+        val p = policy(minDur = 0, maxDur = 100, minSamples = 1).copy(requiredMinStatus = RtkStatus.FIX, maxDiffAgeSec = 10)
+        val session = ObservationSession(backgroundScope, fixes, p)
+        session.start(); runCurrent()
+        fixes.emit(validFix(rtk = RtkStatus.FIX).copy(diffAgeS = null))
+        runCurrent()
+        assertTrue("no age = not shown fresh", session.state.value !is ObservationSession.State.Complete)
+        fixes.emit(validFix(rtk = RtkStatus.FIX).copy(diffAgeS = 1.0))
+        runCurrent()
+        assertTrue("a fresh age is accepted", session.state.value is ObservationSession.State.Complete)
+    }
+
+    @Test
+    fun `missing correction age is fine when corrections are not required`() = runTest {
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+        val p = policy(minDur = 0, maxDur = 100, minSamples = 1).copy(requiredMinStatus = RtkStatus.SINGLE)
+        val session = ObservationSession(backgroundScope, fixes, p)
+        session.start(); runCurrent()
+        fixes.emit(validFix(rtk = RtkStatus.SINGLE).copy(diffAgeS = null))
+        runCurrent()
+        assertTrue(session.state.value is ObservationSession.State.Complete)
+    }
+
+    @Test
     fun `dead-reckoned fixes never satisfy a capture requirement`() {
         for (req in listOf(RtkStatus.SINGLE, RtkStatus.DGPS, RtkStatus.FIX, RtkStatus.NONE)) {
             assertFalse("DR must not meet $req", RtkStatus.DEAD_RECKONING.meetsOrExceeds(req))

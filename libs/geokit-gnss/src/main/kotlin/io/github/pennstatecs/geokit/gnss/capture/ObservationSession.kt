@@ -220,8 +220,9 @@ public class ObservationSession(
                         consecutiveStale = 0
                     }
                     // Only when the capture requires corrections (DGPS/FLOAT/FIX); see AveragingPolicy.
+                    // Fail closed: an epoch with no correction age has not shown its corrections are fresh.
                     val freshCorr = !policy.requiresFreshCorrections ||
-                        (fix.diffAgeS?.let { it <= policy.maxDiffAgeSec } ?: true)
+                        (fix.diffAgeS?.let { it <= policy.maxDiffAgeSec } ?: false)
                     okMode && freshFix && freshCorr && fix.altEllipsoidalM != null
                 }
                 .onEach { fix ->
