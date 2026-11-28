@@ -60,6 +60,7 @@ class CoordinatesFragment : Fragment() {
 
     companion object {
         private const val PREF_LAST_OPENED_ID = "last_coord_opened_id"
+        private const val ADD_COORDINATE_DIALOG_TAG = "AddCoordinateDialog"
     }
 
     private var detailInitialized = false
@@ -105,6 +106,7 @@ class CoordinatesFragment : Fragment() {
     ): View {
         _binding = FragmentCoordinatesBinding.inflate(inflater, container, false)
         val root = binding.root
+        rebindAddCoordinateDialog()
 
         // Adapter (handles selection & detail navigation)
         adapter = SimpleCoordinatesAdapter(
@@ -324,29 +326,44 @@ class CoordinatesFragment : Fragment() {
             }
 
             try {
-                val dialog = AddCoordinateDialogFragment(
-                    dbModels = models
-                ) { coordinate ->
-                    viewModel.addCoordinate(coordinate) { result ->
-                        val view = _binding?.root ?: return@addCoordinate
-                        val error = result.userMessage
-                        if (error != null) {
-                            // The dialog is already closed: say so plainly, the point is not in the list.
-                            showSaveError(error)
-                            return@addCoordinate
-                        }
-                        // haptic confirm, only once the point is really saved
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        } else {
-                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        }
-                    }
-                }
-                dialog.show(parentFragmentManager, "AddCoordinateDialog")
+                val dialog = AddCoordinateDialogFragment(dbModels = models, onPointAdded = pointAddedHandler(viewModel))
+                dialog.show(parentFragmentManager, ADD_COORDINATE_DIALOG_TAG)
             } catch (e: Exception) {
                 DiagnosticsLogger.e(DiagTags.CAPTURE, "Add Coordinate dialog show failed", e)
             }
+        }
+    }
+
+    /** Saves a captured point through the ViewModel; error snackbar or haptic confirmation once saved. */
+    private fun pointAddedHandler(viewModel: CoordinatesViewModel): (Coordinate) -> Unit = { coordinate ->
+        viewModel.addCoordinate(coordinate) { result ->
+            val view = _binding?.root ?: return@addCoordinate
+            val error = result.userMessage
+            if (error != null) {
+                // The dialog is already closed: say so plainly, the point is not in the list.
+                showSaveError(error)
+                return@addCoordinate
+            }
+            // haptic confirm, only once the point is really saved
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            } else {
+                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            }
+        }
+    }
+
+    /**
+     * After the activity is recreated (dark mode, font size, locale…) Android restores an open Add Coordinate dialog
+     * without its save callback and model list. Re-attach them so a running occupation survives (its CaptureViewModel
+     * is retained with the dialog); the dialog closes itself only when no host re-attaches.
+     */
+    private fun rebindAddCoordinateDialog() {
+        val dialog = parentFragmentManager.findFragmentByTag(ADD_COORDINATE_DIALOG_TAG) as? AddCoordinateDialogFragment ?: return
+        dialog.bindHost(dialog.currentModels(), pointAddedHandler(viewModel))
+        lifecycleScope.launch {
+            val models = try { modelRepository.getAllModels().first() } catch (_: Exception) { return@launch }
+            dialog.bindHost(models, pointAddedHandler(viewModel))
         }
     }
 
