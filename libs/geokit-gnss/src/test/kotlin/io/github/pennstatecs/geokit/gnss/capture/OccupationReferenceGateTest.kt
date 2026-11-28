@@ -68,4 +68,70 @@ class OccupationReferenceGateTest {
         h.decide(ev(EpochReference.ANTENNA), 0, 5_000)
         assertTrue(h.decide(ev(EpochReference.MAY_BE_COMPENSATED), 0, 12_000) is Decision.Exclude)
     }
+
+    // ── Suspension and interruption (2026-11-28) ────────────────────────────────────────────────────
+
+    private fun lossGate() = OccupationReferenceGate(noValidEpochsMs = 10_000, referenceLossMs = 5_000)
+    private val unmatched = ev(EpochReference.MAY_BE_COMPENSATED)
+
+    @Test fun `a single unmatched epoch during a pole-tip occupation is excluded and recovery resets the grace period`() {
+        val g = lossGate().also { it.decide(ev(EpochReference.POLE_TIP, matched = true), 0, 0) }
+        assertTrue(g.decide(unmatched, 5, 1_000) is Decision.Exclude)
+        assertEquals(Decision.Accept, g.decide(ev(EpochReference.POLE_TIP, matched = true), 5, 1_200))
+        // Intermittent: each gap shorter than the grace period, never a stop.
+        for (t in listOf(2_000L, 6_500L, 6_600L)) assertTrue(g.decide(unmatched, 6, t) is Decision.Exclude)
+        assertEquals(Decision.Accept, g.decide(ev(EpochReference.POLE_TIP, matched = true), 6, 6_700))
+    }
+
+    @Test fun `persistent unmatched evidence during capture interrupts after the grace period`() {
+        val g = lossGate().also { it.decide(ev(EpochReference.POLE_TIP, matched = true), 0, 0) }
+        assertTrue(g.decide(unmatched, 5, 1_000) is Decision.Exclude)
+        assertTrue(g.decide(unmatched, 5, 5_999) is Decision.Exclude)
+        val stop = g.decide(unmatched, 5, 6_000) as Decision.Stop
+        assertEquals(StopReason.REFERENCE_UNCERTAIN, stop.reason)
+    }
+
+    @Test fun `persistent unmatched evidence in an antenna occupation also interrupts`() {
+        val g = lossGate().also { it.decide(ev(EpochReference.ANTENNA), 0, 0) }
+        assertTrue(g.decide(unmatched, 3, 0) is Decision.Exclude)
+        assertEquals(StopReason.REFERENCE_UNCERTAIN, (g.decide(unmatched, 3, 5_000) as Decision.Stop).reason)
+    }
+
+    @Test fun `persistent receiver warnings interrupt, before and during capture`() {
+        val warn = ev(EpochReference.POLE_TIP, matched = true, warn = true)
+        val before = lossGate()
+        assertTrue(before.decide(warn, 0, 0) is Decision.Exclude)
+        assertEquals(StopReason.RECEIVER_WARNING, (before.decide(warn, 0, 5_000) as Decision.Stop).reason)
+        val during = lossGate().also { it.decide(ev(EpochReference.POLE_TIP, matched = true), 0, 0) }
+        assertTrue(during.decide(warn, 4, 100) is Decision.Exclude)
+        assertEquals(StopReason.RECEIVER_WARNING, (during.decide(warn, 4, 5_100) as Decision.Stop).reason)
+    }
+
+    @Test fun `confirmed tilt loss and firmware doubt still stop at once`() {
+        val g = lossGate().also { it.decide(ev(EpochReference.POLE_TIP, matched = true), 0, 0) }
+        assertEquals(StopReason.TILT_LOST, (g.decide(ev(EpochReference.MAY_BE_COMPENSATED, matched = true), 2, 1) as Decision.Stop).reason)
+        val h = lossGate().also { it.decide(ev(EpochReference.POLE_TIP, matched = true), 0, 0) }
+        assertEquals(StopReason.FIRMWARE_UNKNOWN, (h.decide(ev(EpochReference.MAY_BE_COMPENSATED, fw = true), 2, 1) as Decision.Stop).reason)
+    }
+
+    @Test fun `not applicable evidence after a pole-tip binding stops, after an antenna binding is compatible`() {
+        val pole = lossGate().also { it.decide(ev(EpochReference.POLE_TIP, matched = true), 0, 0) }
+        assertEquals("before averaging: harmless", Decision.Accept, pole.decide(ev(EpochReference.NOT_APPLICABLE), 0, 1))
+        assertEquals(StopReason.REFERENCE_CHANGED, (pole.decide(ev(EpochReference.NOT_APPLICABLE), 3, 2) as Decision.Stop).reason)
+        val ant = lossGate().also { it.decide(ev(EpochReference.ANTENNA), 0, 0) }
+        assertEquals(Decision.Accept, ant.decide(ev(EpochReference.NOT_APPLICABLE), 3, 1))
+    }
+
+    @Test fun `provenance comes only from committed (averaged) epochs`() {
+        val g = lossGate()
+        val uncertain = ev(EpochReference.ANTENNA_UNCERTAIN)
+        assertEquals(Decision.Accept, g.decide(uncertain, 0, 0))
+        assertEquals("accepted by the gate but rejected later: not uncertain", false, g.uncertainAveraged)
+        val confirmed = ev(EpochReference.ANTENNA, matched = true)
+        g.decide(confirmed, 0, 1); g.commit(confirmed)
+        assertEquals(false, g.uncertainAveraged)
+        assertEquals(mapOf(EpochReference.ANTENNA to 1), g.averagedByReference)
+        g.decide(uncertain, 1, 2); g.commit(uncertain)
+        assertEquals(true, g.uncertainAveraged)
+    }
 }

@@ -12,15 +12,21 @@ import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference
  *
  * @param noValidEpochsMs how long possibly-compensated epochs may arrive, with nothing admitted, before stopping.
  */
-class CaptureReferenceGate(noValidEpochsMs: Long = DEFAULT_NO_VALID_EPOCHS_MS) {
+class CaptureReferenceGate(
+    noValidEpochsMs: Long = DEFAULT_NO_VALID_EPOCHS_MS,
+    referenceLossMs: Long = DEFAULT_REFERENCE_LOSS_MS,
+) {
 
-    private val gate = OccupationReferenceGate(noValidEpochsMs)
+    private val gate = OccupationReferenceGate(noValidEpochsMs, referenceLossMs)
 
     /** The group the occupation is bound to: [EpochReference.ANTENNA] or [EpochReference.POLE_TIP]; null = none yet. */
     val bound: EpochReference? get() = gate.bound
 
-    /** True when an [EpochReference.ANTENNA_UNCERTAIN] epoch was admitted (shown as "uncertain"). */
-    val uncertainAdmitted: Boolean get() = gate.uncertainAdmitted
+    /** True when an averaged epoch was [EpochReference.ANTENNA_UNCERTAIN] (the saved point is "uncertain"). */
+    val uncertainAveraged: Boolean get() = gate.uncertainAveraged
+
+    /** The session averaged the epoch classified as [c] (call from ObservationSession's onAveraged). */
+    fun commit(c: EpochClassification) = gate.commit(evidenceOf(c))
 
     /** Epochs excluded so far (diagnostics). */
     val excluded: Int get() = gate.excluded
@@ -35,6 +41,11 @@ class CaptureReferenceGate(noValidEpochsMs: Long = DEFAULT_NO_VALID_EPOCHS_MS) {
     companion object {
         /** 10 s of possibly-compensated epochs (50 at 5 Hz) with nothing admissible. */
         const val DEFAULT_NO_VALID_EPOCHS_MS = 10_000L
+        /**
+         * 10 s of suspended averaging (unmatched / stale tilt evidence or a receiver warning) during an occupation
+         * before it stops; one dropped ETC (5 Hz) is far inside this grace period.
+         */
+        const val DEFAULT_REFERENCE_LOSS_MS = 10_000L
 
         /** The Emlid classification of one epoch in receiver-neutral terms. */
         fun evidenceOf(c: EpochClassification): ReferenceEvidence = EmlidEpochReference.evidence(c.reference, c.result, c.tilt)
