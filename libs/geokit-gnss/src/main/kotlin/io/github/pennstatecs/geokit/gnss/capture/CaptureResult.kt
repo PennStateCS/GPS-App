@@ -87,6 +87,14 @@ public data class CaptureResult(
     val vAccM: Double?,
 
     /**
+     * True when [hAccM] / [vAccM] are the receiver's own report on the last accepted epoch (GST, $..ACCURACY,
+     * Location.accuracy); false when they are a DOP × UERE estimate, or absent. Callers must not label an estimate
+     * as reported. Per axis because a receiver may report only one.
+     */
+    val hAccReported: Boolean = false,
+    val vAccReported: Boolean = false,
+
+    /**
      * Age of differential or RTK correction data, in seconds.
      */
     val diffAgeS: Double?,

@@ -174,6 +174,24 @@ class ObservationSessionTest {
     }
 
     @Test
+    fun `the result says whether its accuracy was reported or estimated`() = runTest {
+        suspend fun capture(f: Fix): CaptureResult {
+            val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+            val session = ObservationSession(backgroundScope, fixes, policy(minDur = 0, maxDur = 100, minSamples = 1))
+            session.start(); runCurrent()
+            fixes.emit(f); runCurrent()
+            return (session.state.value as ObservationSession.State.Complete).result
+        }
+        val reported = capture(validFix())
+        assertTrue(reported.hAccReported); assertTrue(reported.vAccReported)
+        assertEquals(0.02, reported.hAccM!!, 0.0)
+        val estimated = capture(validFix().copy(hAccM = null, vAccM = null))
+        assertFalse("DOP x UERE is an estimate", estimated.hAccReported)
+        assertFalse(estimated.vAccReported)
+        assertTrue(estimated.hAccM != null)
+    }
+
+    @Test
     fun `missing correction age is fine when corrections are not required`() = runTest {
         val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
         val p = policy(minDur = 0, maxDur = 100, minSamples = 1).copy(requiredMinStatus = RtkStatus.SINGLE)
