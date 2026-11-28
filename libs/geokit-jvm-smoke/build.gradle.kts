@@ -6,7 +6,8 @@
 // One suite per library, because both libraries bring org.json:json: on a shared classpath one
 // library's runtimeOnly line would hide the other's absence.
 //   test        -> geokit-receiver-emlid only (src/test)
-//   modelsTest  -> geokit-models only        (src/modelsTest); `test` depends on it
+//   modelsTest  -> geokit-models only        (src/modelsTest)
+//   coreTest    -> geokit-core only          (src/coreTest)
 //
 // No version on the Kotlin plugin: libs/settings.gradle.kts pins it.
 plugins {
@@ -40,9 +41,15 @@ testing {
                 implementation(project(":geokit-models"))
             }
         }
+        register<JvmTestSuite>("coreTest") {
+            useJUnit(libs.versions.junit.get())
+            dependencies {
+                implementation(project(":geokit-core"))
+            }
+        }
     }
 }
 
 tasks.named("test") {
-    dependsOn("modelsTest")   // the suite's test task
+    dependsOn("modelsTest", "coreTest")
 }

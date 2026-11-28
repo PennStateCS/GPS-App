@@ -23,8 +23,8 @@ Package root `io.github.pennstatecs.geokit`:
 | `.heading` | `HeadingMath` (true heading, display-rotation remap, upright detection), `Compass.point8` |
 | `.stats` | `RunningStats` (Welford mean / variance) |
 | `.stakeout` | `StakeoutGuidance` (status within tolerance, relative arrow angle, heading source, direction word; takes distance and bearing from `Geodesic`), `StakeoutGuidanceState`, `StakeoutFeedbackGate` (arrival fires once, navigation pulses throttled; clock injected) |
-| `.validation` | `LatLonValidation.isValidLatLon` (finite, in range, not the 0,0 "null island" placeholder) |
-| `.convert` | `CoordinateConverter` (source position → output system), `SourcePosition`, `OutputSystem`, `TargetSystem` (`Geographic`, `UtmAuto`, `StatePlane(zoneEpsg)`), `GeodeticDatum`, `VerticalReference`, `LengthUnit`, `ConvertedCoordinate`, `HeightUnavailableReason`, `GeoidLookup`, `Epsg` |
+| `.validation` | `LatLonValidation.isValidLatLon` (finite, in range, not the 0,0 "null island" placeholder), and its parts `isValidLatitude`, `isValidLongitude`, `isNullIsland` for per-field messages |
+| `.convert` | `ConversionPipeline` (legacy and beta horizontal systems and model heights), `CoordinateConverter` (legacy API), `BetaCoordinateConverter`, `ModelHeightConverter`, `GeodeticDatum.transformTo` (the one datum step), `SourcePosition`, `OutputSystem`, `GeodeticDatum`, `LengthUnit`, `GeoidLookup`, `Epsg` |
 
 Conventions: angles in degrees, lengths in metres, `Double` everywhere, units in parameter names
 (`latDeg`, `heightM`, `epochYear`), `null` means unknown. No `java.time` types in the public API
@@ -70,10 +70,100 @@ Rules:
 - `verticalDatumName` names the GEOID18 datum even when the height itself is unavailable; it is
   `null` for the other references (the caller chooses its own labels).
 
-SurReal AR keeps its persisted settings enums and display formatting, and maps them onto these types
-(`app/.../coords/CoordinateSettingsMapping.kt`, `CoordinateConverter` there is a thin adapter). Its
+SurReal AR keeps its persisted settings enums, loading and fallback policies, and display formatting.
+Its adapter maps these settings to the GeoKit conversion components. Its
 golden test (`CoordinateConverterGoldenTest`) pins the engine's output bit for bit across CONUS, AK,
 PR, VI, HI, zone edges, both hemispheres, every system, datum, unit and height reference.
+
+### Unified pipeline and beta products
+
+`ConversionPipeline` combines the existing legacy engine with global-model heights and NSRS2022
+beta coordinates. The original `CoordinateConverter` API remains available. Supply models and
+registries explicitly; models can load data on first use and callers must arrange their own threading.
+
+```kotlin
+val frames = FrameTransformationRegistry.NSRS2022_BETA
+val crs = CrsRegistry(frameRegistry = frames)
+val zone = (crs.byId("spcs2022:421001") as CrsLookup.Found).definition
+val geoid2022 = Geoid2022TimeDependent(Geoid2022Model.bundled())
+val pipeline = ConversionPipeline(
+    geoid18 = GeoidLookup.of(Geoid18Grid.fromClasspath()),
+    betaFrames = frames,
+    globalModel = { id ->
+        when (id) {
+            GeoidModelId.EGM96 -> GlobalGeoidModels.egm96()
+            GeoidModelId.EGM2008 -> GlobalGeoidModels.egm2008()
+            else -> null
+        }
+    },
+    geoid2022 = { geoid2022 },   // the one GEOID2022 input (a TimeDependentGeoid); null = not available
+)
+val result = pipeline.convert(
+    SourcePosition(40.7934, -77.86, 350.0, null, GeodeticDatum.WGS84_ITRF2014, 2026.886),
+    ConversionRequest(HorizontalOutput.Beta(BetaTarget.StatePlane(zone)),
+        HeightOutput.Geoid2022, LengthUnit.METRE, allowBeta = true),
+)
+result.easting; result.northing; result.height
+result.modelHeight // ModelHeight.Value or a typed unavailable result
+```
+
+In production, reuse model instances instead of constructing them on each lookup. Select
+`HorizontalOutput.Legacy` for geographic, UTM, or SPCS83; select `HeightOutput.Legacy`,
+`HeightOutput.Global(GeoidModelId.EGM96)` / `EGM2008`, or `HeightOutput.Geoid2022`.
+The result includes the source coordinate epoch, actual frame, zone metadata and transformation
+dataset provenance. Heights and grid values are also available in metres (`heightM`, `eastingM`,
+`northingM`). SPCS2022 requests for US survey feet use international feet, as required by NGS.
+`ModelHeight.Value.info` and `ModelHeight.GeoidUnavailable.info` retain the supplied model's version
+and provenance for EGM models and GEOID2022. GEOID2022 has a single input, `geoid2022: () ->
+TimeDependentGeoid?`, resolved only when a GEOID2022 height is requested for a position with an
+ellipsoidal height. A raw `(lat, lon, epoch) -> GeoidResult` lookup is wrapped explicitly with
+`TimeDependentGeoid.of(info, lookup)` so its provenance is stated:
+
+```kotlin
+val wrapped = TimeDependentGeoid.of(Geoid2022Model.INFO) { lat, lon, epoch -> myLookup(lat, lon, epoch) }
+ConversionPipeline(geoid18, betaFrames = frames, geoid2022 = { wrapped })
+```
+
+Every request type in one place:
+
+```kotlin
+// Legacy: geographic / UTM / SPCS83 with ellipsoidal, GEOID18 or receiver heights (no opt-in needed).
+pipeline.convert(src, ConversionRequest(HorizontalOutput.Legacy(TargetSystem.StatePlane(6562), GeodeticDatum.NAD83_2011),
+    HeightOutput.Legacy(VerticalReference.GEOID18_ORTHOMETRIC), LengthUnit.US_SURVEY_FOOT))
+// Global model height on any legacy output: H = h(WGS84 (ITRF2014)) - N(EGM).
+pipeline.convert(src, ConversionRequest(HorizontalOutput.Legacy(TargetSystem.UtmAuto, GeodeticDatum.WGS84_ITRF2014),
+    HeightOutput.Global(GeoidModelId.EGM2008)))
+// Beta (explicit opt-in + a registry with beta edges): NATRF2022 geographic at the source epoch.
+pipeline.convert(src, ConversionRequest(HorizontalOutput.Beta(BetaTarget.Geographic(ReferenceFrame.NATRF2022)),
+    HeightOutput.Legacy(VerticalReference.ELLIPSOIDAL), allowBeta = true))
+```
+
+Results never substitute: `heightM == null` comes with `heightUnavailableReason` (legacy heights) or a typed
+`modelHeight` (`MissingEllipsoidalHeight`, `MissingModel`, `GeoidUnavailable`, `FrameUnavailable`). A
+legacy request needs no opt-in; a beta horizontal system or GEOID2022 without `allowBeta = true` throws
+`IllegalArgumentException`, and a beta horizontal system without a verified path in `betaFrames` throws
+`IllegalStateException`.
+
+The datum step itself is public as `GeodeticDatum.transformTo(target, position, epoch, frames)`: the same
+call `CoordinateConverter` makes, returning the same instance when the position is already in the
+target's coordinates. Use it for single positions (e.g. stored NAD83(2011) points shown on a WGS84 map)
+instead of calling `Itrf2014ToNad83` directly:
+
+```kotlin
+val wgs = GeodeticDatum.NAD83_2011.transformTo(GeodeticDatum.WGS84_ITRF2014,
+    GeodeticPosition(lat, lon, h), CoordinateEpoch.fromEpochMillis(captureMillis))
+```
+
+Split with SurReal AR: GeoKit owns every number (datum steps, projections, geoid subtraction, unit
+division, the SPCS2022 international-foot rule); the app owns settings mapping, model loading and
+main-thread policy, labels and wording, the zone-loading fallback, and one display rule (a height that is
+not the SPCS2022 frame's ellipsoidal height is shown through the chosen unit when SPCS2022 replaces it).
+
+Beta outputs require both `allowBeta = true` and a registry with the relevant verified beta edges;
+the default registry never opts in. GEOID2022 uses ITRF2020 and the coordinate epoch; the supplied
+time-dependent lookup must not substitute a static model. `Geoid2022TimeDependent` implements the
+NGS day-based model. A missing model, height, data, or frame is not replaced with another model.
+Application-specific explanations, background loading and fallback choices stay with the caller.
 
 ## State Plane zone suggestion (`SpcsZoneLocator`)
 
@@ -103,8 +193,8 @@ unreadable resource falls back to boxes; nothing throws.
 
 Details of the county mapping (independent cities, Broomfield CO, Washington's Grant County split, spelling
 aliases) are in the generator's docstring; its county → zone table is `tools/coords/spcs83_county_zones.csv`.
-SPCS2022 (new, layered zones) is meant to plug in as a second `SpcsZoneSet` with its own zone table and
-boundary resource in the same format; see the `SpcsZoneSet` KDoc and the CRS registry below.
+SPCS2022 uses its CRS catalog and area-of-use boxes, rather than the SPCS83 county boundaries; see the
+CRS registry below.
 
 ## CRS registry (`.crs`)
 
@@ -116,7 +206,7 @@ structured definitions rather than enum entries. It wraps the existing projectio
 | `GEOGRAPHIC` | `geographic:<frame id>` | One per `ReferenceFrame`; operational only where `FrameTransformationRegistry` has a verified path from WGS84 (ITRF2014) (ITRF2014, ITRF2020, WGS84 (ITRF2014), NAD83(2011)). NATRF2022 and the WGS 84 realisations are listed non-operational. |
 | `UTM` | `EPSG:32601`…`32660`, `EPSG:32701`…`32760` | WGS 84 / UTM, frame WGS84 (ITRF2014), the cached `Tm` objects `Utm` itself uses |
 | `SPCS83` | `EPSG:<zone code>`, e.g. `EPSG:6562` | The 118 `SpcsZone`s (same objects, same EPSG codes = the values the app persists), frame NAD83(2011) |
-| `SPCS2022` | `EPSG:<code>` or `spcs2022:<zone code>` | Loaded from `crs/spcs2022_catalog.csv`; ships **empty**, so the catalog is `UNSUPPORTED` |
+| `SPCS2022` | `EPSG:<code>` or `spcs2022:<zone code>` | NGS beta zones from `crs/spcs2022_catalog.csv`; operational only with the opt-in beta frame registry |
 
 ```kotlin
 val reg = CrsRegistry.DEFAULT
@@ -140,10 +230,10 @@ WGS 84 and WGS84 (ITRF2014) share EPSG 4326. The registry is lazy and thread-saf
 (`CrsRegistryTest`) run `spcs83_vectors.csv` and `utm_vectors.csv` through the registry and require
 bit-identical results to the direct `SpcsZone` / `Utm` paths.
 
-**SPCS2022.** As of 2026-11 the SPCS2022 zones are not in the EPSG dataset (v12.029) or PROJ 9.8.1 (only
-the offshore "NATRF2022 / Gulf" CRSs) and NATRF2022 has no verified transformation, so every SPCS2022
-lookup is `Unsupported` with `CrsRegistry.SPCS2022_UNSUPPORTED`. The catalog file format (`CrsCatalogCsv`
-KDoc) is:
+**SPCS2022.** The default registry does not enable the beta frame transformations, so its SPCS2022
+entries are not operational. A `CrsRegistry` constructed with `FrameTransformationRegistry.NSRS2022_BETA`
+exposes the 953 verified beta zones. They are preliminary, not authoritative. The catalog file format
+(`CrsCatalogCsv` KDoc) is:
 
 ```
 zone_code,epsg,name,frame,method,parameters,unit,west,south,east,north,dataset,verified_by

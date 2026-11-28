@@ -1,0 +1,204 @@
+package io.github.pennstatecs.geokit.gnss.link
+
+import io.github.pennstatecs.geokit.gnss.nmea.parse.DefaultNmeaRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Ignore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/**
+ * Connection lifecycle of [TcpNmeaSource] against loopback sockets only (no real network): refused
+ * connects, blank hosts, a failing line hook, stop() during a live stream, and the held-fix flush at
+ * end of stream. Waits poll a condition with a deadline; nothing depends on a fixed sleep.
+ */
+class TcpNmeaSourceLifecycleTest {
+
+    private class Lines(private val firstTimeOnly: Boolean = false) : LinkLog {
+        val lines: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        private val seen = Collections.synchronizedSet(mutableSetOf<String>())
+        override fun d(tag: String, message: () -> String) {}
+        override fun i(tag: String, message: String) { lines += message }
+        override fun w(tag: String, message: String, throwable: Throwable?) { lines += message }
+        override fun logOnChange(tag: String, key: String, value: Any?, level: LinkLogLevel, throwable: Throwable?, message: () -> String): Boolean {
+            if (firstTimeOnly && !seen.add(key)) return false
+            lines += message(); return true
+        }
+        override fun every(tag: String, key: String, intervalMs: Long, level: LinkLogLevel, throwable: Throwable?, message: () -> String): Boolean {
+            lines += message(); return true
+        }
+        override fun resetThrottles(keyPrefix: String) {}
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val servers = mutableListOf<ServerSocket>()
+
+    @After fun tearDown() {
+        scope.cancel()
+        servers.forEach { runCatching { it.close() } }
+    }
+
+    private fun waitUntil(timeoutMs: Long, cond: () -> Boolean): Boolean {
+        val end = System.nanoTime() + timeoutMs * 1_000_000
+        while (System.nanoTime() < end) { if (cond()) return true; Thread.sleep(10) }
+        return cond()
+    }
+
+    private fun loopbackServer(): ServerSocket = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).also { servers += it }
+
+    /** A loopback port nobody listens on (bound, then closed). */
+    private fun closedPort(): Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
+
+    private val gga1 = "\$GNGGA,120000.00,4807.038,N,01131.000,E,4,08,0.9,545.4,M,46.9,M,1.0,0001"
+    private val gga2 = "\$GNGGA,120001.00,4807.038,N,01131.000,E,4,08,0.9,545.4,M,46.9,M,1.0,0001"
+    private val gst1 = "\$GNGST,120000.00,0.5,,,,0.010,0.012,0.020"
+
+    @Test
+    fun `refused connect is logged once, then quietly, and the attempt ends`() {
+        val log = Lines(firstTimeOnly = true)
+        val port = closedPort()
+        val src = TcpNmeaSource(scope, endpoint = { "127.0.0.1" to port }, registry = DefaultNmeaRegistry.create(), linkLog = log)
+        src.start()
+        assertTrue(waitUntil(15_000) { log.lines.any { it.contains("connect failed") } })
+        assertTrue(waitUntil(5_000) { !src.isConnectionActive() })
+        // The failure reset the started flag, so a retry runs (and is not logged in full again).
+        src.start()
+        assertTrue(waitUntil(5_000) { !src.isConnectionActive() })
+        assertEquals(1, log.lines.count { it.contains("connect failed") })
+        assertFalse(log.lines.any { it.contains("socket connected") })
+    }
+
+    @Test
+    fun `blank host is skipped like a missing endpoint`() {
+        val log = Lines()
+        val src = TcpNmeaSource(scope, endpoint = { "  " to 9000 }, registry = DefaultNmeaRegistry.create(), linkLog = log)
+        src.start()
+        assertTrue(waitUntil(2_000) { !src.isConnectionActive() })
+        assertEquals(listOf("External receiver connect skipped: no host or port configured"), log.lines.toList())
+    }
+
+    @Test
+    fun `a failing line hook drops only that sentence`() {
+        val server = loopbackServer()
+        val release = CountDownLatch(1)
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    val out = c.getOutputStream().bufferedWriter()
+                    out.write("$gga1\r\n$gga2\r\n"); out.flush()
+                    release.await(5, TimeUnit.SECONDS)
+                }
+            }
+        }
+        val log = Lines()
+        val src = TcpNmeaSource(
+            scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = log,
+            onLine = { if (it.contains("120000.00")) throw IllegalStateException("hook failed") },
+        )
+        src.start()
+        assertTrue(waitUntil(5_000) { src.nmeaTimingStats().emittedFixCount == 1 })
+        assertTrue(log.lines.any { it.contains("NMEA processing failed") })
+        assertEquals(1, src.nmeaTimingStats().ggaCount)   // the first GGA never reached the fuser
+        assertTrue(src.nmeaExtraStats().countByTag.isEmpty())
+        release.countDown()
+    }
+
+    @Test
+    fun `stop during a live stream closes the socket and clears the replayed fix`() {
+        val server = loopbackServer()
+        val peerClosed = CountDownLatch(1)
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    val out = c.getOutputStream().bufferedWriter()
+                    out.write("$gga1\r\n"); out.flush()
+                    // Blocks until the source closes its end: EOF, or a reset on some platforms (Windows).
+                    val r = runCatching { c.getInputStream().read() }
+                    if (r.isFailure || r.getOrNull() == -1) peerClosed.countDown()
+                }
+            }
+        }
+        val src = TcpNmeaSource(
+            scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = Lines(),
+        )
+        src.start()
+        assertTrue(waitUntil(5_000) { src.parsedFixes().replayCache.isNotEmpty() })
+        src.start()   // already started (connected): no second connection
+        assertTrue(src.isConnectionActive())
+        src.stop()
+        assertFalse(src.isConnectionActive())
+        assertTrue(src.parsedFixes().replayCache.isEmpty())
+        assertEquals(0, src.nmeaTimingStats().ggaCount)
+        assertTrue("socket closed by stop", peerClosed.await(5, TimeUnit.SECONDS))
+        assertTrue(src.gsvStream().replayCache.isEmpty())
+        assertTrue(src.rawNmeaEvents().replayCache.isEmpty())
+        src.stop()   // idempotent
+    }
+
+    /**
+     * SUSPECTED BUG (not fixed here, tests-only change): start() guards on a `started` flag that is
+     * set inside the launched coroutine, after `endpoint()` returns. Two start() calls before that
+     * point launch two connections; `connectionJob`/`activeSocket` keep only the second, so stop()
+     * leaves the first reader running until its dead-link timeout. Remove @Ignore once start() is
+     * idempotent.
+     */
+    @Ignore("Suspected race in TcpNmeaSource.start(): two rapid calls open two connections")
+    @Test
+    fun `two rapid start calls open a single connection`() {
+        val server = ServerSocket(0, 5, InetAddress.getLoopbackAddress()).also { servers += it }
+        val accepted = java.util.concurrent.atomic.AtomicInteger()
+        thread(isDaemon = true) {
+            runCatching { while (true) { server.accept(); accepted.incrementAndGet() } }
+        }
+        val gate = CountDownLatch(1)
+        val src = TcpNmeaSource(
+            scope, endpoint = { gate.await(5, TimeUnit.SECONDS); "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = Lines(),
+        )
+        src.start()
+        src.start()
+        gate.countDown()
+        assertTrue(waitUntil(5_000) { accepted.get() >= 1 })
+        // Give a second connection, if any, the same chance to arrive as the first one had.
+        waitUntil(1_000) { accepted.get() >= 2 }
+        assertEquals(1, accepted.get())
+        src.stop()
+    }
+
+    @Test
+    fun `a fix held for its GST is flushed when the remote closes`() {
+        val server = loopbackServer()
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    val out = c.getOutputStream().bufferedWriter()
+                    // GGA 120001 expects a GST that never comes; then EOF.
+                    out.write("$gst1\r\n$gga1\r\n$gga2\r\n"); out.flush()
+                }
+            }
+        }
+        val log = Lines()
+        val src = TcpNmeaSource(
+            scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = log,
+        )
+        src.start()
+        assertTrue(waitUntil(5_000) { src.nmeaTimingStats().emittedFixCount == 2 })
+        assertTrue(waitUntil(5_000) { log.lines.any { it.contains("TCP disconnected") } })
+        assertTrue(log.lines.any { it.contains("closed by remote") })
+        assertTrue(log.lines.any { it.contains("first NMEA sentence") })
+    }
+}

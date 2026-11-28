@@ -35,7 +35,7 @@ Arrows point at what a module depends on. Rules:
 
 | Module | Owns | Does not own |
 |---|---|---|
-| `geokit-core` | Ellipsoids/ECEF, datum transformations (ITRF2014 ⇄ NAD83(2011)), projections (TM/LCC/HOM, UTM, State Plane), GEOID18, the coordinate-conversion engine (`convert`), local ENU, geodesics, accuracy conventions, statistics, heading, stakeout guidance, lat/lon validation | Settings, display formatting, persistence |
+| `geokit-core` | Ellipsoids/ECEF, datum transformations (ITRF2014 ⇄ NAD83(2011) ⇄ ITRF2020, opt-in NSRS 2022 beta frames) and the one datum step `GeodeticDatum.transformTo`, projections (TM/LCC/HOM, UTM, State Plane, SPCS2022 beta zones), geoid models (GEOID18, EGM96, EGM2008, time-dependent GEOID2022), the coordinate-conversion engine and unified `ConversionPipeline` (`convert`: legacy, global-model and beta outputs, unit rules incl. SPCS2022 international feet), local ENU, geodesics, accuracy conventions, statistics, heading, stakeout guidance, lat/lon validation (whole-position gate and per-field parts) | Settings, display formatting and labels, model loading/threading policy, fallbacks, persistence |
 | `geokit-gnss` | NMEA parsing and its extension point for vendor sentences, epoch fusion, fix and satellite models, accuracy estimation, averaged capture, the TCP source and reconnect loop, replay, receiver-neutral contracts (`ReceiverDevice`, profiles' accuracy classes), antenna geometry, fix datum normalisation | Anything vendor-specific |
 | `geokit-receiver-emlid` | Emlid Reach: HTTP/socket.io status, discovery, device models and antenna offsets, Emlid NMEA sentences (EBP/ETC) and their diagnostics view | Generic NMEA, UI |
 | `geokit-ar` | AR ⇄ geodetic frame conventions, rigid transforms and model placement matrices, AR movement maths, screen projection, AR-vs-GNSS offsets and expected error, floor selection; future calibration maths | ARCore sessions/anchors, camera, Filament, lifecycle, quality *policies* |
@@ -52,7 +52,12 @@ storage rounding). "It has no Android imports" is not a reason to move code into
   GeodeticDatum`, `VerticalReference → convert.VerticalReference`, settings → `OutputSystem`) and
   `coords/FeedDatumMapping.kt` (`ReceiverDatum → FixDatum`). The libraries never see a settings class.
 - **App types stay in the app.** `ConvertedPosition`, `Coordinate`, Room entities and `ModelPlacement.resolve`
-  (an extension over entities) are app-side; adapters translate at the edge.
+  (an extension over entities) are app-side; adapters translate at the edge. The app `coords/CoordinateConverter`
+  builds one `ConversionPipeline` request per conversion and maps the result; its elevation details read the
+  same pipeline's `ModelHeight`. `TimeDependentGeoid` / `Geoid2022TimeDependent` in the app are typealiases of
+  the library types; the app `SourcePosition` is a compatibility shape (`toGeoSource()`). Coordinate-set
+  statistics and bounding boxes (`CoordinateStatsCalculator`) stay app-side: they aggregate app domain objects,
+  and the plain min/max box is not antimeridian-aware like `crs.AreaOfUse`.
 - **Receiver-specific extensions.** `geokit-gnss` parses standard NMEA (`DefaultNmeaRegistry.standardParsers()`)
   and accepts extra sentence parsers (a map of sentence tag → `SentenceParser`) in
   `DefaultNmeaRegistry.create(..., extraParsers)` for live data and `ReplayAdapter(..., extraParsers)` for
