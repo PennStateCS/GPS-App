@@ -4,10 +4,9 @@ import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 import io.github.pennstatecs.geokit.ar.model.Vec3
 import java.util.Locale
+import io.github.pennstatecs.geokit.ar.model.ModelTransform
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * The readiness rules: facts in, report out. Pure and deterministic.
@@ -91,7 +90,7 @@ object ModelReadinessEvaluator : ReadinessRules {
         val sz = (b.max.z - b.min.z).toDouble()
         val maxHalfExtent = maxOf(sx, sy, sz) / 2.0
         /** AR's unit normalization factor `ns`. */
-        val ns = if (maxHalfExtent > NORMALIZE_HALF_EXTENT_M) 1.0 / (maxHalfExtent * 2.0) else 1.0
+        val ns = ModelTransform.normalizationScale(maxHalfExtent)
     }
 
     private fun scaleOf(facts: ModelFacts, link: LinkFacts?): Double {
@@ -188,26 +187,11 @@ object ModelReadinessEvaluator : ReadinessRules {
         )
         val vo = link?.verticalOffsetM ?: 0.0
         val offsets = geo.mb.resolveOffsets(origin, custom, vo.toFloat())
-        val ap = offsets.anchorPoint
-        val eff = effScale(facts, geo, link)
-        val pitch = Math.toRadians(link?.pitchDeg ?: 0.0)
-        val roll = Math.toRadians(link?.rollDeg ?: 0.0)
-        // cm = R(180°Y)·S(eff)·T(-ap) maps p to (-eff(px-apx), eff(py-apy), -eff(pz-apz)); then R = Ry·Rx·Rz.
-        // Yaw (about Y) never changes height, so only roll then pitch matter for Y.
-        var lo = Double.POSITIVE_INFINITY
-        var hi = Double.NEGATIVE_INFINITY
-        val min = geo.mb.min; val max = geo.mb.max
-        for (c in 0 until 8) {
-            val px = if (c and 1 == 0) min.x else max.x
-            val py = if (c and 2 == 0) min.y else max.y
-            val pz = if (c and 4 == 0) min.z else max.z
-            val x = -eff * (px - ap.x); val y = eff * (py - ap.y); val z = -eff * (pz - ap.z)
-            val y1 = x * sin(roll) + y * cos(roll)
-            val y2 = y1 * cos(pitch) - z * sin(pitch)
-            lo = minOf(lo, y2); hi = maxOf(hi, y2)
-        }
+        // The renderer's placement (geokit-ar ModelTransform), shared rather than re-derived here.
+        val ext = ModelTransform.verticalExtent(geo.mb, offsets.anchorPoint, effScale(facts, geo, link),
+            link?.pitchDeg ?: 0.0, link?.rollDeg ?: 0.0)
         val n = offsets.nudge.y.toDouble() + (link?.moveUpM ?: 0.0)
-        return Placed(lo + n, hi + n, vo)
+        return Placed(ext.bottomM + n, ext.topM + n, vo)
     }
 
     private fun placement(facts: ModelFacts, geo: Geo): List<ReadinessCheck> {

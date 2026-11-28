@@ -34,7 +34,7 @@ class ArPlacementPreview(
     val maxHalfExtent: Float = maxOf(bounds.size.x, bounds.size.y, bounds.size.z) / 2f
 
     /** Same rule as the renderer: shrink only implausibly large (wrong-unit) models. */
-    val effScale: Float = (if (maxHalfExtent > NORMALIZE_THRESHOLD_M) 1f / (maxHalfExtent * 2f) else 1f) * placement.scale
+    val effScale: Float = io.github.pennstatecs.geokit.ar.model.ModelTransform.normalizationScale(maxHalfExtent) * placement.scale
 
     /** The surveyed point, in model-local coordinates. */
     val surveyedPointLocal: Vec3 get() = toLocal(Vec3(0f, 0f, 0f))
