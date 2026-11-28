@@ -1,10 +1,6 @@
 package app.surrealar.coords
 
-import io.github.pennstatecs.geokit.convert.BetaTarget
 import io.github.pennstatecs.geokit.convert.ConversionPipeline
-import io.github.pennstatecs.geokit.convert.ConversionRequest
-import io.github.pennstatecs.geokit.convert.HeightOutput
-import io.github.pennstatecs.geokit.convert.HorizontalOutput
 import io.github.pennstatecs.geokit.convert.GeoidLookup
 import io.github.pennstatecs.geokit.convert.HeightUnavailableReason
 import io.github.pennstatecs.geokit.convert.ModelHeight
@@ -99,7 +95,7 @@ class CoordinateConverter(
     /** Converts GeoKit's source position into the configured coordinate system. */
     fun convert(src: GeoSourcePosition, settings: CoordinateSystemSettings): ConvertedPosition {
         val s = settings.forConversion()
-        val beta = s.nsrs2022Preview && (s.horizontal == HorizontalSystem.SPCS2022 || s.datum.isBeta)
+        val beta = s.usesBetaHorizontal
         val zone = if (beta && s.horizontal == HorizontalSystem.SPCS2022) {
             when (val z = spcs2022Zone(s.spcs2022Zone.orEmpty())) {
                 is Spcs2022ZoneLookup.Found -> z.definition
@@ -109,19 +105,8 @@ class CoordinateConverter(
                     .copy(systemNote = "SPCS2022 zone ${s.spcs2022Zone} is not available")
             }
         } else null
-        val output = s.toOutputSystem()
         val model = s.vertical.globalGeoidModel()
-        val height = when {
-            s.vertical == VerticalReference.GEOID2022 -> HeightOutput.Geoid2022
-            model != null -> HeightOutput.Global(model)
-            else -> HeightOutput.Legacy(output.vertical)
-        }
-        val horizontal = if (beta) {
-            val target = if (zone != null) BetaTarget.StatePlane(zone)
-                else BetaTarget.Geographic(checkNotNull(s.datum.frame2022) { "${s.datum} is not a 2022 frame" })
-            HorizontalOutput.Beta(target)
-        } else HorizontalOutput.Legacy(output.horizontal, output.datum)
-        val result = pipeline.convert(src, ConversionRequest(horizontal, height, output.unit, s.nsrs2022Preview))
+        val result = pipeline.convert(src, s.toConversionRequest(zone))
         val r = checkNotNull(result.legacy)
         // The output unit is GeoKit's (SPCS2022 shows US survey feet as international feet).
         val unit = result.unit.toLinearUnit()

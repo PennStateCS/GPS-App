@@ -44,28 +44,28 @@ object StoredDatum {
      * a few millimetres (EPSG Helmert: ~1.4 mm translations, 0.42 ppb), far below Maps/ARCore accuracy.
      * Conversions ([SourcePosition.datum]) apply the exact ITRF2020 → ITRF2014 step instead.
      */
-    fun toWgs84(c: app.surrealar.domain.model.Coordinate): app.surrealar.domain.model.Coordinate {
-        if (!isNad83(c.crsEpsg)) return c
-        val w = nad83ToWgs84(c.latitude, c.longitude, c.altitude, c.timestamp)
-        return c.copy(latitude = w.latDeg, longitude = w.lonDeg, altitude = w.heightM,
-            crsEpsg = if (c.crsEpsg == NAD83_2011_2D) WGS84_2D else WGS84_3D)
-    }
+    fun toWgs84(c: app.surrealar.domain.model.Coordinate): app.surrealar.domain.model.Coordinate =
+        plotted(c.crsEpsg, c.latitude, c.longitude, c.altitude, c.timestamp)?.let { (w, epsg) ->
+            c.copy(latitude = w.latDeg, longitude = w.lonDeg, altitude = w.heightM, crsEpsg = epsg)
+        } ?: c
 
     /** [toWgs84] for the Room entity (AR loads entities directly). */
-    fun toWgs84(e: app.surrealar.data.local.entity.CoordinateEntity): app.surrealar.data.local.entity.CoordinateEntity {
-        if (!isNad83(e.crsEpsg)) return e
-        val w = nad83ToWgs84(e.latitude, e.longitude, e.altitude, e.timestamp)
-        return e.copy(latitude = w.latDeg, longitude = w.lonDeg, altitude = w.heightM,
-            crsEpsg = if (e.crsEpsg == NAD83_2011_2D) WGS84_2D else WGS84_3D)
-    }
+    fun toWgs84(e: app.surrealar.data.local.entity.CoordinateEntity): app.surrealar.data.local.entity.CoordinateEntity =
+        plotted(e.crsEpsg, e.latitude, e.longitude, e.altitude, e.timestamp)?.let { (w, epsg) ->
+            e.copy(latitude = w.latDeg, longitude = w.lonDeg, altitude = w.heightM, crsEpsg = epsg)
+        } ?: e
 
     /**
-     * The one datum step of the conversions (GeoKit's [transformTo] through the default verified registry):
-     * NAD83(2011) → WGS84 (ITRF2014) is the reverse ITRF2014 ⇄ NAD83(2011) edge, i.e. exactly
+     * The WGS84 position and EPSG code a stored NAD83(2011) record is plotted with, or null when the record is
+     * plotted as stored (every other datum). The datum step is GeoKit's [transformTo] through the default
+     * verified registry: NAD83(2011) → WGS84 (ITRF2014) is the reverse ITRF2014 ⇄ NAD83(2011) edge, i.e. exactly
      * Itrf2014ToNad83.inverse at the capture epoch (StoredEpochAndFrameTest pins it with delta 0).
      */
-    private fun nad83ToWgs84(lat: Double, lon: Double, height: Double, timestamp: Long): GeodeticPosition =
-        GeodeticDatum.NAD83_2011.transformTo(GeodeticDatum.WGS84_ITRF2014, GeodeticPosition(lat, lon, height),
+    private fun plotted(epsg: Int?, lat: Double, lon: Double, height: Double, timestamp: Long): Pair<GeodeticPosition, Int>? {
+        if (!isNad83(epsg)) return null
+        val w = GeodeticDatum.NAD83_2011.transformTo(GeodeticDatum.WGS84_ITRF2014, GeodeticPosition(lat, lon, height),
             CoordinateEpoch.fromEpochMillis(timestamp))
+        return w to (if (epsg == NAD83_2011_2D) WGS84_2D else WGS84_3D)
+    }
 }
 
