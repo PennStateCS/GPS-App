@@ -14,7 +14,7 @@ plain numbers and float arrays and applies the results.
 | `.model` | `Vec3`, `ModelPlacementOrigin` (stored tokens), `PlacementOffsets`, `ModelBounds` (`anchorPoint`, `resolveOffsets`), `ModelPlacement` + `ModelMove`, `ModelCorrectionMatrix.base`, `ModelTransform` (`NORMALIZE_HALF_EXTENT_M`, `normalizationScale`, `nudge`, `compose`, `toLocal`) |
 | `.gesture` | `ArMoveMath` (screen ray to ground plane, world delta / view nudge to east-north-up, twist to yaw, vertical drag to metres) |
 | `.projection` | `projectToScreen`, `ScreenProjection` |
-| `.accuracy` | `ArGnssOffset.compute` (WGS84 geodesic north/east offset from the GNSS fix to ARCore's camera, bearing, camera-height difference), `ArPlacementError.expectedErrorM` (h + d·tan yaw) |
+| `.accuracy` | `ArGnssOffset.compute` (WGS84 geodesic north/east offset from the GNSS fix to ARCore's camera, bearing, camera-height difference), `ArPlacementError.expectedErrorM` (h + d·tan yaw: a rough estimate from ARCore's own accuracies, not a worst case or a measurement; null outside 0° ≤ yaw < 90°) |
 | `.ground` | `GroundSurface`, `MainFloor.choose` (lowest large detected surface) |
 
 ## Frame conventions
@@ -54,9 +54,12 @@ when changing it.
   `GroundSnapper` (app) reads ARCore planes and picks the floor with `MainFloor`.
 - `ModelPlacement.resolve(coordinate, model)` is an app extension on `ModelPlacement.Companion`, because
   it reads Room entities.
-- The model readiness preview (`ArPlacementPreview`) has its own copy of the inverse that matches
-  `ModelTransform.toLocal` bit for bit (checked by `ModelTransformGoldenTest`). Known gap: the preview
-  ignores the `move*` fields (it previews the saved placement without AR moves).
+- Model readiness uses `ModelTransform.verticalExtent` (the renderer's corner transform in Double; a parity test
+  ties it to `compose`) and includes the saved "move up"; the readiness preview (`ArPlacementPreview`) calls
+  `ModelTransform.toLocal` and `normalizationScale`. Known gap: the preview still ignores the `move*` fields (it
+  previews the saved placement without AR moves).
+- `GroundSnapper` steadies floor heights with `GroundHeightHysteresis` (`.ground`): a deadband plus a count of
+  consecutive **updates** (not time) — the app passes 3 cm and 15 frames (~0.5 s at 30 fps).
 
 Policy, thresholds and UI (anchor gate profiles, GNSS gate, altitude policy, view quality, lighting,
 depth occlusion, grades) stay in the app.
@@ -65,8 +68,8 @@ Tests: `..\gradlew.bat :geokit-ar:test` from `libs/` (no Android), or `.\gradlew
 
 ## Future: control-point alignment
 
-Not implemented. The seam is `ArFrames` (anchor EUS ⇄ ENU). A calibration would fit, from two or more
-surveyed control points seen in AR, a 2D similarity in the horizontal plane — yaw, tE, tN (and
-optionally scale) — plus a vertical offset, using surveyed ENU from geokit-core `LocalEnu` about the
-site origin; checkpoint residuals (horizontal and vertical) would be summarised with geokit-core
-`RunningStats`. The result would be applied as an extra outer transform in the anchor frame.
+Not implemented; the design decisions (frames, model, numerics, quality, ownership) are in
+[ARCHITECTURE.md](../ARCHITECTURE.md#future-control-point-calibration-design-note-not-implemented). In short: a
+yaw + translation rigid fit (scale fixed unless shown necessary) in `Double`, at least three control points so
+residuals exist, independent checkpoints for verification, and a site-ENU ⇄ ARCore-world convention next to
+`ArFrames`.
