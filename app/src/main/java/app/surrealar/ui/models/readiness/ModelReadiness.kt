@@ -94,6 +94,11 @@ data class LinkFacts(
     val originOffsetXM: Double?,
     val originOffsetYM: Double?,
     val originOffsetZM: Double?,
+    /**
+     * Saved AR "move model" shift up (metres, null = none). AR adds it to the placement nudge
+     * (ModelTransform.compose), so the rendered model sits this much higher than the placement alone puts it.
+     */
+    val moveUpM: Double? = null,
 )
 
 data class ModelFacts(

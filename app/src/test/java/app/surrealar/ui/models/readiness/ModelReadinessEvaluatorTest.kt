@@ -194,6 +194,21 @@ class ModelReadinessEvaluatorTest {
         assertEquals("Set the vertical offset to -2.00 m so it sits on the point.", c.fix)
     }
 
+    /** Regression (2026-11-28): readiness must judge the model where AR draws it, including a saved "move up". */
+    @Test
+    fun `a saved AR move up is included and the offset fix accounts for it`() {
+        val sits = link(origin = "BOTTOM_CENTER")
+        assertEquals(CheckStatus.PASS, eval(facts(links = listOf(sits))).one("placement").status)
+        val moved = eval(facts(links = listOf(sits.copy(moveUpM = 0.5)))).one("placement")
+        assertEquals(CheckStatus.WARN, moved.status)
+        assertEquals("It floats 0.50 m above the point.", moved.detail)
+        assertEquals(FixAction.SET_VERTICAL_OFFSET, moved.fixAction)
+        assertEquals(-0.5, moved.fixValue!!, 1e-6)
+        // Applying the fix (vertical offset -0.5 with the move kept) puts it back on the point.
+        val fixed = eval(facts(links = listOf(sits.copy(verticalOffsetM = moved.fixValue, moveUpM = 0.5)))).one("placement")
+        assertEquals(CheckStatus.PASS, fixed.status)
+    }
+
     @Test
     fun `pitch -90 stands a Z-up model on Bottom Center correctly`() {
         // Flat Z-up export: 10 m tall along +Z. Bottom Center + pitch -90 rotates z into height.

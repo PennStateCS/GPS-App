@@ -177,7 +177,10 @@ object ModelReadinessEvaluator : ReadinessRules {
 
     private class Placed(val bottom: Double, val top: Double, val verticalOffset: Double)
 
-    /** Vertical extent of the model relative to the ground point, exactly as AR's correction matrix places it. */
+    /**
+     * Vertical extent of the model relative to the ground point, exactly as AR places it: the correction matrix plus
+     * the outer nudge, which carries the vertical offset and the saved "move up" shift (ModelTransform.compose).
+     */
     private fun place(facts: ModelFacts, geo: Geo, link: LinkFacts?): Placed {
         val origin = ModelPlacementOrigin.from(link?.placementOrigin)
         val custom = Vec3(
@@ -203,7 +206,7 @@ object ModelReadinessEvaluator : ReadinessRules {
             val y2 = y1 * cos(pitch) - z * sin(pitch)
             lo = minOf(lo, y2); hi = maxOf(hi, y2)
         }
-        val n = offsets.nudge.y.toDouble()
+        val n = offsets.nudge.y.toDouble() + (link?.moveUpM ?: 0.0)
         return Placed(lo + n, hi + n, vo)
     }
 
