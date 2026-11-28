@@ -121,7 +121,20 @@ public data class SourcePosition(
     val receiverMslHeightM: Double?,
     val datum: GeodeticDatum,
     val epochYear: Double,
-)
+) {
+    /*
+     * Invalid input is a caller error (IllegalArgumentException), never converted into a plausible-looking result:
+     * latitude / longitude must be finite and in range, the epoch finite, and an unknown height is null — never NaN
+     * or infinite (0.0 is a real height).
+     */
+    init {
+        require(io.github.pennstatecs.geokit.validation.LatLonValidation.isValidLatitude(latDeg)) { "Invalid latitude: $latDeg" }
+        require(io.github.pennstatecs.geokit.validation.LatLonValidation.isValidLongitude(lonDeg)) { "Invalid longitude: $lonDeg" }
+        require(epochYear.isFinite()) { "Coordinate epoch must be finite, was $epochYear" }
+        require(ellipsoidalHeightM?.isFinite() != false) { "Ellipsoidal height must be finite or null (unknown), was $ellipsoidalHeightM" }
+        require(receiverMslHeightM?.isFinite() != false) { "Receiver MSL height must be finite or null (unknown), was $receiverMslHeightM" }
+    }
+}
 
 /** How the horizontal position is expressed. */
 public sealed interface TargetSystem {
