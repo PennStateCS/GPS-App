@@ -375,12 +375,13 @@ class CaptureTiltRulesJvmTest {
 
     @Test fun rs2Plus_andOutputDisabled_neverWaitForAnEtc() = runBlocking {
         waitingMonitor()
-        monitor.onLine(etcOff(sod))                    // ETC stream live, but the epochs below have none (NOT_MATCHED)
         profile.value = ExternalReceiverProfile.REACH_RS2_PLUS
         val rs2 = vm()
         rs2.start(policy(2))
         repeat(2) { epoch(null) }
-        assertTrue("RS2+ epochs are admitted at once", (rs2.state.value as ObservationSession.State.Complete).requirementsMet)
+        assertTrue("RS2+ epochs (no ETC on the connection) are admitted at once", (rs2.state.value as ObservationSession.State.Complete).requirementsMet)
+
+        monitor.onLine(etcOff(sod))                    // ETC stream live, but the epochs below have none (NOT_MATCHED)
 
         profile.value = ExternalReceiverProfile.REACH_RS4
         output.value = CompensatedOutputSetting.DISABLED
@@ -488,16 +489,29 @@ class CaptureTiltRulesJvmTest {
 
     // ── RS2+ unchanged ───────────────────────────────────────────────────────
 
-    @Test fun rs2Plus_withTheMonitor_behavesAsBefore_evenWithStrayEtc() = runBlocking {
+    @Test fun rs2Plus_withTheMonitor_behavesAsBefore_withoutEtc() = runBlocking {
         profile.value = ExternalReceiverProfile.REACH_RS2_PLUS
         val vm = vm()
         vm.start(policy(3))
-        epoch(null); epoch(::etcActive); epoch(null)
+        repeat(3) { epoch(null) }
         assertTrue((vm.state.value as ObservationSession.State.Complete).requirementsMet)
         assertNull(vm.positionReference.value)
+        assertNull(vm.referenceWarning.value)
         vm.save("P", null, 0, "ic_pin")
         val c = repo.store.single()
         assertEquals(100.0 - (1.8 + ExternalReceiverProfile.REACH_RS2_PLUS.phaseCenterOffsetM!!), c.altitude, 1e-9)
         assertEquals("external_gnss", c.captureMethod)
+    }
+
+    /** R1 (2026-11-28): ETC under an RS2+ profile means an RS4 under the wrong profile: never averaged as the antenna. */
+    @Test fun rs2Plus_withEtcInTheStream_isTreatedAsAWrongProfile() = runBlocking {
+        profile.value = ExternalReceiverProfile.REACH_RS2_PLUS
+        val vm = vm()
+        vm.start(policy(3))
+        epoch(null); epoch(::etcActive); epoch(::etcActive)
+        val st = vm.state.value
+        assertFalse("tilt-on epochs under the wrong profile must not complete the occupation",
+            st is ObservationSession.State.Complete && st.requirementsMet)
+        assertEquals(CaptureViewModel.PROFILE_MISMATCH_WARNING, vm.referenceWarning.value)
     }
 }
