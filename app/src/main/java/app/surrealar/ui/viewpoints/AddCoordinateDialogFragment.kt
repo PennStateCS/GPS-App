@@ -414,8 +414,7 @@ class AddCoordinateDialogFragment(
         super.onDestroyView()
         // Cancel any running session when the dialog is dismissed, but not when the activity is only being recreated
         // (configuration change): the retained CaptureViewModel keeps averaging and the restored dialog shows it.
-        val recreating = activity?.isChangingConfigurations == true
-        if (!recreating && captureVm.state.value !is ObservationSession.State.Complete) {
+        if (cancelsCaptureOnDestroyView(activity?.isChangingConfigurations == true, captureVm.state.value)) {
             captureVm.cancel()
         }
         nameEdit = null; noteEdit = null; locationText = null
@@ -1049,5 +1048,15 @@ class AddCoordinateDialogFragment(
                 btnModel?.icon = bmp.toDrawable(resources)
             }
         }
+    }
+
+    internal companion object {
+        /**
+         * Whether destroying the dialog's view cancels the occupation: yes when the dialog is really closing and the
+         * capture has not completed; never while the activity is only being recreated (configuration change), so the
+         * retained CaptureViewModel keeps averaging.
+         */
+        fun cancelsCaptureOnDestroyView(changingConfigurations: Boolean, state: ObservationSession.State): Boolean =
+            !changingConfigurations && state !is ObservationSession.State.Complete
     }
 }
