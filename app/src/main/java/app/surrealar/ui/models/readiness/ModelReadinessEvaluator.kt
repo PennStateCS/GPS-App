@@ -84,7 +84,7 @@ object ModelReadinessEvaluator : ReadinessRules {
     // ------------------------------------------------------------------ geometry helpers
 
     private class Geo(b: Bounds) {
-        val mb = ModelBounds(b.min, b.max)
+        val mb: ModelBounds = b
         val sx = (b.max.x - b.min.x).toDouble()
         val sy = (b.max.y - b.min.y).toDouble()
         val sz = (b.max.z - b.min.z).toDouble()
