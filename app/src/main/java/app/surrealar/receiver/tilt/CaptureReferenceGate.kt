@@ -2,8 +2,7 @@ package app.surrealar.receiver.tilt
 
 import io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate
 import io.github.pennstatecs.geokit.gnss.capture.ReferenceEvidence
-import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidPositionReference
-import io.github.pennstatecs.geokit.receiver.emlid.tilt.TiltMatch
+import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference
 
 /**
  * Position-reference rules for one RS4 / RS4 Pro occupation (Phase 4 WP C): geokit-gnss's receiver-neutral
@@ -38,17 +37,6 @@ class CaptureReferenceGate(noValidEpochsMs: Long = DEFAULT_NO_VALID_EPOCHS_MS) {
         const val DEFAULT_NO_VALID_EPOCHS_MS = 10_000L
 
         /** The Emlid classification of one epoch in receiver-neutral terms. */
-        fun evidenceOf(c: EpochClassification): ReferenceEvidence {
-            val match = c.tilt?.match
-            return ReferenceEvidence(
-                reference = c.reference,
-                tiltMatched = match == TiltMatch.MATCHED,
-                tiltStreamStale = match == TiltMatch.ETC_STREAM_STALE,
-                firmwareUnconfirmed = c.result?.reason == EmlidPositionReference.Reason.FIRMWARE_UNKNOWN_OR_TOO_OLD,
-                receiverWarning = c.hasWarning,
-                reason = c.result?.reason?.name,
-                matchDetail = match?.name,
-            )
-        }
+        fun evidenceOf(c: EpochClassification): ReferenceEvidence = EmlidEpochReference.evidence(c.reference, c.result, c.tilt)
     }
 }
