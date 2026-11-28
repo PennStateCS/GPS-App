@@ -80,7 +80,7 @@ class ConversionPipelineCoverageTest {
         val u = Utm.forward(n.latDeg, n.lonDeg)
         assertEquals(u.eastingM, out.eastingM!!, 0.0)
         assertEquals(u.northingM, out.northingM!!, 0.0)
-        assertEquals("UTM 18N", out.legacy!!.zoneLabel)
+        assertEquals("UTM 18N", out.zoneLabel)
     }
 
     @Test fun `SPCS83 is always NAD83 2011 whatever datum is requested`() {
@@ -92,7 +92,7 @@ class ConversionPipelineCoverageTest {
             assertEquals(e, out.eastingM!!, 0.0)
             assertEquals(north, out.northingM!!, 0.0)
             assertEquals(ReferenceFrame.NAD83_2011, out.frame)
-            assertEquals("SPCS 3701", out.legacy!!.zoneLabel)
+            assertEquals("SPCS 3701", out.zoneLabel)
             assertFalse(out.outsideZone)
         }
         val far = pipeline.convert(wgs.copy(latDeg = 34.05, lonDeg = -118.24), legacy(zone, GeodeticDatum.NAD83_2011))
@@ -197,7 +197,7 @@ class ConversionPipelineCoverageTest {
         val geoid18Out = pipeline.convert(wgs, legacy(TargetSystem.Geographic, GeodeticDatum.WGS84_ITRF2014,
             HeightOutput.Legacy(VerticalReference.GEOID18_ORTHOMETRIC)))
         assertEquals(n.heightM - grid.undulation(n.latDeg, n.lonDeg)!!, geoid18Out.heightM!!, 0.0)
-        assertEquals("NAVD88", geoid18Out.legacy!!.verticalDatumName)
+        assertEquals("NAVD88", geoid18Out.verticalDatumName)
         val receiver = pipeline.convert(wgs, legacy(TargetSystem.Geographic, GeodeticDatum.NAD83_2011,
             HeightOutput.Legacy(VerticalReference.RECEIVER_MSL)))
         assertEquals(424.0, receiver.heightM!!, 0.0)
@@ -302,7 +302,7 @@ class ConversionPipelineCoverageTest {
 
     @Test fun `UTM zone boundaries, hemispheres and the antimeridian`() {
         fun utm(lat: Double, lon: Double) = pipeline.convert(wgs.copy(latDeg = lat, lonDeg = lon),
-            legacy(TargetSystem.UtmAuto, GeodeticDatum.WGS84_ITRF2014)).legacy!!
+            legacy(TargetSystem.UtmAuto, GeodeticDatum.WGS84_ITRF2014)).legacy
         assertEquals(18, utm(41.0, -78.0).utmZone)
         assertEquals(17, utm(41.0, -78.000001).utmZone)
         val south = utm(-33.9, 151.2)

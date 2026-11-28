@@ -41,10 +41,20 @@ public data class ConversionRequest(
 
 /**
  * Result of [ConversionPipeline]; all *M values are metres and the other lengths use [unit].
- * [legacy] is the legacy-engine intermediate: for beta horizontal output it is a geographic WGS84
- * result used to calculate legacy heights. For model heights it contains the intermediate ellipsoidal
- * height, not the requested model height; use [heightM], [height], and [modelHeight] for the final
- * height and its availability.
+ *
+ * Final values: [frame], [latDeg]/[lonDeg], [eastingM]/[northingM], [heightM] (and the unit views), [zoneLabel],
+ * [verticalDatumName], [outsideZone], and the height's availability ([heightUnavailableReason] for legacy heights,
+ * [modelHeight] for EGM / GEOID2022 heights). [epochYear] is the source's coordinate epoch, carried unchanged.
+ *
+ * [legacy] is the legacy-engine intermediate, kept for callers that need the legacy engine's own output: for beta
+ * horizontal output it is a geographic WGS84 result, and for model heights its height is the intermediate
+ * ellipsoidal height, not the requested model height. Its [ConvertedCoordinate.unit] is the requested unit, which
+ * can differ from [unit] (SPCS2022 reports US survey feet as international feet). Do not read final values from it.
+ *
+ * @property zoneLabel the legacy grid zone ("UTM 18N", "SPCS 3701"); null for geographic and beta output (a beta
+ *   SPCS2022 zone is in [beta]).
+ * @property verticalDatumName vertical datum of a GEOID18 height (NAVD88, or PRVD02 / VIVD09 in PR / VI); null for
+ *   other heights (model heights carry theirs in [modelHeight]).
  */
 public data class PipelineCoordinate(
     val frame: ReferenceFrame,
@@ -56,10 +66,12 @@ public data class PipelineCoordinate(
     val heightM: Double?,
     val unit: LengthUnit,
     val outsideZone: Boolean,
-    val legacy: ConvertedCoordinate?,
+    val legacy: ConvertedCoordinate,
     val beta: BetaCoordinate?,
     val heightUnavailableReason: HeightUnavailableReason?,
     val modelHeight: ModelHeight?,
+    val zoneLabel: String? = null,
+    val verticalDatumName: String? = null,
 ) {
     public val easting: Double? get() = eastingM?.let(unit::fromMetres)
     public val northing: Double? get() = northingM?.let(unit::fromMetres)
@@ -135,6 +147,8 @@ public class ConversionPipeline(
             beta = beta,
             heightUnavailableReason = if (modelHeight == null) base.heightUnavailableReason else null,
             modelHeight = modelHeight,
+            zoneLabel = base.zoneLabel,
+            verticalDatumName = base.verticalDatumName,
         )
     }
 }
