@@ -124,6 +124,8 @@ public class ObservationSession(
     private var lastVDop: Double? = null
     private var lastPDop: Double? = null
     private var lastHAcc: Double? = null
+    private var lastHAccReported = false
+    private var lastVAccReported = false
     private var lastVAcc: Double? = null
     private var lastDiffAge: Double? = null
     private var lastCorrectionStationId: String? = null
@@ -250,6 +252,10 @@ public class ObservationSession(
                     lastPDop = fix.pDop
                     val (h, v) = AccuracyEstimator.estimate1SigmaMeters(fix, uere)
                     lastHAcc = h
+                    // AccuracyEstimator returns the fix's own values whenever either is present.
+                    val reported = fix.hAccM != null || fix.vAccM != null
+                    lastHAccReported = reported && h != null
+                    lastVAccReported = reported && v != null
                     lastVAcc = v
                     lastDiffAge = fix.diffAgeS
                     lastCorrectionStationId = fix.correctionStationId
@@ -293,6 +299,7 @@ public class ObservationSession(
     private fun resetQualitySnapshot() {
         lastRtk = null; lastSatsUsed = null; lastSatsVisible = null
         lastHdop = null; lastVDop = null; lastPDop = null; lastHAcc = null; lastVAcc = null
+        lastHAccReported = false; lastVAccReported = false
         lastDiffAge = null; lastCorrectionStationId = null; lastFixTimeUtc = null; lastTimestampSource = null
         lastMultipathIndex = null; lastStdDevEast = null; lastStdDevNorth = null; lastStdDevUp = null
     }
@@ -339,6 +346,8 @@ public class ObservationSession(
             pDop = lastPDop,
             hAccM = lastHAcc,
             vAccM = lastVAcc,
+            hAccReported = lastHAccReported,
+            vAccReported = lastVAccReported,
             diffAgeS = lastDiffAge,
             correctionStationId = lastCorrectionStationId,
             altMslM = meanN?.let { h - it },

@@ -534,11 +534,10 @@ class AddCoordinateDialogFragment(
                 tvSamples?.text = "${result.samples}"
                 tvFixStatus?.text = shortFix(result.rtkStatus?.name ?: "")
                 // CaptureResult.hAccM/vAccM are AccuracyEstimator output (receiver-reported when the
-                // receiver supplied GST, otherwise a DOP/UERE estimate). The result carries no source
-                // flag, so use the last live fix's GST presence to label each axis honestly — defaulting
-                // to "estimated" when unknown rather than over-claiming "reported".
-                val hReported = lastLiveFix?.hAccM != null
-                val vReported = lastLiveFix?.vAccM != null
+                // receiver supplied GST, otherwise a DOP/UERE estimate); the result says which, for the last
+                // accepted epoch (not the latest live fix, which can be a rejected one).
+                val hReported = result.hAccReported
+                val vReported = result.vAccReported
                 renderPositionQuality(
                     reportedHM = if (hReported) result.hAccM else null,
                     estimatedHM = if (hReported) null else result.hAccM,
