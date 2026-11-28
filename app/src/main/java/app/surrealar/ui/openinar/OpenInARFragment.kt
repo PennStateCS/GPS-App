@@ -304,6 +304,23 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     // Display rotation and surface dimensions — written on main thread, read on GL thread.
     @Volatile private var displayRotation: Int = Surface.ROTATION_0
+
+    /**
+     * A 180° turn (landscape ⇄ reverse landscape) changes the display rotation without a configuration change, so
+     * [onConfigurationChanged] never runs for it (ARCore's DisplayRotationHelper pattern). Registered while resumed.
+     */
+    private val displayListener = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (!isAdded) return
+            val r = readDisplayRotation()
+            if (r != displayRotation) {
+                displayRotation = r
+                DevLog.d(TAG) { "Display changed — display rotation: $displayRotation" }
+            }
+        }
+    }
     @Volatile private var surfaceWidth: Int = 0
     @Volatile private var surfaceHeight: Int = 0
 
@@ -1198,6 +1215,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
         displayRotation = readDisplayRotation()
         DevLog.d(TAG) { "Display rotation: $displayRotation" }
+        runCatching {
+            (requireContext().getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
+                .registerDisplayListener(displayListener, null)
+        }.onFailure { DiagnosticsLogger.w(DIAG, "AR display listener registration failed", it) }
         cameraRecovery.reset()   // returning to AR gets a fresh camera-recovery budget
 
         if (!checkAndRequestCameraPermission()) {
@@ -1355,6 +1376,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     override fun onPause() {
         super.onPause()
+        runCatching {
+            (requireContext().getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
+                .unregisterDisplayListener(displayListener)
+        }
         arTrackOrigin = null   // next resume starts a new ar-track.csv session
         // Release the AR auto-enable; publishing continues only if the user's Settings toggle is on.
         runCatching { app.surrealar.SurRealApplication.mockLocationPublisher.setArSessionActive(false) }
