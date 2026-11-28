@@ -207,8 +207,9 @@ class CaptureReferenceAcknowledgmentJvmTest {
         assertEquals("external_gnss", repo.store.last().captureMethod)
         assertEquals(100.0 - rs4Offset, repo.store.last().altitude, 1e-9)
 
-        // RS2+ / generic with the setting Unknown: not applicable, unchanged.
+        // RS2+ / generic with the setting Unknown (another receiver: no ETC on this connection): not applicable, unchanged.
         output.value = CompensatedOutputSetting.UNKNOWN
+        monitor.reset()
         for (p in listOf(ExternalReceiverProfile.REACH_RS2_PLUS, ExternalReceiverProfile.GENERIC_NMEA_TCP)) {
             profile.value = p
             val v = vm(); v.start(policy(2)); repeat(2) { epoch(null) }

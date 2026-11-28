@@ -169,7 +169,8 @@ class ReceiverTiltMonitor(
 
     /**
      * Interprets [fix] with the given settings ([profile] / [output]; [firmware], default the live firmware). A
-     * non-RS4 profile is [EpochReference.NOT_APPLICABLE] at once, without waiting for an ETC.
+     * non-RS4 profile is [EpochReference.NOT_APPLICABLE] at once, without waiting for an ETC, unless the stream has
+     * carried ETC (wrong profile: the unreadable-profile rules apply).
      *
      * @param profileKnown false when the receiver profile could not be read: the fix is then interpreted
      *   conservatively as an IMU-capable receiver with the output setting UNKNOWN (never a pole tip; possibly
@@ -191,7 +192,12 @@ class ReceiverTiltMonitor(
             return EpochClassification(EpochReference.NOT_APPLICABLE, null, null)
         }
         if (profileKnown && !PositionReferencePolicy.appliesTo(profile)) {
-            return EpochClassification(EpochReference.NOT_APPLICABLE, null, null)
+            // No tilt on this profile: unchanged pass-through, without waiting, while the stream has never carried an
+            // ETC. An ETC means an IMU receiver under the wrong profile: interpreted like an unreadable profile.
+            if (tracker.associate(timeOfDaySeconds(fix), seenAtMs).match == TiltMatch.NO_ETC_SEEN) {
+                return EpochClassification(EpochReference.NOT_APPLICABLE, null, null)
+            }
+            return PositionReferencePolicy.evaluateUnknownProfile(firmware, associate(fix, seenAtMs), lastTiltOn())
         }
         val effectiveOutput = if (profileKnown) output else CompensatedOutputSetting.UNKNOWN
         val tilt = if (waitOnlyWhenNeeded && profileKnown && effectiveOutput == CompensatedOutputSetting.DISABLED) {
@@ -200,11 +206,18 @@ class ReceiverTiltMonitor(
             associate(fix, seenAtMs)
         }
         return if (profileKnown) {
-            PositionReferencePolicy.evaluate(profile, effectiveOutput, firmware, tilt, recentTiltOn(seenAtMs))
+            PositionReferencePolicy.evaluate(profile, effectiveOutput, firmware, tilt, lastTiltOn())
         } else {
-            PositionReferencePolicy.evaluateUnknownProfile(firmware, tilt, recentTiltOn(seenAtMs))
+            PositionReferencePolicy.evaluateUnknownProfile(firmware, tilt, lastTiltOn())
         }
     }
+
+    /**
+     * True when the latest ETC seen on this connection showed the tilt engine on (in any state), whether or not the
+     * ETC stream is still live: a stream that went stale or dropped out does not show the engine was switched off.
+     * Cleared with the tracker when the connection resets.
+     */
+    fun lastTiltOn(): Boolean = PositionReferencePolicy.isTiltOn(tracker.latestReading()?.state)
 
     /** The receiver firmware the rules use now (last known for this receiver; null = unknown). */
     fun currentFirmware(): String? = firmware.value

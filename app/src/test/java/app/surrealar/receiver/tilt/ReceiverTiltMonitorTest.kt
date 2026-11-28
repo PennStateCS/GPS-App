@@ -85,6 +85,31 @@ class ReceiverTiltMonitorTest {
         assertTrue(c.reference != EpochReference.POLE_TIP)
     }
 
+    /** R2 (2026-11-28): a stale ETC stream does not show the tilt engine was switched off. */
+    @Test fun staleEtcStream_afterTiltOn_staysMayBeCompensated_withOutputUnknown() = runTest {
+        output.value = CompensatedOutputSetting.UNKNOWN
+        val m = monitor()
+        m.onLine(etcActive(t0))
+        now += 10_000                             // ETC silent for 10 s: the stream is stale
+        val c = m.classify(fix(t0 + 10.0), waitOnlyWhenNeeded = true)
+        assertTrue(c.tilt?.match != TiltMatch.MATCHED)
+        assertTrue("last ETC said tilt on", m.lastTiltOn())
+        assertEquals(EpochReference.MAY_BE_COMPENSATED, c.reference)
+        // After a reset (new connection) there is no evidence of the engine any more.
+        m.reset()
+        assertFalse(m.lastTiltOn())
+    }
+
+    /** R1 (2026-11-28): ETC under a profile without tilt is interpreted like an unreadable profile. */
+    @Test fun rs2PlusProfile_withEtc_isNotPassedThrough() = runTest {
+        val m = monitor()
+        val before = m.classify(fix(t0), ExternalReceiverProfile.REACH_RS2_PLUS)
+        assertEquals(EpochReference.NOT_APPLICABLE, before.reference)
+        m.onLine(etcActive(t0 + 1.0))
+        val after = m.classify(fix(t0 + 1.0), ExternalReceiverProfile.REACH_RS2_PLUS)
+        assertEquals(EpochReference.MAY_BE_COMPENSATED, after.reference)
+    }
+
     @Test fun badChecksum_isIgnored() = runTest {
         val m = monitor()
         val good = etcActive(t0)
@@ -237,12 +262,15 @@ class ReceiverTiltMonitorTest {
 
     @Test fun antennaRs2AndDisabledCaptures_neverWait() = runTest {
         val m = monitor()
-        m.onLine(etcActive(t0))                        // stream live; the fixes below have no ETC yet (NOT_MATCHED)
         val start = testScheduler.currentTime
+        // RS2+ with no ETC ever seen: unchanged pass-through, no wait.
         val rs2 = async { m.classify(fix(t0 + 0.2), ExternalReceiverProfile.REACH_RS2_PLUS) }
+        runCurrent()
+        assertTrue(rs2.isCompleted)
+        m.onLine(etcActive(t0))                        // stream live; the fixes below have no ETC yet (NOT_MATCHED)
         val disabled = async { m.classify(fix(t0 + 0.2), output = CompensatedOutputSetting.DISABLED, waitOnlyWhenNeeded = true) }
         runCurrent()
-        assertTrue(rs2.isCompleted && disabled.isCompleted)
+        assertTrue(disabled.isCompleted)
         assertEquals(start, testScheduler.currentTime)
         assertEquals(EpochReference.NOT_APPLICABLE, rs2.await().reference)
         assertEquals(EpochReference.ANTENNA, disabled.await().reference)
