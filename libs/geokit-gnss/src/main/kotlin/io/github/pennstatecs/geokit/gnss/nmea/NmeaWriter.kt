@@ -49,6 +49,25 @@ public object NmeaWriter {
             number(speedMps?.div(1852.0/3600),2),number(courseDeg,2).let{if(it=="360.00")"0.00" else it},date.format(time),"","").joinToString(","))
     }
 
+    /** GST reported one-sigma errors in metres; orientation clockwise from true north.
+     * Null denotes unavailable; positive values that round to zero are rejected rather
+     * than silently becoming unavailable in a standard parser. No residual RMS inferred.
+     */
+    public fun gst(time:Instant,rmsM:Double?,majorM:Double?,minorM:Double?,orientationDeg:Double?,
+        northSigmaM:Double?,eastSigmaM:Double?,upSigmaM:Double?):String {
+        require(orientationDeg==null||orientationDeg.isFinite()&&orientationDeg in 0.0..180.0)
+        require(majorM==null||minorM==null||majorM>=minorM)
+        fun sigma(v:Double?):String {
+            if(v==null)return ""
+            require(v.isFinite()&&v>0)
+            val s=number(v,4)
+            require(s.toDouble()>0){"GST value rounds to zero"}
+            return s
+        }
+        return frame(listOf("GNGST",clock(time),sigma(rmsM),sigma(majorM),sigma(minorM),
+            number(orientationDeg,2),sigma(northSigmaM),sigma(eastSigmaM),sigma(upSigmaM)).joinToString(","))
+    }
+
     private val utc=DateTimeFormatter.ofPattern("HHmmss.SSS",Locale.ROOT).withZone(ZoneOffset.UTC)
     private val date=DateTimeFormatter.ofPattern("ddMMyy",Locale.ROOT).withZone(ZoneOffset.UTC)
     private fun clock(t:Instant)=utc.format(t)

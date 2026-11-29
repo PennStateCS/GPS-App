@@ -128,7 +128,7 @@ public class TcpNmeaSource(
 
     /** Guards [start]/[stop] so a start is claimed before its coroutine runs (no double connection). */
     private val lifecycleLock = Any()
-    private var connectionJob: Job? = null
+    @Volatile private var connectionJob: Job? = null
     /** Open socket, so [stop] can close it and unblock a pending readLine() immediately. */
     @Volatile private var activeSocket: Socket? = null
 
@@ -152,6 +152,9 @@ public class TcpNmeaSource(
         if (started || connectionJob?.isActive == true) return
         GnssLog.d(TAG) { "Starting TCP NMEA source (single-connect)" }
         val myGeneration = ++generation
+        // A standalone restart after EOF must not inherit the preceding receiver's fusion state.
+        fuser.reset()
+        _fixes.resetReplayCache()
         hostCallback("generation") { onConnectionGeneration?.invoke(myGeneration) }
         connectionJob = scope.launch(Dispatchers.IO) {
             try {
@@ -194,9 +197,9 @@ public class TcpNmeaSource(
     private inline fun hostCallback(kind: String, block: () -> Unit) {
         try {
             block()
-        } catch (ce: CancellationException) {
-            throw ce
         } catch (e: Exception) {
+            // These callbacks are synchronous host code, not suspension points. Even a callback
+            // throwing CancellationException must not interrupt source ownership/cleanup.
             linkLog.every(TAG_NMEA, "tcp.callback.$kind", 60_000L, LinkLogLevel.ERROR, throwable = e) {
                 "External receiver host callback ($kind) failed; repeats suppressed for 60 s"
             }
@@ -237,11 +240,11 @@ public class TcpNmeaSource(
             socket = synchronized(lifecycleLock) {
                 if (myGeneration != generation) return
                 Socket().also { activeSocket = it }
-            }.apply {
-                soTimeout = readTimeoutMs
-                keepAlive = true   // OS-level probe for a peer that vanished without closing
-                connect(java.net.InetSocketAddress(host, port), SOCKET_TIMEOUT_MS)
             }
+            // Assign the local owner before any operation that can throw, including DNS/connect.
+            socket.soTimeout = readTimeoutMs
+            socket.keepAlive = true
+            socket.connect(java.net.InetSocketAddress(host, port), SOCKET_TIMEOUT_MS)
             socketConnected = true
             linkLog.logOnChange(TAG_RECEIVER, RETRY + "socket", "$host:$port") { "External receiver TCP socket connected host=$host port=$port" }
             reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8), 1024)
@@ -255,11 +258,12 @@ public class TcpNmeaSource(
                     synchronized(lifecycleLock) { if (myGeneration == generation) fuser.flushIfStale() }
                 }
             }
+            val lines = BoundedNmeaLines(reader)
             var silentTimeouts = 0
             try {
             while (coroutineContext.isActive) {
                 try {
-                    val line = reader.readLine()
+                    val line = lines.readLine()
                     silentTimeouts = 0
                     if (line == null) {
                         linkLog.logOnChange(TAG_RECEIVER, RETRY + "remoteclosed", true, LinkLogLevel.WARN) {
@@ -282,10 +286,14 @@ public class TcpNmeaSource(
                                 if (myGeneration == generation) {
                                     // Isolated: a failing host callback never keeps the sentence from the fuser.
                                     hostCallback("line") { onLine?.invoke(clean) }
-                                    hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
-                                    _rawNmea.tryEmit(Unit)
-                                    fuser.accept(clean)
-                                    debugSampler.accept(clean) { "$host:$port" }
+                                    // A synchronous host callback may reenter stop(). Recheck ownership
+                                    // before touching the new generation's fuser or publishing events.
+                                    if (myGeneration == generation) hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
+                                    if (myGeneration == generation) {
+                                        _rawNmea.tryEmit(Unit)
+                                        fuser.accept(clean)
+                                        debugSampler.accept(clean) { "$host:$port" }
+                                    }
                                 }
                             }
                         } catch (ce: CancellationException) {
@@ -330,5 +338,47 @@ public class TcpNmeaSource(
                 linkLog.logOnChange(TAG_RECEIVER, RETRY + "disconnected", "$host:$port") { "External receiver TCP disconnected host=$host port=$port" }
             }
         }
+    }
+}
+
+/** Bounded CR/LF line reader, preserving partial input across socket timeouts.
+ * Oversized records are discarded through their terminator; an empty string signals
+ * a discarded record. A generous 4096-char cap accommodates proprietary extensions.
+ */
+internal class BoundedNmeaLines(private val reader: java.io.Reader, private val limit: Int = 4096) {
+    init { require(limit > 0) }
+    private val pending = StringBuilder()
+    private var oversized = false
+    private var skipLf = false
+
+    fun readLine(): String? {
+        while (true) {
+            val c = reader.read()
+            if (c == -1) {
+                if (pending.isEmpty() && !oversized) return null
+                return finish()
+            }
+            if (skipLf) {
+                skipLf = false
+                if (c == 10) continue
+            }
+            if (c == 13 || c == 10) {
+                skipLf = c == 13
+                return finish()
+            }
+            if (!oversized) {
+                if (pending.length == limit) {
+                    pending.setLength(0)
+                    oversized = true
+                } else pending.append(c.toChar())
+            }
+        }
+    }
+
+    private fun finish(): String {
+        val line = if (oversized) "" else pending.toString()
+        pending.setLength(0)
+        oversized = false
+        return line
     }
 }

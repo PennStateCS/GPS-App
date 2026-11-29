@@ -175,3 +175,8 @@ to both components. A tagged association refuses old or untagged fixes; use `ass
 non-suspending path. Reset clears evidence and invalidates previously received fixes in the active
 generation. Untagged association remains available for legacy standalone callers that do not select
 a connection generation. The host must serialize generation notifications from the same source.
+
+
+### Offline tilt simulation
+
+`EmlidEtcWriter` generates documented ETC fields and valid checksums from `SyntheticEtc`. `SyntheticPole` supplies explicit local ENU antenna/tip geometry; compensated output is a caller decision, not inferred from ETC state. `EmlidSimulationScenarios.tiltLossAndRecovery` creates a virtual GGA/ETC trace of setup, active tilt, alignment loss and recovery. Use centisecond-aligned GGA epochs and independently chosen reported accuracy. No physical receiver or firmware behavior is certified; physical validation against independent control points remains outstanding.
