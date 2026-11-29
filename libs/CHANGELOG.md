@@ -13,6 +13,24 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Calibration validation (2026-11-29)
+- Independent NumPy / SciPy references for geokit-ar `.calibration` (`tools/calibration/gen_calibration_vectors.py`,
+  105 byte-reproducible cases): exact rational translations, SVD Procrustes headings, weighted Kabsch (det +1), QR
+  parameter covariance, leave-one-out refits, 60-digit geometry, SciPy Huber optimisation, 20 000-sample Monte Carlo.
+- New `InsufficientControlGeometryException` (an `IllegalArgumentException`) for geometry that cannot determine the
+  transform; `leaveOneOut` reports only that per point, any other failure propagates (it used to turn every
+  `IllegalArgumentException`, including overflow, into "insufficient geometry").
+- `CalibrationUncertainty` is parameterised at the weighted source centroid (`centroid`, `centredParameterCovariance()`);
+  `parameterCovariance()` keeps its meaning (exact transform). Fixed ~1e-6 relative error in `propagated` at UTM
+  offsets (cancellation through the origin-referenced covariance).
+- `geometry()` minor spread from projections (was (a+b−gap)/2: 2.3e-6 relative error for a nearly collinear network).
+- `RigidCalibration.fit`: Gauss–Newton polish after Horn (rotation error 1.2e-5 → 4.3e-11 for nearly collinear
+  controls); collinearity checked in the weighted geometry.
+- `robustHeading` floors weights instead of underflowing to zero (which threw); residual statistics that overflow are
+  rejected instead of reported as infinity.
+- README: conventions, weights, residual kinds, covariance assumptions, limits, verified-accuracy table;
+  `docs/rigid-calibration-covariance.md` designs (does not implement) 6-parameter rigid covariance.
+
 ### Uncertainty propagation validation (2026-11-28)
 - PROJ reference Jacobians (`tools/stats/gen_propagation_vectors.py`) for UTM / SPCS projections and ITRF2014 →
   NAD83(2011) / ITRF2020 datum transformations at three epochs; analytic geoid, pole and stakeout checks.
