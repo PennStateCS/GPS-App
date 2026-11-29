@@ -702,7 +702,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * The set of coordinate IDs whose models are currently visible in the Filament scene.
      * Written by [collectGeoAnchors] on the GL thread after each frame's visibility pass;
      * read on the same GL thread when building [arRenderSnapshot].
-     * Also read by [tickAndApplyLoads] via the snapshot, so this field is only needed
+     * Also read by [ArFilamentRenderer.tickAndApplyLoads] via the snapshot, so this field is only needed
      * as a GL-thread-local staging field — it is never read from another thread.
      */
     private var modelVisibleKeys: Set<String> = emptySet()
