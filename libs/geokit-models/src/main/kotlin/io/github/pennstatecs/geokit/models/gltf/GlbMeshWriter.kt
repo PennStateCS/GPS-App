@@ -14,6 +14,11 @@ public object GlbMeshWriter {
      * maxBytes bounds final encoded output, not total peak memory.
      */
     public fun write(mesh:TriangleMesh,maxPositionErrorM:Double,maxBytes:Int):ByteArray {
+        return writeColored(mesh,maxPositionErrorM,maxBytes,null)
+    }
+
+    /** Optional uniform linear RGBA base color; no texture or vertex attributes. */
+    public fun writeColored(mesh:TriangleMesh,maxPositionErrorM:Double,maxBytes:Int,color:GlbColor?):ByteArray {
         require(maxPositionErrorM.isFinite()&&maxPositionErrorM>=0&&maxBytes>0)
         require(mesh.vertexCount>0&&mesh.triangleCount>0)
         val posBytes=mesh.vertexCount.toLong()*12
@@ -43,7 +48,9 @@ public object GlbMeshWriter {
                 require(n!=null&&original.dot(n)>0){"Float32 rounding collapses or reverses a triangle"}
             }
         }
-        val json="""{"asset":{"version":"2.0","generator":"GeoKit"},"buffers":[{"byteLength":$binBytes}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":$posBytes,"target":34962},{"buffer":0,"byteOffset":$posBytes,"byteLength":$indexBytes,"target":34963}],"accessors":[{"bufferView":0,"componentType":5126,"count":${mesh.vertexCount},"type":"VEC3","min":[${lo.joinToString(",")}],"max":[${hi.joinToString(",")}]},{"bufferView":1,"componentType":5125,"count":${indices.size},"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"mode":4}]}],"nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}"""
+        val materialRef=if(color==null)"" else ",\"material\":0"
+        val materials=if(color==null)"" else ""","materials":[{"pbrMetallicRoughness":{"baseColorFactor":[${color.red},${color.green},${color.blue},${color.alpha}],"metallicFactor":0,"roughnessFactor":1},"alphaMode":"${if(color.alpha<1) "BLEND" else "OPAQUE"}"}]"""
+        val json="""{"asset":{"version":"2.0","generator":"GeoKit"},"buffers":[{"byteLength":$binBytes}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":$posBytes,"target":34962},{"buffer":0,"byteOffset":$posBytes,"byteLength":$indexBytes,"target":34963}],"accessors":[{"bufferView":0,"componentType":5126,"count":${mesh.vertexCount},"type":"VEC3","min":[${lo.joinToString(",")}],"max":[${hi.joinToString(",")}]},{"bufferView":1,"componentType":5125,"count":${indices.size},"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"mode":4$materialRef}]}]$materials,"nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}"""
         val text=json.toByteArray(Charsets.UTF_8)
         val padded=(text.size+3)/4*4
         val total=28L+padded+binBytes
@@ -57,4 +64,9 @@ public object GlbMeshWriter {
         for(i in indices)out.putInt(i)
         return out.array()
     }
+}
+
+/** Linear RGBA components in [0,1]. */
+public class GlbColor(public val red:Double,public val green:Double,public val blue:Double,public val alpha:Double) {
+    init {require(listOf(red,green,blue,alpha).all{it in 0.0..1.0})}
 }
