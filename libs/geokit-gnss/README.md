@@ -34,6 +34,7 @@ Conventions: units in names (`latDeg`, `altMslM`, `diffAgeS`), `null` means unkn
 | `io.github.pennstatecs.geokit.gnss.nmea.sentence` | `NmeaSentence`, `FlaggedNmeaSentence`, `GGA`, `RMC`, `GSA`, `GSV`, `ZDA`, `GST`, `ACCURACY` |
 | `io.github.pennstatecs.geokit.gnss.bus.adapters` | `NmeaFuser` (+ `FuserTimingStats`, `ExtraSentenceStats`), `GsvMessage`, source contracts (`NmeaSource`, `Startable`, `RawNmeaProvider`, `SourceAdapter`, `SkyProvider`) |
 | `io.github.pennstatecs.geokit.gnss.link` | `TcpNmeaSource` (one TCP connection per start, dead-link detection, GST hold ticker), `ReconnectingNmeaAdapter` (exponential-backoff reconnect, health checks, sky, per-fix stamping hook), `LinkLog` / `GnssLinkLog` / `LinkLogLevel` (connection lines with keyed throttles) |
+| `io.github.pennstatecs.geokit.gnss.link.probe` | `NmeaTcpProbe` (one-shot "is there an NMEA receiver on host:port?" test on its own socket), `NmeaProbeConfig`, `NmeaProbeResult` / `NmeaProbeVerdict` / `NmeaProbeEnd` / `NmeaProbeCounters`, `NmeaProbeClassifier` + `NmeaLineClass` (framing → checksum → parser support → position) |
 | `io.github.pennstatecs.geokit.gnss.replay` | `NmeaLineSource`, `ReplayAdapter` (lines → `NmeaFuser` → fixes tagged `Provider.REPLAY`, and sky) |
 | `io.github.pennstatecs.geokit.gnss.receiver` | `ReceiverDevice`, `ReceiverDiscovery`, `DiscoveredReceiver`, neutral status models, `AccuracyClass`, `ReceiverCapabilities`, `AntennaGeometry` (pole / camera heights + phase-centre offset) |
 | `io.github.pennstatecs.geokit.gnss.model` | `Fix`, `RtkStatus`, `Provider`, `TimestampSource`, `SkySnapshot`, `SatInfo`, `SkyGeometry`, `Constellation`, `FixSnapshot` |
@@ -120,6 +121,41 @@ adapter.stop()
 
 Replay works the same way: `ReplayAdapter(scope).apply { load(myLineSource); start() }`, where
 `myLineSource` is any `NmeaLineSource` (a file, a test resource). Its fixes are `Provider.REPLAY`.
+
+## Testing a receiver before switching to it
+
+`NmeaTcpProbe` answers "does host:port stream NMEA this pipeline can read?" without touching a live source: it opens
+its own short-lived socket, reads for an observation window and classifies each line with `NmeaProbeClassifier` over
+the registry you pass (use the live configuration, with your receiver's extra parsers, so the probe accepts exactly
+what the live stream accepts). It ends early on a position or on an explicit no-fix GGA/RMC. Reachability never
+needs a fix or RTK.
+
+```kotlin
+val probe = NmeaTcpProbe(
+    registry = DefaultNmeaRegistry.create(verifyChecksum = true, requireChecksum = true, extraParsers = vendorParsers),
+    config = NmeaProbeConfig(connectTimeoutMs = 4_000, observationWindowMs = 5_000, readTimeoutMs = 3_000),
+)
+val result = probe.probe("192.168.42.1", 9001)          // suspend; blocking I/O runs on Dispatchers.IO
+when (result.verdict) {
+    NmeaProbeVerdict.NMEA_WITH_POSITION, NmeaProbeVerdict.NMEA_WITHOUT_POSITION -> /* reachable */ Unit
+    else -> println("${result.verdict} after ${result.end}: ${result.counters}")
+}
+```
+
+Verdicts: `CONNECTION_FAILED`, `CONNECTED_NO_DATA`, `NMEA_WITH_POSITION`, `NMEA_WITHOUT_POSITION` (explicit no-fix or
+only sentences without a position), `UNRECOGNISED_NMEA` (well framed, checksum OK, the registry returned no sentence:
+no parser for the type *or* the parser rejected the fields; the registry does not tell these apart),
+`BAD_CHECKSUM`, `MALFORMED_NMEA`, `NON_NMEA_DATA` (binary or other text; never claimed to be RTCM) and `READ_FAILED`
+(a read failed before any data; with data, the verdict comes from the data and `end == READ_FAILED`). Precedence:
+position, valid without position, unrecognised, bad checksum, malformed, non-NMEA, no data.
+
+Safety: cancelling the caller closes the socket at once (ending a blocking connect or read) and rethrows the
+`CancellationException`; each read is bounded by `SO_TIMEOUT` = min(read timeout, time left) and the window by a
+monotonic deadline; bytes are read in chunks with a per-line length limit and total byte/line limits, so binary or
+garbage input cannot grow memory; the socket is closed on every path. Host-name resolution happens before the connect
+timeout applies (pass an IP address). The probe does not log: `NmeaProbeResult` carries the counters, why reading
+stopped (`NmeaProbeEnd`) and the failure, and the host writes its own line. SurReal AR's `SocketReceiverProbe` is a
+thin adapter over it (its timings, the live registry, its own result labels and the Emlid HTTP check).
 
 ## Receiver datum
 
