@@ -141,4 +141,6 @@ public data class CaptureResult(
 
     /** GNSS time of the last accepted fix (labelled by [timestampSource]); null if none was recorded. */
     val lastFixTimeUtc: Instant? = null,
+    /** Origins of accepted height samples and final-epoch accuracy reports. */
+    val measurementSummary: CaptureMeasurementSummary? = null,
 )
