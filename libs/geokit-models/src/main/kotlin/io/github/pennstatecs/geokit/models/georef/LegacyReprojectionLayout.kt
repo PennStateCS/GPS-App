@@ -16,7 +16,7 @@ internal object LegacyReprojectionLayout {
         val end:Long get()=start+(count-1L)*stride+width
     }
     internal data class Directions(val position:Layout,val normal:Layout?,val tangent:Layout?)
-    internal data class Patch(val offset:Long,val values:FloatArray)
+    
     fun inspect(root:JSONObject,positions:Set<Int>,binLength:Long):List<Directions> {
         fun empty(key:String)=!root.has(key)||root.getJSONArray(key).length()==0
         require(empty("animations")&&empty("skins")&&empty("cameras")&&empty("extensionsRequired"))
@@ -66,6 +66,7 @@ internal object LegacyReprojectionLayout {
             if(strict)require((offset+inside)%4==0L&&stride%4==0L)
             return Layout(offset+inside,stride,count.toInt(),width,id)
         }
+        require(acc.length()<=4096&&views.length()<=4096&&positions.size<=4096)
         val positionLayouts=positions.map{layout(it,12,true)}
         val out=ArrayList<Directions>();val usage=HashMap<Int,Pair<String,Int>>()
         val meshes=root.getJSONArray("meshes")
@@ -75,13 +76,14 @@ internal object LegacyReprojectionLayout {
             for(j in 0 until ps.length()){
                 val prim=ps.getJSONObject(j)
                 require(!prim.has("targets")&&!prim.has("extensions"))
+                require(prim.optInt("mode",4) in 0..6)
                 val attrs=prim.getJSONObject("attributes")
                 require(attrs.has("POSITION"))
-                val pos=attrs.getInt("POSITION")
+                val pos=integer(attrs,"POSITION").toInt()
                 val pl=positionLayouts.first{it.id==pos}
                 fun direction(name:String,width:Int):Layout? {
                     if(!attrs.has(name))return null
-                    val id=attrs.getInt(name);require(id !in positions)
+                    val id=integer(attrs,name).toInt();require(id !in positions)
                     val prior=usage.put(id,name to pos)
                     require(prior==null||prior==(name to pos))
                     require(!acc.getJSONObject(id).has("min")&&!acc.getJSONObject(id).has("max"))
@@ -95,7 +97,7 @@ internal object LegacyReprojectionLayout {
                     val key=keys.next()
                     require(key=="POSITION"||key=="NORMAL"||key=="TANGENT"||key.startsWith("TEXCOORD_")||key.startsWith("COLOR_"))
                     if(key!="POSITION"&&key!="NORMAL"&&key!="TANGENT"){
-                        val id=attrs.getInt(key);require(id !in positions&&id !in usage)
+                        val id=integer(attrs,key).toInt();require(id !in positions&&id !in usage)
                     }
                 }
                 if(prim.has("indices"))require(prim.getInt("indices") !in positions&&prim.getInt("indices") !in usage)
@@ -139,7 +141,7 @@ internal object LegacyReprojectionLayout {
             for(j in 0 until ps.length()){
                 val prim=ps.getJSONObject(j);val attrs=prim.getJSONObject("attributes");val keys=attrs.keys()
                 while(keys.hasNext()){
-                    val key=keys.next();val id=attrs.getInt(key)
+                    val key=keys.next();val id=integer(attrs,key).toInt()
                     if(key!="POSITION"&&key!="NORMAL"&&key!="TANGENT")require(id !in usage&&id !in positions)
                 }
                 if(prim.has("indices"))require(prim.getInt("indices") !in usage&&prim.getInt("indices") !in positions)
@@ -164,8 +166,10 @@ internal object LegacyReprojectionLayout {
             output(cp*cl,cp*sl,sp),
             output(sp*cl*northScale,sp*sl*northScale,-cp*northScale))
     }
-    fun transformDirections(records:List<Directions>,src:ByteBuffer,binStart:Long,enu:LocalEnu):List<Patch>{
-        val out=ArrayList<Patch>()
+    fun transformDirections(records:List<Directions>,src:ByteBuffer,binStart:Long,enu:LocalEnu,dst:ByteBuffer,outBinStart:Long){
+        fun write(offset:Long,x:Double,y:Double,z:Double){
+            val at=(outBinStart+offset).toInt();dst.putFloat(at,x.toFloat());dst.putFloat(at+4,y.toFloat());dst.putFloat(at+8,z.toFloat())
+        }
         fun offset(l:Layout,i:Int)=l.start+i.toLong()*l.stride
         fun read(l:Layout,i:Int):MeshPoint{
             val at=(binStart+offset(l,i)).toInt()
@@ -183,16 +187,15 @@ internal object LegacyReprojectionLayout {
                 val det=a.dot(b.cross(c));require(det.isFinite()&&abs(det)>1e-12)
                 val q=(b.cross(c)*normal.x+c.cross(a)*normal.y+a.cross(b)*normal.z)*(1/det)
                 val unit=q.unit()
-                if(writeNormal)out.add(Patch(offset(n,i),floatArrayOf(unit.x.toFloat(),unit.y.toFloat(),unit.z.toFloat())))
+                if(writeNormal)write(offset(n,i),unit.x,unit.y,unit.z)
                 r.tangent?.let{t->
                     val v=read(t,i);require(abs(v.norm()-1)<0.01&&abs(v.dot(normal))<0.01)
                     val w=src.getFloat((binStart+offset(t,i)+12).toInt());require(w==1f||w == -1f)
                     val raw=a*v.x+b*v.y+c*v.z
                     val u=(raw-unit*raw.dot(unit)).unit()
-                    if(writeTangent)out.add(Patch(offset(t,i),floatArrayOf(u.x.toFloat(),u.y.toFloat(),u.z.toFloat(),if(det<0)-w else w)))
+                    if(writeTangent){write(offset(t,i),u.x,u.y,u.z);dst.putFloat((outBinStart+offset(t,i)+12).toInt(),if(det<0)-w else w)}
                 }
             }
         }
-        return out
     }
 }

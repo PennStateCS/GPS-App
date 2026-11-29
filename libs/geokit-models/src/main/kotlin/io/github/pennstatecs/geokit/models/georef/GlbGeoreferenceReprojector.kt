@@ -140,6 +140,7 @@ public object GlbGeoreferenceReprojector {
         val jsonChunk = glb.json ?: return Result.NotGlb
         val binChunk = glb.bin ?: return Result.NotGlb
 
+        require(jsonChunk.length<=GlbGeoreferenceDetector.MAX_JSON_BYTES) { "JSON exceeds budget" }
         val root = JSONObject(glb.text(jsonChunk))
         if (root.optJSONObject("asset")?.optJSONObject("extras")?.has(REPROJECTION_MARKER_KEY) == true) {
             return Result.NotGeoreferenced(Result.NotGeoreferenced.Reason.ALREADY_REPROJECTED)
@@ -191,6 +192,7 @@ public object GlbGeoreferenceReprojector {
 
         // ── Phase 1: validate every POSITION accessor. Nothing is transformed or written yet. ──
         val binLength = binChunk.length.toLong()
+        if(posAccessorIdx.size>4096)return rejected(Result.Rejected.Reason.UNSUPPORTED_LAYOUT)
         val layouts = ArrayList<Layout>(posAccessorIdx.size)
         for (idx in posAccessorIdx) {
             val acc = accessors.optJSONObject(idx) ?: return rejected(Result.Rejected.Reason.BAD_ACCESSOR)
@@ -310,11 +312,6 @@ public object GlbGeoreferenceReprojector {
         // Transform normals with J^-T and tangents with J, using the exact
         // geodetic differential at each source vertex. Reorthogonalize tangent
         // against the output normal. Direction records were checked for aliases.
-        val patches = try {
-            LegacyReprojectionLayout.transformDirections(directions, src, binStart, enu)
-        } catch (e: IllegalArgumentException) {
-            return rejected(Result.Rejected.Reason.INVALID_DIRECTION)
-        }
         // Mark the file so a later version can tell which convention it was rewritten with. Files
         // reprojected before this marker existed used east→+X / north→−Z (render turned 180°).
         val asset = root.optJSONObject("asset") ?: JSONObject().also { root.put("asset", it) }
@@ -342,9 +339,10 @@ public object GlbGeoreferenceReprojector {
             }
         }
 
-        for (patch in patches) {
-            val offset = (outBin.contentStart.toLong() + patch.offset).toInt()
-            for (i in patch.values.indices) dst.putFloat(offset + 4*i, patch.values[i])
+        try {
+            LegacyReprojectionLayout.transformDirections(directions, src, binStart, enu, dst, outBin.contentStart.toLong())
+        } catch (e: IllegalArgumentException) {
+            return rejected(Result.Rejected.Reason.INVALID_DIRECTION)
         }
         return Result.Reprojected(
             bytes = outBytes,
