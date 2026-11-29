@@ -519,12 +519,18 @@ public final class io/github/pennstatecs/geokit/gnss/capture/ObservationSession$
 public final class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate {
 	public fun <init> (JJ)V
 	public synthetic fun <init> (JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun commit (Lio/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence;)V
+	public final fun commit (Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Admission;)Z
 	public final fun decide (Lio/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence;IJ)Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision;
 	public final fun getAveragedByReference ()Ljava/util/Map;
 	public final fun getBound ()Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
 	public final fun getExcluded ()I
+	public final fun getLastAdmission ()Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Admission;
+	public final fun getStoppedBy ()Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Stop;
 	public final fun getUncertainAveraged ()Z
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Admission {
+	public final fun getReference ()Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
 }
 
 public abstract interface class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision {
