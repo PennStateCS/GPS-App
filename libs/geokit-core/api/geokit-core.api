@@ -2257,10 +2257,37 @@ public final class io/github/pennstatecs/geokit/survey/LevelSection {
 	public final fun getRouteLengthM ()D
 }
 
+public final class io/github/pennstatecs/geokit/survey/SlopeReduction {
+	public final fun getHorizontalM ()D
+	public final fun getRiseM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/SurveyGeometry {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/SurveyGeometry;
+	public final fun forward (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;DD)Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
+	public final fun inverse (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;)Lio/github/pennstatecs/geokit/survey/SurveyInverse;
+	public final fun polygon (Ljava/util/List;)Lio/github/pennstatecs/geokit/survey/SurveyPolygon;
+	public final fun reconstructBearings (D[DZ)[D
+	public final fun slopeFromElevationAngle (DD)Lio/github/pennstatecs/geokit/survey/SlopeReduction;
+	public final fun slopeFromRise (DD)Lio/github/pennstatecs/geokit/survey/SlopeReduction;
+	public final fun slopeFromZenithAngle (DD)Lio/github/pennstatecs/geokit/survey/SlopeReduction;
+}
+
+public final class io/github/pennstatecs/geokit/survey/SurveyInverse {
+	public final fun getBearingDeg ()Ljava/lang/Double;
+	public final fun getDistanceM ()D
+}
+
 public final class io/github/pennstatecs/geokit/survey/SurveyPoint2D {
 	public fun <init> (DD)V
 	public final fun getEastM ()D
 	public final fun getNorthM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/SurveyPolygon {
+	public final fun getAreaM2 ()D
+	public final fun getPerimeterM ()D
+	public final fun getSignedAreaM2 ()D
 }
 
 public final class io/github/pennstatecs/geokit/survey/TraverseAdjustment {
