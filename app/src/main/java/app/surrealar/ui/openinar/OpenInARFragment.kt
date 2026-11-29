@@ -4209,7 +4209,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val renderer=filamentRenderer?:run{showMoveMessage("Model renderer unavailable");return}
         val availability=renderer.geometryAvailability(id)
         if(availability!=ModelGeometryAvailability.READY){
-            if(availability==ModelGeometryAvailability.INDEX_CAPACITY){
+            if(availability==ModelGeometryAvailability.INDEX_CAPACITY || availability==ModelGeometryAvailability.MEMORY_LIMIT){
                 renderer.requestGeometry(id,viewLifecycleOwner.lifecycleScope)
                 showMoveMessage(renderer.geometryAvailability(id).explanation)
             }else showMoveMessage(availability.explanation)
