@@ -59,7 +59,9 @@ public sealed interface GridCrs {
 /**
  * A request for [ProjectedGrid.generate].
  *
- * @property viewport the geographic area to cover.
+ * @property viewport the geographic area to cover, in the selected projected CRS's reference frame.
+ *   For UTM this is WGS84; for State Plane it is the definition's frame. No datum transformation is performed.
+ *   Returned vertices use that same frame.
  * @property spacingM grid interval in projected (grid) metres; must be finite and > 0, else
  *   [GridUnsupportedReason.INVALID_SPACING]. Lines lie on exact multiples of the spacing.
  * @property crs the one projected CRS of the grid (default: UTM zone/hemisphere of the viewport centre).
@@ -307,16 +309,28 @@ public object ProjectedGrid {
     }
 
     /** The CRS a [choice] stands for, for viewport [v] (already validated). */
-    public fun resolveCrs(choice: GridCrs, v: GeoViewport): CrsDefinition = when (choice) {
+    public fun resolveCrs(choice: GridCrs, v: GeoViewport): CrsDefinition {
+        require(v.southDeg in -90.0..90.0 && v.northDeg in -90.0..90.0 &&
+            v.westDeg in -180.0..180.0 && v.eastDeg in -180.0..180.0 &&
+            v.southDeg < v.northDeg && v.westDeg < v.eastDeg) { "Invalid or unsupported geographic viewport" }
+        return when (choice) {
         is GridCrs.ViewportCentreUtm ->
             CrsRegistry.DEFAULT.utm(Utm.zoneFor(v.centreLonDeg), if (v.centreLatDeg >= 0.0) 'N' else 'S')
         is GridCrs.UtmZone -> CrsRegistry.DEFAULT.utm(choice.zone, choice.hemisphere)
         is GridCrs.Projected -> choice.definition
+        }
     }
 
     /** Number of multiples of [spacing] in [lo]..[hi] (0 when none). */
     private fun lineCount(lo: Double, hi: Double, spacing: Double): Long =
-        max(0L, floor(hi / spacing).toLong() - ceil(lo / spacing).toLong() + 1)
+        run {
+            val first = ceil(lo / spacing)
+            val last = floor(hi / spacing)
+            // Beyond the exact integer range of Double, neither the index nor adjacent grid lines are reliable.
+            if (!first.isFinite() || !last.isFinite() || abs(first) >= 9_007_199_254_740_992.0 ||
+                abs(last) >= 9_007_199_254_740_992.0) Long.MAX_VALUE
+            else max(0L, last.toLong() - first.toLong() + 1L)
+        }
 
     /** [segments] + 1 inverse-projected vertices of the projected segment [at] (t = 0..1), or null on failure. */
     private inline fun line(projection: SpcsProjection, segments: Int, at: (Double) -> Pair<Double, Double>): List<GridVertex>? {
