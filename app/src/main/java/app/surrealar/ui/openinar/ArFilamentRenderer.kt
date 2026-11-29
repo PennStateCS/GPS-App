@@ -88,7 +88,7 @@ class ArFilamentRenderer {
         /**
          * Global scale factor applied to this model in addition to [ModelPlacement.scale].
          * Corresponds to the per-session "model scale" slider (default 1.0 = real-world size).
-         * Folded into [effScale] inside [tickAndApplyLoads] so the correction matrix,
+         * Folded into `effScale` inside [tickAndApplyLoads] so the correction matrix,
          * normalization threshold, and placement all account for the full intended scale.
          */
         val coordScale: Float = 1.0f,
@@ -336,8 +336,8 @@ class ArFilamentRenderer {
      * to show the geometry correctly. The fragment uses this to show a one-time snackbar
      * guiding the user to switch to Bottom Center or Custom Offset.
      *
-     * [coordId] — the coordinate ID; [modelFileName] — the model's file basename;
-     * [originToBottomCenterM] — distance from local origin to visible geometry bottom center.
+     * `coordId` — the coordinate ID; `modelFileName` — the model's file basename;
+     * `originToBottomCenterM` — distance from local origin to visible geometry bottom center.
      */
     var onModelPlacementWarning: ((coordId: String, modelFileName: String, originToBottomCenterM: Float) -> Unit)? = null
 
