@@ -29,7 +29,13 @@ internal class PrecisionMoveEditor {
     fun turned(base:ModelMove,yaw:Float,up:Float=0f):ModelMove? {
         if(!yaw.isFinite()||!up.isFinite())return null
         return try {
-            if(pivot==null)constrained(base,base+ModelMove(upM=up,yawDeg=yaw))
+            if(pivot==null){
+                // Refuse rather than drop: constrained() would zero the locked yaw and return a
+                // move that still carries the raise, so a locked-heading turn looked like it
+                // succeeded (no null, nothing recorded) and the button appeared dead.
+                if(lockYaw && yaw!=0f) return null
+                constrained(base,base+ModelMove(upM=up,yawDeg=yaw))
+            }
             else coupled(base,turnDelta(base,yaw)+ModelMove(upM=if(lockUp)0f else up))
         }catch(_:IllegalArgumentException){null}
     }
