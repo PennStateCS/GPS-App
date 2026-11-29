@@ -257,3 +257,8 @@ From the repository root: `.\gradlew.bat :libs:geokit-gnss:test`.
 
 GPL-3.0, like the rest of the repository (see the repository `LICENSE`). Runtime dependencies are
 `:geokit-core` and kotlinx-coroutines-core (Apache-2.0).
+
+
+### RTCM3 and NTRIP metadata
+
+`rtcm.Crc24Q`, `Rtcm3` and `RtcmStreamDecoder` support transport CRC, single-frame encoding/decoding and incremental bounded framing with resynchronization diagnostics. Message type is a 12-bit identifier only, not semantic validation. Reset decoder on connection changes. `ntrip.NtripSourceTableParser` reads decoded STR source-table records and reports missing termination/malformed entries; HTTP transport, credential handling, correction streaming and message-body decoding are not implemented. No receiver behavior changes.

@@ -112,3 +112,7 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ### Plane survey geometry (unreleased)
 - Added bearing reconstruction, grid forward/inverse, polygon area/perimeter and slope reduction.
+
+
+### GNSS protocol utilities (unreleased)
+- Added RTCM3 framing, CRC-24Q, incremental decoder and NTRIP source-table stream metadata parser.
