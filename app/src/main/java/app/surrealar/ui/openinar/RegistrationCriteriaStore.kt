@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.calibration.RegistrationQuality
+
 import android.content.Context
 
 /** Per model-linked anchor policy until the app has a separate project entity. */
