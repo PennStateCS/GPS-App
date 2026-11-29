@@ -1,5 +1,8 @@
 package app.surrealar.ui.rendermap
 
+import io.github.pennstatecs.geokit.grid.GridResult
+import io.github.pennstatecs.geokit.grid.GridUnsupportedReason
+import io.github.pennstatecs.geokit.grid.ProjectedGrid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -90,5 +93,49 @@ class MapGridTest {
         assertEquals("Grid off. Tap to switch to auto grid.", MapGrid.contentDescription(MapGridMode.OFF, null))
         assertEquals("Grid auto, 10 m. Tap to switch to fine grid.", MapGrid.contentDescription(MapGridMode.AUTO, 10.0))
         assertEquals("Grid coarse, 50 m. Tap to turn grid off.", MapGrid.contentDescription(MapGridMode.COARSE, 50.0))
+    }
+
+    // ── grid geometry (GeoKit) for the map's requests ───────────────────────────────
+
+    @Test
+    fun `auto fine and coarse walk the historical spacing sequence`() {
+        val seq = listOf(0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0)
+        for ((i, s) in seq.withIndex()) {
+            assertEquals(s, MapGrid.spacingForMode(MapGridMode.AUTO, s)!!, 0.0)
+            assertEquals(seq[maxOf(0, i - 1)], MapGrid.spacingForMode(MapGridMode.FINE, s)!!, 0.0)
+            assertEquals(seq[minOf(seq.lastIndex, i + 2)], MapGrid.spacingForMode(MapGridMode.COARSE, s)!!, 0.0)
+        }
+    }
+
+    @Test
+    fun `survey zoom viewport gives a grid at the requested spacing`() {
+        val r = ProjectedGrid.generate(MapGrid.request(40.790, -77.865, 40.796, -77.855, 50.0))
+        assertTrue(r is GridResult.Grid)
+        val g = r as GridResult.Grid
+        assertEquals("EPSG:32618", g.crs.id)
+        assertEquals(50.0, g.spacingM, 0.0)
+        assertTrue(g.eastingLines.isNotEmpty() && g.northingLines.isNotEmpty())
+    }
+
+    @Test
+    fun `viewport across a zone boundary is drawn in one zone`() {
+        val g = ProjectedGrid.generate(MapGrid.request(40.0, -78.02, 40.02, -77.99, 100.0)) as GridResult.Grid
+        assertEquals("EPSG:32617", g.crs.id)
+        for (line in g.eastingLines) for (v in line.vertices) {
+            assertEquals(line.valueM, g.crs.forward(v.latDeg, v.lonDeg).first, 1e-6)
+        }
+    }
+
+    @Test
+    fun `line cap coarsens instead of truncating`() {
+        val g = ProjectedGrid.generate(MapGrid.request(40.75, -77.90, 40.85, -77.80, 10.0)) as GridResult.Grid
+        assertTrue(g.spacingM > 10.0)
+        assertTrue(g.eastingLines.size <= MapGrid.MAX_LINES_PER_AXIS && g.northingLines.size <= MapGrid.MAX_LINES_PER_AXIS)
+    }
+
+    @Test
+    fun `antimeridian viewport is refused, not drawn wrong`() {
+        val r = ProjectedGrid.generate(MapGrid.request(51.0, 179.9, 51.1, -179.9, 100.0))
+        assertEquals(GridUnsupportedReason.ANTIMERIDIAN_CROSSING, (r as GridResult.Unsupported).reason)
     }
 }

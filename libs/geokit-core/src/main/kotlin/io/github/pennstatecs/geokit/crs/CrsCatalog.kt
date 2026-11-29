@@ -1,5 +1,9 @@
 package io.github.pennstatecs.geokit.crs
 
+import io.github.pennstatecs.geokit.datum.ReferenceFrame
+import io.github.pennstatecs.geokit.datum.weakestStatus
+import io.github.pennstatecs.geokit.status.ProductStatus
+
 /** Whether a catalog can be used. */
 public enum class CrsCatalogStatus {
     /** At least one operational definition. */
@@ -31,6 +35,27 @@ public class CrsCatalog internal constructor(
         if (operational.isEmpty()) CrsCatalogStatus.UNSUPPORTED else CrsCatalogStatus.SUPPORTED
 
     public val explanation: String? = if (status == CrsCatalogStatus.UNSUPPORTED) unsupportedExplanation else null
+
+    /** Number of definitions the catalog knows (operational or not). */
+    public val definedCount: Int get() = entries.size
+
+    /** Number of operational (verified, usable) definitions. */
+    public val operationalCount: Int get() = operational.size
+
+    /**
+     * Product status of the catalog: the weakest status among its operational definitions (a catalog with
+     * any beta zone is beta), [ProductStatus.UNAVAILABLE] when none is operational.
+     */
+    public val productStatus: ProductStatus =
+        if (operational.isEmpty()) ProductStatus.UNAVAILABLE else weakestStatus(operational.map { it.status })
+
+    /** True when using the operational definitions needs explicit beta opt-in ([ProductStatus.VERIFIED_BETA]). */
+    public val requiresBetaOptIn: Boolean get() = productStatus == ProductStatus.VERIFIED_BETA
+
+    /** Distinct frames of the operational definitions, in [ReferenceFrame] order. */
+    public val operationalFrames: List<ReferenceFrame> by lazy {
+        operational.mapNotNull { it.frame }.distinct().sortedBy { it.ordinal }
+    }
 
     override fun toString(): String = "CrsCatalog(${id.id}, ${operational.size}/${entries.size} operational, $status)"
 }
