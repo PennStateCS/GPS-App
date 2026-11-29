@@ -13,6 +13,38 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### GeoKit Models final stabilisation (2026-11-29)
+- **Bounded JSON everywhere:** a strict, iterative RFC 8259 validator (depth ≤ 128, unique names) guards every
+  external JSON parse in geokit-models. Previously 200,000-level nesting crashed eight public entry points with
+  `StackOverflowError`, and `GlbMeshReader`'s guard was bypassed by org.json's lenient syntax (single quotes,
+  comments). Non-standard JSON is now rejected consistently. `GltfFactsReader` no longer catches `Throwable`.
+- **Typed failures:** `ExplicitGlbPreparation` and `ModelGeoreferenceCodec` throw only `IllegalArgumentException`
+  (were `JSONException`, `NoSuchElementException`); `PreparedReferenceReader` likewise (was `ClassCastException`,
+  `JSONException`, `EOFException`, `NoSuchElementException`).
+- **Prepared placement:** `PreparedModelReference.placementCompatible` uses the prepared target frame and epoch;
+  the declared `wgs84-as-itrf2014` ⇄ `itrf2014` alias is the only equivalence.
+- **Provenance:** `PreparedModelReference` exposes schema version, operation, `referenceAssumed`, transformation
+  status and dataset versions (null where not recorded) and `matchesCurrentRegistry()`; strict schema validation.
+- **Normal convention:** metric-space normals were accepted on surfaces sloped < 45° (written wrong by the slope
+  angle); the vote now compares both conventions. Unreferenced vertices no longer reject valid models. One Jacobian
+  per vertex (was two); half the evidence memory.
+- **Fuzzing:** `GeoreferenceFuzzTest` exercises every georeferencing entry point with structure-aware mutations.
+
+### GeoKit Models verification and stabilisation (2026-11-29)
+- **Normal convention:** under an anisotropic source unit map (degrees + metres, feet + metres) a stored normal
+  can be a coordinate-space covector or a metric normal, and the two give different directions. Reprojection and
+  explicit preparation now compare each vertex's normal with the triangle geometry and reject (`INVALID_DIRECTION`)
+  when the stored normals follow the other convention; axis-aligned normals and conformal maps are unaffected.
+- **Material extensions:** `KHR_materials_volume` is no longer allowed under reprojection (its thickness /
+  attenuation distances are model units that reprojection would silently change).
+- **Typed errors:** `ModelGeoreferenceCodec.decode` throws `IllegalArgumentException` for malformed JSON or a
+  missing `reference` / `origin` object (was `org.json.JSONException`).
+- **Verification:** independent pyproj references for positions and directions across the legacy convention,
+  geographic, UTM N/S, SPCS (LCC / TM, metres and US survey feet), ECEF and the three output axis conventions
+  (`tools/georef/gen_direction_vectors.py`), and for cross-frame preparation per vertex
+  (`tools/georef/gen_cross_frame_vectors.py`); CRS / declaration / provenance matrix; byte-level content
+  preservation. Test fix: the State Plane test used EPSG 32128 (NAD83 1986), now 6562 (NAD83(2011)).
+
 ### GNSS simulation, Emlid lifecycle integrity and verification (2026-11-29)
 - **Provenance:** a fix's `arrivalMonotonicMs` / `connectionGeneration` are its GGA's, recorded at ingestion
   (`NmeaFuser.accept(line, arrival, generation)`) and kept through GST hold / timer / EOF release — previously stamped

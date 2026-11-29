@@ -69,6 +69,7 @@ object ModelReadinessEvaluator : ReadinessRules {
             "In AR the model's +Z axis points north; rotate with Yaw if it faces the wrong way.",
         )
         checks += complexity(facts)
+        geometryInspection(facts)?.let { checks += it }
         checks += linked(facts)
 
         val ordered = checks.sortedBy { rank(it.status) }
@@ -367,6 +368,23 @@ object ModelReadinessEvaluator : ReadinessRules {
     }
 
     // ------------------------------------------------------------------ 9. linked
+
+    /** Geometry analysis is advisory; open meshes are valid surfaces. */
+    private fun geometryInspection(facts: ModelFacts): ReadinessCheck? {
+        val g = facts.gltf.geometry ?: return null
+        val t = g.topology
+        val p = g.precision
+        val warnings = mutableListOf<String>()
+        if (t.degenerateTriangles > 0) warnings += "${t.degenerateTriangles} degenerate triangles"
+        if (t.nonManifoldEdges > 0) warnings += "${t.nonManifoldEdges} non-manifold edges"
+        if (t.inconsistentWindingEdges > 0) warnings += "${t.inconsistentWindingEdges} inconsistent winding edges"
+        if (p.unrepresentableVertices > 0 || p.verticesOverTolerance > 0 || p.collapsedTriangles > 0 || p.reversedTriangles > 0)
+            warnings += "float32 conversion may lose geometry precision (0.001 tolerance in unscaled model coordinates)"
+        val memory = "Packed position/index storage: ${mb(g.memory.packedRenderBytes)} (excludes textures and renderer overhead)."
+        return ReadinessCheck("geometry_detail", "Geometry inspection",
+            if (warnings.isEmpty()) CheckStatus.INFO else CheckStatus.WARN,
+            if (warnings.isEmpty()) memory else warnings.joinToString("; ") + ". " + memory)
+    }
 
     private fun linked(facts: ModelFacts): ReadinessCheck {
         val links = facts.links

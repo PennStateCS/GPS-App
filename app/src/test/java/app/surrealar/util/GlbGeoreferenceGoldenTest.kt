@@ -41,12 +41,23 @@ class GlbGeoreferenceGoldenTest {
     private val expected = mapOf(
         "compass" to Expect("bf146a5803ef1a748d1d7b202bf043c8770dc6424aff8e61503ce00aa8b3b47e", "01c9d18180df75bce44fc61405775223961f537539eef8ea1d33e92b5e77e055"),
         "triangle" to Expect("37e16b3e865f4d5c98ee5fb0eceeccdfb499bea3e2dfc1989e2ac8a669de0d7f", "97d75590a621041a6c351acef86b77b5059d43f64f02b13afb00397be73083ed"),
-        "interleaved" to Expect("4a5ae8d6dd6ad42e49ec5ab4e2e2b229e94f8e5dc2afcdbf1540280cf07b719f", "e4645c7bdf3922e7b94893182c1fe60efba4ba7e6a21c3c901ac18458033f77e"),
+        "interleaved" to Expect("4a5ae8d6dd6ad42e49ec5ab4e2e2b229e94f8e5dc2afcdbf1540280cf07b719f", null),
         "stride0-asset" to Expect("5b554086901b5ef915d2e61171261f0880c24cc9d79f958c90b68124a1b0238e", "8b1713905aecd0b17958bedeb387bea1cb218fa925b4fc82c687680aa987814e"),
         "overrun" to Expect("4da461d51ca6a1544fd1b0100f0d570e126beb3f6dd2066aa3976207fd4590cf", null),
         "local" to Expect("6153e4df0016f1d82c78096699c12807c58833a1e3d3c710bec7070c95341b19", null),
         "cube" to Expect("c0b5a0f523e3891f6e0c74ff1ecad339a1bc9992d49a985afdddf9f4b5d0a3a9", null),
     )
+
+    private fun withoutNewProvenance(bytes: ByteArray): ByteArray {
+        val glb = io.github.pennstatecs.geokit.models.glb.GlbContainer.parse(bytes)!!
+        val json = org.json.JSONObject(glb.text(glb.json!!))
+        val extras = json.getJSONObject("asset").getJSONObject("extras")
+        val o = extras.getJSONObject("surrealarReprojectionOrigin")
+        assertEquals(true, o.getBoolean("referenceAssumed"))
+        assertEquals("WEST_UP_NORTH", o.getString("outputAxes"))
+        extras.remove("surrealarReprojectionOrigin")
+        return glb.rewriteJson(json.toString().toByteArray(Charsets.UTF_8))
+    }
 
     private fun inputs(): Map<String, ByteArray> = GoldenGlbs.all() + ("cube" to cubeFixture())
 
@@ -69,7 +80,7 @@ class GlbGeoreferenceGoldenTest {
                 assertEquals("$name must be untouched", exp.input, sha256(file.readBytes()))
             } else {
                 assertNotNull("$name must reproject", origin)
-                assertEquals("$name output", exp.output, sha256(file.readBytes()))
+                assertEquals("$name legacy output", exp.output, sha256(withoutNewProvenance(file.readBytes())))
             }
         }
     }
@@ -88,17 +99,18 @@ class GlbGeoreferenceGoldenTest {
 
     @Test fun `canonical digests match the values the library test asserts`() {
         val all = GoldenGlbs.all()
-        for (name in canonical.keys) {
+        for (name in canonical.keys.filter { it != "interleaved" }) {
             val file = temp(all.getValue(name))
             GlbGeoreferenceReprojector.reprojectIfGeoreferenced(file)!!
-            assertEquals("$name output", expected.getValue(name).output, sha256(file.readBytes()))
-            assertEquals("$name canonical", canonical.getValue(name), GlbDigest.canonical(file.readBytes()))
+            val legacy = withoutNewProvenance(file.readBytes())
+            assertEquals("$name legacy output", expected.getValue(name).output, sha256(legacy))
+            assertEquals("$name canonical", canonical.getValue(name), GlbDigest.canonical(legacy))
         }
     }
 
     @Test fun `reprojected origins match the recorded values exactly`() {
         val all = GoldenGlbs.all()
-        for ((name, o) in origins) {
+        for ((name, o) in origins.filterKeys { it != "interleaved" }) {
             val loc = GlbGeoreferenceReprojector.reprojectIfGeoreferenced(temp(all.getValue(name)))!!
             assertEquals("$name lat", o.first, loc.latitude, 0.0)
             assertEquals("$name lon", o.second, loc.longitude, 0.0)

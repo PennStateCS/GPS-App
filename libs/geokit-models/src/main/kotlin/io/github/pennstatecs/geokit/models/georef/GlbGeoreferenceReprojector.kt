@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.georef
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import io.github.pennstatecs.geokit.ellipsoid.Ellipsoid
 import io.github.pennstatecs.geokit.local.LocalEnu
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
@@ -59,7 +60,7 @@ public object GlbGeoreferenceReprojector {
         /** A GLB, but its first POSITION accessor does not describe a plausible WGS84 origin. */
         public data class NotGeoreferenced(val reason: Reason) : Result() {
             public enum class Reason {
-                NO_ACCESSORS, NO_BUFFER_VIEWS, NO_BUFFERS, NO_MESHES, NO_POSITION, NO_MIN_MAX,
+                NO_ACCESSORS, NO_BUFFER_VIEWS, NO_BUFFERS, NO_MESHES, NO_POSITION, NO_MIN_MAX, ALREADY_REPROJECTED,
                 LONGITUDE_OUT_OF_RANGE, LATITUDE_OUT_OF_RANGE, HEIGHT_OUT_OF_RANGE, NULL_ISLAND, SPAN_TOO_LARGE,
             }
         }
@@ -83,6 +84,12 @@ public object GlbGeoreferenceReprojector {
                 BAD_STRIDE,
                 /** Two POSITION accessors partly share vertex bytes (would be transformed twice). */
                 OVERLAPPING,
+                /** Unsupported scene transform or geometry semantics; no bytes rewritten. */
+                UNSUPPORTED_LAYOUT,
+                /** Invalid or incompatible normal/tangent basis. */
+                INVALID_DIRECTION,
+                /** Nonfinite or geographically out-of-domain vertex. */
+                INVALID_POSITION,
             }
         }
 
@@ -110,6 +117,7 @@ public object GlbGeoreferenceReprojector {
     public fun reproject(glb: ByteArray): Result {
         var precision: Precision? = null
         return try {
+            require(glb.size <= MAX_FILE_BYTES) { "GLB exceeds reprojection budget" }
             reprojectInternal(glb) { precision = it }
         } catch (e: Exception) {
             Result.Failed(e, precision)
@@ -133,7 +141,11 @@ public object GlbGeoreferenceReprojector {
         val jsonChunk = glb.json ?: return Result.NotGlb
         val binChunk = glb.bin ?: return Result.NotGlb
 
-        val root = JSONObject(glb.text(jsonChunk))
+        require(jsonChunk.length<=GlbGeoreferenceDetector.MAX_JSON_BYTES) { "JSON exceeds budget" }
+        val root = BoundedJson.parseObject(glb.text(jsonChunk), GlbGeoreferenceDetector.MAX_JSON_BYTES)
+        if (root.optJSONObject("asset")?.optJSONObject("extras")?.let { it.has(REPROJECTION_MARKER_KEY) || it.has(ExplicitGlbPreparation.PREPARED_KEY) || it.has(ModelDeclarationReader.EMBEDDED_KEY) } == true) {
+            return Result.NotGeoreferenced(Result.NotGeoreferenced.Reason.ALREADY_REPROJECTED)
+        }
         fun not(r: Result.NotGeoreferenced.Reason) = Result.NotGeoreferenced(r)
 
         val accessors = root.optJSONArray("accessors") ?: return not(Result.NotGeoreferenced.Reason.NO_ACCESSORS)
@@ -168,6 +180,7 @@ public object GlbGeoreferenceReprojector {
         val lat0 = -z0
         val span = PositionSpan(maxArr.getDouble(0) - minArr.getDouble(0), maxArr.getDouble(2) - minArr.getDouble(2))
 
+        if (!span.spanX.isFinite() || !span.spanZ.isFinite() || span.spanX<0 || span.spanZ<0 || minArr.getDouble(1)>maxArr.getDouble(1)) return not(Result.NotGeoreferenced.Reason.NO_MIN_MAX)
         GeoreferenceRules.reject(lon0, lat0, alt0, span)?.let { return not(it.toReason()) }
 
         // Property of the source file: its vertices are float32 degrees, so their resolution near the
@@ -181,6 +194,7 @@ public object GlbGeoreferenceReprojector {
 
         // ── Phase 1: validate every POSITION accessor. Nothing is transformed or written yet. ──
         val binLength = binChunk.length.toLong()
+        if(posAccessorIdx.size>4096)return rejected(Result.Rejected.Reason.UNSUPPORTED_LAYOUT)
         val layouts = ArrayList<Layout>(posAccessorIdx.size)
         for (idx in posAccessorIdx) {
             val acc = accessors.optJSONObject(idx) ?: return rejected(Result.Rejected.Reason.BAD_ACCESSOR)
@@ -248,11 +262,20 @@ public object GlbGeoreferenceReprojector {
             return rejected(Result.Rejected.Reason.OVERLAPPING)
         }
 
+        // Scene-space geographic coordinates cannot be interpreted through arbitrary
+        // node transforms. Validate before rewriting any bytes.
+        val directions = try {
+            LegacyReprojectionLayout.inspect(root, posAccessorIdx, binLength, ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN), binChunk.contentStart.toLong())
+        } catch (e: Exception) {
+            return rejected(Result.Rejected.Reason.UNSUPPORTED_LAYOUT)
+        }
         // ── Phase 2: transform into separately owned arrays, then build a new GLB. ──
         // WGS84 local ENU about the origin (ellipsoidal, Double). Convert to float only when writing.
         val enu = LocalEnu(lat0, lon0, alt0)
         val src = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val binStart = binChunk.contentStart.toLong()
+        var minLon=Double.POSITIVE_INFINITY;var maxLon=Double.NEGATIVE_INFINITY
+        var minLat=Double.POSITIVE_INFINITY;var maxLat=Double.NEGATIVE_INFINITY
         val transformed = arrayOfNulls<FloatArray>(layouts.size)
         for ((li, layout) in layouts.withIndex()) {
             val out = transformed[aliasOf[li]] ?: FloatArray(layout.count * 3).also { v ->
@@ -265,6 +288,13 @@ public object GlbGeoreferenceReprojector {
                     // Degrees → local ENU metres about the origin (lat = −Z, lon = X, h = Y), written in
                     // the renderer's model convention (+Z = north). Both horizontal axes flip relative to
                     // east→+X / north→−Z: a rotation, not a mirror.
+                    if (x !in -180.0..180.0 || -z !in -90.0..90.0 || !y.isFinite() ||
+                        y !in -1000.0..9000.0 || kotlin.math.abs(x-lon0)>0.05 || kotlin.math.abs(-z-lat0)>0.05) {
+                        return rejected(Result.Rejected.Reason.INVALID_POSITION)
+                    }
+                    minLon=minOf(minLon,x);maxLon=maxOf(maxLon,x)
+                    minLat=minOf(minLat,-z);maxLat=maxOf(maxLat,-z)
+                    if(maxLon-minLon>0.05||maxLat-minLat>0.05)return rejected(Result.Rejected.Reason.INVALID_POSITION)
                     val p = enu.toEnu(-z, x, y)
                     v[i * 3] = (-p[0]).toFloat()       // east  → −X
                     v[i * 3 + 1] = p[2].toFloat()      // up    → +Y
@@ -286,11 +316,19 @@ public object GlbGeoreferenceReprojector {
             layout.accessor.put("max", JSONArray(listOf(nMaxX, nMaxY, nMaxZ)))
         }
 
+        // Transform normals with J^-T and tangents with J, using the exact
+        // geodetic differential at each source vertex. Reorthogonalize tangent
+        // against the output normal. Direction records were checked for aliases.
         // Mark the file so a later version can tell which convention it was rewritten with. Files
         // reprojected before this marker existed used east→+X / north→−Z (render turned 180°).
         val asset = root.optJSONObject("asset") ?: JSONObject().also { root.put("asset", it) }
         val extras = asset.optJSONObject("extras") ?: JSONObject().also { asset.put("extras", it) }
         extras.put(REPROJECTION_MARKER_KEY, REPROJECTION_MARKER_VALUE)
+        // Legacy heuristic cannot establish the actual source datum or height reference.
+        // Record the numerical origin separately, labelled as an assumption, not a declaration.
+        extras.put("surrealarReprojectionOrigin", JSONObject().put("latitudeDeg",lat0)
+            .put("longitudeDeg",lon0).put("assumedEllipsoidalHeightM",alt0)
+            .put("referenceAssumed",true).put("outputAxes","WEST_UP_NORTH"))
 
         // Re-serialise: JSON length changes (min/max edited), so rebuild the container (a new array),
         // then write the transformed vertices into its BIN chunk.
@@ -308,6 +346,11 @@ public object GlbGeoreferenceReprojector {
             }
         }
 
+        try {
+            LegacyReprojectionLayout.transformDirections(directions, src, binStart, enu, dst, outBin.contentStart.toLong())
+        } catch (e: IllegalArgumentException) {
+            return rejected(Result.Rejected.Reason.INVALID_DIRECTION)
+        }
         return Result.Reprojected(
             bytes = outBytes,
             origin = GeoreferencedOrigin(latitudeDeg = lat0, longitudeDeg = lon0, heightM = alt0),

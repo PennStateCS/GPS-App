@@ -106,6 +106,45 @@ key-order-independent digest (`GlbDigest`: every chunk header, every non-JSON by
 its padded length) whose expected values the app test records from the byte-pinned outputs. Anything
 here that compares serialised JSON text must allow for this.
 
+### Bounded, strict JSON parsing
+
+Every externally supplied JSON document is validated by the internal `BoundedJson` before org.json sees it: glTF
+JSON in `GlbMeshReader`, `GltfFactsReader` (GLB and `.gltf`), `GltfUris` / `GltfSidecars`, the georeference detector,
+reprojector, `ExplicitGlbPreparation`, `ModelDeclarationReader`, `PreparedReferenceReader`, `PreparedModelOrigin`
+and `ModelGeoreferenceCodec`. The validator is iterative (no recursion) and accepts only strict RFC 8259 text with
+a root object, at most **128** levels of array/object nesting, unique member names, and nothing after the root
+except whitespace or NUL padding. org.json implementations are recursive and lenient (single-quoted strings,
+comments, unquoted names, `;` separators, trailing content, duplicate names resolved differently by android-json,
+Android and `org.json:json`); text that passes the validator means the same thing to all of them and cannot
+overflow the parser's stack. Size limits are unchanged: GLB JSON chunks 8 MiB (detector, reprojector, explicit
+preparation, readers), mesh reader 8 MiB, glTF facts and URIs 64 MiB, metadata text 64 KiB.
+
+Failure semantics: `GlbMeshReader`, `ExplicitGlbPreparation`, `ModelGeoreferenceCodec.decode` and
+`PreparedReferenceReader.read` throw `IllegalArgumentException` (the reader also `IOException` for I/O);
+`GlbGeoreferenceDetector.detect` returns `Rejected(JSON_PARSE_ERROR)`; `GlbGeoreferenceReprojector.reproject`
+returns `Failed`; `ModelDeclarationReader.read` returns `Rejected` (never `Absent` for a malformed declaration);
+`PreparedModelOrigin.read` returns null; `GltfFactsReader.read` returns facts with `parseError`;
+`GltfUris.externalResourceUris` returns a failed `Result`. No entry point catches `StackOverflowError`.
+
+### Prepared models: provenance and placement
+
+`PreparedReferenceReader.read` recovers every field explicit preparation records (schema version, operation,
+source declaration, source fingerprint, source and target origin, frames, epoch, axes, height reference, vertical
+datum, geoid model and version, tolerances, `referenceAssumed`, and for version 2 the transformation, its registry
+status and dataset versions). Fields a version does not record are null, never defaulted. Unknown versions,
+unknown fields, wrong types and inconsistencies (operation vs version, source vs target epoch, identical frames
+in a cross-frame record, non-established status, tolerances, fingerprint disagreement, conflicting markers) are
+rejected. The result is **structurally validated provenance, not proof**: nothing in a GLB shows that its geometry
+came from the recorded source. `matchesCurrentRegistry()` re-checks a recorded transformation against the current
+default registry.
+
+`PreparedModelReference.placementCompatible(frameId, epochYear)` decides placement on the PREPARED target frame
+and epoch (after cross-frame preparation the source origin no longer describes the geometry). Frames must be
+known and identical, except for the one declared labelling alias `wgs84-as-itrf2014` ⇄ `itrf2014` (same ITRF2014
+coordinate numbers); epochs must both be known and equal; output axes must be `WEST_UP_NORTH`. Plain `wgs84` is
+never equivalent to an ITRF frame and no epoch is propagated. `ExplicitGlbPreparation.placementCompatible` is the
+source-declaration check and is meaningful only for same-frame preparation.
+
 Base64: the app's `minSdk` is 24 and `java.util.Base64` needs API 26, so main code uses `Base64Decoder`
 (an app Robolectric test, `Base64CompatTest`, checks it against `android.util.Base64.DEFAULT`). Tests may
 use `java.util.Base64`.
@@ -135,8 +174,37 @@ Documented, not changed (changing them would change how existing or new imports 
   georeferenced (span or null-island checks) rather than "reprojected, origin = …"; a model under about
   5 cm across whose centre is not within 1e-6 of zero could read as a bogus location near (0°, 0°).
   The origin is kept on the model row at import instead.
+- **Normals must follow the coordinate-space convention** when the source units are anisotropic (legacy
+  degrees + metres; explicit feet + metres). The convention is inferred, not declared: per position + normal
+  accessor, every vertex whose two interpretations differ by more than 1° and that a rendered triangle uses votes
+  "coordinate" only when its coordinate interpretation is within 45° of the area-weighted geometric normal and
+  closer to it than the metric interpretation; ≥ 90 % must vote "coordinate", otherwise `INVALID_DIRECTION`.
+  Vertices nothing renders do not vote; sensitive normals on points or lines alone are rejected. Limitations: it
+  is a heuristic consistency test, not proof; it rejects legitimately authored normals that deviate strongly from
+  the geometry (bent or artist normals on sensitive vertices); convention errors below 1° (normals within 1° of an
+  axis, nearly flat terrain) are not detected. An explicit normal convention in the declaration would replace it.
+- **Distance-bearing material extensions are rejected** under reprojection (`KHR_materials_volume`); allowed
+  extensions are unitless, UV-space or tangent-space only.
 - The detector looks at the first primitive of the first mesh only; the reprojector takes its origin
   from the first POSITION accessor and rewrites every POSITION accessor (`FLOAT`/`VEC3`, embedded BIN).
+
+### Geometry, exchange and spatial limits (verified 2026-11-29)
+
+- `GlbMeshReader` / `GlbMeshWriter` are **geometry only**. The writer keeps positions, indices and an optional
+  uniform colour; textures, UVs, normals and materials are dropped, so it is not a format converter. The reader
+  rejects external buffers, sparse or quantized accessors, any `extensionsRequired`, any extension on a node or
+  primitive, skins, morph targets and animations; JSON nested deeper than 128 levels; malformed JSON
+  (`IllegalArgumentException`). Without a `scene` property it uses scene 0.
+- `signedShellVolume` is an algebraic sum (two overlapping closed boxes count twice), never a certified solid
+  volume. `pipeRoute` returns separate, unjoined segments. `OverlayGeometry.box` is wound inward on purpose.
+- Terrain functions assume one surface per location: overlaps, gaps and stacked surfaces are reported, not
+  resolved; projected areas count each triangle separately. Aspect is meaningless on nearly flat facets.
+- Ray hits whose computed point lies off the triangle by more than 1e-9 (relative) — only nearly parallel rays —
+  are misses; this bound makes the BVH's padded culling exact (indexed results equal brute force, ties included).
+  The ray–triangle test is not guaranteed watertight for oblique rays through shared edges.
+- `PlacedMesh` takes a float32 renderer matrix: translations near 6e6 m resolve to about 0.5 m, so rebase
+  (`MeshFrames.rebase`) before placing or writing GLB / STL. The OBJ parser accepts Java number syntax; the STL
+  reader rejects non-zero attribute bytes. BVH build is about 2.3 s for 1 M triangles on a desktop JVM.
 
 ## Tests
 
@@ -144,3 +212,55 @@ Documented, not changed (changing them would change how existing or new imports 
 (also in the app's test resources). Golden inputs are built in code by `GoldenGlbs`, kept byte-identical
 with the app copy (`app/src/test/java/app/surrealar/util/GlbGeoreferenceGoldenTest.kt`); their SHA-256 is
 asserted too.
+
+
+## Mesh geometry (development branch)
+
+`TriangleMesh` owns packed double XYZ coordinates and indexed triangles; `MeshMeasurements` reports surface area, surface centroid, indexed-edge topology and conditional algebraic signed shell volume. `MeshQueries` supplies two-sided ray/triangle and ray/box queries, linear first-hit and nearest-point searches. All units and axes follow the caller's frame. No implicit georeferencing, welding or solid validity certification; self-intersection and nested shells are not checked. Static geometry only. GLB extraction and accelerated spatial indices are separate follow-up work. Physical validation against independent control points remains outstanding.
+
+
+`GlbMeshReader.read(bytes, maxVertices, maxTriangles)` extracts embedded static uncompressed triangle primitives from the selected scene, applies node transforms, corrects reflected winding, and fails closed on unsupported geometry or invalid ranges. Explicit output budgets include instantiated primitives; positions are float VEC3, indices unsigned byte/short/int. External buffers, sparse/quantized/compressed geometry, animation and morphing are outside this initial reader. `MeshSpatialIndex(mesh, leafSize)` builds a median-partitioned BVH and provides accelerated first-hit and nearest-point queries. Regression tests compare against linear queries; full build and independent validation pending.
+
+
+### Terrain and model inspection
+
+`TerrainSurface` requires an explicitly transformed ENU metre mesh (X east, Y north, Z up), not raw glTF Y-up vertices. It exposes highest/lowest elevation, all vertical triangle intersections (with duplicates along shared edges), face slope/downhill aspect, and uniformly sampled profiles preserving misses. `TerrainMeasurements.projectedAreaM2` sums projected triangle areas, not a union footprint. `ModelDeviation` compares identified surveyed points in the same frame to nearest 3-D surface points or a selected vertical surface, preserving unmatched points and reporting signed vertical bias and RMS statistics. No coordinate conversion or physical accuracy is inferred. `MeshSpatialIndex.allHits` returns all forward triangle hits with an explicit hit budget. Full build, independent numerical and field verification remain pending.
+
+
+### Model frames and exact sections
+
+`MeshFrameTransform` applies explicit orthogonal axes, positive uniform scale and source/target origins with double precision; reflected transforms reverse winding. `MeshFrames` includes explicit east-up-south and existing west-up-north model conventions, rebasing, and international/US survey foot factors. These operations do not establish georeferencing or change a height datum. `MeshSections` intersects triangles with arbitrary planes, reporting coplanar faces and isolated touches. `TerrainSections` extracts elevation contour segments and finite vertical baseline cross-sections in ENU metres. Segments retain original triangle indices; shared edges can duplicate, coplanar patches are not filled, and segments are not stitched. Output budgets fail closed. Verification pending.
+
+
+### Earthwork and contour stitching
+
+`TriangleClipping` clips a triangle to either half-space without capping. `Earthwork.againstElevation` integrates positive and negative vertical differences exactly over individual planar triangles in ENU metres, splitting at the reference elevation. A caller must establish a single-valued terrain and intended footprint; overlaps are counted multiple times, gaps are not filled, no physical stockpile or solid validity is certified. `SectionStitching` joins section endpoints with an explicit tolerance, removes duplicate/collapsed edges, stops at ambiguous branches, and exposes polyline lengths. No transitive welding or coplanar-patch reconstruction. Verification pending.
+
+
+### Procedural geometry and GLB export
+
+`MeshGeneration` creates outward-oriented boxes, faceted cylinders with optional caps, independent cylinder routes, strictly convex XY extrusions, and combined indexed meshes with explicit budgets. Routes are visualization envelopes, not joined or hollow pipe solids. `GlbMeshWriter` emits a static position-only indexed GLB in caller-supplied glTF-compatible metre axes. It checks Euclidean float32 rounding error and rejects collapsed or reversed originally nondegenerate triangles; rebase before export if necessary. No materials, textures, normals, geographic metadata or application placement are emitted. Round-trip and analytic tests added; compilation, ABI and independent validation pending.
+
+
+### Explicit model coordinates
+
+`ModelCoordinateMapper` converts declared geographic, fixed-zone WGS84-ellipsoid UTM, supported NAD83(2011) State Plane, and terrestrial ECEF vertices to same-frame ENU metres. Source axes and length units are explicit; unknown heights are rejected and orthometric heights require a caller-supplied matching undulation model. State Plane inverses currently support Lcc2 and Tm only. No frame transformation, epoch propagation, material preservation or edge subdivision is implied. A local-radius budget limits mesh extent. Reference declarations are not evidence of actual source accuracy. Verification pending.
+
+
+`ModelGeoreferenceCodec` stores versioned declared CRS, origin, axis labels, optional source SHA-256, and mandatory orthometric geoid identity/version. The legacy heuristic now rejects previously marked models and writes a numerical origin explicitly labelled assumed, not verified. No new application placement workflow is enabled. Full verification pending.
+
+
+### Mesh preparation
+
+`MeshDiagnostics` reports packed geometry byte counts (not peak heap), actual float32 rounding and triangle collapse/orientation changes. `MeshCleanup` optionally welds exact positions, removes degenerate and duplicate faces under an explicit winding policy, compacts unused vertices and labels vertex-connected components. Geometry only: do not use it to preserve material, normal or UV seams. Verification pending.
+
+
+`EllipsoidGeometry` generates closed faceted visualization meshes from explicit positive principal semi-axes and orthogonal directions; it does not estimate statistical confidence. `GlbMeshWriter.writeColored` accepts a uniform linear RGBA material. Verification pending.
+
+
+### Geometry exchange
+
+`ObjMesh` reads/writes the position-only triangular OBJ subset (including relative negative indices), with bounded input lines and geometry budgets. It rejects materials, texture/normal records, polygons and unsupported face syntax. `BinaryStlMesh` reads/writes binary STL, verifies record length, rejects nonzero facet attributes, and checks float32 export precision and triangle orientation. STL vertices are independent per facet; exact welding is opt-in. Neither format establishes axes, units, datum or geographic placement. Verification pending.
+
+
+Explicit source declarations use asset.extras.geokitSourceReference (no enclosing-file hash) or a separately supplied JSON sidecar with the exact source SHA-256. Conflicting or invalid declarations fail closed. SurReal AR currently preserves embedded declarations and suppresses heuristic reprojection; explicit conversion and frame-compatible placement are not enabled.

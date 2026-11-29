@@ -28,8 +28,10 @@ object NavLogger : NavController.OnDestinationChangedListener {
     fun visitKey(screen: String, entryId: String?): String = "$screen#${entryId ?: "?"}"
 
     override fun onDestinationChanged(controller: NavController, destination: NavDestination, arguments: Bundle?) {
-        // displayName throws for an id with no resource name; screenName then falls back.
-        val screen = screenName(runCatching { destination.displayName }.getOrNull(), destination.label, destination.id)
+        // Same "pkg:id/name" string NavDestination.displayName gives (that getter is library-restricted). Throws for an
+        // id with no resource name; screenName then falls back to the label.
+        val screen = screenName(runCatching { controller.context.resources.getResourceName(destination.id) }.getOrNull(),
+            destination.label, destination.id)
         DiagnosticsLogger.currentScreen = screen
         val names = arguments?.keySet()?.filterNot { it.startsWith("android-support-nav:") }.orEmpty()
         val entryId = runCatching { controller.currentBackStackEntry?.id }.getOrNull()

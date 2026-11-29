@@ -3567,6 +3567,22 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val camX = -(v[0] * v[12] + v[1] * v[13] + v[2] * v[14])
         val camY = -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14])
         val camZ = -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14])
+        // Unproject the tap through the same frame matrices used by the existing selection.
+        val inv = FloatArray(16)
+        val ray = if (surfaceWidth > 0 && surfaceHeight > 0 && Matrix.invertM(inv, 0, vp, 0)) {
+            val nx = 2f * x / surfaceWidth - 1f
+            val ny = 1f - 2f * y / surfaceHeight
+            val far = FloatArray(4)
+            Matrix.multiplyMV(far, 0, inv, 0, floatArrayOf(nx,ny,1f,1f), 0)
+            try {
+                val origin = io.github.pennstatecs.geokit.models.mesh.MeshPoint(camX.toDouble(),camY.toDouble(),camZ.toDouble())
+                val end = io.github.pennstatecs.geokit.models.mesh.MeshPoint((far[0]/far[3]).toDouble(),(far[1]/far[3]).toDouble(),(far[2]/far[3]).toDouble())
+                io.github.pennstatecs.geokit.models.spatial.MeshRay(origin,end-origin)
+            } catch (e: IllegalArgumentException) { null }
+        } else null
+        var exact: Pair<String, Double>? = null
+        // Approximate candidates (no pick index): world distance at which the tap ray enters their world AABB.
+        var nearestEntry: Pair<String, Double>? = null
         val slack = 16f * resources.displayMetrics.density
         var best: Pair<String, Float>? = null
         for (key in snap.visibleKeys) {
@@ -3582,11 +3598,19 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             // A corner behind the camera means the user is at or inside the model: count it as hit.
             val inside = behind || (x in (minX - slack)..(maxX + slack) && y in (minY - slack)..(maxY + slack))
             if (!inside) continue
+            val precise = ray?.let { renderer.pickDistance(key, it) }
+            if (precise != null) {
+                if (precise.isFinite() && (exact == null || precise < exact!!.second)) exact = key to precise
+                continue
+            }
+            ray?.let { ModelPick.rayAabbEntry(it, b) }?.let { e -> if (nearestEntry == null || e < nearestEntry!!.second) nearestEntry = key to e }
             val cx = (b[0] + b[3]) / 2f - camX; val cy = (b[1] + b[4]) / 2f - camY; val cz = (b[2] + b[5]) / 2f - camZ
             val d = cx * cx + cy * cy + cz * cz
             if (best == null || d < best.second) best = key to d
         }
-        val key = best?.first ?: return null
+        // An exact hit must not win over a model without a pick index that is in FRONT of it (foreground occlusion):
+        // compare world distances along the same ray. Without any exact hit the previous nearest-centre rule applies.
+        val key = ModelPick.choose(exact, nearestEntry, best?.first) ?: return null
         return geoItems.firstOrNull { it.coordWithModel.coordinate.id == key }?.coordWithModel
     }
 

@@ -370,19 +370,10 @@ class ThumbnailCaptureActivity : AppCompatActivity() {
             // Veryyyyy hacky but maybe there is a better solution Google will give us down the line.
 
 
-            val radius = maxOf(halfExtent[0], halfExtent[1], halfExtent[2]).coerceAtLeast(0.01f)
-            val orbitDistance = radius * 6.0f
-
-            val pitchRad = Math.toRadians(18.0)
-            val yawRad = Math.toRadians(45.0)
-            val cp = kotlin.math.cos(pitchRad).toFloat()
-            val sp = kotlin.math.sin(pitchRad).toFloat()
-            val sy = kotlin.math.sin(yawRad).toFloat()
-            val cy = kotlin.math.cos(yawRad).toFloat()
-
-            val ex = tx + orbitDistance * cp * sy
-            val ey = ty + orbitDistance * sp
-            val ez = tz + orbitDistance * cp * cy
+            val orbitDistance = io.github.pennstatecs.geokit.ar.model.ModelCamera.legacyDistance(halfExtent,6f)
+            val eye = io.github.pennstatecs.geokit.ar.model.ModelCamera.orbitEye(
+                io.github.pennstatecs.geokit.ar.model.Vec3(tx,ty,tz),orbitDistance,18.0,45.0)
+            val ex=eye.x; val ey=eye.y; val ez=eye.z
 
             val near = (orbitDistance * 0.01).coerceAtLeast(0.05)
             val far = (orbitDistance * 100.0).coerceAtLeast(100.0)

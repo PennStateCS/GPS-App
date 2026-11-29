@@ -136,7 +136,9 @@ class ArFilamentRenderer {
          * (addedToScene=false) that was previously shown has already finished its upload and
          * must not be re-submitted to [ResourceLoader.asyncBeginLoad].
          */
-        var everAddedToScene: Boolean = false
+        var everAddedToScene: Boolean = false,
+        val pickIndex: io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex? = null,
+        var pickMatrix: FloatArray? = null
     )
 
     private lateinit var engine: Engine
@@ -194,20 +196,20 @@ class ArFilamentRenderer {
      */
     fun worldBounds(key: String): FloatArray? = worldBounds[key]
 
-    /** The asset's bounding box corners through [world], as an axis-aligned world box. */
-    private fun worldAabb(asset: FilamentAsset, world: FloatArray): FloatArray {
-        val c = asset.boundingBox.center; val h = asset.boundingBox.halfExtent
-        val out = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-        for (sx in -1..1 step 2) for (sy in -1..1 step 2) for (sz in -1..1 step 2) {
-            val x = c[0] + sx * h[0]; val y = c[1] + sy * h[1]; val z = c[2] + sz * h[2]
-            val wx = world[0] * x + world[4] * y + world[8] * z + world[12]
-            val wy = world[1] * x + world[5] * y + world[9] * z + world[13]
-            val wz = world[2] * x + world[6] * y + world[10] * z + world[14]
-            out[0] = minOf(out[0], wx); out[1] = minOf(out[1], wy); out[2] = minOf(out[2], wz)
-            out[3] = maxOf(out[3], wx); out[4] = maxOf(out[4], wy); out[5] = maxOf(out[5], wz)
-        }
-        return out
+    /** Null means exact picking unavailable; positive infinity means a confirmed miss. Main thread. */
+    fun pickDistance(key: String, ray: io.github.pennstatecs.geokit.models.spatial.MeshRay): Double? {
+        val cached = anchorAssets[key] ?: return null
+        if (!cached.addedToScene) return null
+        val index = cached.pickIndex ?: return null
+        val matrix = cached.pickMatrix ?: return null
+        return try {
+            io.github.pennstatecs.geokit.models.spatial.PlacedMesh(index, matrix).firstHit(ray, Double.POSITIVE_INFINITY)?.distance ?: Double.POSITIVE_INFINITY
+        } catch (e: IllegalArgumentException) { null }
     }
+
+    /** The asset's bounding box corners through [world], as an axis-aligned world box. */
+    private fun worldAabb(asset: FilamentAsset, world: FloatArray): FloatArray =
+        io.github.pennstatecs.geokit.ar.model.TransformedBounds.worldAabb(asset.boundingBox.center, asset.boundingBox.halfExtent, world)
 
     /** File each in-flight real-model load was started with (main thread). */
     private val loadingPaths = HashMap<String, String>()
@@ -544,6 +546,16 @@ class ArFilamentRenderer {
                             }
                         }
                     }
+                    // Small static assets only. Build off main; the load ticket gates publication.
+                    val pickIndex = if (!testKey && fileName.endsWith(".glb", true) && bytes.size <= 4 * 1024 * 1024) {
+                        withContext(Dispatchers.Default) {
+                            try {
+                                val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes, 20_000, 30_000)
+                                if (mesh.triangleCount == 0) null else io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex(mesh, 8)
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (e: Exception) { null }
+                        }
+                    } else null
                     DevLog.d(TAG) { "preload($key) IO done — ${bytes.size}B read" }
                     withContext(Dispatchers.Main) {
                         if (!initialized) {
@@ -581,7 +593,7 @@ class ArFilamentRenderer {
                         }
                         loaderFor(key).asyncBeginLoad(asset)
                         asset.releaseSourceData()
-                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath)
+                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath, pickIndex = if (anchorAssets.values.count { it.pickIndex != null } < 4) pickIndex else null)
                         loadingKeys.remove(key)
                         loadingPaths.remove(key)
                         // The GLB is now parsed and its GPU upload is queued — the raw file bytes are no
@@ -797,33 +809,14 @@ class ArFilamentRenderer {
                     // R(180°Y) points the model's GLTF +Z toward geodetic North in ARCore's EUS frame.
                     // Column-major: diag(-eff, eff, -eff, 1) with translation (eff·ap.x, -eff·ap.y, eff·ap.z, 1).
                     val customOffset = Vec3(placement.originOffsetXM, placement.originOffsetYM, placement.originOffsetZM)
-                    // Shared split so the custom offset is applied EXACTLY ONCE (anchor point for CUSTOM,
-                    // nudge otherwise) — see ModelBounds.resolveOffsets. Same logic the tests exercise.
-                    val offsets = bounds.resolveOffsets(origin, customOffset, placement.verticalOffsetM)
-                    val ap = offsets.anchorPoint
-                    // coordScale = global "model scale" slider; placement.scale = per-model scale;
-                    // ns = normalization factor that shrinks non-metric models to ≤1 m reference.
-                    // All three are folded here so the correction matrix and threshold checks are
-                    // correct for the actual rendered size (fixes the arModelScale inconsistency
-                    // that occurred when the caller applied scale to worldMatrix basis columns).
-                    val effScale = ns * placement.scale * pose.coordScale
-                    // Same matrix as before, now shared with the GLB-orientation tests.
-                    val cm = ModelCorrectionMatrix.base(effScale, ap.x, ap.y, ap.z)
-
-                    // Fine nudge applied on top (T(nudge) · R · cm). For CUSTOM the offset is already in the
-                    // anchor point above, so only the vertical nudge remains; other presets keep the nudge.
-                    // The "move model" shift is added here too: the anchor frame is ARCore's East-Up-South
-                    // (geospatial anchors are created with an identity rotation), so east = +X, up = +Y and
-                    // north = -Z. Being outermost, it moves the whole model without changing its rotation.
-                    val nudge = ModelTransform.nudge(offsets, placement)
+                    val resolved = io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform(bounds, placement, pose.coordScale, maxHalfExtent)
+                    val ap = resolved.anchorPoint
+                    val effScale = resolved.effectiveScale
+                    val nudge = resolved.nudge
                     val nudgeX = nudge.x
                     val nudgeY = nudge.y
                     val nudgeZ = nudge.z
-
-                    // final = T(nudge) · Ry(yaw) · Rx(pitch) · Rz(roll) · cm (cm itself when nothing to add).
-                    // geokit-ar maths; ModelTransformGoldenTest pins it to the old android.opengl.Matrix sequence.
-                    cached.correctionMatrix = ModelTransform.compose(
-                        cm, placement.yawDeg, placement.pitchDeg, placement.rollDeg, nudgeX, nudgeY, nudgeZ)
+                    cached.correctionMatrix = resolved.correctionMatrix()
 
                     // Scale audit: what the model will actually measure in the world. "trueScale" is the
                     // only correct state for real-world placement; anything else is called out so a
@@ -874,7 +867,10 @@ class ArFilamentRenderer {
                 pose.worldMatrix
             }
             tm.setTransform(ti, world)
-            if (!isTestKey(pose.key)) worldBounds[pose.key] = worldAabb(cached.asset, world)
+            if (!isTestKey(pose.key)) {
+                worldBounds[pose.key] = worldAabb(cached.asset, world)
+                if (cached.pickIndex != null) cached.pickMatrix = world.copyOf()
+            }
         }
         trace?.let { t -> DevLog.d(TAG) { t.toString() } }
     }
