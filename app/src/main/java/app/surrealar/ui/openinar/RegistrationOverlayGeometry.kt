@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.frame.ArFrames
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import kotlin.math.hypot
 
@@ -33,11 +34,6 @@ internal object RegistrationOverlayGeometry {
      * twice per marker, so the allocation is worth avoiding; [out] must have room for 4 floats.
      */
     fun worldInto(point: CalibrationPoint, anchor: FloatArray, out: FloatArray): FloatArray {
-        require(anchor.size==16 && anchor.all { it.isFinite() })
-        require(out.size>=4)
-        val x=point.eastM; val y=point.upM; val z=-point.northM
-        for (i in 0..3) out[i]=(anchor[i]*x+anchor[i+4]*y+anchor[i+8]*z+anchor[i+12]).toFloat()
-        require(out[0].isFinite() && out[1].isFinite() && out[2].isFinite() && out[3].isFinite())
-        return out
+        return ArFrames.enuToWorldInto(anchor,point.eastM,point.northM,point.upM,out)
     }
 }
