@@ -35,7 +35,7 @@ import app.surrealar.domain.model.CoordinateModelLink
 import app.surrealar.domain.model.displayIconKey
 import app.surrealar.domain.model.hasLinkedModel
 import app.surrealar.domain.model.linkedModelId
-import app.surrealar.domain.model.withPositionProvenanceUnknown
+import app.surrealar.domain.model.withModelLocationProvenance
 import app.surrealar.domain.repository.CoordinateDisplaySettingsRepository
 import app.surrealar.domain.repository.ModelRepository
 import dagger.hilt.android.AndroidEntryPoint
@@ -1114,7 +1114,7 @@ class CoordinateDetailFragment : Fragment() {
             val alt = embedded.altitudeMeters ?: coord.altitude
             val utm = try { Utm.forward(lat, lon) } catch (_: Exception) { null }
             // Position now comes from the model file, so mark provenance accordingly (frame/epoch unknown).
-            coord.withPositionProvenanceUnknown().copy(
+            coord.withModelLocationProvenance().copy(
                 icon = CoordinateModelLink.toLegacyIcon(modelId),
                 modelId = modelId,
                 iconKey = null,
