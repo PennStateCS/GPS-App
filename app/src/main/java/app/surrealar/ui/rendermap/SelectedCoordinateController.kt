@@ -99,7 +99,7 @@ internal class SelectedCoordinateController(
         showSelectedCoordinateCard(coord)
         logMapEvent("MAP", "Map selected point opened")
         // Center map on selection, keeping zoom at least 16
-        camera.centerOn(coord.latitude, coord.longitude)
+        markers.plottedPosition(coord.id)?.let { camera.centerOn(it.latitude, it.longitude) }
     }
 
     /** Re-shows the selected-point card on view recreation WITHOUT moving the camera (camera is
@@ -135,7 +135,7 @@ internal class SelectedCoordinateController(
         // math; hidden when there is no live fix. Does not affect stakeout.
         val live = liveLatLng()
         if (live != null) {
-            val target = LatLng(coord.latitude, coord.longitude)
+            val target = markers.plottedPosition(coord.id) ?: return
             val dist = calculateDistance(live, target)
             val bearing = calculateBearing(live, target)
             txtSelectedDistance?.text = "Distance: " + coordinateSystemService.distanceText(dist)
