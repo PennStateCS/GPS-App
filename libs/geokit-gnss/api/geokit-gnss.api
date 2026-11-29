@@ -755,6 +755,159 @@ public final class io/github/pennstatecs/geokit/gnss/link/TcpNmeaSource : io/git
 public final class io/github/pennstatecs/geokit/gnss/link/TcpNmeaSource$Companion {
 }
 
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass : java/lang/Enum {
+	public static final field BAD_CHECKSUM Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static final field EMPTY Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static final field EXPLICIT_NO_POSITION Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static final field MALFORMED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static final field NON_NMEA Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static final field NO_POSITION_INFO Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static final field POSITION Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static final field UNRECOGNISED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeClassifier {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeClassifier$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;)V
+	public final fun getCounters ()Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;
+	public final fun getHasEvidence ()Z
+	public final fun getSawExplicitNoPosition ()Z
+	public final fun offer (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public final fun offer (Ljava/lang/String;Z)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static synthetic fun offer$default (Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeClassifier;Ljava/lang/String;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaLineClass;
+	public static final fun positionOf (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;)Ljava/lang/Boolean;
+	public final fun verdict ()Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeClassifier$Companion {
+	public final fun positionOf (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;)Ljava/lang/Boolean;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig$Companion;
+	public static final field DEFAULT_MAX_BYTES J
+	public static final field DEFAULT_MAX_LINES I
+	public static final field DEFAULT_MAX_LINE_LENGTH I
+	public fun <init> (IJI)V
+	public fun <init> (IJII)V
+	public fun <init> (IJIII)V
+	public fun <init> (IJIIIJ)V
+	public synthetic fun <init> (IJIIIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()J
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()J
+	public final fun copy (IJIIIJ)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig;IJIIIJILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConnectTimeoutMs ()I
+	public final fun getMaxBytes ()J
+	public final fun getMaxLineLength ()I
+	public final fun getMaxLines ()I
+	public final fun getObservationWindowMs ()J
+	public final fun getReadTimeoutMs ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters {
+	public fun <init> ()V
+	public fun <init> (JIIIIIIIIII)V
+	public synthetic fun <init> (JIIIIIIIIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component10 ()I
+	public final fun component11 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public final fun component8 ()I
+	public final fun component9 ()I
+	public final fun copy (JIIIIIIIIII)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;JIIIIIIIIIIILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBadChecksumLines ()I
+	public final fun getBytes ()J
+	public final fun getExplicitNoPositionSentences ()I
+	public final fun getLines ()I
+	public final fun getMalformedLines ()I
+	public final fun getNonNmeaLines ()I
+	public final fun getOverlongLines ()I
+	public final fun getPartialLines ()I
+	public final fun getPositionSentences ()I
+	public final fun getUnrecognisedSentences ()I
+	public final fun getValidSentences ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd : java/lang/Enum {
+	public static final field CONNECT_FAILED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public static final field END_OF_STREAM Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public static final field EXPLICIT_NO_POSITION Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public static final field LIMIT_REACHED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public static final field POSITION_RECEIVED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public static final field READ_FAILED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public static final field WINDOW_ELAPSED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeResult {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;JLjava/lang/Throwable;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;JLjava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;
+	public final fun component4 ()J
+	public final fun component5 ()Ljava/lang/Throwable;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;JLjava/lang/Throwable;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeResult;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeResult;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;JLjava/lang/Throwable;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCounters ()Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeCounters;
+	public final fun getElapsedMs ()J
+	public final fun getEnd ()Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeEnd;
+	public final fun getFailure ()Ljava/lang/Throwable;
+	public final fun getReachable ()Z
+	public final fun getVerdict ()Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict : java/lang/Enum {
+	public static final field BAD_CHECKSUM Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static final field CONNECTED_NO_DATA Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static final field CONNECTION_FAILED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static final field MALFORMED_NMEA Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static final field NMEA_WITHOUT_POSITION Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static final field NMEA_WITH_POSITION Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static final field NON_NMEA_DATA Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static final field READ_FAILED Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static final field UNRECOGNISED_NMEA Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getReachable ()Z
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeVerdict;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/probe/NmeaTcpProbe {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig;)V
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig;Lkotlinx/coroutines/CoroutineDispatcher;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lio/github/pennstatecs/geokit/gnss/link/probe/NmeaProbeConfig;Lkotlinx/coroutines/CoroutineDispatcher;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun probe (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class io/github/pennstatecs/geokit/gnss/log/DiagnosticLevel : java/lang/Enum {
 	public static final field ERROR Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;
 	public static final field INFO Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;
