@@ -443,8 +443,8 @@ class RenderMapFragment : Fragment() {
         val vm = ViewModelProvider(this)[CoordinatesViewModel::class.java]
         vm.allCoordinates.observe(viewLifecycleOwner) { stored ->
             if (googleMap == null) return@observe
-            // Google Maps is WGS84: NAD83(2011)-stored points are converted for plotting (no-op for WGS84).
-            val points = stored.map(app.surrealar.coords.StoredDatum::toWgs84)
+            // Preserve original records; map markers and stakeout resolve plotting positions.
+            val points = stored
             try {
                 if (points.isEmpty()) {
                     markers.clear()
@@ -469,7 +469,7 @@ class RenderMapFragment : Fragment() {
                 points.forEach { p ->
                     // Adds/updates the glyph marker; null = the map went away (skip, as before).
                     val visible = markers.upsert(p) ?: return@forEach
-                    if (visible) latLngsVisible.add(LatLng(p.latitude, p.longitude))
+                    if (visible) markers.plottedPosition(p.id)?.let(latLngsVisible::add)
                     toggleItems += drawer.toggleItem(p, visible)
                 }
 
