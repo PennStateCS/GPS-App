@@ -6,7 +6,9 @@ import kotlin.math.sqrt
 /** Online reliability-weighted Cartesian statistics. Weights are positive relative weights,
  * not frequency counts. The corrected covariance assumes independent observations with a
  * common covariance; it is not the uncertainty of a GNSS occupation mean.
- * Caller must serialize access. Coordinates share one fixed metre frame.
+ * Caller must serialize access. Coordinates share one fixed metre frame; samples are accumulated relative to the first
+ * one, so ECEF-sized offsets do not cost precision. The reliability correction uses 2·Σᵢ<ⱼ wᵢwⱼ / Σw, which equals
+ * Σw − Σw²/Σw without its cancellation for very unequal weights.
  */
 public class WeightedCartesianStatistics {
     public var count: Long = 0
@@ -15,12 +17,16 @@ public class WeightedCartesianStatistics {
     private var sum = 0.0
     private var squares = 0.0
     private var pairSum = 0.0
+    private var origin = DoubleArray(3)
     private var mean = DoubleArray(3)
     private var m2 = DoubleArray(6)
 
     public fun push(xM: Double, yM: Double, zM: Double, weight: Double) {
-        val p = doubleArrayOf(xM,yM,zM)
-        require(p.all(Double::isFinite) && weight.isFinite() && weight > 0)
+        val raw = doubleArrayOf(xM,yM,zM)
+        require(raw.all(Double::isFinite) && weight.isFinite() && weight > 0)
+        val o = if (count == 0L) raw else origin
+        val p = DoubleArray(3) { raw[it]-o[it] }
+        require(p.all(Double::isFinite)) { "Statistics overflow" }
         check(count < Long.MAX_VALUE)
         val nextScale = maxOf(scale,weight)
         val ratio = if (count == 0L) 0.0 else scale/nextScale
@@ -38,12 +44,13 @@ public class WeightedCartesianStatistics {
         val nextSquares=squares*ratio*ratio+w*w
         val nextPairs=pairSum*ratio*ratio+old*w
         require(nextMean.all(Double::isFinite) && nextM2.all(Double::isFinite) &&
-            total.isFinite() && nextSquares.isFinite() && nextPairs.isFinite()) { "Statistics overflow" }
-        mean=nextMean; m2=nextM2; scale=nextScale; sum=total
+            total.isFinite() && nextSquares.isFinite() && nextPairs.isFinite() &&
+            (0..2).all { (o[it]+nextMean[it]).isFinite() }) { "Statistics overflow" }
+        origin=o; mean=nextMean; m2=nextM2; scale=nextScale; sum=total
         squares=nextSquares; pairSum=nextPairs; count++
     }
 
-    public fun meanM(): DoubleArray? = if(count==0L) null else mean.copyOf()
+    public fun meanM(): DoubleArray? = if(count==0L) null else DoubleArray(3) { origin[it]+mean[it] }
     /** Kish effective sample size; does not correct for temporal correlation. */
     public fun effectiveSampleSize(): Double? = if(count==0L) null else (sum/sqrt(squares)).let{it*it}
     /** Weighted population spread, not Bessel corrected. */
@@ -61,5 +68,5 @@ public class WeightedCartesianStatistics {
         }
         return CartesianCovariance(v[0],v[1],v[2],cross(0,1,3),cross(0,2,4),cross(1,2,5))
     }
-    public fun reset() { count=0;scale=0.0;sum=0.0;squares=0.0;pairSum=0.0;mean=DoubleArray(3);m2=DoubleArray(6) }
+    public fun reset() { count=0;origin=DoubleArray(3);scale=0.0;sum=0.0;squares=0.0;pairSum=0.0;mean=DoubleArray(3);m2=DoubleArray(6) }
 }

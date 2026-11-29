@@ -43,9 +43,10 @@ public object Utm {
 
     /**
      * The cached [Tm] of [zone] / [hemisphere] ('N' or 'S'): the very object [forward] and [inverse]
-     * use (the CRS registry exposes it for its UTM definitions).
+     * use (the CRS registry exposes it for its UTM definitions). A fixed zone and hemisphere, e.g. for
+     * `SurveyUncertainty.projected`, where the zone must not change while differentiating.
      */
-    internal fun projection(zone: Int, hemisphere: Char): Tm {
+    public fun projection(zone: Int, hemisphere: Char): Tm {
         require(zone in 1..60) { "UTM zone must be between 1 and 60" }
         require(hemisphere == 'N' || hemisphere == 'S') { "Hemisphere must be 'N' or 'S'" }
         return tm(zone, hemisphere)
