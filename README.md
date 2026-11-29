@@ -6,7 +6,7 @@
 
 [![Google Maps](https://img.shields.io/badge/Google%20Maps-API%20Key%20Required-4285F4?logo=googlemaps)](https://developers.google.com/maps/documentation/android-sdk)
 [![ARCore](https://img.shields.io/badge/ARCore-Required%20for%20AR-ff6f00?logo=google)](https://developers.google.com/ar)
-[![Docs](https://img.shields.io/badge/Docs-Developer%20Documentation-blue?logo=github)](docs/)
+[![Docs](https://img.shields.io/badge/Docs-Developer%20Documentation-blue?logo=github)](https://pennstatecs.github.io/GPS-App/)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 
@@ -21,14 +21,12 @@ SurReal AR is currently in development. Features, data formats, and device workf
 
 ## Developer Documentation
 
-[View the SurReal AR Developer Documentation](docs/) — setup, architecture, and technical notes in this repository.
+[View the SurReal AR Developer Documentation](https://pennstatecs.github.io/GPS-App/) — generated Kotlin/Java API reference published through GitHub Pages.
 
-The generated API reference is published through GitHub Pages when the documentation workflow succeeds:
-
-- [SurReal AR API reference (Dokka)](https://pennstatecs.github.io/GPS-App/)
 - [GeoKit API reference (Dokka)](https://pennstatecs.github.io/GPS-App/geokit/)
+- [Repository documentation](docs/) — setup, architecture, and technical notes (also available if GitHub Pages is unavailable).
 
-If the generated site is unavailable, run `./gradlew :app:dokkaGenerate` locally and open `app/build/dokka/html/index.html`. On Windows, use `gradlew.bat :app:dokkaGenerate`. See the [documentation publishing workflow](https://github.com/PennStateCS/GPS-App/actions/workflows/developer-docs.yml) for deployment status.
+If the generated site is unavailable, run `./gradlew :app:dokkaGeneratePublicationHtml` locally and open `app/build/dokka/html/index.html`. On Windows, use `gradlew.bat :app:dokkaGeneratePublicationHtml`. See the [documentation publishing workflow](https://github.com/PennStateCS/GPS-App/actions/workflows/developer-docs.yml) for deployment status.
 
 These docs are intended for developers working on the codebase. They describe the app’s packages, important classes, data flow, coordinate/model storage, GNSS handling, import/export behavior, and AR rendering support. They are not an end-user manual.
 
