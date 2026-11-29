@@ -46,13 +46,14 @@ internal class SurveyReferenceController(
     }
 
     fun pair(selection: ModelCorrespondenceGeometry.Selection, reference: CoordinateEntity,
-        role: ControlPointCorrespondenceManager.Role, acknowledgeStaticEpoch: Boolean = false) {
+        role: ControlPointCorrespondenceManager.Role, acknowledgeStaticEpoch: Boolean = false,
+        resolveSource: ((io.github.pennstatecs.geokit.models.mesh.MeshPoint) -> CalibrationPoint)? = null) {
         require(issue(reference) == null) { issue(reference) ?: "Invalid reference" }
         require(epochGapDays(reference) == 0.0 || acknowledgeStaticEpoch) {
             "Acknowledge static-site epoch approximation first"
         }
         val enu = origin.toEnu(reference.latitude, reference.longitude, reference.altitude)
-        manager.add(reference.id, selection, CalibrationPoint(enu[0],enu[1],enu[2]),frameId,role)
+        manager.add(reference.id, selection, CalibrationPoint(enu[0],enu[1],enu[2]),frameId,role, resolveSource = resolveSource)
         references[reference.id] = reference
     }
 
