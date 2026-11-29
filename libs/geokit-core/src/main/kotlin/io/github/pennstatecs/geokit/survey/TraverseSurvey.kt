@@ -24,6 +24,7 @@ public class TraverseClosure internal constructor(
     public val totalLengthM: Double
 ) {
     public val linearMisclosureM: Double get() = hypot(eastMisclosureM, northMisclosureM)
+    /** N of the 1:N precision ratio; null when the traverse closes exactly or the ratio is not finite (subnormal misclosure). */
     public val relativePrecision: Double? get() = if (linearMisclosureM == 0.0) null else
         (totalLengthM / linearMisclosureM).takeIf { it.isFinite() }
 }
@@ -48,7 +49,7 @@ public class TraverseAdjustment internal constructor(
     public val legs: List<AdjustedTraverseLeg> = java.util.Collections.unmodifiableList(ArrayList(legs))
 }
 
-/** Traditional plane traverse calculations. All coordinates and legs must use one frame and unit.
+/** Traditional plane traverse calculations in metres, in one planar frame (convert survey feet first).
  * Start and end can be the same point (closed loop) or different known controls (link traverse).
  * Angular closure and adjustment are separate from these linear closure operations.
  */

@@ -88,7 +88,7 @@ class TcpNmeaSourceLifecycleTest {
     }
 
     @Test
-    fun `a failing line hook drops only that sentence`() {
+    fun `a failing line hook never keeps the sentence from the fuser`() {
         val server = loopbackServer()
         val release = CountDownLatch(1)
         thread(isDaemon = true) {
@@ -107,9 +107,9 @@ class TcpNmeaSourceLifecycleTest {
             onLine = { if (it.contains("120000.00")) throw IllegalStateException("hook failed") },
         )
         src.start()
-        assertTrue(waitUntil(5_000) { src.nmeaTimingStats().emittedFixCount == 1 })
-        assertTrue(log.lines.any { it.contains("NMEA processing failed") })
-        assertEquals(1, src.nmeaTimingStats().ggaCount)   // the first GGA never reached the fuser
+        // Both GGAs reach the fuser: the host hook is isolated from the source's own processing (review 2026-11-28).
+        assertTrue(waitUntil(5_000) { src.nmeaTimingStats().ggaCount == 2 })
+        assertTrue(log.lines.any { it.contains("host callback (line) failed") })
         assertTrue(src.nmeaExtraStats().countByTag.isEmpty())
         release.countDown()
     }
@@ -145,6 +145,36 @@ class TcpNmeaSourceLifecycleTest {
         assertTrue(src.gsvStream().replayCache.isEmpty())
         assertTrue(src.rawNmeaEvents().replayCache.isEmpty())
         src.stop()   // idempotent
+    }
+
+    @Test
+    fun `a throwing generation callback cannot skip stop's cleanup`() {
+        val server = loopbackServer()
+        val peerClosed = CountDownLatch(1)
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    c.getOutputStream().bufferedWriter().apply { write("$gga1\r\n"); flush() }
+                    val r = runCatching { c.getInputStream().read() }
+                    if (r.isFailure || r.getOrNull() == -1) peerClosed.countDown()
+                }
+            }
+        }
+        val log = Lines()
+        var calls = 0
+        val src = TcpNmeaSource(
+            scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = log,
+            onConnectionGeneration = { if (++calls > 1) throw IllegalStateException("callback failed on stop") },
+        )
+        src.start()
+        assertTrue(waitUntil(5_000) { src.parsedFixes().replayCache.isNotEmpty() })
+        src.stop()   // must not throw, and must still close, reset and clear
+        assertFalse(src.isConnectionActive())
+        assertTrue(src.parsedFixes().replayCache.isEmpty())
+        assertEquals(0, src.nmeaTimingStats().ggaCount)
+        assertTrue("socket closed by stop", peerClosed.await(5, TimeUnit.SECONDS))
+        assertTrue(log.lines.any { it.contains("host callback (generation) failed") })
     }
 
     /**

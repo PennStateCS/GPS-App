@@ -36,7 +36,10 @@ class FeedDatumAppTest {
 
     @Test fun `ITRF2014 setting leaves the feed fix untouched`() {
         val f = fix(41.3477, -76.0226, 360.0, 391.6)
-        assertSame(f, FixDatumNormalizer.toWgs84(f, ReceiverDatum.ITRF2014.toFixDatum()))
+        val out = FixDatumNormalizer.toWgs84(f, ReceiverDatum.ITRF2014.toFixDatum())
+        // Coordinates untouched; only the normalisation is recorded in provenance.
+        assertEquals(f, out.copy(provenance = null))
+        assertEquals(FixDatum.ITRF2014, out.provenance?.sourceDatum)
     }
 
     @Test fun `stored NAD83 point plots at the same place as the WGS84 feed fix it came from`() {

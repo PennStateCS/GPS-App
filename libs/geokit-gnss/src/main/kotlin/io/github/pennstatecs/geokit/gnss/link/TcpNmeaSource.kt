@@ -152,7 +152,7 @@ public class TcpNmeaSource(
         if (started || connectionJob?.isActive == true) return
         GnssLog.d(TAG) { "Starting TCP NMEA source (single-connect)" }
         val myGeneration = ++generation
-        onConnectionGeneration?.invoke(myGeneration)
+        hostCallback("generation") { onConnectionGeneration?.invoke(myGeneration) }
         connectionJob = scope.launch(Dispatchers.IO) {
             try {
                 val target = endpoint()
@@ -190,11 +190,25 @@ public class TcpNmeaSource(
         }
     }
 
+    /** Runs a host callback; an exception is logged (throttled) and swallowed so the source's own work continues. */
+    private inline fun hostCallback(kind: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            linkLog.every(TAG_NMEA, "tcp.callback.$kind", 60_000L, LinkLogLevel.ERROR, throwable = e) {
+                "External receiver host callback ($kind) failed; repeats suppressed for 60 s"
+            }
+        }
+    }
+
     override fun stop() {
         GnssLog.d(TAG) { "Stopping TCP NMEA source" }
         synchronized(lifecycleLock) {
             generation++            // first: an in-flight sentence from the old reader is now discarded
-            onConnectionGeneration?.invoke(generation)
+            // Isolated: a throwing host callback must not skip the socket close / fuser reset / cache clear below.
+            hostCallback("generation") { onConnectionGeneration?.invoke(generation) }
             started = false
             firstDataLogged = false
             connectionJob?.cancel()
@@ -266,8 +280,9 @@ public class TcpNmeaSource(
                         try {
                             synchronized(lifecycleLock) {
                                 if (myGeneration == generation) {
-                                    onLine?.invoke(clean)
-                                    onTaggedLine?.invoke(clean, myGeneration)
+                                    // Isolated: a failing host callback never keeps the sentence from the fuser.
+                                    hostCallback("line") { onLine?.invoke(clean) }
+                                    hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
                                     _rawNmea.tryEmit(Unit)
                                     fuser.accept(clean)
                                     debugSampler.accept(clean) { "$host:$port" }
