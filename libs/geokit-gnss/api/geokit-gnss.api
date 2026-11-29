@@ -115,6 +115,7 @@ public final class io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser {
 	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun accept (Ljava/lang/String;)V
+	public final fun accept (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;)V
 	public final fun flush ()V
 	public final fun flushIfStale (J)V
 	public static synthetic fun flushIfStale$default (Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser;JILjava/lang/Object;)V
@@ -451,8 +452,8 @@ public final class io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Tra
 public final class io/github/pennstatecs/geokit/gnss/capture/ObservationSession {
 	public static final field Companion Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$Companion;
 	public static final field TIMEOUT_NO_ACCEPTED_FIXES Ljava/lang/String;
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun cancel ()V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun start ()V

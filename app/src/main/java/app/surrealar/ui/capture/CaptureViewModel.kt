@@ -148,11 +148,19 @@ class CaptureViewModel @Inject constructor(
     internal var referenceLossMs: Long = app.surrealar.receiver.tilt.CaptureReferenceGate.DEFAULT_REFERENCE_LOSS_MS
 
     /**
-     * The epoch the reference filter admitted last, with its classification. The reference filter is the last one
-     * before ObservationSession's own gates in the same flow chain, so the fix the session averages (onAveraged) is
-     * always this one; only then is its reference committed to the provenance.
+     * The epoch the reference filter admitted last: the fix, its gate admission token and the tilt monitor's evidence
+     * revision read BEFORE it was classified. The reference filter is the last one before ObservationSession's own
+     * gates in the same flow chain, so the fix the session offers for final admission is always this one. The
+     * session's admission hook ([admitForAveraging]) commits the token and averages the fix atomically with the
+     * monitor's resets, and only if the fix is still current and the revision unchanged.
      */
-    private var lastReferenceAdmitted: Pair<io.github.pennstatecs.geokit.gnss.model.Fix, io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Admission>? = null
+    private var lastReferenceAdmitted: ReferenceAdmission? = null
+
+    private class ReferenceAdmission(
+        val fix: Fix,
+        val admission: io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Admission,
+        val evidenceRevision: Long,
+    )
     /** Watches settings that change how an external occupation is interpreted (profile, host, port, compensated output). */
     private var setupWatchJob: Job? = null
     /** Correction base station id the current external occupation is bound to (null: none reported yet). */
@@ -402,10 +410,7 @@ class CaptureViewModel @Inject constructor(
                 .filter { admitExternalFix(it, datum.await().datum, sessionRef) }
                 .filter { admitSetup(it, sessionRef) }
                 .filter { admitReference(it, gate!!, snapForDatum, sessionRef) }
-        val s = ObservationSession(viewModelScope, sessionFixes, policy, onAveraged = { f ->
-            val admitted = lastReferenceAdmitted
-            if (gate != null && admitted != null && admitted.first === f) gate.commit(admitted.second)
-        })
+        val s = ObservationSession(viewModelScope, sessionFixes, policy, admit = { f, average -> admitForAveraging(f, gate, average) })
         sessionRef = s
         session = s
         if (datum != null) datumWatchJob = viewModelScope.launch { watchReceiverDatum(datum.await().datum, s) }
@@ -556,6 +561,30 @@ class CaptureViewModel @Inject constructor(
      * loss of tilt compensation stops the occupation. Other profiles (RS2+, generic) pass straight through, with no
      * wait, exactly as before.
      */
+    /**
+     * Final admission of [fix] (ObservationSession calls this immediately before the fix changes the average).
+     * Without a reference gate or tilt monitor (internal captures, no receiver tilt support) every pre-admitted fix is
+     * averaged, as before. Otherwise the fix must be the one [admitReference] admitted last, and — under the tilt
+     * monitor's lock, so no connection / profile reset can interleave — still current, classified under the current
+     * evidence revision, and its single-use gate token must commit; only then is it averaged. Anything else (an
+     * obsolete generation, a reset since classification, a stopped gate, a token from another occupation) leaves the
+     * average and the bound reference untouched.
+     */
+    private fun admitForAveraging(
+        fix: Fix,
+        gate: app.surrealar.receiver.tilt.CaptureReferenceGate?,
+        average: () -> Unit,
+    ): Boolean {
+        val monitor = tiltMonitor
+        if (gate == null || monitor == null) { average(); return true }
+        val admitted = lastReferenceAdmitted
+        if (admitted == null || admitted.fix !== fix) return false
+        lastReferenceAdmitted = null
+        return monitor.runIfCurrent(fix, admitted.evidenceRevision) {
+            if (gate.commit(admitted.admission)) { average(); true } else false
+        }
+    }
+
     private suspend fun admitReference(
         fix: Fix,
         gate: app.surrealar.receiver.tilt.CaptureReferenceGate,
@@ -574,6 +603,8 @@ class CaptureViewModel @Inject constructor(
         // The fix's arrival time (recorded by the feed) pairs it with its ETC, so this chain's processing lag never
         // accumulates; no wait where the ETC cannot change the reference. Firmware: as at the occupation start
         // (a failed device-info poll mid-occupation must not change the interpretation), else the live value.
+        // Read before classifying: a reset after this point changes the revision and voids the admission.
+        val evidenceRevision = monitor.evidenceRevision
         val c = monitor.classify(fix, profile, output, firmware = occupationFirmware ?: monitor.currentFirmware(),
             profileKnown = profileKnown, waitOnlyWhenNeeded = true)
         if (owner == null || owner !== session) return false
@@ -600,7 +631,7 @@ class CaptureViewModel @Inject constructor(
         val averaged = (st as? ObservationSession.State.Capturing)?.samples ?: 0
         return when (val d = gate.decide(c, averaged, System.nanoTime() / 1_000_000L)) {
             is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Accept -> {
-                lastReferenceAdmitted = gate.lastAdmission?.let { fix to it }   // committed only if the session averages it
+                lastReferenceAdmitted = gate.lastAdmission?.let { ReferenceAdmission(fix, it, evidenceRevision) }   // committed in admitForAveraging
                 // RS2+ / generic (NOT_APPLICABLE) captures keep showing no tilt reference, as before.
                 if (c.reference != app.surrealar.receiver.tilt.EpochReference.NOT_APPLICABLE && _positionReference.value != gate.bound) {
                     _positionReference.value = gate.bound
