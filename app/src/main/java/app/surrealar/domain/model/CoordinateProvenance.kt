@@ -89,6 +89,6 @@ fun Coordinate.withModelLocationProvenance(): Coordinate =
         antennaHeightM = null, speedMps = null, courseDeg = null, timestampSource = null,
         multipathIndex = null, averagedSamples = null, averageDurationMs = null,
         stdLatM = null, stdLonM = null, stdAltM = null, sourceDevice = null,
-        orthometricHeightSource = null, orthometricModel = null,
+        orthometricHeightSource = null, orthometricModel = null, measurementSummaryJson = null,
         easting = null, northing = null, utmZone = null
     )
