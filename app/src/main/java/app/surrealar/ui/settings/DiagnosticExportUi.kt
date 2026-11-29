@@ -153,9 +153,9 @@ object DiagnosticExportUi {
 
     /**
      * Runs the export and shares the ZIP. Returns the message to show (see [resultMessage]); the
-     * exporter and [share] log their own failures.
+     * exporter and [share] log their own failures. The result is a string resource id (no @StringRes: a suspend
+     * function returns Object in bytecode, so the annotation does not apply).
      */
-    @StringRes
     suspend fun exportAndShare(context: Context): Int {
         val outcome = app.surrealar.util.DiagnosticReportExporter.export(context)
         val shareFailure = (outcome as? ExportOutcome.Success)?.let { share(context, it.file, it.reportId, it.partial) }

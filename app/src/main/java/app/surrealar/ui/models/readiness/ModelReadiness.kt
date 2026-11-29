@@ -77,6 +77,7 @@ data class GltfFacts(
     val missingResources: List<String>,
     /** Set when the file could not be parsed at all. */
     val parseError: String? = null,
+    val geometry: io.github.pennstatecs.geokit.models.gltf.GeometryInspection? = null,
 )
 
 /**

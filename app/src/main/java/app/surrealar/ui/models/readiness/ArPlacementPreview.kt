@@ -22,31 +22,21 @@ class ArPlacementPreview(
     val bounds: ModelBounds,
     val placement: ModelPlacement,
 ) {
-    private val offsets = bounds.resolveOffsets(
-        placement.placementOrigin,
-        Vec3(placement.originOffsetXM, placement.originOffsetYM, placement.originOffsetZM),
-        placement.verticalOffsetM,
-    )
+    private val resolved = io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform(bounds, placement, 1f)
 
     /** Model-local point that AR puts on the anchor (before the nudge). */
-    val anchorPoint: Vec3 get() = offsets.anchorPoint
+    val anchorPoint: Vec3 get() = resolved.anchorPoint
 
-    val maxHalfExtent: Float = maxOf(bounds.size.x, bounds.size.y, bounds.size.z) / 2f
+    val maxHalfExtent: Float = resolved.maxHalfExtent
 
     /** Same rule as the renderer: shrink only implausibly large (wrong-unit) models. */
-    val effScale: Float = io.github.pennstatecs.geokit.ar.model.ModelTransform.normalizationScale(maxHalfExtent) * placement.scale
+    val effScale: Float = resolved.effectiveScale
 
     /** The surveyed point, in model-local coordinates. */
     val surveyedPointLocal: Vec3 get() = toLocal(Vec3(0f, 0f, 0f))
 
     /** Maps a world point (metres, ARCore east-up-south around the surveyed point) into the model frame. */
-    fun toLocal(world: Vec3): Vec3 =
-        // The renderer's inverse transform, from geokit-ar, with the renderer's own nudge (placement offset + saved
-        // "move model" shift, ModelTransform.nudge), so the preview shows where AR actually draws the model.
-        io.github.pennstatecs.geokit.ar.model.ModelTransform.toLocal(
-            world, offsets.anchorPoint, io.github.pennstatecs.geokit.ar.model.ModelTransform.nudge(offsets, placement),
-            placement.yawDeg, placement.pitchDeg, placement.rollDeg, effScale,
-        )
+    fun toLocal(world: Vec3): Vec3 = resolved.toLocal(world)
 
     /** Half-size (world metres) of the ground square drawn around the surveyed point. */
     fun groundHalfSizeWorldM(): Float = (maxHalfExtent * effScale * 1.25f).coerceAtLeast(0.5f)

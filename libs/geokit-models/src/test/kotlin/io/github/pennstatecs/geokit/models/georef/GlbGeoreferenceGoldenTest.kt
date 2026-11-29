@@ -29,7 +29,7 @@ class GlbGeoreferenceGoldenTest {
     private val expected = mapOf(
         "compass" to Expect("bf146a5803ef1a748d1d7b202bf043c8770dc6424aff8e61503ce00aa8b3b47e", "01c9d18180df75bce44fc61405775223961f537539eef8ea1d33e92b5e77e055"),
         "triangle" to Expect("37e16b3e865f4d5c98ee5fb0eceeccdfb499bea3e2dfc1989e2ac8a669de0d7f", "97d75590a621041a6c351acef86b77b5059d43f64f02b13afb00397be73083ed"),
-        "interleaved" to Expect("4a5ae8d6dd6ad42e49ec5ab4e2e2b229e94f8e5dc2afcdbf1540280cf07b719f", "e4645c7bdf3922e7b94893182c1fe60efba4ba7e6a21c3c901ac18458033f77e"),
+        "interleaved" to Expect("4a5ae8d6dd6ad42e49ec5ab4e2e2b229e94f8e5dc2afcdbf1540280cf07b719f", null),
         "stride0-asset" to Expect("5b554086901b5ef915d2e61171261f0880c24cc9d79f958c90b68124a1b0238e", "8b1713905aecd0b17958bedeb387bea1cb218fa925b4fc82c687680aa987814e"),
         "overrun" to Expect("4da461d51ca6a1544fd1b0100f0d570e126beb3f6dd2066aa3976207fd4590cf", null),
         "local" to Expect("6153e4df0016f1d82c78096699c12807c58833a1e3d3c710bec7070c95341b19", null),
@@ -73,7 +73,20 @@ class GlbGeoreferenceGoldenTest {
             } else {
                 assertTrue("$name must reproject: $result", result is GlbGeoreferenceReprojector.Result.Reprojected)
                 val out = (result as GlbGeoreferenceReprojector.Result.Reprojected).bytes
-                assertEquals("$name canonical output", canonical.getValue(name), GlbDigest.canonical(out))
+                // The added provenance changes JSON and container length, but not
+                // the previously pinned geometry. Strip only that new field for comparison.
+                val glb = io.github.pennstatecs.geokit.models.glb.GlbContainer.parse(out)!!
+                val json = org.json.JSONObject(glb.text(glb.json!!))
+                val extras = json.getJSONObject("asset").getJSONObject("extras")
+                val origin = extras.getJSONObject("surrealarReprojectionOrigin")
+                assertEquals(true, origin.getBoolean("referenceAssumed"))
+                assertEquals("WEST_UP_NORTH", origin.getString("outputAxes"))
+                assertEquals(result.origin.latitudeDeg, origin.getDouble("latitudeDeg"), 0.0)
+                assertEquals(result.origin.longitudeDeg, origin.getDouble("longitudeDeg"), 0.0)
+                assertEquals(result.origin.heightM, origin.getDouble("assumedEllipsoidalHeightM"), 0.0)
+                extras.remove("surrealarReprojectionOrigin")
+                val legacy = glb.rewriteJson(json.toString().toByteArray(Charsets.UTF_8))
+                assertEquals("$name canonical legacy output", canonical.getValue(name), GlbDigest.canonical(legacy))
             }
         }
     }
@@ -83,6 +96,9 @@ class GlbGeoreferenceGoldenTest {
         val overrun = GlbGeoreferenceReprojector.reproject(all.getValue("overrun"))
         assertEquals(GlbGeoreferenceReprojector.Result.Rejected.Reason.OUT_OF_BOUNDS,
             (overrun as GlbGeoreferenceReprojector.Result.Rejected).reason)
+        val unsupported = GlbGeoreferenceReprojector.reproject(all.getValue("interleaved"))
+        assertEquals(GlbGeoreferenceReprojector.Result.Rejected.Reason.UNSUPPORTED_LAYOUT,
+            (unsupported as GlbGeoreferenceReprojector.Result.Rejected).reason)
         val local = GlbGeoreferenceReprojector.reproject(all.getValue("local"))
         assertEquals(GlbGeoreferenceReprojector.Result.NotGeoreferenced(
             GlbGeoreferenceReprojector.Result.NotGeoreferenced.Reason.NULL_ISLAND), local)
@@ -91,7 +107,7 @@ class GlbGeoreferenceGoldenTest {
 
     @Test fun `reprojected origins match the recorded values exactly`() {
         val all = GoldenGlbs.all()
-        for ((name, o) in origins) {
+        for ((name, o) in origins.filterKeys { it != "interleaved" }) {
             val r = GlbGeoreferenceReprojector.reproject(all.getValue(name)) as GlbGeoreferenceReprojector.Result.Reprojected
             assertEquals("$name lat", o.first, r.origin.latitudeDeg, 0.0)
             assertEquals("$name lon", o.second, r.origin.longitudeDeg, 0.0)

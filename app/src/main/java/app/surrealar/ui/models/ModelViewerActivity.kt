@@ -545,20 +545,11 @@ class ModelViewerActivity : AppCompatActivity(), ReadinessHost {
         val width = if (::surfaceView.isInitialized && surfaceView.width > 0) surfaceView.width else 1
         val height = if (::surfaceView.isInitialized && surfaceView.height > 0) surfaceView.height else 1
 
-        val pitchRad = Math.toRadians(orbitPitchDeg)
-        val yawRad = Math.toRadians(orbitYawDeg)
-
-        val cp = kotlin.math.cos(pitchRad).toFloat()
-        val sp = kotlin.math.sin(pitchRad).toFloat()
-        val sy = kotlin.math.sin(yawRad).toFloat()
-        val cy = kotlin.math.cos(yawRad).toFloat()
-
         val tx = orbitTarget[0]
         val ty = orbitTarget[1]
         val tz = orbitTarget[2]
-        val ex = tx + orbitDistance * cp * sy
-        val ey = ty + orbitDistance * sp
-        val ez = tz + orbitDistance * cp * cy
+        val eye = io.github.pennstatecs.geokit.ar.model.ModelCamera.orbitEye(Vec3(tx,ty,tz),orbitDistance,orbitPitchDeg,orbitYawDeg)
+        val ex=eye.x; val ey=eye.y; val ez=eye.z
 
         val manipulator = Manipulator.Builder()
             .viewport(width, height)
@@ -601,7 +592,7 @@ class ModelViewerActivity : AppCompatActivity(), ReadinessHost {
             // If shown when actually viewing the model, causes stretched model bug
             viewer.camera.setProjection(
                 35.0,
-                (width / height).toDouble(),
+                io.github.pennstatecs.geokit.ar.model.ModelCamera.aspectRatio(width,height),
                 0.05,
                 100.0,
                 Camera.Fov.VERTICAL
@@ -653,38 +644,15 @@ class ModelViewerActivity : AppCompatActivity(), ReadinessHost {
         r: Float, g: Float, b: Float
     ): Short {
 
-        val verts = arrayOf(
-            floatArrayOf(minX, minY, minZ),
-            floatArrayOf(maxX, minY, minZ),
-            floatArrayOf(maxX, maxY, minZ),
-            floatArrayOf(minX, maxY, minZ),
-            floatArrayOf(minX, minY, maxZ),
-            floatArrayOf(maxX, minY, maxZ),
-            floatArrayOf(maxX, maxY, maxZ),
-            floatArrayOf(minX, maxY, maxZ)
-        )
-
-        for (v in verts) {
-            vertexList.add(v[0])
-            vertexList.add(v[1])
-            vertexList.add(v[2])
-            vertexList.add(r)
-            vertexList.add(g)
-            vertexList.add(b)
+        // Preserve the legacy overlay winding and vertex order for the existing material.
+        val mesh = io.github.pennstatecs.geokit.models.generate.OverlayGeometry.box(
+            minX,maxX,minY,maxY,minZ,maxZ)
+        for (i in 0 until mesh.vertexCount) {
+            val v = mesh.vertex(i)
+            vertexList.add(v.x.toFloat()); vertexList.add(v.y.toFloat()); vertexList.add(v.z.toFloat())
+            vertexList.add(r); vertexList.add(g); vertexList.add(b)
         }
-
-        val inds = shortArrayOf(
-            0, 1, 2,  0, 2, 3,   // front
-            4, 6, 5,  4, 7, 6,   // back
-            0, 4, 5,  0, 5, 1,   // bottom
-            3, 2, 6,  3, 6, 7,   // top
-            0, 3, 7,  0, 7, 4,   // left
-            1, 5, 6,  1, 6, 2    // right
-        )
-
-        for (i in inds) {
-            indexList.add((baseIndex + i).toShort())
-        }
+        for (i in mesh.indices()) indexList.add((baseIndex + i).toShort())
 
         return (baseIndex + 8).toShort()
     }
@@ -958,11 +926,14 @@ class ModelViewerActivity : AppCompatActivity(), ReadinessHost {
         a: Vec3, b: Vec3, c: Vec3, d: Vec3,
         r: Float, g: Float, bl: Float
     ): Short {
-        for (v in arrayOf(a, b, c, d)) {
-            vertexList.add(v.x); vertexList.add(v.y); vertexList.add(v.z)
+        fun point(v: Vec3) = io.github.pennstatecs.geokit.models.mesh.MeshPoint(v.x.toDouble(), v.y.toDouble(), v.z.toDouble())
+        val mesh = io.github.pennstatecs.geokit.models.generate.OverlayGeometry.quad(point(a), point(b), point(c), point(d))
+        for (i in 0 until mesh.vertexCount) {
+            val v = mesh.vertex(i)
+            vertexList.add(v.x.toFloat()); vertexList.add(v.y.toFloat()); vertexList.add(v.z.toFloat())
             vertexList.add(r); vertexList.add(g); vertexList.add(bl)
         }
-        for (i in shortArrayOf(0, 1, 2, 0, 2, 3)) indexList.add((baseIndex + i).toShort())
+        for (i in mesh.indices()) indexList.add((baseIndex + i).toShort())
         return (baseIndex + 4).toShort()
     }
 
@@ -1052,8 +1023,7 @@ class ModelViewerActivity : AppCompatActivity(), ReadinessHost {
         orbitTarget[1] = c[1]
         orbitTarget[2] = c[2]
 
-        val radius = maxOf(h[0], h[1], h[2]).coerceAtLeast(0.01f)
-        orbitDistance = radius * 3.0f
+        orbitDistance = io.github.pennstatecs.geokit.ar.model.ModelCamera.legacyDistance(h,3f)
     }
 
     // ── Frame loop ────────────────────────────────────────────────────────────

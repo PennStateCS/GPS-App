@@ -1,3 +1,82 @@
+public final class io/github/pennstatecs/geokit/models/analysis/ModelDeviation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/ModelDeviation;
+	public final fun nearest (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/util/List;D)Lio/github/pennstatecs/geokit/models/analysis/ModelDeviationReport;
+	public final fun vertical (Lio/github/pennstatecs/geokit/models/terrain/TerrainSurface;Ljava/util/List;Z)Lio/github/pennstatecs/geokit/models/analysis/ModelDeviationReport;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/ModelDeviationReport {
+	public final fun getDistanceRmsM ()Ljava/lang/Double;
+	public final fun getHorizontalRmsM ()Ljava/lang/Double;
+	public final fun getMatchedCount ()I
+	public final fun getMaxDistanceM ()Ljava/lang/Double;
+	public final fun getMeanVerticalM ()Ljava/lang/Double;
+	public final fun getResiduals ()Ljava/util/List;
+	public final fun getUnmatchedCount ()I
+	public final fun getVerticalRmsM ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/ModelResidual {
+	public final fun getDifference ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getDistanceM ()Ljava/lang/Double;
+	public final fun getHorizontalM ()Ljava/lang/Double;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getModel ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getObserved ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getTriangleIndex ()Ljava/lang/Integer;
+	public final fun getVerticalM ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/SurveyCheckPoint {
+	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/BinaryStlMesh {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/exchange/BinaryStlMesh;
+	public final fun read ([BI)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun write (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DI)[B
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/ObjMesh {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/exchange/ObjMesh;
+	public final fun read (Ljava/io/Reader;II)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun write (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Ljava/io/Writer;)V
+}
+
+public final class io/github/pennstatecs/geokit/models/generate/ConvexFan {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/ConvexFan;
+	public final fun buildFanIndices (I[S)I
+}
+
+public final class io/github/pennstatecs/geokit/models/generate/EllipsoidGeometry {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/EllipsoidGeometry;
+	public final fun generate (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;[DII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
+public final class io/github/pennstatecs/geokit/models/generate/MeshGeneration {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/MeshGeneration;
+	public final fun box (Lio/github/pennstatecs/geokit/models/mesh/MeshBox;)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun combine (Ljava/util/List;II)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun cylinder (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;DIZ)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun extrudeConvex (Ljava/util/List;D)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun pipeRoute (Ljava/util/List;DIZII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
+public final class io/github/pennstatecs/geokit/models/generate/OverlayGeometry {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/OverlayGeometry;
+	public final fun box (FFFFFF)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun quad (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ExplicitGlbPreparation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ExplicitGlbPreparation;
+	public static final field PREPARED_KEY Ljava/lang/String;
+	public final fun placementCompatible (Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;Ljava/lang/String;Ljava/lang/Double;)Z
+	public final fun prepare ([BLio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;Lio/github/pennstatecs/geokit/models/georef/ModelUndulation;DD)[B
+	public final fun prepareInFrame ([BLio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;Lio/github/pennstatecs/geokit/models/georef/ModelUndulation;Ljava/lang/String;DDD)[B
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence : java/lang/Enum {
 	public static final field HIGH Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
 	public static final field LOW Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
@@ -81,6 +160,7 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDet
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason : java/lang/Enum {
+	public static final field ALREADY_REPROJECTED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
 	public static final field HEIGHT_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
 	public static final field LATITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
 	public static final field LONGITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
@@ -210,6 +290,7 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason : java/lang/Enum {
+	public static final field ALREADY_REPROJECTED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
 	public static final field HEIGHT_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
 	public static final field LATITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
 	public static final field LONGITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
@@ -249,6 +330,8 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 	public static final field BAD_BUFFER_VIEW Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field BAD_STRIDE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field EXTERNAL_BUFFER Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field INVALID_DIRECTION Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field INVALID_POSITION Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field NORMALIZED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field NOT_FLOAT Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field NOT_VEC3 Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
@@ -256,6 +339,7 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 	public static final field OUT_OF_BOUNDS Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field OVERLAPPING Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field SPARSE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field UNSUPPORTED_LAYOUT Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
@@ -271,6 +355,107 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
 }
 
+public final class io/github/pennstatecs/geokit/models/georef/ModelCoordinateKind : java/lang/Enum {
+	public static final field ECEF Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static final field GEOGRAPHIC Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static final field STATE_PLANE_83 Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static final field UTM Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelCoordinateMapper {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;Lio/github/pennstatecs/geokit/models/georef/ModelUndulation;)V
+	public final fun enuToGeographic (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getReference ()Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;
+	public final fun reproject (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun toEnu (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelCoordinateReference {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;Ljava/lang/String;Ljava/lang/Double;DDLio/github/pennstatecs/geokit/models/georef/ModelHeightReference;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Character;Ljava/lang/Integer;)V
+	public final fun getEpochYear ()Ljava/lang/Double;
+	public final fun getFrameId ()Ljava/lang/String;
+	public final fun getHeightReference ()Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public final fun getHorizontalMetresPerUnit ()D
+	public final fun getKind ()Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public final fun getStatePlaneEpsg ()Ljava/lang/Integer;
+	public final fun getUtmHemisphere ()Ljava/lang/Character;
+	public final fun getUtmZone ()Ljava/lang/Integer;
+	public final fun getVerticalDatum ()Ljava/lang/String;
+	public final fun getVerticalMetresPerUnit ()D
+}
+
+public abstract class io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelDeclaration$Absent : io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelDeclaration$Absent;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelDeclaration$Declared : io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;)V
+	public final fun getMetadata ()Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelDeclaration$Rejected : io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getReason ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelDeclarationReader {
+	public static final field EMBEDDED_KEY Ljava/lang/String;
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelDeclarationReader;
+	public final fun read (Ljava/io/File;Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/ModelDeclaration;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelEnuOrigin {
+	public fun <init> (DDDLjava/lang/String;Ljava/lang/Double;)V
+	public final fun getEllipsoidalHeightM ()D
+	public final fun getEpochYear ()Ljava/lang/Double;
+	public final fun getFrameId ()Ljava/lang/String;
+	public final fun getLatitudeDeg ()D
+	public final fun getLongitudeDeg ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelGeoreferenceCodec {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceCodec;
+	public final fun decode (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;
+	public final fun encode (Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getGeoidDataVersion ()Ljava/lang/String;
+	public final fun getGeoidModelId ()Ljava/lang/String;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getOutputAxes ()Ljava/lang/String;
+	public final fun getReference ()Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;
+	public final fun getSourceAxes ()Ljava/lang/String;
+	public final fun getSourceSha256 ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelHeightReference : java/lang/Enum {
+	public static final field ELLIPSOIDAL Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public static final field ORTHOMETRIC Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelPreparation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelPreparation;
+	public final fun replaceLegacyImport (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result;
+	public final fun reprojectLegacy (Ljava/io/File;Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/models/georef/ModelUndulation {
+	public abstract fun undulationM (DD)Ljava/lang/Double;
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/PositionSpan {
 	public fun <init> (DD)V
 	public final fun component1 ()D
@@ -282,6 +467,52 @@ public final class io/github/pennstatecs/geokit/models/georef/PositionSpan {
 	public final fun getSpanZ ()D
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/PreparationOperation : java/lang/Enum {
+	public static final field CROSS_FRAME_VERTEX_REPROJECTION Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+	public static final field SAME_FRAME_VERTEX_REPROJECTION Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getToken ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/PreparedModelOrigin {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/PreparedModelOrigin;
+	public final fun read (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/PreparedModelReference {
+	public final fun getEpochYear ()Ljava/lang/Double;
+	public final fun getGeoidDataVersion ()Ljava/lang/String;
+	public final fun getGeoidModelId ()Ljava/lang/String;
+	public final fun getHeightReference ()Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public final fun getMaxRadiusM ()D
+	public final fun getMaxRoundingM ()D
+	public final fun getMetadata ()Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;
+	public final fun getOperation ()Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+	public final fun getOutputAxes ()Ljava/lang/String;
+	public final fun getReferenceAssumed ()Z
+	public final fun getSchemaVersion ()I
+	public final fun getSourceAxes ()Ljava/lang/String;
+	public final fun getSourceFrameId ()Ljava/lang/String;
+	public final fun getSourceOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getSourceReference ()Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;
+	public final fun getSourceSha256 ()Ljava/lang/String;
+	public final fun getTargetFrameId ()Ljava/lang/String;
+	public final fun getTargetOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getTransformationDatasetVersions ()Ljava/util/List;
+	public final fun getTransformationDescription ()Ljava/lang/String;
+	public final fun getTransformationStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getVerticalDatum ()Ljava/lang/String;
+	public final fun matchesCurrentRegistry ()Z
+	public final fun placementCompatible (Ljava/lang/String;Ljava/lang/Double;)Z
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/PreparedReferenceReader {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/PreparedReferenceReader;
+	public final fun read (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/PreparedModelReference;
 }
 
 public final class io/github/pennstatecs/geokit/models/glb/GlbContainer {
@@ -341,6 +572,37 @@ public final class io/github/pennstatecs/geokit/models/glb/GlbContainer$Problem 
 public final class io/github/pennstatecs/geokit/models/gltf/Base64Decoder {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/Base64Decoder;
 	public final fun decode (Ljava/lang/String;)[B
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GeometryInspection {
+	public final fun getBounds ()Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public final fun getMemory ()Lio/github/pennstatecs/geokit/models/optimize/MeshMemoryEstimate;
+	public final fun getPrecision ()Lio/github/pennstatecs/geokit/models/optimize/MeshPrecisionReport;
+	public final fun getTopology ()Lio/github/pennstatecs/geokit/models/mesh/MeshTopology;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GeometryInspector {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GeometryInspector;
+	public final fun inspect (Ljava/io/File;IIID)Lio/github/pennstatecs/geokit/models/gltf/GeometryInspection;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GlbColor {
+	public fun <init> (DDDD)V
+	public final fun getAlpha ()D
+	public final fun getBlue ()D
+	public final fun getGreen ()D
+	public final fun getRed ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GlbMeshReader {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GlbMeshReader;
+	public final fun read ([BII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GlbMeshWriter {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GlbMeshWriter;
+	public final fun write (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DI)[B
+	public final fun writeColored (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DILio/github/pennstatecs/geokit/models/gltf/GlbColor;)[B
 }
 
 public final class io/github/pennstatecs/geokit/models/gltf/GltfBounds {
@@ -463,5 +725,326 @@ public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$
 
 public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Outside : io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Outside;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/Barycentric {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/models/mesh/Barycentric;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/mesh/Barycentric;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/mesh/Barycentric;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getA ()D
+	public final fun getB ()D
+	public final fun getC ()D
+	public fun hashCode ()I
+	public final fun interpolate (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshBox {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
+	public final fun centre ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/mesh/MeshBox;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMax ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getMin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public fun hashCode ()I
+	public final fun size ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshFrameTransform {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D[D)V
+	public final fun forward (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getReflected ()Z
+	public final fun getScale ()D
+	public final fun getSourceOrigin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getTargetOrigin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun inverse (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun rotation ()[D
+	public final fun transform (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshFrames {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/mesh/MeshFrames;
+	public static final field METRES_PER_INTERNATIONAL_FOOT D
+	public static final field METRES_PER_US_SURVEY_FOOT D
+	public final fun eastUpSouthToEnu (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/mesh/MeshFrameTransform;
+	public final fun rebase (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshFrameTransform;
+	public final fun westUpNorthToEnu (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/mesh/MeshFrameTransform;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshMeasurements {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/mesh/MeshMeasurements;
+	public final fun signedShellVolume (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)Ljava/lang/Double;
+	public final fun surfaceArea (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)D
+	public final fun surfaceCentroid (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun topology (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/mesh/MeshTopology;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshPoint {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun cross (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun dot (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)D
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX ()D
+	public final fun getY ()D
+	public final fun getZ ()D
+	public fun hashCode ()I
+	public final fun minus (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun norm ()D
+	public final fun plus (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun times (D)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public fun toString ()Ljava/lang/String;
+	public final fun unit ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshTopology {
+	public final fun getBoundaryEdges ()I
+	public final fun getClosedOrientedEdges ()Z
+	public final fun getDegenerateTriangles ()I
+	public final fun getInconsistentWindingEdges ()I
+	public final fun getNonManifoldEdges ()I
+	public final fun getUnusedVertices ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshTriangle {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
+	public final fun area ()D
+	public final fun barycentric (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/Barycentric;
+	public final fun centroid ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun closestPoint (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getA ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getB ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getC ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun normal ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/TriangleMesh {
+	public fun <init> ([D[I)V
+	public final fun bounds ()Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public final fun getTriangleCount ()I
+	public final fun getVertexCount ()I
+	public final fun indices ()[I
+	public final fun triangle (I)Lio/github/pennstatecs/geokit/models/mesh/MeshTriangle;
+	public final fun vertex (I)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun vertices ()[D
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshCleanup {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/optimize/MeshCleanup;
+	public final fun clean (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;ZDZZ)Lio/github/pennstatecs/geokit/models/optimize/MeshCleanupResult;
+	public final fun vertexConnectedComponents (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)[I
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshCleanupResult {
+	public final fun getDegenerateTrianglesRemoved ()I
+	public final fun getDuplicateTrianglesRemoved ()I
+	public final fun getMesh ()Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun getUnusedVerticesRemoved ()I
+	public final fun getWeldedVertices ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshDiagnostics {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/optimize/MeshDiagnostics;
+	public final fun floatPrecision (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/optimize/MeshPrecisionReport;
+	public final fun memory (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)Lio/github/pennstatecs/geokit/models/optimize/MeshMemoryEstimate;
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshMemoryEstimate {
+	public final fun getDoublePositionBytes ()J
+	public final fun getFloatPositionBytes ()J
+	public final fun getIndexBytes ()J
+	public final fun getPackedMeshBytes ()J
+	public final fun getPackedRenderBytes ()J
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshPrecisionReport {
+	public final fun getCollapsedTriangles ()I
+	public final fun getMaximumError ()Ljava/lang/Double;
+	public final fun getReversedTriangles ()I
+	public final fun getRmsError ()Ljava/lang/Double;
+	public final fun getUnrepresentableVertices ()I
+	public final fun getVerticesOverTolerance ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshHit {
+	public final fun getHit ()Lio/github/pennstatecs/geokit/models/spatial/TriangleHit;
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshPlane {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
+	public final fun getNormal ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun signedDistance (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)D
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshQueries {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/spatial/MeshQueries;
+	public final fun boxEntry (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;Lio/github/pennstatecs/geokit/models/mesh/MeshBox;D)Ljava/lang/Double;
+	public final fun firstHit (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshRay;D)Lio/github/pennstatecs/geokit/models/spatial/MeshHit;
+	public final fun intersectTriangle (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;Lio/github/pennstatecs/geokit/models/mesh/MeshTriangle;D)Lio/github/pennstatecs/geokit/models/spatial/TriangleHit;
+	public final fun nearestPoint (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/spatial/NearestMeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshRay {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
+	public final fun at (D)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getDirection ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshSection {
+	public final fun getCoplanarTriangles ()I
+	public final fun getPointTouches ()I
+	public final fun getSegments ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshSections {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/spatial/MeshSections;
+	public final fun intersect (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshPlane;DI)Lio/github/pennstatecs/geokit/models/spatial/MeshSection;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;I)V
+	public final fun allHits (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;DI)Ljava/util/List;
+	public final fun firstHit (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;D)Lio/github/pennstatecs/geokit/models/spatial/MeshHit;
+	public final fun nearestPoint (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/spatial/NearestMeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/NearestMeshPoint {
+	public final fun getDistance ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/PlacedMesh {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;[F)V
+	public final fun firstHit (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;D)Lio/github/pennstatecs/geokit/models/spatial/PlacedMeshHit;
+	public final fun toLocal (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun toWorld (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/PlacedMeshHit {
+	public final fun getDistance ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/SectionPolyline {
+	public final fun getClosed ()Z
+	public final fun getLength ()D
+	public final fun getPoints ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/SectionSegment {
+	public final fun getEnd ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getLength ()D
+	public final fun getStart ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/SectionStitching {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/spatial/SectionStitching;
+	public final fun stitch (Lio/github/pennstatecs/geokit/models/spatial/MeshSection;DI)Lio/github/pennstatecs/geokit/models/spatial/StitchedSection;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/StitchedSection {
+	public final fun getBranchVertices ()I
+	public final fun getCollapsedSegments ()I
+	public final fun getDuplicateSegments ()I
+	public final fun getPaths ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/TriangleClipping {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/spatial/TriangleClipping;
+	public final fun clip (Lio/github/pennstatecs/geokit/models/mesh/MeshTriangle;Lio/github/pennstatecs/geokit/models/spatial/MeshPlane;Z)Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/TriangleHit {
+	public final fun getBarycentric ()Lio/github/pennstatecs/geokit/models/mesh/Barycentric;
+	public final fun getDistance ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/Earthwork {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/terrain/Earthwork;
+	public final fun againstElevation (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/terrain/PlaneEarthwork;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/ElevationContour {
+	public final fun getElevationM ()D
+	public final fun getSection ()Lio/github/pennstatecs/geokit/models/spatial/MeshSection;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/PlaneEarthwork {
+	public final fun getCutAreaM2 ()D
+	public final fun getCutM3 ()D
+	public final fun getFillAreaM2 ()D
+	public final fun getFillM3 ()D
+	public final fun getLevelAreaM2 ()D
+	public final fun getNetM3 ()D
+	public final fun getProjectedAreaM2 ()D
+	public final fun getReferenceElevationM ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/ProfileSample {
+	public final fun getEastM ()D
+	public final fun getNorthM ()D
+	public final fun getStationM ()D
+	public final fun getSurface ()Lio/github/pennstatecs/geokit/models/terrain/SurfaceSample;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/SurfaceSample {
+	public final fun getDownhillAspectDeg ()Ljava/lang/Double;
+	public final fun getElevationM ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getSlopeDeg ()D
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainCrossSection {
+	public final fun getCoplanarTriangles ()I
+	public final fun getLengthM ()D
+	public final fun getPointTouches ()I
+	public final fun getSegments ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainMeasurements {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/terrain/TerrainMeasurements;
+	public final fun projectedAreaM2 (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)D
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainSectionSegment {
+	public final fun getEndElevationM ()D
+	public final fun getEndStationM ()D
+	public final fun getStartElevationM ()D
+	public final fun getStartStationM ()D
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainSections {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/terrain/TerrainSections;
+	public final fun contour (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DDI)Lio/github/pennstatecs/geokit/models/terrain/ElevationContour;
+	public final fun contours (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;[DDI)Ljava/util/List;
+	public final fun crossSection (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DDDDDI)Lio/github/pennstatecs/geokit/models/terrain/TerrainCrossSection;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainSurface {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;I)V
+	public final fun elevation (DDZ)Lio/github/pennstatecs/geokit/models/terrain/SurfaceSample;
+	public final fun intersections (DDI)Ljava/util/List;
+	public final fun profile (DDDDIZ)Ljava/util/List;
 }
 

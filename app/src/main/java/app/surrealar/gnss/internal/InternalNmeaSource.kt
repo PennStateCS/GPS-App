@@ -352,6 +352,9 @@ class InternalNmeaSource(
             if (hasLocationPermission()) {
                 gnssStatusRegistered = lm.registerGnssStatusCallback(gnssStatusCallback, Handler(Looper.getMainLooper()))
             }
+        } catch (e: SecurityException) {
+            // Permission revoked between the check and the call.
+            DiagnosticsLogger.w("GNSS", "Device GNSS status callback registration failed", e)
         } catch (e: Exception) {
             DiagnosticsLogger.w("GNSS", "Device GNSS status callback registration failed", e)
         }
@@ -375,6 +378,9 @@ class InternalNmeaSource(
                 request, ContextCompat.getMainExecutor(appContext), fullTrackingCallback
             )
             DiagnosticsLogger.i("GNSS", "Device GNSS full tracking requested registered=$fullTrackingRegistered")
+        } catch (e: SecurityException) {
+            // Permission revoked between the check and the call.
+            DiagnosticsLogger.w("GNSS", "Device GNSS full tracking request failed", e)
         } catch (e: Exception) {
             DiagnosticsLogger.w("GNSS", "Device GNSS full tracking request failed", e)
         }
