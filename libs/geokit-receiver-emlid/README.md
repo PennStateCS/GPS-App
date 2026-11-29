@@ -173,10 +173,34 @@ For live TCP streams, pass the same reader generation to `EmlidTiltAssociator.be
 carry that generation and a monotonic arrival timestamp in `FixProvenance`. Supply the same clock
 to both components. A tagged association refuses old or untagged fixes; use `associateNow` for the
 non-suspending path. Reset clears evidence and invalidates previously received fixes in the active
-generation. Untagged association remains available for legacy standalone callers that do not select
-a connection generation. The host must serialize generation notifications from the same source.
+generation — judged by each fix's **original GGA arrival** (recorded by the TCP source at ingestion), so a GGA
+received before a reset but released after it (GST hold) is not current. Untagged association remains available for
+standalone callers that do not select a connection generation. The host must serialize generation notifications
+from the same source.
+
+**Generation-bound admission.** `evidenceRevision` advances on every reset / new connection. Read it **before**
+classifying a fix; later, `runIfCurrent(fix, revision) { ... }` runs the block under the associator's lock — the lock
+resets take — only if the fix is still current and the revision unchanged. SurReal AR commits the occupation's
+admission token and averages the fix inside it, so a fix classified under obsolete settings can never enter an
+average, and a reset cannot interleave between the check and the averaging.
+
+**Virtual receiver harness (tests).** `src/test/.../simulation/VirtualReceiverHarness` replays a
+`ReceiverScenario` on a coroutine test scheduler through the real chain (strict registry + Emlid parsers, `NmeaFuser`
+with provenance, the TCP source's generation rules, this associator on virtual time, `EmlidPositionReference`,
+`OccupationReferenceGate`, `ObservationSession` with generation-bound admission). `VirtualReceiverScenarioTest` holds
+35 named end-to-end scenarios (FIX/FLOAT, corrections, loss, GST timing, duplicates, ordering, checksums, clock steps,
+midnight, reconnects with stale GGA/ETC, tilt lifecycle and warnings, output / profile / endpoint changes, noise,
+drift, jumps, completion edge cases) with explicit expected outcomes; `VirtualReceiverFuzzTest` feeds adversarial
+input. It is test infrastructure, not a production provider; TCP sockets are tested with loopback sockets in
+geokit-gnss.
 
 
 ### Offline tilt simulation
 
-`EmlidEtcWriter` generates documented ETC fields and valid checksums from `SyntheticEtc`. `SyntheticPole` supplies explicit local ENU antenna/tip geometry; compensated output is a caller decision, not inferred from ETC state. `EmlidSimulationScenarios.tiltLossAndRecovery` creates a virtual GGA/ETC trace of setup, active tilt, alignment loss and recovery. Use centisecond-aligned GGA epochs and independently chosen reported accuracy. No physical receiver or firmware behavior is certified; physical validation against independent control points remains outstanding.
+`EmlidEtcWriter` generates documented ETC fields and valid checksums from `SyntheticEtc`. `SyntheticPole` supplies explicit local ENU antenna/tip geometry; compensated output is a caller decision, not inferred from ETC state. `EmlidSimulationScenarios.tiltLossAndRecovery` creates a virtual GGA/ETC trace of setup, active tilt, alignment loss and recovery. GGA and ETC epochs must be centisecond-aligned: `EmlidEtcWriter.etc` rejects other times (a truncated ETC time
+can fall outside the tracker's 5 ms match window). Values are written in plain decimal notation. All documented
+states and notifications were verified to round-trip through the strict registry; accuracy coefficients remain
+unitless coefficients, not metres. Emlid's ETC **PDF** examples carry misprinted checksums (only `*5A` is correct);
+the web-page examples are correct and pinned byte for byte. `SyntheticPole` follows geokit-core `PoleUncertainty`'s
+conventions (tilt from vertical, direction clockwise from north; checked by derivatives in consumer-check).
+Choose reported accuracy independently. No physical receiver or firmware behavior is certified; physical validation against independent control points remains outstanding.

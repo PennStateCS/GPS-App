@@ -12,7 +12,8 @@ class EmlidSimulationTest {
     private val time=Instant.parse("2026-11-28T19:38:28.800Z")
     @Test fun officialExampleAndRoundTrip(){
         val line=EmlidEtcWriter.etc(time,active)
-        assertEquals("$"+"GNETC,193828.80,30,00,172.543,5.621,2.344,1.013,0.993,1.021*4C",line)
+        // *5E as on Emlid's web page (and independently recomputed); the PDF's *4C is a misprint.
+        assertEquals("$"+"GNETC,193828.80,30,00,172.543,5.621,2.344,1.013,0.993,1.021*5E",line)
         val registry=DefaultNmeaRegistry.create(requireChecksum=true,extraParsers=EmlidNmea.parsers)
         val parsed=registry.parse(line) as ETC
         assertTrue(parsed.decoded.isWellFormed)
@@ -21,7 +22,7 @@ class EmlidSimulationTest {
     }
     @Test fun tiltOffAndInvalidValues(){
         val off=SyntheticEtc(EtcStateCode.OFF,EtcNotification.TILT_OFF,null,null,null,null,null,null)
-        assertEquals("$"+"GNETC,193828.80,,,,,,,,*6D",EmlidEtcWriter.etc(time,off))
+        assertEquals("$"+"GNETC,193828.80,,,,,,,,*58",EmlidEtcWriter.etc(time,off))  // web page; PDF misprints *6D
         assertTrue(runCatching{SyntheticEtc(EtcStateCode.COMPENSATING,EtcNotification.NONE,null,null,null,null,null,null)}.isFailure)
     }
     @Test fun poleGeometry(){

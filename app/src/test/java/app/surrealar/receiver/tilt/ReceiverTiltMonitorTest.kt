@@ -318,4 +318,61 @@ class ReceiverTiltMonitorTest {
         val current = old.copy(provenance = old.provenance!!.copy(connectionGeneration = 2))
         assertEquals(EpochReference.POLE_TIP, m.classify(current).reference)
     }
+
+    // ── 2026-11-29 regressions ──────────────────────────────────────────────
+
+    /** An IMU receiver configured under a profile without tilt (RS2+) whose ETC shows compensation: its heights may be
+     * the pole tip, so they must not feed the antenna-based AR / mock altitude. Previously gated off by the profile. */
+    @Test fun wrongProfileWithCompensatingEtc_flagsArHeights() = runTest {
+        profile.value = ExternalReceiverProfile.REACH_RS2_PLUS
+        val m = monitor()
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 8)
+        m.observe(fixes)
+        runCurrent()
+        m.onLine(etcActive(t0))
+        fixes.emit(fix(t0)); runCurrent()
+        assertFalse(m.status.value.applicable)
+        assertTrue(m.status.value.reference == EpochReference.POLE_TIP || m.status.value.reference == EpochReference.MAY_BE_COMPENSATED)
+        assertTrue(m.heightsMayBePoleTip())
+    }
+
+    /** No recent classification while the live ETC shows tilt on: conservative. */
+    @Test fun liveTiltWithoutAClassification_flagsArHeights() = runTest {
+        val m = monitor()
+        m.onLine(etcActive(t0)); m.refreshStatus()
+        assertNull(m.status.value.reference)
+        assertTrue(m.heightsMayBePoleTip())
+        m.onLine(etcOff(t0 + 0.2)); m.refreshStatus()
+        assertFalse(m.heightsMayBePoleTip())
+    }
+
+    /** A classification still waiting for its ETC when the connection is replaced must not overwrite the replacement's
+     * (cleared) status. */
+    @Test fun obsoleteClassification_doesNotOverwriteReplacementStatus() = runTest {
+        val m = monitor()
+        m.beginConnection(1)
+        m.onTaggedLine(etcActive(t0), 1)
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 8)
+        m.observe(fixes)
+        runCurrent()
+        fixes.emit(fix(t0 + 0.2).copy(provenance = FixProvenance(arrivalMonotonicMs = now, connectionGeneration = 1)))
+        runCurrent()                                    // waiting for the 17:00:00.2 ETC
+        m.beginConnection(2)                            // replacement connection: status cleared
+        advanceTimeBy(ReceiverTiltMonitor.DEFAULT_ETC_WAIT_MS + 1); runCurrent()
+        assertNull("obsolete classification not published", m.status.value.reference)
+    }
+
+    @Test fun runIfCurrent_isVoidedByAResetAfterClassification() = runTest {
+        val m = monitor()
+        m.beginConnection(1)
+        val f = fix(t0).copy(provenance = FixProvenance(arrivalMonotonicMs = now, connectionGeneration = 1))
+        val rev = m.evidenceRevision
+        m.onTaggedLine(etcActive(t0), 1)
+        assertEquals(EpochReference.POLE_TIP, m.classify(f).reference)
+        now += 10; m.reset()
+        var committed = false
+        assertFalse(m.runIfCurrent(f, rev) { committed = true; true })
+        assertFalse(committed)
+    }
 }
+
