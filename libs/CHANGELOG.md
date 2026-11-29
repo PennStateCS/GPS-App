@@ -13,6 +13,11 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Calibration mathematics
+- Added Cartesian covariance, ECEF/ENU rotation, linear covariance propagation and weighted QR fitting.
+- Added weighted translation/heading calibration, inverse transforms and control/check-point residual reports.
+- Standalone additive APIs; no capture or AR behavior changes.
+
 ### Horizontal uncertainty foundations
 - Added local east/north covariance validation, Gaussian confidence ellipses and horizontal RMS in geokit-core.
 - Added online Bessel-corrected horizontal sample covariance with explicit insufficient-sample results.
