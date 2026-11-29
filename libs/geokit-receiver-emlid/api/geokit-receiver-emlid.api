@@ -444,6 +444,25 @@ public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAss
 public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation$Companion {
 }
 
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator {
+	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator$Companion;
+	public fun <init> (Lkotlin/jvm/functions/Function0;JLio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltTracker;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;JLio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltTracker;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun associate (Lio/github/pennstatecs/geokit/gnss/model/Fix;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun associate$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator;Lio/github/pennstatecs/geokit/gnss/model/Fix;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun associateNow (Lio/github/pennstatecs/geokit/gnss/model/Fix;J)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;
+	public static synthetic fun associateNow$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator;Lio/github/pennstatecs/geokit/gnss/model/Fix;JILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;
+	public final fun isStreamLive (J)Z
+	public static synthetic fun isStreamLive$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator;JILjava/lang/Object;)Z
+	public final fun latestReading ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;
+	public final fun onSentence (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;)Z
+	public final fun reset ()V
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator$Companion {
+	public final fun timeOfDaySeconds (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Ljava/lang/Double;
+}
+
 public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading {
 	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading$Companion;
 	public fun <init> (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)V
