@@ -217,6 +217,24 @@ class ArFilamentRenderer {
         return try{geometry.select(matrix,ray,snap,maxSnapM)}catch(_:IllegalArgumentException){null}
     }
 
+    /**
+     * Snapshot the same anchor-local correction used for exact picking and drawing.
+     * Main thread only. The caller supplies verified geographic origins and provenance;
+     * terrain/ground-snapped anchors must not be passed to this adapter.
+     * The returned resolver is a snapshot, not a live placement handle.
+     */
+    internal fun correspondenceResolution(key: String, expectedFilePath: String,
+        modelRevision: String, surveyFrame: String,
+        anchor: io.github.pennstatecs.geokit.local.LocalEnu,
+        survey: io.github.pennstatecs.geokit.local.LocalEnu): ModelCoordinateResolution? {
+        val cached = anchorAssets[key] ?: return null
+        if (!cached.addedToScene || key !in worldBounds ||
+            cached.filePath != expectedFilePath || cached.pickIndex == null ||
+            cached.pickMatrix == null) return null
+        val correction = cached.correctionMatrix ?: return null
+        return ModelCoordinateResolution(modelRevision, surveyFrame, correction, anchor, survey)
+    }
+
     /** The asset's bounding box corners through [world], as an axis-aligned world box. */
     private fun worldAabb(asset: FilamentAsset, world: FloatArray): FloatArray =
         io.github.pennstatecs.geokit.ar.model.TransformedBounds.worldAabb(asset.boundingBox.center, asset.boundingBox.halfExtent, world)
