@@ -197,4 +197,39 @@ class TcpNmeaSourceLifecycleTest {
         assertTrue(log.lines.any { it.contains("closed by remote") })
         assertTrue(log.lines.any { it.contains("first NMEA sentence") })
     }
+
+    @Test fun `reader stamps its generation before publishing fixes and reconnect advances it`() {
+        val server = loopbackServer()
+        val generations = Collections.synchronizedList(mutableListOf<Long>())
+        val lineGenerations = Collections.synchronizedList(mutableListOf<Long>())
+        thread(isDaemon = true) {
+            runCatching {
+                repeat(2) {
+                    server.accept().use { c ->
+                        c.getOutputStream().bufferedWriter().apply { write("$gga1\r\n"); flush() }
+                        runCatching { c.getInputStream().read() }
+                    }
+                }
+            }
+        }
+        val src = TcpNmeaSource(scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = Lines(),
+            monotonicNowMs = { 1234L }, onConnectionGeneration = { generations.add(it) },
+            onTaggedLine = { _, generation -> lineGenerations.add(generation) })
+        try {
+            src.start()
+            assertTrue(waitUntil(5_000) { src.parsedFixes().replayCache.isNotEmpty() })
+            val old = src.parsedFixes().replayCache.single()
+            assertEquals(generations.last(), old.provenance!!.connectionGeneration)
+            assertEquals(1234L, old.provenance!!.arrivalMonotonicMs)
+            assertEquals(generations.last(), lineGenerations.last())
+            src.stop()
+            src.start()
+            assertTrue(waitUntil(5_000) { src.parsedFixes().replayCache.isNotEmpty() })
+            val fresh = src.parsedFixes().replayCache.single()
+            assertEquals(generations.last(), fresh.provenance!!.connectionGeneration)
+            assertTrue(old.provenance!!.connectionGeneration != fresh.provenance!!.connectionGeneration)
+            assertEquals(generations.last(), lineGenerations.last())
+        } finally { src.stop() }
+    }
 }
