@@ -3581,6 +3581,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             } catch (e: IllegalArgumentException) { null }
         } else null
         var exact: Pair<String, Double>? = null
+        // Approximate candidates (no pick index): world distance at which the tap ray enters their world AABB.
+        var nearestEntry: Pair<String, Double>? = null
         val slack = 16f * resources.displayMetrics.density
         var best: Pair<String, Float>? = null
         for (key in snap.visibleKeys) {
@@ -3601,11 +3603,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 if (precise.isFinite() && (exact == null || precise < exact!!.second)) exact = key to precise
                 continue
             }
+            ray?.let { ModelPick.rayAabbEntry(it, b) }?.let { e -> if (nearestEntry == null || e < nearestEntry!!.second) nearestEntry = key to e }
             val cx = (b[0] + b[3]) / 2f - camX; val cy = (b[1] + b[4]) / 2f - camY; val cz = (b[2] + b[5]) / 2f - camZ
             val d = cx * cx + cy * cy + cz * cz
             if (best == null || d < best.second) best = key to d
         }
-        val key = exact?.first ?: best?.first ?: return null
+        // An exact hit must not win over a model without a pick index that is in FRONT of it (foreground occlusion):
+        // compare world distances along the same ray. Without any exact hit the previous nearest-centre rule applies.
+        val key = ModelPick.choose(exact, nearestEntry, best?.first) ?: return null
         return geoItems.firstOrNull { it.coordWithModel.coordinate.id == key }?.coordWithModel
     }
 

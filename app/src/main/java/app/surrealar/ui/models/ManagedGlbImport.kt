@@ -22,7 +22,7 @@ internal object ManagedGlbImport {
                 val dir=requireNotNull(source.parentFile)
                 val sidecar=File(dir,"georeference.json")
                 check(!sidecar.exists())
-                sidecar.writeText(io.github.pennstatecs.geokit.models.georef.ModelGeoreferenceCodec.encode(metadata))
+                writeAtomically(sidecar,io.github.pennstatecs.geokit.models.georef.ModelGeoreferenceCodec.encode(metadata))
                 return Outcome(source,null)
             }
             is io.github.pennstatecs.geokit.models.georef.ModelDeclaration.Rejected -> {
@@ -54,12 +54,24 @@ internal object ManagedGlbImport {
             var n=1
             while(file.exists())file=File(dir,"preparation_${n++}.json")
             manifestFile=file
-            file.writeText(manifest.toString())
+            writeAtomically(file,manifest.toString())
             return Outcome(prepared,EmbeddedModelLocation(latitude=result.origin.latitudeDeg,
                 longitude=result.origin.longitudeDeg,altitudeMeters=result.origin.heightM,
                 confidence=ModelLocationConfidence.LOW,source=result.method))
         }catch(e:Exception){prepared.delete();manifestFile?.delete();throw e}
     }
+    /** Provenance is never published partially: write a fsynced temp file in the same directory, then rename. An
+     * interruption leaves either no file or the complete one (the temp file is removed on failure). */
+    internal fun writeAtomically(target:File,text:String){
+        check(!target.exists()){"Refusing to overwrite ${target.name}"}
+        val dir=requireNotNull(target.absoluteFile.parentFile)
+        val temp=File.createTempFile(".${target.name}.",".tmp",dir)
+        try {
+            java.io.FileOutputStream(temp).use{it.write(text.toByteArray(Charsets.UTF_8));it.fd.sync()}
+            if(target.exists()||!temp.renameTo(target))throw java.io.IOException("Could not publish ${target.name}")
+        }finally{temp.delete()}
+    }
+
     private fun sha256(file:File):String {
         val digest=MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input->
