@@ -4,6 +4,7 @@ import io.github.pennstatecs.geokit.gnss.model.Fix
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.gnss.nmea.parse.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -68,8 +69,19 @@ class NmeaFuserProvenanceTest {
         assertEquals(0, fixes.size)
     }
 
-    @Test fun `lines without provenance publish fixes without provenance`() {
+    /**
+     * Updated 2026-11-29. The fuser now always attaches a provenance object, because it can always
+     * state which measurements the sentence supplied, so the old "no provenance in, none out"
+     * assertion no longer holds and the behaviour change is intended. What must still be absent is
+     * the LINK metadata this file is about: the fuser does not invent an arrival time or a
+     * connection generation it was never given. Measurement-origin stamping and the
+     * nothing-is-fabricated rules are covered by NmeaFuserMeasurementProvenanceTest.
+     */
+    @Test fun `lines without link metadata keep arrival and generation unknown`() {
         fuser.accept(gga("120000.00"))
-        assertNull(fixes.single().provenance)
+        val p = fixes.single().provenance
+        assertNotNull("provenance is now always attached", p)
+        assertNull(p!!.arrivalMonotonicMs)
+        assertNull(p.connectionGeneration)
     }
 }

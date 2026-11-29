@@ -70,8 +70,17 @@ public data class Fix(
     val accuracyClass: AccuracyClass? = null,
     val receiverLabel: String? = null,
     /**
-     * How this observation was produced, carried with it through buffering, copies and replay (null = no provenance
-     * recorded: unknown, never assumed WGS84). See [FixProvenance].
+     * How this observation was produced, carried with it through buffering, copies and replay. See [FixProvenance].
+     *
+     * `null` = nothing was recorded at all; it is never to be read as WGS84 or as any other default. Since
+     * 2026-11-29 a fix fused from NMEA always carries a NON-null provenance, because the sentences themselves state
+     * which measurements they supplied ([FixProvenance.measurements]), so in practice `null` now reaches a consumer
+     * only for a fix constructed outside the fuser.
+     *
+     * A non-null provenance is NOT a statement that the reference frame is known. Every field is independently
+     * nullable and null always means unknown: a non-null provenance whose [FixProvenance.sourceDatum] is null says
+     * nothing about the datum, and a non-null [FixProvenance.measurements] tags only the fields the source actually
+     * supplied. Consumers must test the individual field they care about, never the presence of the object.
      */
     val provenance: FixProvenance? = null,
     )
