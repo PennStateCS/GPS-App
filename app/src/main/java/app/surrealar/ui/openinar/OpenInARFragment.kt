@@ -4188,8 +4188,29 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if(!hasLiveStoredAnchor(id)){
             showMoveMessage("Model is not currently tracked; point the camera at it and wait for tracking");return
         }
-        val hit=filamentRenderer?.pickCorrespondence(id,ray,snapMode,.25)
-            ?:run{showMoveMessage("No exact surface or snap within 25 cm; try again");return}
+        val renderer=filamentRenderer?:run{showMoveMessage("Model renderer unavailable");return}
+        val distance=renderer.pickDistance(id,ray)
+            ?:run{showMoveMessage("Exact geometry is unavailable or the model is not ready");return}
+        if(!distance.isFinite()){
+            showMoveMessage("Tap directly on the model surface");return
+        }
+        for(other in snapshot.visibleKeys){
+            if(other==id)continue
+            val bounds=renderer.worldBounds(other)?:continue
+            val exact=renderer.pickDistance(other,ray)
+            val entry=if(exact==null)ModelPick.rayAabbEntry(ray,bounds)else null
+            when(ModelPick.occlusion(distance,exact,entry)){
+                ModelPick.Occlusion.EXACT_FOREGROUND -> {
+                    showMoveMessage("Another model blocks this surface; change viewpoint or hide it");return
+                }
+                ModelPick.Occlusion.POSSIBLE_FOREGROUND -> {
+                    showMoveMessage("Another model may block this surface; hide it or change viewpoint");return
+                }
+                ModelPick.Occlusion.CLEAR -> Unit
+            }
+        }
+        val hit=renderer.pickCorrespondence(id,ray,snapMode,.25)
+            ?:run{showMoveMessage("No requested snap within 25 cm; try a closer feature or Surface mode");return}
         val ctx=context?:return
         val capturedRevision=registrationRevision(id)
         val text=String.format(java.util.Locale.US,
