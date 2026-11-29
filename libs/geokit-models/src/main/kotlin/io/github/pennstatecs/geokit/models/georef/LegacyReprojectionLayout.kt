@@ -133,7 +133,7 @@ internal object LegacyReprojectionLayout {
                 if(n!=null)out.add(Directions(pl,n,t))
                 val keys=attrs.keys()
                 while(keys.hasNext()){
-                    val key=keys.next()
+                    val key=keys.next() as String
                     require(key=="POSITION"||key=="NORMAL"||key=="TANGENT"||key.startsWith("TEXCOORD_")||key.startsWith("COLOR_"))
                     if(key!="POSITION"&&key!="NORMAL"&&key!="TANGENT"){
                         val id=integer(attrs,key).toInt();require(id !in positions&&id !in usage)
@@ -194,7 +194,7 @@ internal object LegacyReprojectionLayout {
             for(j in 0 until ps.length()){
                 val prim=ps.getJSONObject(j);val attrs=prim.getJSONObject("attributes");val keys=attrs.keys()
                 while(keys.hasNext()){
-                    val key=keys.next();val id=integer(attrs,key).toInt()
+                    val key=keys.next() as String;val id=integer(attrs,key).toInt()
                     if(key!="POSITION"&&key!="NORMAL"&&key!="TANGENT")require(id !in usage&&id !in positions)
                 }
                 if(prim.has("indices"))require(prim.getInt("indices") !in usage&&prim.getInt("indices") !in positions)
