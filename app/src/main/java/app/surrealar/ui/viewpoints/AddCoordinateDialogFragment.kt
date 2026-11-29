@@ -28,6 +28,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.surrealar.R
 import app.surrealar.domain.repository.CoordinateRepository
 import app.surrealar.domain.model.Coordinate
+import app.surrealar.domain.model.withModelLocationProvenance
 import app.surrealar.domain.model.CoordinateFactory
 import app.surrealar.domain.model.CoordinateModelLink
 import app.surrealar.domain.model.EmbeddedModelLocation
@@ -869,7 +870,7 @@ class AddCoordinateDialogFragment(
                 createdAt           = capturedTimestampMs,
                 updatedAt           = capturedTimestampMs
             )
-            if (persistIfValid(coordinate)) dismissAllowingStateLoss()
+            if (persistIfValid(coordinate.withModelLocationProvenance())) dismissAllowingStateLoss()
         }
     }
 
