@@ -680,8 +680,15 @@ public class NmeaFuser(
                 speedMps            = rmc?.speedKnots?.let { it * 0.514444 },
                 courseDeg           = rmc?.courseDeg,
                 correctionStationId = gga.stationId,
-                provenance          = if (arrivalMs == null && generation == null) null
-                    else io.github.pennstatecs.geokit.gnss.model.FixProvenance(arrivalMonotonicMs = arrivalMs, connectionGeneration = generation),
+                provenance          = io.github.pennstatecs.geokit.gnss.model.FixProvenance(
+                    arrivalMonotonicMs = arrivalMs, connectionGeneration = generation,
+                    measurements = io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance(
+                        ellipsoidalHeight = altEllipsoidal?.let { io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA },
+                        orthometricHeight = gga.altMsl?.let { io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA },
+                        geoidSeparation = gga.geoidSeparation?.let { io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA },
+                        horizontalAccuracy = hAccM?.let { io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA },
+                        verticalAccuracy = vAccM?.let { io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA }
+                    )),
             )
         )
     }
