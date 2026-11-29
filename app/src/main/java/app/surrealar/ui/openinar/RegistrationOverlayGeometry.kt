@@ -2,7 +2,7 @@ package app.surrealar.ui.openinar
 
 import io.github.pennstatecs.geokit.ar.frame.ArFrames
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
-import kotlin.math.hypot
+import io.github.pennstatecs.geokit.ar.calibration.ResidualComparison
 
 /** Geometry in the common stored-anchor ENU frame; no screen pixels enter residual calculations. */
 internal object RegistrationOverlayGeometry {
@@ -17,8 +17,7 @@ internal object RegistrationOverlayGeometry {
         require(warningM.isFinite() && warningM > 0)
         return ControlPointCorrespondenceManager.Role.entries.flatMap { role ->
             resolution.controls(manager,role).map { p ->
-                val d = hypot(hypot(p.target.eastM-p.source.eastM,p.target.northM-p.source.northM),
-                    p.target.upM-p.source.upM)
+                val d = ResidualComparison.distanceM(p.target,p.source)
                 require(d.isFinite())
                 Marker(p.id,role,p.source,p.target,d,d>warningM)
             }

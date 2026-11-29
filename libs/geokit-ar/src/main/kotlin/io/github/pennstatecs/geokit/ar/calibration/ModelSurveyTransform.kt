@@ -1,0 +1,50 @@
+package io.github.pennstatecs.geokit.ar.calibration
+
+import io.github.pennstatecs.geokit.ar.frame.ArFrames
+import io.github.pennstatecs.geokit.local.LocalEnu
+
+/**
+ * Immutable placement snapshot: flattened authored XYZ -> renderer anchor EUS metres ->
+ * surveyed ENU metres. No AR tracking/world matrix is used.
+ *
+ * Both geographic origins must already be expressed in the same WGS84 realization/epoch,
+ * with known ellipsoidal heights. The caller must reject terrain/ground-snapped anchors
+ * and unresolved vertical references. The caller owns frame provenance.
+ */
+public class ModelSurveyTransform(
+    correctionMatrix: FloatArray,
+    private val anchor: LocalEnu,
+    private val survey: LocalEnu
+) {
+    private val matrix = correctionMatrix.copyOf()
+    init {
+        require(matrix.size == 16 && matrix.all { it.isFinite() })
+        require(matrix[3] == 0f && matrix[7] == 0f && matrix[11] == 0f && matrix[15] == 1f)
+        val a = matrix.map { it.toDouble() }
+        val det = a[0]*(a[5]*a[10]-a[9]*a[6]) -
+            a[4]*(a[1]*a[10]-a[9]*a[2]) + a[8]*(a[1]*a[6]-a[5]*a[2])
+        require(det.isFinite() && det > 0.0) { "Invalid placement basis" }
+        require(anchor.ellipsoid == survey.ellipsoid) { "Ellipsoid mismatch" }
+        for (origin in listOf(anchor, survey)) {
+            require(origin.originLatDeg.isFinite() && origin.originLatDeg in -90.0..90.0)
+            require(origin.originLonDeg.isFinite() && origin.originLonDeg in -180.0..180.0)
+            require(origin.originHeightM.isFinite())
+        }
+    }
+
+    public fun resolve(localX: Double, localY: Double, localZ: Double): CalibrationPoint {
+        require(listOf(localX,localY,localZ).all { it.isFinite() })
+        val (x,y,z) = ArFrames.transformPoint(matrix,localX,localY,localZ)
+        val (east,north,up) = ArFrames.anchorToEnu(x,y,z)
+        val relative = CalibrationPoint(east, north, up)
+        if (anchor.originLatDeg == survey.originLatDeg &&
+            anchor.originLonDeg == survey.originLonDeg &&
+            anchor.originHeightM == survey.originHeightM) return relative
+        // Rotate between tangent frames, not just add their origins. GeoKit handles
+        // the ECEF/geodetic conversion in Double, including ellipsoidal curvature.
+        val geo = anchor.toGeodetic(east, north, up)
+        val enu = survey.toEnu(geo.latDeg, geo.lonDeg, geo.heightM)
+        return CalibrationPoint(enu[0], enu[1], enu[2])
+    }
+
+}
