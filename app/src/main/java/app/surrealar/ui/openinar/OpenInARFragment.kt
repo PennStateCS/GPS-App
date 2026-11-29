@@ -3428,7 +3428,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private fun hasLiveStoredAnchor(id: String): Boolean {
         val snap = arRenderSnapshot ?: return false
         val path = moveItem(id)?.modelFilePath ?: return false
-        return snap.cameraTracking && snap.earthTracking && !shouldRebuildAnchors &&
+        return snap.cameraTracking && snap.earthTracking && geoAnchorsCreated && !coordSnapshots.anchorsOutdated() && !shouldRebuildAnchors &&
             snap.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor }
     }
 
@@ -3464,6 +3464,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
+                if(hash!=filamentRenderer?.indexedModelFingerprint(id,path)){showMoveMessage("Model bytes changed; reopen AR");return@launch}
                 val latest=moveItem(id)
                 if(latest==null || !currentControlSession(id,controller) || effectivePlacement(latest)!=placement ||
                     arModelScale!=scale || controller.manager.snapshot()!=pairs ||
@@ -3517,6 +3518,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             (historyRecord ?: RegistrationArchive.load(ctx.applicationContext,id)) to RegistrationArchive.sha256(java.io.File(path))
                         }
                         val latest=moveItem(id)
+                        if(hash!=filamentRenderer?.indexedModelFingerprint(id,path)){showMoveMessage("Model bytes changed; reopen AR");return@launch}
                         if(latest==null || moveTargetId!=id || moveSession.isConfirming ||
                             registrationRevision(id)!=revision || latest.modelId!=modelId ||
                             !hasLiveStoredAnchor(id)) {showMoveMessage("Current tracked model changed");return@launch}
@@ -3709,7 +3711,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private var registrationPreviewDialog: androidx.appcompat.app.AlertDialog? = null
-    private fun closeRegistrationPreview() { registrationPreviewDialog?.dismiss() }
+    private var previewCleanup: (() -> Unit)? = null
+    private fun closeRegistrationPreview() {
+        val dialog=registrationPreviewDialog
+        previewCleanup?.invoke()
+        dialog?.dismiss()
+    }
 
     private fun selectRegistrationSolution(id: String, controller: SurveyReferenceController,
         result: RegistrationCalculation.Result, original: ModelPlacement, originalMove: ModelMove,
@@ -3770,13 +3777,16 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setNeutralButton("Show original",null)
             .setPositiveButton("Verify & apply",null).create()
         registrationPreviewDialog = dialog
-        dialog.setOnDismissListener {
+        val cleanup = {
             if (registrationPreviewDialog === dialog) {
                 registrationPreviewDialog = null
                 previewRenderedPlacement = null
+                previewCleanup = null
                 if (!applied) moveItem(id)?.let { filamentRenderer?.updatePlacement(id,effectivePlacement(it)) }
             }
         }
+        previewCleanup = cleanup
+        dialog.setOnDismissListener { cleanup() }
         dialog.setOnShowListener {
             dialog.window?.setGravity(android.view.Gravity.BOTTOM)
             dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
@@ -3793,6 +3803,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 if (!corrected || !current()) { dialog.dismiss(); showMoveMessage("Registration inputs changed; recalculate"); return@setOnClickListener }
                 val item = moveItem(id) ?: run { dialog.dismiss(); return@setOnClickListener }
                 val path = item.modelFilePath ?: run { dialog.dismiss(); return@setOnClickListener }
+                if(applying)return@setOnClickListener
                 val verification = try {
                     val resolution = filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
                         controller.frameId,proposal.candidatePlacement,proposal.scale,controller.origin,controller.origin)
@@ -3807,7 +3818,6 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     showMoveMessage(String.format(java.util.Locale.US,"Renderer residual mismatch %.4f m; correction not applied",verification.maximumDifferenceM))
                     return@setOnClickListener
                 }
-                if(applying)return@setOnClickListener
                 applying=true
                 dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).isEnabled=false
                 dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).isEnabled=false
@@ -3815,7 +3825,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
                         val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
-                        if(registrationPreviewDialog!==dialog || !current()){dialog.dismiss();return@launch}
+                        if(registrationPreviewDialog!==dialog || !current() || hash!=filamentRenderer?.indexedModelFingerprint(id,path)){dialog.dismiss();showMoveMessage("Model or registration changed; correction not applied");return@launch}
                         val record=RegistrationArchive.capture(item.coordinate,modelId,hash,controller,
                             proposal.originalPlacement,proposal.scale,result)
                         record.put("eventAtMs",System.currentTimeMillis()).put("selectedSolution",name)
@@ -3852,6 +3862,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         dialog.setCanceledOnTouchOutside(false)
         dialog.show()
         render(true)
+        viewLifecycleOwner.lifecycleScope.launch {
+            while(registrationPreviewDialog===dialog){
+                kotlinx.coroutines.delay(250)
+                if(registrationPreviewDialog===dialog && !current()){
+                    closeRegistrationPreview();showMoveMessage("Preview invalidated; recalculate")
+                }
+            }
+        }
     }
 
     private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationCalculation.Result) {
@@ -3952,7 +3970,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val path = item.modelFilePath ?: return null
         val file = java.io.File(path)
         if (!file.isFile) return null
-        return "$id:${item.modelId}:$path:${file.length()}:${file.lastModified()}"
+        val indexed=filamentRenderer?.indexedModelFingerprint(id,path) ?: return null
+        return "$id:${item.modelId}:$path:${file.length()}:${file.lastModified()}:$indexed"
     }
 
     private fun selectSurveyReference(id: String, hit: ModelCorrespondenceGeometry.Selection,
@@ -4171,6 +4190,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Done: session-only, or (with "Save to point") a confirmation first, then the save. */
     private fun doneModelMove(saveChecked: Boolean) {
+        closeRegistrationPreview()
         val end = moveSession.done(saveChecked, moveConditions())
         if (end is MoveSessionController.End.ConfirmSave) showMoveConfirm(end) else finishModelMove(end, "done")
     }
@@ -4181,6 +4201,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     private fun endModelMove(restore: Boolean, reason: String) {
         val id = moveSession.targetId ?: return
+        closeRegistrationPreview()
         val move = moveSession.sessionMove(id)
         if (restore) moveSession.cancel() else moveSession.end()
         dismissMoveConfirm()
