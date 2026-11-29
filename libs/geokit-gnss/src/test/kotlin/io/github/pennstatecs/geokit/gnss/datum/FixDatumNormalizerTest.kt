@@ -8,7 +8,6 @@ import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import io.github.pennstatecs.geokit.gnss.model.TimestampSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Test
 import java.time.Instant
 import kotlin.math.cos
@@ -54,7 +53,9 @@ class FixDatumNormalizerTest {
 
     @Test fun `ITRF2014 output is returned unchanged`() {
         val f = fix(41.3477, -76.0226, 360.0, 391.6)
-        assertSame(f, FixDatumNormalizer.toWgs84(f, FixDatum.ITRF2014))
+        val out = FixDatumNormalizer.toWgs84(f, FixDatum.ITRF2014)
+        assertEquals(f, out.copy(provenance = null))
+        assertEquals(FixDatum.ITRF2014, out.provenance?.sourceDatum)
     }
 
     @Test fun `NAD83 datum selects the NAD83 conversion`() {
