@@ -50,4 +50,49 @@ class ControlPointCorrespondenceManagerTest {
         manager.clear()
         assertTrue(manager.snapshot().isEmpty())
     }
+
+    @Test fun rejectsNearDuplicateTargetsAcrossFitAndCheck() {
+        manager.add("A", selection(0.0), target(10.0), "site-enu")
+        reject {
+            manager.add("B", selection(2.0), target(10.0005), "site-enu",
+                ControlPointCorrespondenceManager.Role.CHECK)
+        }
+        assertEquals(1, manager.snapshot().size)
+        manager.add("B", selection(2.0), target(10.002), "site-enu",
+            ControlPointCorrespondenceManager.Role.CHECK)
+        assertEquals(2, manager.snapshot().size)
+    }
+
+    @Test fun rejectsNearDuplicateSourcesInPlacedMetresRatherThanAuthoredUnits() {
+        val resolve: (MeshPoint) -> CalibrationPoint = {
+            CalibrationPoint(it.x * 0.001, it.y * 0.001, it.z * 0.001)
+        }
+        manager.add("A", selection(0.0), target(10.0), "site-enu", resolveSource = resolve)
+        reject {
+            manager.add("B", selection(0.5), target(11.0), "site-enu",
+                ControlPointCorrespondenceManager.Role.CHECK, resolveSource = resolve)
+        }
+        manager.add("B", selection(2.0), target(11.0), "site-enu", resolveSource = resolve)
+        assertEquals(2, manager.snapshot().size)
+    }
+
+    @Test fun rechecksSeparationAfterScaleChangeOrArchiveRestore() {
+        manager.add("A", selection(0.0), target(10.0), "site-enu")
+        manager.add("B", selection(1.0), target(11.0), "site-enu",
+            ControlPointCorrespondenceManager.Role.CHECK)
+        manager.requireDistinctResolved { CalibrationPoint(it.x, it.y, it.z) }
+        reject {
+            manager.requireDistinctResolved { CalibrationPoint(it.x * 0.0005, it.y, it.z) }
+        }
+        assertEquals(2, manager.snapshot().size)
+    }
+
+    @Test fun explicitReplacementCannotDuplicateAnotherTarget() {
+        manager.add("A", selection(0.0), target(10.0), "site-enu")
+        manager.add("B", selection(2.0), target(12.0), "site-enu")
+        reject {
+            manager.add("A", selection(1.0), target(12.0), "site-enu", replace = true)
+        }
+        assertEquals(target(10.0), manager.snapshot().first().target)
+    }
 }
