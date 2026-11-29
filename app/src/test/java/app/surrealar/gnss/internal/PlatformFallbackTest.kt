@@ -92,4 +92,31 @@ class PlatformFallbackTest {
         val fix = PlatformFallback.toFix(loc().copy(satellitesExtra = null), satsUsed = null, satsVisible = null)
         assertNull(fix.satsUsed)
     }
+
+    @Test fun `same time but distant observation cannot enrich`() {
+        val nmea = PlatformFallback.toFix(loc(),null,null).copy(hAccM = null,
+            altEllipsoidalM = null, altMslM = 184.0)
+        assertEquals(nmea, PlatformFallback.enrich(nmea,loc().copy(latDeg = 42.0)))
+    }
+
+    @Test fun `external observations cannot be enriched by internal platform data`() {
+        val external = PlatformFallback.toFix(loc(),null,null).copy(provider = Provider.EXTERNAL_TCP,hAccM = null)
+        assertEquals(external,PlatformFallback.enrich(external,loc()))
+    }
+
+    @Test fun `invalid vertical accuracy never supplies height`() {
+        val nmea = PlatformFallback.toFix(loc(),null,null).copy(altEllipsoidalM = null,altMslM = 184.0)
+        val invalid = loc().copy(vAccM = 999.0)
+        assertNull(PlatformFallback.enrich(nmea,invalid).altEllipsoidalM)
+        assertNull(PlatformFallback.toFix(invalid,null,null).altEllipsoidalM)
+        assertNull(PlatformFallback.enrich(nmea.copy(vAccM = 999.0),loc()).altEllipsoidalM)
+    }
+
+    @Test fun `fallback rejects invalid optional movement and satellite measurements`() {
+        val fix = PlatformFallback.toFix(loc().copy(speedMps = -1.0,bearingDeg = Double.NaN),
+            satsUsed = null,satsVisible = 2)
+        assertNull(fix.speedMps)
+        assertNull(fix.courseDeg)
+        assertNull(fix.satsVisible)
+    }
 }
