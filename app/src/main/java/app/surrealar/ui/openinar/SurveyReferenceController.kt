@@ -2,6 +2,8 @@ package app.surrealar.ui.openinar
 
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.domain.model.FrameTokens
+import app.surrealar.coords.StoredDatum
+import io.github.pennstatecs.geokit.validation.LatLonValidation
 import app.surrealar.domain.model.validCoordinateEpochOrNull
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import io.github.pennstatecs.geokit.local.LocalEnu
@@ -109,13 +111,14 @@ internal class SurveyReferenceController(
 
         private fun basicIssue(point: CoordinateEntity): String? = when {
             point.id.isBlank() -> "Missing reference ID"
-            !point.latitude.isFinite() || point.latitude !in -90.0..90.0 ||
-                !point.longitude.isFinite() || point.longitude !in -180.0..180.0 -> "Invalid geographic coordinates"
+            !LatLonValidation.isValidLatitude(point.latitude) ||
+                !LatLonValidation.isValidLongitude(point.longitude) -> "Invalid geographic coordinates"
             !point.altitude.isFinite() -> "Missing ellipsoidal height"
             // wgs84-as-itrf2014 and itrf2014 are the same realization under two tokens, and the
             // geometry library treats them as aliases (PreparedReferenceReader's coordinatesFrame
             // rule). Anything else, including a bare "wgs84" or any other datum, still fails.
             point.crsEpsg !in setOf(4326,4979) ||
+                !StoredDatum.hasConsistentFrame(point.crsEpsg,point.sourceFrame) ||
                 point.sourceFrame !in ACCEPTED_SOURCE_FRAMES -> "Unsupported or unknown coordinate frame"
             validCoordinateEpochOrNull(point.coordinateEpoch) == null -> "Unknown coordinate epoch"
             else -> null
