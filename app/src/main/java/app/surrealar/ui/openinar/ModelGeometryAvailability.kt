@@ -7,10 +7,11 @@ internal enum class ModelGeometryAvailability(val explanation: String) {
     TEST_ASSET("Exact selection is unavailable for this test model"),
     UNSUPPORTED_FORMAT("Exact selection requires an embedded GLB model"),
     FILE_LIMIT("Exact selection is unavailable: GLB exceeds the 32 MiB indexing limit"),
-    MESH_LIMIT("Exact selection is unavailable: mesh exceeds the 200,000 vertex or 300,000 triangle limit"),
+    MESH_LIMIT("Exact selection is unavailable: mesh exceeds this device's indexing limit (up to 200,000 vertices or 300,000 triangles)"),
     UNSUPPORTED_GEOMETRY("Exact selection is unavailable: geometry is unsupported or invalid"),
     EMPTY_GEOMETRY("Exact selection is unavailable: no static triangles"),
-    INDEX_CAPACITY("Exact selection is unavailable: geometry memory budget reached; select the model again to request an index"),
+    INDEX_CAPACITY("Exact geometry is not cached; tap to request an index"),
+    MEMORY_LIMIT("Exact geometry cannot fit in the current memory budget; retry after closing other models"),
     INDEX_BUILDING("Building exact model geometry; tap again when ready"),
     MODEL_CHANGED("Model file changed since rendering; reopen AR before exact selection"),
     INVALID_TRANSFORM("Exact selection is unavailable: model placement transform is not valid");
