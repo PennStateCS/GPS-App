@@ -260,11 +260,7 @@ class CoordinateSystemService @Inject constructor(
     /** Convert an original Room record without treating its stored datum as WGS84. */
     fun convertStoredEntity(c: app.surrealar.data.local.entity.CoordinateEntity): ConvertedPosition {
         val s = settings
-        val epoch = StoredDatum.resolvedEpoch(
-            if (s.usesCoordinateEpoch || StoredDatum.isItrf2020(c.crsEpsg)) c.coordinateEpoch else null,
-            c.timestamp).decimalYear
-        return track(GeoSourcePosition(c.latitude,c.longitude,c.altitude.takeIf { it.isFinite() },
-            c.altitudeMsl?.takeIf { it.isFinite() },StoredDatum.geodeticDatum(c.crsEpsg),epoch),s)
+        return track(storedGeoSourcePosition(c,s),s)
     }
 
     /** Stored point → current system. */
@@ -333,26 +329,10 @@ internal fun markGeoid18Loading(p: ConvertedPosition, s: CoordinateSystemSetting
 internal const val GEOID18_LOADING = "GEOID18 data is loading"
 
 internal fun storedEpochYear(c: Coordinate, s: CoordinateSystemSettings): Double =
-    // usesCoordinateEpoch: ITRF2020, a 2022 beta frame / SPCS2022 (Phase 4 WP X) or a GEOID2022 height.
-    StoredDatum.resolvedEpoch(
-        if (s.usesCoordinateEpoch || StoredDatum.isItrf2020(c.crsEpsg)) c.coordinateEpoch else null,
-        c.timestamp).decimalYear
+    storedConversionEpoch(c.crsEpsg,c.coordinateEpoch,c.timestamp,s)
 
-/**
- * A stored point as the converter's source: lat/lon/heights in the datum its `crsEpsg` names
- * ([StoredDatum.geodeticDatum]: WGS84 (ITRF2014), NAD83(2011) or ITRF2020; null/other codes → WGS84 as
- * before) at [storedEpochYear].
- */
+/** Compatibility input for older callers and golden tests. */
 internal fun storedSourcePosition(c: Coordinate, s: CoordinateSystemSettings): SourcePosition =
-    SourcePosition(
-        latDeg = c.latitude, lonDeg = c.longitude,
-        ellipsoidalHeightM = c.altitude, receiverMslM = c.altitudeMsl,
-        isNad83 = StoredDatum.isNad83(c.crsEpsg),
-        epochYear = storedEpochYear(c, s),
-        datum = StoredDatum.geodeticDatum(c.crsEpsg),
-    )
-
-/** Native conversion input; legacy adapter remains only for compatibility tests/callers. */
-internal fun storedGeoSourcePosition(c: Coordinate, s: CoordinateSystemSettings): GeoSourcePosition =
-    GeoSourcePosition(c.latitude, c.longitude, c.altitude.takeIf { it.isFinite() },
-        c.altitudeMsl?.takeIf { it.isFinite() }, StoredDatum.geodeticDatum(c.crsEpsg), storedEpochYear(c, s))
+    SourcePosition(c.latitude,c.longitude,c.altitude,c.altitudeMsl,
+        isNad83 = StoredDatum.isNad83(c.crsEpsg), epochYear = storedEpochYear(c,s),
+        datum = StoredDatum.geodeticDatum(c.crsEpsg))
