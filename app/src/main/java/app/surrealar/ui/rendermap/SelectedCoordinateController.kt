@@ -76,7 +76,7 @@ internal class SelectedCoordinateController(
         root.findViewById<View>(R.id.btn_selected_close)?.setOnClickListener { dismissSelectedCoordinate() }
         root.findViewById<View>(R.id.btn_selected_center)?.setOnClickListener {
             selectedCoordinateId?.let { id ->
-                markers.coordinate(id)?.let { c -> camera.centerOn(c.latitude, c.longitude) }
+                markers.plottedPosition(id)?.let { p -> camera.centerOn(p.latitude, p.longitude) }
             }
         }
         root.findViewById<View>(R.id.btn_selected_stakeout)?.setOnClickListener { onStakeout() }
