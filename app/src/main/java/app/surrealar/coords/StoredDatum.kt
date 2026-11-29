@@ -46,11 +46,21 @@ object StoredDatum {
     /** A separate geographic position for plotting, without modifying the stored record. */
     fun plottedPosition(epsg: Int?, lat: Double, lon: Double, height: Double,
         epoch: Double?, timestamp: Long): GeodeticPosition {
-        val position = GeodeticPosition(lat, lon, height)
         val datum = geodeticDatum(epsg)
-        return if (datum == GeodeticDatum.WGS84_ITRF2014) position
-        else datum.transformTo(GeodeticDatum.WGS84_ITRF2014, position, resolvedEpoch(epoch,timestamp))
+        if (datum == GeodeticDatum.WGS84_ITRF2014) return GeodeticPosition(lat,lon,height)
+        val knownHeight = height.isFinite()
+        val result = datum.transformTo(GeodeticDatum.WGS84_ITRF2014,
+            GeodeticPosition(lat,lon,if (knownHeight) height else 0.0),resolvedEpoch(epoch,timestamp))
+        return if (knownHeight) result else GeodeticPosition(result.latDeg,result.lonDeg,Double.NaN)
     }
+
+    /** Plotting boundary for original domain records. Unknown heights remain unknown. */
+    fun plot(c: app.surrealar.domain.model.Coordinate): GeodeticPosition =
+        plottedPosition(c.crsEpsg,c.latitude,c.longitude,c.altitude,c.coordinateEpoch,c.timestamp)
+
+    /** Plotting boundary for original Room records. */
+    fun plot(c: app.surrealar.data.local.entity.CoordinateEntity): GeodeticPosition =
+        plottedPosition(c.crsEpsg,c.latitude,c.longitude,c.altitude,c.coordinateEpoch,c.timestamp)
 
     /** Short label of the stored datum for display: "NAD83", "ITRF2020" or "WGS84". */
     fun label(epsg: Int?): String = when (geodeticDatum(epsg)) {
