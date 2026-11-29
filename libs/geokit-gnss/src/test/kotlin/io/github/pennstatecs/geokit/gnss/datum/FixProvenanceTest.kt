@@ -24,7 +24,7 @@ class FixProvenanceTest {
     @Test fun `NAD83 normalisation keeps the exact numbers and records source, output, epoch and transformation`() {
         val f = fix()
         val out = FixDatumNormalizer.normalize(f, FixDatum.NAD83_2011)
-        assertEquals(FixDatumNormalizer.nad83ToWgs84(f), out.copy(provenance = null))
+        assertEquals(FixDatumNormalizer.nad83ToWgs84(f), out)
         val p = out.provenance!!
         assertEquals(FixDatum.NAD83_2011, p.sourceDatum)
         assertEquals(FixDatum.ITRF2014, p.outputDatum)
@@ -51,6 +51,8 @@ class FixProvenanceTest {
         val out = FixDatumNormalizer.normalize(arrived, FixDatum.NAD83_2011)
         assertEquals(1_234L, out.provenance!!.arrivalMonotonicMs)
         assertTrue(runCatching { FixDatumNormalizer.normalize(out, FixDatum.NAD83_2011) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { FixDatumNormalizer.toWgs84(out, FixDatum.NAD83_2011) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { FixDatumNormalizer.nad83ToWgs84(out) }.exceptionOrNull() is IllegalArgumentException)
         assertEquals(out.provenance, out.copy(satsUsed = 3).provenance)
         assertEquals(FixDatum.NAD83_2011, out.withArrival(9).provenance!!.sourceDatum)
     }
