@@ -41,10 +41,10 @@ class ArPlacementPreview(
 
     /** Maps a world point (metres, ARCore east-up-south around the surveyed point) into the model frame. */
     fun toLocal(world: Vec3): Vec3 =
-        // The renderer's inverse transform, from geokit-ar (previously a copy here, pinned bit-for-bit
-        // by ModelTransformGoldenTest). Previews the saved placement: move shifts are not applied.
+        // The renderer's inverse transform, from geokit-ar, with the renderer's own nudge (placement offset + saved
+        // "move model" shift, ModelTransform.nudge), so the preview shows where AR actually draws the model.
         io.github.pennstatecs.geokit.ar.model.ModelTransform.toLocal(
-            world, offsets.anchorPoint, offsets.nudge,
+            world, offsets.anchorPoint, io.github.pennstatecs.geokit.ar.model.ModelTransform.nudge(offsets, placement),
             placement.yawDeg, placement.pitchDeg, placement.rollDeg, effScale,
         )
 
@@ -56,23 +56,21 @@ class ArPlacementPreview(
         const val NORMALIZE_THRESHOLD_M = io.github.pennstatecs.geokit.ar.model.ModelTransform.NORMALIZE_HALF_EXTENT_M
 
         /**
-         * The placement AR uses for [link] (per-point override → model default → hard default),
-         * the same resolution as [ModelPlacement.resolve]. No link = the default CENTER preset.
+         * The placement AR uses for [link], through the renderer's own [app.surrealar.ui.openinar.PlacementResolution]
+         * (per-point override → model default → hard default, invalid stored values sanitised, saved moves included).
+         * No link = the default CENTER preset with the model's default scale / yaw.
          */
-        fun placementFor(link: LinkFacts?, model: Model?): ModelPlacement {
-            if (link == null) return ModelPlacement(scale = (model?.defaultScale ?: 1.0).toFloat())
-            return ModelPlacement(
-                scale = (link.scale ?: model?.defaultScale ?: 1.0).toFloat(),
-                yawDeg = (link.yawDeg ?: model?.defaultYawDeg ?: 0.0).toFloat(),
-                pitchDeg = (link.pitchDeg ?: 0.0).toFloat(),
-                rollDeg = (link.rollDeg ?: 0.0).toFloat(),
-                verticalOffsetM = (link.verticalOffsetM ?: 0.0).toFloat(),
-                originOffsetXM = (link.originOffsetXM ?: model?.originOffsetXM ?: 0.0).toFloat(),
-                originOffsetYM = (link.originOffsetYM ?: model?.originOffsetYM ?: 0.0).toFloat(),
-                originOffsetZM = (link.originOffsetZM ?: model?.originOffsetZM ?: 0.0).toFloat(),
-                placementOrigin = ModelPlacementOrigin.from(link.placementOrigin),
-            )
-        }
+        fun placementFor(link: LinkFacts?, model: Model?): ModelPlacement = app.surrealar.ui.openinar.PlacementResolution.resolve(
+            scale = link?.scale, defaultScale = model?.defaultScale,
+            yawDeg = link?.yawDeg, defaultYawDeg = model?.defaultYawDeg,
+            pitchDeg = link?.pitchDeg, rollDeg = link?.rollDeg,
+            verticalOffsetM = link?.verticalOffsetM,
+            originOffsetXM = link?.originOffsetXM, originOffsetYM = link?.originOffsetYM, originOffsetZM = link?.originOffsetZM,
+            defaultOriginOffsetXM = model?.originOffsetXM, defaultOriginOffsetYM = model?.originOffsetYM,
+            defaultOriginOffsetZM = model?.originOffsetZM,
+            placementOrigin = link?.placementOrigin,
+            moveEastM = link?.moveEastM, moveNorthM = link?.moveNorthM, moveUpM = link?.moveUpM,
+        )
 
         /** "Center", "Bottom Center", "Origin", "Custom offset". */
         fun presetLabel(origin: ModelPlacementOrigin): String = when (origin) {

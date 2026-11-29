@@ -56,8 +56,9 @@ when changing it.
   it reads Room entities.
 - Model readiness uses `ModelTransform.verticalExtent` (the renderer's corner transform in Double; a parity test
   ties it to `compose`) and includes the saved "move up"; the readiness preview (`ArPlacementPreview`) calls
-  `ModelTransform.toLocal` and `normalizationScale`. Known gap: the preview still ignores the `move*` fields (it
-  previews the saved placement without AR moves).
+  `ModelTransform.toLocal` with the renderer's `ModelTransform.nudge` (saved moves included) and `normalizationScale`.
+  All three resolve stored values through one app resolver (`PlacementResolution`); `PlacementParityTest` checks that
+  the preview inverts exactly what the renderer composes.
 - `GroundSnapper` steadies floor heights with `GroundHeightHysteresis` (`.ground`): a deadband plus a count of
   consecutive **updates** (not time) — the app passes 3 cm and 15 frames (~0.5 s at 30 fps).
 
