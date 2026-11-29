@@ -29,8 +29,15 @@ The working tree was clean at the start; no unrelated user changes existed to pr
    merge of `feature/geokit-models-geometry`. Precision placement is genuinely not merged.
    Consequently, merging the geometry branch (as instructed) rather than `main` was not merely
    permissible but equivalent in content: after the merge, `git diff HEAD origin/main` shows only
-   the deletion of this branch's own 34 files and the 20 lines it intentionally rewrote. **This
-   branch is now a content superset of `main`, so no merge of `main` is needed or was performed.**
+   the deletion of this branch's own 34 files and the 20 lines it intentionally rewrote, so no merge
+   of `main` was needed or performed.
+
+   **`main` advanced during this pass**, from `2968f6ff` to `53a4ce42`: five commits touching
+   `.github/workflows/developer-docs.yml`, `README.md` and `app/build.gradle.kts`, all of them
+   Dokka and documentation-publishing work unrelated to registration. This branch does not contain
+   them, and they were deliberately not merged in (the assignment permits merging `main` only if
+   necessary and explicitly approved, and nothing here needs them). They do touch
+   `app/build.gradle.kts`, so whoever merges this branch should expect to reconcile that file.
 2. **The branch already compiled.** The assignment anticipated compilation blockers written against
    assumed APIs. `:app:compileDebugKotlin` succeeded at the integration commit with 0 errors (§13).
    There were no compilation blockers to fix.
