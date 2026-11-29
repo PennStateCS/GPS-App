@@ -77,3 +77,18 @@ fun coordinateEpochOf(epochMillis: Long): Double = CoordinateEpoch.fromEpochMill
  */
 fun Coordinate.withPositionProvenanceUnknown(): Coordinate =
     copy(sourceFrame = null, receiverFrame = null, coordinateEpoch = null)
+
+/** A replacement model location is not a GNSS observation. Discard metadata tied to the old
+ * measurement rather than allowing it to describe the replacement position. */
+fun Coordinate.withModelLocationProvenance(): Coordinate =
+    withPositionProvenanceUnknown().copy(
+        crsEpsg = null, provider = "model", captureMethod = CaptureMethod.MODEL_EMBEDDED.storageValue,
+        rtkStatus = null, satsUsed = null, satsVisible = null, hdop = null, vDop = null, pDop = null,
+        horizontalAccuracyM = null, verticalAccuracyM = null, correctionSource = null,
+        correctionAgeS = null, correctionStationId = null, altitudeMsl = null, geoidSeparationM = null,
+        antennaHeightM = null, speedMps = null, courseDeg = null, timestampSource = null,
+        multipathIndex = null, averagedSamples = null, averageDurationMs = null,
+        stdLatM = null, stdLonM = null, stdAltM = null, sourceDevice = null,
+        orthometricHeightSource = null, orthometricModel = null,
+        easting = null, northing = null, utmZone = null
+    )
