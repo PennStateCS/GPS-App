@@ -257,6 +257,16 @@ class CoordinateSystemService @Inject constructor(
         return converter.elevation(src, s, d, p)
     }
 
+    /** Convert an original Room record without treating its stored datum as WGS84. */
+    fun convertStoredEntity(c: app.surrealar.data.local.entity.CoordinateEntity): ConvertedPosition {
+        val s = settings
+        val epoch = StoredDatum.resolvedEpoch(
+            if (s.usesCoordinateEpoch || StoredDatum.isItrf2020(c.crsEpsg)) c.coordinateEpoch else null,
+            c.timestamp).decimalYear
+        return track(GeoSourcePosition(c.latitude,c.longitude,c.altitude.takeIf { it.isFinite() },
+            c.altitudeMsl?.takeIf { it.isFinite() },StoredDatum.geodeticDatum(c.crsEpsg),epoch),s)
+    }
+
     /** Stored point → current system. */
     fun convert(c: Coordinate): ConvertedPosition = convertCoordinate(c, settings)
 
