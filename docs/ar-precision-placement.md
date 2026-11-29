@@ -131,6 +131,28 @@ than applying part of it.
 acceptance tolerance. It compares the solver's signed predicted residual vectors against residuals
 re-derived from the corrected renderer snapshot.
 
+## Threading
+
+The registration solve runs off the main thread, so the inputs are snapshotted rather than shared.
+`RegistrationCalculation.snapshot(manager, resolution)` **must** run on the main thread: it reads
+the mutable `ControlPointCorrespondenceManager` and resolves against the renderer's cached
+placement. `RegistrationCalculation.calculate(inputs)` is pure and safe anywhere. Never pass the
+manager, the renderer or a `SurveyReferenceController` into a background computation.
+
+Because the session can change while a solve is in flight, a finished result is publishable only
+while the live session still matches its snapshot — model path and id, placement, global scale,
+acceptance criteria, the control pair set, the control session and a live stored anchor. If any of
+those moved, the result is discarded rather than offered; it is never silently applied.
+
+The AR overlay caches its camera-independent metric geometry behind an invalidation token: model
+revision, survey frame, placement, global scale, anchor id, the control pair set (which carries
+membership and fit/check roles) and the warning threshold. The previewed placement *is* the
+placement in the token, so preview state is covered. Screen projection is recomputed every tick.
+**If you add an input that can move a marker, add it to the token** — and note that the cheap
+validity conditions (tracking loss, anchor rebuild, vanished pose) deliberately sit above the
+30 Hz throttle so a stale overlay still disappears immediately, while the expensive
+`currentControlSession` check sits below it, because it stats the model file.
+
 ## Calibration history semantics
 
 Private, append-only, per-anchor records under `noBackupFilesDir`. A record is written
@@ -168,9 +190,7 @@ the screen says it is not proof of current placement.
 ## Known limitations
 
 See §10 of the verification report for the full list with severities. The ones to know before field
-use: expensive registration calculation still runs on the UI thread; the overlay recomputes its
-metric geometry at 30 Hz with per-marker allocation; correspondence capture does not test for
-occluding models; when exact picking is unavailable (model >4 MiB, not `.glb`, >20k vertices, >30k
+use: correspondence capture does not test for occluding models; when exact picking is unavailable (model >4 MiB, not `.glb`, >20k vertices, >30k
 triangles, unsupported geometry, or the 5th indexed model) the only message is "No exact surface or
 snap within 25 cm", which is misleading; duplicate-control detection uses exact `Double` equality so
 near-duplicate picks are accepted; control weighting is declared in the UI but not wired (every
