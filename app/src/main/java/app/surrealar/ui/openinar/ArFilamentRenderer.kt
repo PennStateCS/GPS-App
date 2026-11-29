@@ -91,7 +91,9 @@ class ArFilamentRenderer {
          * Folded into [effScale] inside [tickAndApplyLoads] so the correction matrix,
          * normalization threshold, and placement all account for the full intended scale.
          */
-        val coordScale: Float = 1.0f
+        val coordScale: Float = 1.0f,
+        /** True only for a tracked geographic anchor created at its stored ellipsoidal height. */
+        val storedHeightAnchor: Boolean = false
     )
 
     // -------------------------------------------------------------------------
