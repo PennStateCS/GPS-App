@@ -77,3 +77,8 @@ Not implemented; the design decisions (frames, model, numerics, quality, ownersh
 yaw + translation rigid fit (scale fixed unless shown necessary) in `Double`, at least three control points so
 residuals exist, independent checkpoints for verification, and a site-ENU ⇄ ARCore-world convention next to
 `ArFrames`.
+
+
+### Control-point calibration
+
+`ControlPointCalibration.fitTranslation` and `fitHeading` fit weighted, scale-preserving ENU-to-ENU transforms. Heading is positive clockwise from north. Supply points in compatible local metre frames, not raw latitude/longitude or ARCore XYZ. `evaluate` computes independent check-point residuals without refitting. Fit residuals are not field accuracy. No scale, tilt, datum conversion, outlier removal or live AR integration is performed.

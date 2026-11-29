@@ -460,3 +460,8 @@ unavailable before two samples. It describes repeatability, not absolute positio
 accuracy or the uncertainty of an average of correlated GNSS epochs. The ellipse
 assumes a bivariate Gaussian model. No existing capture weighting, horizontal r68
 convention, datum transformation or AR placement is changed.
+
+
+### Cartesian covariance and weighted linear fitting
+
+`CartesianCovariance(xx, yy, zz, xy, xz, yz)` stores square-metre Cartesian covariance. `ecefToEnu(latDeg, lonDeg)` and `enuToEcef` rotate it at a known origin. `transform` accepts a row-major Jacobian. No datum/model uncertainty is inferred. `WeightedLeastSquares.solve(design, observations, weights)` uses scaled Householder QR for full-rank linear models with positive relative weights; rank-deficient systems are rejected. Residuals are observed minus fitted; RMS is descriptive, not parameter uncertainty.
