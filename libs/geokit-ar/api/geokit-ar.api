@@ -416,6 +416,35 @@ public final class io/github/pennstatecs/geokit/ar/model/PlacementOffsets {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/pennstatecs/geokit/ar/model/PlacementResolution {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/model/PlacementResolution;
+	public final fun finite (Ljava/lang/Double;Ljava/lang/Double;)D
+	public static synthetic fun finite$default (Lio/github/pennstatecs/geokit/ar/model/PlacementResolution;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)D
+	public final fun resolve (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;
+	public final fun scale (Ljava/lang/Double;Ljava/lang/Double;)D
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ResolvedModelTransform {
+	public fun <init> (Lio/github/pennstatecs/geokit/ar/model/ModelBounds;Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;F)V
+	public final fun correctionMatrix ()[F
+	public final fun getAnchorPoint ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun getBounds ()Lio/github/pennstatecs/geokit/ar/model/ModelBounds;
+	public final fun getEffectiveScale ()F
+	public final fun getGlobalScale ()F
+	public final fun getMaxHalfExtent ()F
+	public final fun getNormalizationScale ()F
+	public final fun getNudge ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun getPlacement ()Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;
+	public final fun toAnchor (Lio/github/pennstatecs/geokit/ar/model/Vec3;)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun toLocal (Lio/github/pennstatecs/geokit/ar/model/Vec3;)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun verticalExtent ()Lio/github/pennstatecs/geokit/ar/model/ModelTransform$VerticalExtent;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/TransformedBounds {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/model/TransformedBounds;
+	public final fun worldAabb ([F[F[F)[F
+}
+
 public final class io/github/pennstatecs/geokit/ar/model/Vec3 {
 	public fun <init> (FFF)V
 	public final fun component1 ()F
