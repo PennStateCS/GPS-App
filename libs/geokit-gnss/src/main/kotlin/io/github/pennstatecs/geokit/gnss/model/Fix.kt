@@ -95,6 +95,8 @@ public data class FixProvenance(
     val coordinateEpochYear: Double? = null,
     val transformation: String? = null,
     val arrivalMonotonicMs: Long? = null,
+    /** TCP reader generation within the owning source instance; null when unknown. */
+    val connectionGeneration: Long? = null,
 ) {
     /** True once a datum normalisation recorded its source and output datum. */
     val normalized: Boolean get() = outputDatum != null

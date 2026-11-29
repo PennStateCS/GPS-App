@@ -113,9 +113,16 @@ object GnssModule {
         onLine   = app.surrealar.gnss.diagnostics.raw.RawNmeaTaps.externalOnLine(
             recorder = rawRecorder,
             recordDiagnostics = diagnosticsService::recordLine,
-            tiltMonitor = tiltMonitor::onLine,
+            tiltMonitor = {},
         ),
         linkLog  = DiagnosticsLinkLog,               // shared with ExternalAdapter (same throttle keys)
+        monotonicNowMs = { android.os.SystemClock.elapsedRealtime() },
+        onConnectionGeneration = tiltMonitor::beginConnection,
+        onTaggedLine = { line, generation ->
+            app.surrealar.gnss.diagnostics.raw.RawNmeaTaps.isolated("external.tilt") {
+                tiltMonitor.onTaggedLine(line, generation)
+            }
+        },
     )
 
     // --- GNSS settings & satellite store ---
@@ -264,7 +271,7 @@ object GnssModule {
             ),
             // Non-internal fixes: FixDatumNormalizer.toWgs84 with the current receiver datum (unchanged
             // maths), recording the datum used per fix. The tilt monitor then notes each published fix's arrival
-            // time (identity-keyed, status only; the fix is returned unchanged) so ETC pairing never depends on
+            // time (preserving the TCP reader's original timestamp and generation) so ETC pairing never depends on
             // when a subscriber gets round to processing it. If normalise throws, the switchboard drops the fix
             // and withdraws the live position (fail closed); recordArrival never throws.
             fixTransform   = { fix -> tiltMonitor.recordArrival(feedDatum.normalise(fix)) },
@@ -272,7 +279,6 @@ object GnssModule {
             it.start()
             // Tilt status: interpret each external fix; forget ETC state when the link reconnects.
             tiltMonitor.observe(it.fixes)
-            tiltMonitor.resetOn(externalAdapter.connectionState)
             // Raw NMEA recording (Developer Tools): availability, and finalize on source / receiver / link change.
             rawRecorder.watchSource(
                 providers = sourceSettings.activeProvider,
