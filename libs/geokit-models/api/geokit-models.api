@@ -477,6 +477,18 @@ public final class io/github/pennstatecs/geokit/models/georef/PreparedModelOrigi
 	public final fun read (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
 }
 
+public final class io/github/pennstatecs/geokit/models/georef/PreparedModelReference {
+	public final fun getMaxRadiusM ()D
+	public final fun getMaxRoundingM ()D
+	public final fun getMetadata ()Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;
+	public final fun getSourceSha256 ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/PreparedReferenceReader {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/PreparedReferenceReader;
+	public final fun read (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/PreparedModelReference;
+}
+
 public final class io/github/pennstatecs/geokit/models/glb/GlbContainer {
 	public static final field CHUNK_BIN I
 	public static final field CHUNK_JSON I
