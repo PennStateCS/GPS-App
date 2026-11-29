@@ -3293,7 +3293,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3318,6 +3318,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     21 -> showRegistrationArchiveOptions()
                     22 -> restoreRegistrationArchive()
                     23 -> showRegistrationCriteria()
+                    24 -> showRegistrationHistory()
                 }
                 updateMovePanel()
             }.show()
@@ -3498,7 +3499,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
     }
 
-    private fun restoreRegistrationArchive() {
+    private fun restoreRegistrationArchive(historyRecord: org.json.JSONObject? = null) {
         val id=moveTargetId ?: return
         val ctx=context ?: return
         val item=moveItem(id) ?: return
@@ -3513,7 +3514,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
                         val (record,hash)=withContext(Dispatchers.IO){
-                            RegistrationArchive.load(ctx.applicationContext,id) to RegistrationArchive.sha256(java.io.File(path))
+                            (historyRecord ?: RegistrationArchive.load(ctx.applicationContext,id)) to RegistrationArchive.sha256(java.io.File(path))
                         }
                         val latest=moveItem(id)
                         if(latest==null || moveTargetId!=id || moveSession.isConfirming ||
@@ -3533,6 +3534,37 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             }.show()
     }
 
+    private fun showRegistrationHistory() {
+        val id=moveTargetId ?: return
+        val ctx=context ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val entries=withContext(Dispatchers.IO){RegistrationHistory.list(ctx.applicationContext,id)}
+            if(moveTargetId!=id || _binding==null)return@launch
+            if(entries.isEmpty()){showMoveMessage("No readable calibration history");return@launch}
+            val labels=entries.map { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.timestamp))+
+                " — "+it.solution+" — "+it.status }.toTypedArray()
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Calibration history")
+                .setItems(labels){_,index->
+                    val e=entries[index]
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                        .setTitle(e.solution)
+                        .setMessage("Historical event: "+e.status+"\nRenderer agreement (m): "+
+                            e.record.optString("verificationMaxDifferenceM","unknown")+
+                            "\nThis is not proof of current placement or field accuracy. Restore control pairs only; recalculate before applying.")
+                        .setNegativeButton("Close",null)
+                        .setNeutralButton("Delete"){_,_->
+                            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                                .setTitle("Delete this history entry?").setNegativeButton("Cancel",null)
+                                .setPositiveButton("Delete"){_,_->viewLifecycleOwner.lifecycleScope.launch {
+                                    withContext(Dispatchers.IO){RegistrationHistory.delete(ctx.applicationContext,id,e.token)}
+                                    if(moveTargetId==id)showRegistrationHistory()
+                                }}.show()
+                        }
+                        .setPositiveButton("Restore controls"){_,_->restoreRegistrationArchive(e.record)}.show()
+                }.show()
+        }
+    }
+
     private var registrationCriteria = RegistrationQuality.Criteria()
 
     private fun showRegistrationCriteria() {
@@ -3547,8 +3579,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 c.maxParameterSigmaM,c.robustCutoffM,if(c.enforce)1.0 else 0.0)) { v ->
             try {
                 require(v[3] in 0.0..10000.0 && v[3]==v[3].toInt().toDouble() && v[7] in listOf(0.0,1.0))
-                registrationCriteria=RegistrationQuality.Criteria(v[0],v[1],v[2],v[3].toInt(),v[4],v[5],v[6],v[7]==1.0)
-                true
+                val next=RegistrationQuality.Criteria(v[0],v[1],v[2],v[3].toInt(),v[4],v[5],v[6],v[7]==1.0)
+                if(!RegistrationCriteriaStore.save(requireContext(),id,next)){showMoveMessage("Could not save criteria");false}
+                else {registrationCriteria=next;true}
             }catch(_:IllegalArgumentException){showMoveMessage("Enter positive limits, integer check count and enforcement 0 or 1");false}
         }
     }
@@ -3706,16 +3739,18 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 if (candidate == null) { showMoveMessage("Correction blocked by placement locks or numeric limits"); return@setItems }
                 val proposal = RegistrationPreview(originalMove,candidate,original,basePlacement(item)+candidate,
                     scale,pairs,fit.fitResiduals,check)
-                showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings+failures,q.criteria)
+                showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings+failures,q.criteria,result)
             }.setNegativeButton(android.R.string.cancel,null).show()
     }
 
     private fun showRegistrationPreview(id: String, controller: SurveyReferenceController, name: String,
-        proposal: RegistrationPreview, warnings: List<String>, criteria: RegistrationQuality.Criteria) {
+        proposal: RegistrationPreview, warnings: List<String>, criteria: RegistrationQuality.Criteria,
+        result: RegistrationCalculation.Result) {
         val ctx = context ?: return
         if (registrationPreviewDialog != null) return
         var corrected = true
         var applied = false
+        var applying = false
         fun current(): Boolean {
             val item = moveItem(id) ?: return false
             return registrationCriteria==criteria && currentControlSession(id,controller) && hasLiveStoredAnchor(id) &&
@@ -3772,12 +3807,46 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     showMoveMessage(String.format(java.util.Locale.US,"Renderer residual mismatch %.4f m; correction not applied",verification.maximumDifferenceM))
                     return@setOnClickListener
                 }
-                applied = true
-                app.surrealar.util.ArSessionDiagnostics.registrationVerifiedApplied=true
-                precisionMove.record(proposal.original,proposal.candidate)
-                applySessionMove(id,proposal.candidate)
-                dialog.dismiss()
-                showMoveMessage(String.format(java.util.Locale.US,"Registration applied (session only); renderer agreement %.4f m",verification.maximumDifferenceM))
+                if(applying)return@setOnClickListener
+                applying=true
+                dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).isEnabled=false
+                dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).isEnabled=false
+                val modelId=item.modelId ?: run {dialog.dismiss();return@setOnClickListener}
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
+                        if(registrationPreviewDialog!==dialog || !current()){dialog.dismiss();return@launch}
+                        val record=RegistrationArchive.capture(item.coordinate,modelId,hash,controller,
+                            proposal.originalPlacement,proposal.scale,result)
+                        record.put("eventAtMs",System.currentTimeMillis()).put("selectedSolution",name)
+                            .put("status","verified_pending_application")
+                            .put("verificationMaxDifferenceM",verification.maximumDifferenceM)
+                            .put("verificationCount",verification.count)
+                            .put("warnings",org.json.JSONArray(warnings))
+                        fun movement(m:ModelMove)=org.json.JSONArray().put(m.eastM.toDouble())
+                            .put(m.northM.toDouble()).put(m.upM.toDouble()).put(m.yawDeg.toDouble())
+                        record.put("sessionMoveBefore",movement(proposal.original))
+                            .put("sessionMoveAfter",movement(proposal.candidate))
+                        val token=withContext(Dispatchers.IO){RegistrationHistory.append(ctx.applicationContext,id,record)}
+                        if(registrationPreviewDialog!==dialog || !current()){dialog.dismiss();return@launch}
+                        // Recheck the renderer after I/O, since the previous verification may be stale.
+                        val fresh=filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
+                            controller.frameId,proposal.candidatePlacement,proposal.scale,controller.origin,controller.origin)
+                            ?.let { proposal.verify(controller.manager,it) }
+                        if(fresh?.matches!=true){dialog.dismiss();showMoveMessage("Renderer changed; registration not applied");return@launch}
+                        applied=true
+                        precisionMove.record(proposal.original,proposal.candidate)
+                        applySessionMove(id,proposal.candidate)
+                        app.surrealar.util.ArSessionDiagnostics.registrationVerifiedApplied=true
+                        dialog.dismiss()
+                        try {
+                            withContext(Dispatchers.IO){RegistrationHistory.markApplied(ctx.applicationContext,id,token)}
+                            showMoveMessage("Registration applied (session only); history recorded")
+                        }catch(e:kotlinx.coroutines.CancellationException){throw e}
+                        catch(_:Exception){showMoveMessage("Registration applied; history finalization failed")}
+                    }catch(e:kotlinx.coroutines.CancellationException){throw e}
+                    catch(_:Exception){dialog.dismiss();showMoveMessage("Could not record registration; correction not applied")}
+                }
             }
         }
         dialog.setCanceledOnTouchOutside(false)
@@ -4080,6 +4149,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val item = moveItem(coordId) ?: run { showMoveMessage("This point's model isn't in AR right now"); return }
         if (moveTargetId != null) endModelMove(restore = false, reason = "switched")
         moveSession.start(coordId)
+        registrationCriteria = try { RegistrationCriteriaStore.load(requireContext(),coordId) }
+            catch (_:Exception) { RegistrationQuality.Criteria(enforce=true).also { showMoveMessage("Saved criteria invalid; review quality criteria") } }
         precisionMove.start()
         correspondenceMode=null
         dragStartHit = null; twisting = false
