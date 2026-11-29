@@ -1,4 +1,4 @@
-# Full 3-D rigid calibration covariance — design (not implemented)
+# Full 3-D rigid calibration covariance — design
 
 Status 2026-11-29: `RigidCalibration.fit` returns a proper rotation and translation with residuals but **no
 covariance**. This note is the agreed design for adding it later as a separate, reviewed change after the validated
