@@ -419,6 +419,11 @@ public final class io/github/pennstatecs/geokit/models/georef/ModelHeightReferen
 	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
 }
 
+public final class io/github/pennstatecs/geokit/models/georef/ModelPreparation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelPreparation;
+	public final fun reprojectLegacy (Ljava/io/File;Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result;
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/PositionSpan {
 	public fun <init> (DD)V
 	public final fun component1 ()D
@@ -489,6 +494,18 @@ public final class io/github/pennstatecs/geokit/models/glb/GlbContainer$Problem 
 public final class io/github/pennstatecs/geokit/models/gltf/Base64Decoder {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/Base64Decoder;
 	public final fun decode (Ljava/lang/String;)[B
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GeometryInspection {
+	public final fun getBounds ()Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public final fun getMemory ()Lio/github/pennstatecs/geokit/models/optimize/MeshMemoryEstimate;
+	public final fun getPrecision ()Lio/github/pennstatecs/geokit/models/optimize/MeshPrecisionReport;
+	public final fun getTopology ()Lio/github/pennstatecs/geokit/models/mesh/MeshTopology;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GeometryInspector {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GeometryInspector;
+	public final fun inspect (Ljava/io/File;IIID)Lio/github/pennstatecs/geokit/models/gltf/GeometryInspection;
 }
 
 public final class io/github/pennstatecs/geokit/models/gltf/GlbColor {
