@@ -38,6 +38,8 @@ import app.surrealar.data.local.entity.ModelEntity
     // v13: coordinates gained modelMoveEastM/NorthM/UpM (AR move-model offset; NULL = not moved).
     // v14: coordinates gained provenance: sourceFrame, receiverFrame, coordinateEpoch,
     //      orthometricHeightSource, orthometricModel (all nullable; NULL = unknown/legacy).
+    // v15: coordinates gained measurementSummaryJson (per-capture measurement-origin counts,
+    //      bounded JSON via MeasurementSummaryCodec; nullable, NULL = unknown/legacy).
     version = 15,
     exportSchema = true
 )
