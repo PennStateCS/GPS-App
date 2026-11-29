@@ -4,4 +4,6 @@
     <cache-path name="diagnostic_exports" path="diagnostic_exports/" />
     <!-- Developer Tools raw NMEA recordings (.nmea + .json), shared only through the share sheet. -->
     <files-path name="nmea_recordings" path="nmea_recordings/" />
+    <!-- Explicit user-selected survey exports, separate from redacted diagnostics. -->
+    <cache-path name="registration_exports" path="registration_exports/" />
 </paths>
