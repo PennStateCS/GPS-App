@@ -7,6 +7,7 @@ import io.github.pennstatecs.geokit.ar.calibration.*
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
 import org.json.JSONArray
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
@@ -144,7 +145,10 @@ internal object RegistrationArchive {
     }
     fun load(context:Context,id:String):JSONObject {
         val f=file(context,id);require(f.isFile && f.length() in 1..MAX_BYTES) { "No valid saved calibration" }
-        return JSONObject(AtomicFile(f).readFully().toString(Charsets.UTF_8))
+        // Strict, bounded, non-recursive parse: an archive is an external file that a deeply
+        // nested or duplicate-keyed payload could otherwise turn into a StackOverflowError or
+        // an ambiguous record. Rejections surface as IllegalArgumentException, like the rest.
+        return BoundedJson.parseObject(AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_BYTES.toInt())
     }
     fun csv(record:JSONObject):String=buildString {
         appendLine("reference_id,role,stage,east_m,north_m,up_m,spatial_m")
