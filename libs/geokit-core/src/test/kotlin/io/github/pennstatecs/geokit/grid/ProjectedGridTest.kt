@@ -278,4 +278,20 @@ class ProjectedGridTest {
         assertTrue(abs(a.eastingLines.first().vertices.last().latDeg - b.eastingLines.first().vertices.last().latDeg) < 1e-12)
         assertLinesConsistent(b)
     }
+    @Test fun `extreme spacing never bypasses the line limit`() {
+        val v = GeoViewport(40.79, -77.87, 40.80, -77.85)
+        for (spacing in listOf(Double.MIN_VALUE, 1e-300, 1e-20, 1e-10)) {
+            assertEquals(GridUnsupportedReason.TOO_MANY_LINES, reason(GridRequest(v, spacing)))
+            val g = grid(GridRequest(v, spacing, coarsenToFit = true))
+            assertTrue(g.eastingLines.size <= 80 && g.northingLines.size <= 80)
+            assertTrue(g.spacingM > spacing)
+        }
+    }
+
+    @Test fun `direct CRS resolution rejects invalid viewport coordinates`() {
+        val attempt = runCatching {
+            ProjectedGrid.resolveCrs(GridCrs.ViewportCentreUtm, GeoViewport(Double.NaN, -77.0, 40.0, -76.0))
+        }
+        assertTrue(attempt.exceptionOrNull() is IllegalArgumentException)
+    }
 }
