@@ -205,13 +205,15 @@ enum class OutputDatum(
     companion object { fun fromPrefKey(k: String?) = entries.firstOrNull { it.prefKey == k } ?: WGS84 }
 }
 
-enum class LinearUnit(val prefKey: String, val label: String, val metersPerUnit: Double, val suffix: String) {
-    METERS("m", "Meters", 1.0, "m"),
-    /** 1200/3937 m — the legal SPCS83 unit in Pennsylvania and many other states. */
-    US_SURVEY_FEET("ftus", "US survey feet", 1200.0 / 3937.0, "ftUS"),
-    INTERNATIONAL_FEET("ft", "International feet", 0.3048, "ft");
+enum class LinearUnit(val prefKey: String, val label: String,
+    val geoUnit: io.github.pennstatecs.geokit.convert.LengthUnit) {
+    METERS("m", "Meters", io.github.pennstatecs.geokit.convert.LengthUnit.METRE),
+    US_SURVEY_FEET("ftus", "US survey feet", io.github.pennstatecs.geokit.convert.LengthUnit.US_SURVEY_FOOT),
+    INTERNATIONAL_FEET("ft", "International feet", io.github.pennstatecs.geokit.convert.LengthUnit.INTERNATIONAL_FOOT);
 
-    fun fromMeters(m: Double) = m / metersPerUnit
+    val metersPerUnit: Double get() = geoUnit.metresPerUnit
+    val suffix: String get() = geoUnit.symbol
+    fun fromMeters(m: Double) = geoUnit.fromMetres(m)
 
     companion object { fun fromPrefKey(k: String?) = entries.firstOrNull { it.prefKey == k } ?: METERS }
 }
