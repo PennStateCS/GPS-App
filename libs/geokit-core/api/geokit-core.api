@@ -188,6 +188,14 @@ public final class io/github/pennstatecs/geokit/convert/DatumTransformsKt {
 	public static synthetic fun transformTo-K0DPsc4$default (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
 }
 
+public final class io/github/pennstatecs/geokit/convert/Epochs {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/Epochs;
+	public static final fun decimalYearFromEpochMillis (J)D
+	public static final fun transform (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public static final fun transform (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public static synthetic fun transform$default (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
 public final class io/github/pennstatecs/geokit/convert/Epsg {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/Epsg;
 	public static final field ITRF2020_2D I

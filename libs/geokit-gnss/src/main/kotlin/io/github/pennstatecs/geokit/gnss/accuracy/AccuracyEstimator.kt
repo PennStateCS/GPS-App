@@ -16,11 +16,14 @@ public object AccuracyEstimator {
 
     /**
      * An accuracy estimate in metres: [horizontalM] is a 68 % horizontal radius, [verticalM] is 1σ; either is null when
-     * it could not be estimated (never 0 for unknown).
+     * it could not be estimated (never 0 for unknown). [reported] is true when the values are the receiver's own report
+     * (GST, $..ACCURACY, Location.accuracy), false for a DOP × UERE estimate or no value — never label an estimate as
+     * reported.
      */
     public data class AccuracyEstimate(
         val horizontalM: Double?,
         val verticalM: Double?,
+        val reported: Boolean = false,
     )
 
     /**
@@ -36,7 +39,7 @@ public object AccuracyEstimator {
          * solution statistics. Preserve partial GST data if only one axis is present.
          */
         if (fix.hAccM != null || fix.vAccM != null) {
-            return AccuracyEstimate(fix.hAccM, fix.vAccM)
+            return AccuracyEstimate(fix.hAccM, fix.vAccM, reported = true)
         }
 
         /*
