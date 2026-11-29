@@ -3287,7 +3287,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3306,6 +3306,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     15 -> showBaselineAlignment()
                     16 -> chooseCorrespondence()
                     17 -> correspondenceMode=null
+                    18 -> showControlPointManagement()
                 }
                 updateMovePanel()
             }.show()
@@ -3344,6 +3345,83 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     private var correspondenceMode:ModelCorrespondenceGeometry.Snap?=null
     private var surveyReferences: SurveyReferenceController? = null
+
+    private fun currentControlSession(id: String, controller: SurveyReferenceController): Boolean {
+        if (_binding == null || moveTargetId != id || moveSession.isConfirming || surveyReferences !== controller) return false
+        val anchor = moveItem(id)?.coordinate ?: return false
+        val revision = registrationRevision(id) ?: return false
+        return controller.isCurrent(anchor,revision,altitudeMode,lastDbItems.map { it.coordinate })
+    }
+
+    private fun showControlPointManagement() {
+        val id = moveTargetId ?: return
+        val ctx = context ?: return
+        val controller = surveyReferences
+        if (controller == null) { showMoveMessage("Select and pair a model reference first"); return }
+        if (!currentControlSession(id,controller)) {
+            surveyReferences = null
+            showMoveMessage("Control session invalidated by model, reference or altitude change")
+            return
+        }
+        val pairs = controller.manager.snapshot()
+        val fit = pairs.count { it.role == ControlPointCorrespondenceManager.Role.FIT }
+        val check = pairs.size-fit
+        val labels = pairs.map {
+            "${controller.reference(it.referenceId)?.name ?: it.referenceId} — ${it.role.name}"
+        }.toTypedArray()
+        val readiness = when {
+            fit == 0 -> "No fit controls"
+            fit == 1 -> "Translation candidate; heading needs at least two controls"
+            else -> "Heading candidate; baseline geometry still needs validation"
+        }
+        val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Control points: $fit fit / $check check")
+            .setMessage("$readiness. Counts alone do not establish registration quality.")
+            .setNegativeButton("Close",null)
+            .setPositiveButton("Add pair") { _,_ ->
+                if (currentControlSession(id,controller)) chooseCorrespondence()
+            }
+        if (pairs.isNotEmpty()) {
+            // List dialogs use the list as their content; include readiness in the title.
+            builder.setTitle("$fit fit / $check check — $readiness").setMessage(null)
+                .setItems(labels) { _,index ->
+                    if (currentControlSession(id,controller)) showControlPointDetail(id,controller,pairs[index])
+                }
+                .setNeutralButton("Clear all") { _,_ ->
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                        .setTitle("Remove all control pairs?")
+                        .setMessage("Surveyed coordinates and model placement will not change.")
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton("Clear") { _,_ ->
+                            if (currentControlSession(id,controller)) { controller.clear(); showControlPointManagement() }
+                        }.show()
+                }
+        }
+        builder.show()
+    }
+
+    private fun showControlPointDetail(id: String, controller: SurveyReferenceController,
+        pair: ControlPointCorrespondenceManager.Pairing) {
+        val ctx = context ?: return
+        val ref = controller.reference(pair.referenceId) ?: return
+        val message = String.format(java.util.Locale.US,
+            "Role: %s\nModel XYZ: %.6f, %.6f, %.6f\nSurvey ENU (m): %.4f, %.4f, %.4f\nEllipsoidal height: %.3f m\nEpoch: %.8f (gap %.3f days)\nFrame: %s\nReported H / V accuracy: %s / %s m\nSnap: %s (%.3f m)\nTriangle: %d\nWeight: %.3f",
+            pair.role.name,pair.local.x,pair.local.y,pair.local.z,
+            pair.target.eastM,pair.target.northM,pair.target.upM,ref.altitude,
+            ref.coordinateEpoch,controller.epochGapDays(ref),ref.sourceFrame,
+            ref.horizontalAccuracyM,ref.verticalAccuracyM,pair.snap.name,pair.snapDisplacementM,pair.triangleIndex,pair.weight) +
+            if(controller.epochGapDays(ref)>0.0) "\nStatic-site approximation; no epoch propagation." else ""
+        val next = if(pair.role == ControlPointCorrespondenceManager.Role.FIT)
+            ControlPointCorrespondenceManager.Role.CHECK else ControlPointCorrespondenceManager.Role.FIT
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle(ref.name).setMessage(message)
+            .setNegativeButton("Back") { _,_ -> showControlPointManagement() }
+            .setPositiveButton("Make ${next.name}") { _,_ ->
+                if(currentControlSession(id,controller)) { controller.changeRole(pair.referenceId,next); showControlPointManagement() }
+            }.setNeutralButton("Remove") { _,_ ->
+                if(currentControlSession(id,controller)) { controller.remove(pair.referenceId); showControlPointManagement() }
+            }.show()
+    }
 
     private fun registrationRevision(id: String): String? {
         val item = moveItem(id) ?: return null
@@ -3389,7 +3467,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 if (issue != null) { showMoveMessage(issue); return@setItems }
                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
                     .setTitle("Reference: ${point.name}")
-                    .setMessage("Use as a fit control or an independent check? Stored accuracy is not verified field accuracy.")
+                    .setMessage("Use as a fit control or an independent check? Stored accuracy is not verified field accuracy." +
+                        if (controller.epochGapDays(point) > 0.0) String.format(java.util.Locale.US,
+                            "\n\nEpoch gap: %.3f days. Selecting a role acknowledges the static-site approximation: no epoch propagation is applied.", controller.epochGapDays(point)) else "")
                     .setItems(arrayOf("Calibration control","Independent check")) { _, roleIndex ->
                         if (_binding == null || moveTargetId != id || moveSession.isConfirming ||
                             surveyReferences !== controller) return@setItems
@@ -3402,7 +3482,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         }
                         try {
                             controller.pair(hit,point,if(roleIndex==0) ControlPointCorrespondenceManager.Role.FIT
-                                else ControlPointCorrespondenceManager.Role.CHECK)
+                                else ControlPointCorrespondenceManager.Role.CHECK, acknowledgeStaticEpoch = true)
                             val pairs = controller.manager.snapshot()
                             showMoveMessage("Paired ${point.name}: ${pairs.count { it.role == ControlPointCorrespondenceManager.Role.FIT }} fit, ${pairs.count { it.role == ControlPointCorrespondenceManager.Role.CHECK }} check")
                         } catch (e: IllegalArgumentException) {
