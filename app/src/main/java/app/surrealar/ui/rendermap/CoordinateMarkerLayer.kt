@@ -68,10 +68,12 @@ internal class CoordinateMarkerLayer(
     // map is not safe for that. Same contents and lifetime (cleared in onDestroyView), no ordering used.
     private val markerDescriptorCache = java.util.concurrent.ConcurrentHashMap<String, BitmapDescriptor>()
 
-    /** Loaded coordinates by id (display datum, WGS84), in load order. */
+    /** Original stored coordinates by id, in load order. */
     val coordinates: Map<String, Coordinate> get() = coordinateMap
 
     fun coordinate(id: String): Coordinate? = coordinateMap[id]
+
+    fun plottedPosition(id: String): LatLng? = markerMap[id]?.position
 
     /** Shows/hides one point's marker (drawer checkbox). */
     fun setVisible(id: String, visible: Boolean) {
@@ -112,14 +114,15 @@ internal class CoordinateMarkerLayer(
      * null when the map is gone (the point is then skipped, as before).
      */
     fun upsert(p: Coordinate): Boolean? {
-        val ll = LatLng(p.latitude, p.longitude)
+        val plot = app.surrealar.coords.StoredDatum.plot(p)
+        val ll = LatLng(plot.latDeg, plot.lonDeg)
         val visible = visibility.getOrInit(p.id)
         val prev = coordinateMap[p.id]
         val existingMarker = markerMap[p.id]
 
         if (existingMarker != null) {
             // Update position/title only when changed
-            if (prev == null || prev.latitude != p.latitude || prev.longitude != p.longitude) {
+            if (existingMarker.position != ll) {
                 try { existingMarker.position = ll } catch (_: Exception) {}
             }
             if (prev == null || prev.name != p.name) {
