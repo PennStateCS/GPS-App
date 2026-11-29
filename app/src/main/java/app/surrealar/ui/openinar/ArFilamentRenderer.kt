@@ -91,7 +91,9 @@ class ArFilamentRenderer {
          * Folded into [effScale] inside [tickAndApplyLoads] so the correction matrix,
          * normalization threshold, and placement all account for the full intended scale.
          */
-        val coordScale: Float = 1.0f
+        val coordScale: Float = 1.0f,
+        /** True only for a tracked geographic anchor created at its stored ellipsoidal height. */
+        val storedHeightAnchor: Boolean = false
     )
 
     // -------------------------------------------------------------------------
@@ -137,8 +139,11 @@ class ArFilamentRenderer {
          * must not be re-submitted to [ResourceLoader.asyncBeginLoad].
          */
         var everAddedToScene: Boolean = false,
-        val pickIndex: io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex? = null,
-        var pickMatrix: FloatArray? = null
+        val pickIndex: ModelCorrespondenceGeometry? = null,
+        val indexedSha256: String? = null,
+        var pickMatrix: FloatArray? = null,
+        var renderedScale: Float? = null,
+        var renderedStoredAnchor: Boolean = false
     )
 
     private lateinit var engine: Engine
@@ -203,8 +208,42 @@ class ArFilamentRenderer {
         val index = cached.pickIndex ?: return null
         val matrix = cached.pickMatrix ?: return null
         return try {
-            io.github.pennstatecs.geokit.models.spatial.PlacedMesh(index, matrix).firstHit(ray, Double.POSITIVE_INFINITY)?.distance ?: Double.POSITIVE_INFINITY
+            index.distance(matrix,ray)
         } catch (e: IllegalArgumentException) { null }
+    }
+
+    /** Exact correspondence only. No approximate fallback. Main thread, visible asset required. */
+    internal fun pickCorrespondence(key:String,ray:io.github.pennstatecs.geokit.models.spatial.MeshRay,
+        snap:ModelCorrespondenceGeometry.Snap,maxSnapM:Double):ModelCorrespondenceGeometry.Selection? {
+        val cached=anchorAssets[key]?:return null
+        if(!cached.addedToScene||key !in worldBounds)return null
+        val geometry=cached.pickIndex?:return null
+        val matrix=cached.pickMatrix?:return null
+        return try{geometry.select(matrix,ray,snap,maxSnapM)}catch(_:IllegalArgumentException){null}
+    }
+
+    /**
+     * Snapshot the same anchor-local correction used for exact picking and drawing.
+     * Main thread only. The caller supplies verified geographic origins and provenance;
+     * terrain/ground-snapped anchors must not be passed to this adapter.
+     * The returned resolver is a snapshot, not a live placement handle.
+     */
+    /** Fingerprint of the exact bytes that produced the current mesh index, not a later file read. */
+    internal fun indexedModelFingerprint(key:String,path:String):String? =
+        anchorAssets[key]?.takeIf { it.filePath==path && it.pickIndex!=null }?.indexedSha256
+
+    internal fun correspondenceResolution(key: String, expectedFilePath: String,
+        modelRevision: String, surveyFrame: String,
+        expectedPlacement: ModelPlacement, expectedScale: Float,
+        anchor: io.github.pennstatecs.geokit.local.LocalEnu,
+        survey: io.github.pennstatecs.geokit.local.LocalEnu): ModelCoordinateResolution? {
+        val cached = anchorAssets[key] ?: return null
+        if (!cached.addedToScene || key !in worldBounds ||
+            cached.filePath != expectedFilePath || cached.pickIndex == null ||
+            cached.pickMatrix == null || cached.placement != expectedPlacement ||
+            cached.renderedScale != expectedScale || !cached.renderedStoredAnchor) return null
+        val correction = cached.correctionMatrix ?: return null
+        return ModelCoordinateResolution(modelRevision, surveyFrame, correction, anchor, survey)
     }
 
     /** The asset's bounding box corners through [world], as an axis-aligned world box. */
@@ -551,10 +590,14 @@ class ArFilamentRenderer {
                         withContext(Dispatchers.Default) {
                             try {
                                 val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes, 20_000, 30_000)
-                                if (mesh.triangleCount == 0) null else io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex(mesh, 8)
+                                if (mesh.triangleCount == 0) null else ModelCorrespondenceGeometry(mesh)
                             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                             catch (e: Exception) { null }
                         }
+                    } else null
+                    val indexedSha256 = if(pickIndex!=null) withContext(Dispatchers.Default) {
+                        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                            .joinToString("") { "%02x".format(it.toInt() and 255) }
                     } else null
                     DevLog.d(TAG) { "preload($key) IO done — ${bytes.size}B read" }
                     withContext(Dispatchers.Main) {
@@ -593,7 +636,7 @@ class ArFilamentRenderer {
                         }
                         loaderFor(key).asyncBeginLoad(asset)
                         asset.releaseSourceData()
-                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath, pickIndex = if (anchorAssets.values.count { it.pickIndex != null } < 4) pickIndex else null)
+                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath, pickIndex = if (anchorAssets.values.count { it.pickIndex != null } < 4) pickIndex else null, indexedSha256 = indexedSha256)
                         loadingKeys.remove(key)
                         loadingPaths.remove(key)
                         // The GLB is now parsed and its GPU upload is queued — the raw file bytes are no
@@ -754,6 +797,10 @@ class ArFilamentRenderer {
                 trace?.append("  | ${pose.key} not cached")
                 continue
             }
+            if (cached.addedToScene && cached.renderedScale != pose.coordScale) {
+                scene.removeEntities(cached.asset.entities)
+                cached.addedToScene = false
+            }
             if (!cached.addedToScene) {
                 cached.ticksSinceLoad++
                 val readyByProgress = if (pose.key.startsWith(TEST_GRID_KEY_PREFIX)) allTestLoaded else allLoaded
@@ -867,6 +914,8 @@ class ArFilamentRenderer {
                 pose.worldMatrix
             }
             tm.setTransform(ti, world)
+            cached.renderedScale = pose.coordScale
+            cached.renderedStoredAnchor = pose.storedHeightAnchor
             if (!isTestKey(pose.key)) {
                 worldBounds[pose.key] = worldAabb(cached.asset, world)
                 if (cached.pickIndex != null) cached.pickMatrix = world.copyOf()

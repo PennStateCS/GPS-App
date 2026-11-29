@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.glb
 
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -19,25 +20,40 @@ import org.json.JSONObject
  * whitespace and NUL padding after the root object are accepted (some exporters pad GLB JSON chunks with NULs).
  *
  * Every rejection is an [IllegalArgumentException]; callers map it to their documented failure result.
+ *
+ * Public so that consumers which must parse untrusted JSON get the same guarantees instead of
+ * reaching for org.json directly or copying this logic. [parseObject] and [validate] keep the
+ * object-only root that glTF and the georeference formats require; [parseArray] exists for callers
+ * whose format has a top-level array, and is the only entry point that accepts one.
  */
-internal object BoundedJson {
+public object BoundedJson {
     /** glTF needs fewer than 10 levels; the limit leaves room for deep `extras` and keeps org.json's stack bounded. */
-    const val MAX_NESTING: Int = 128
+    public const val MAX_NESTING: Int = 128
 
-    fun parseObject(text: String, maxChars: Int): JSONObject {
+    public fun parseObject(text: String, maxChars: Int): JSONObject {
         validate(text, maxChars)
         return try { JSONObject(text) } catch (e: JSONException) {
             throw IllegalArgumentException("Invalid JSON: ${e.message}", e)
         }
     }
 
-    fun validate(text: String, maxChars: Int) {
-        require(maxChars >= 0)
-        require(text.length <= maxChars) { "JSON exceeds $maxChars characters" }
-        Validator(text).run()
+    /** As [parseObject], but the root must be an array. Same depth, strictness and duplicate-name rules. */
+    public fun parseArray(text: String, maxChars: Int): JSONArray {
+        validate(text, maxChars, arrayRoot = true)
+        return try { JSONArray(text) } catch (e: JSONException) {
+            throw IllegalArgumentException("Invalid JSON: ${e.message}", e)
+        }
     }
 
-    private class Validator(private val s: String) {
+    /** @param arrayRoot when true the root must be an array instead of an object. */
+    @JvmOverloads
+    public fun validate(text: String, maxChars: Int, arrayRoot: Boolean = false) {
+        require(maxChars >= 0)
+        require(text.length <= maxChars) { "JSON exceeds $maxChars characters" }
+        Validator(text, arrayRoot).run()
+    }
+
+    private class Validator(private val s: String, private val arrayRoot: Boolean = false) {
         private var i = 0
         private var depth = 0
         private val isObject = BooleanArray(MAX_NESTING)
@@ -121,7 +137,9 @@ internal object BoundedJson {
 
         fun run() {
             ws()
-            if (i >= s.length || s[i] != '{') fail("root must be an object")
+            val root = if (arrayRoot) '[' else '{'
+            if (i >= s.length || s[i] != root)
+                fail(if (arrayRoot) "root must be an array" else "root must be an object")
             var expectValue = true
             while (true) {
                 ws()

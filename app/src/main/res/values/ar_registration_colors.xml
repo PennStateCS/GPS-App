@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- High contrast semantic colors over the camera feed, independent of app theme. -->
+    <color name="ar_registration_fit">#79C9FF</color>
+    <color name="ar_registration_check">#D6AAFF</color>
+    <color name="ar_registration_warning">#FFB74D</color>
+</resources>

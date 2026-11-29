@@ -515,6 +515,16 @@ public final class io/github/pennstatecs/geokit/models/georef/PreparedReferenceR
 	public final fun read (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/PreparedModelReference;
 }
 
+public final class io/github/pennstatecs/geokit/models/glb/BoundedJson {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/glb/BoundedJson;
+	public static final field MAX_NESTING I
+	public final fun parseArray (Ljava/lang/String;I)Lorg/json/JSONArray;
+	public final fun parseObject (Ljava/lang/String;I)Lorg/json/JSONObject;
+	public final fun validate (Ljava/lang/String;I)V
+	public final fun validate (Ljava/lang/String;IZ)V
+	public static synthetic fun validate$default (Lio/github/pennstatecs/geokit/models/glb/BoundedJson;Ljava/lang/String;IZILjava/lang/Object;)V
+}
+
 public final class io/github/pennstatecs/geokit/models/glb/GlbContainer {
 	public static final field CHUNK_BIN I
 	public static final field CHUNK_JSON I

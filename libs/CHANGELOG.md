@@ -13,6 +13,18 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Bounded JSON available to consumers (2026-11-29)
+- `io.github.pennstatecs.geokit.models.glb.BoundedJson` is **public API** (was `internal`), so a consumer that must
+  parse untrusted JSON gets the same guarantees instead of reaching for org.json directly or copying the logic:
+  strict RFC 8259, iterative (no recursion), depth <= `MAX_NESTING` (128), duplicate member names rejected, every
+  rejection an `IllegalArgumentException`.
+- Added `parseArray(text, maxChars)` for formats whose root is a JSON array, and a `validate(text, maxChars,
+  arrayRoot)` overload. `parseObject` and the two-argument `validate` keep the object-only root that glTF and the
+  georeference formats require, so no existing strictness was relaxed.
+- ABI: additions only (+10 lines in `geokit-models.api`); nothing removed or changed.
+- Motivation: the SurReal AR coordinate-backup import parsed a user-selected file with unbounded recursive org.json.
+  It now uses this validator rather than a fork, so the hardening cannot drift from the original.
+
 ### GeoKit Models final stabilisation (2026-11-29)
 - **Bounded JSON everywhere:** a strict, iterative RFC 8259 validator (depth ≤ 128, unique names) guards every
   external JSON parse in geokit-models. Previously 200,000-level nesting crashed eight public entry points with
