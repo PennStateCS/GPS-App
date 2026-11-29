@@ -17,7 +17,7 @@ import io.github.pennstatecs.geokit.convert.SourcePosition as GeoSourcePosition
  * the same [PipelineCoordinate] as the displayed position ([PipelineCoordinate.heightDetail]: the NAD83(2011) h and
  * GEOID18 N actually used, or h and N of [ModelHeight] for EGM2008 / EGM96 / GEOID2022); nothing is converted again,
  * so a model becoming available between two calls cannot mix components. Only labels, units and formatting are
- * decided here. Null [result] (no pipeline result) gives the display-only parts.
+ * decided here. Null `result` (no pipeline result) gives the display-only parts.
  */
 internal object CoordinateElevationMapper {
     fun map(src: GeoSourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition, result: PipelineCoordinate?): ElevationDetail {
