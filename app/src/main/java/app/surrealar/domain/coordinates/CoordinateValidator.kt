@@ -2,10 +2,6 @@ package app.surrealar.domain.coordinates
 
 import app.surrealar.domain.model.Coordinate
 import io.github.pennstatecs.geokit.validation.LatLonValidation
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** Result of validating a single coordinate. */
 data class ValidationResult(

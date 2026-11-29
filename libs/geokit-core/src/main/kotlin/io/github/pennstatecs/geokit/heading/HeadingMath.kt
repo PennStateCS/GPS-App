@@ -43,6 +43,13 @@ public object HeadingMath {
         return if (r < 0) r + 360.0 else r
     }
 
+    /** Smallest unsigned angular separation in degrees [0, 180]; non-finite inputs return NaN. */
+    public fun angularDistanceDeg(firstDeg: Double, secondDeg: Double): Double {
+        if (!firstDeg.isFinite() || !secondDeg.isFinite()) return Double.NaN
+        val difference = abs(normalize360(firstDeg) - normalize360(secondDeg))
+        return minOf(difference, 360.0 - difference)
+    }
+
     /** True heading (degrees, [0, 360)) from a magnetic heading and the local declination (degrees, east-positive). */
     public fun trueHeading(magneticDeg: Double, declinationDeg: Double): Double =
         normalize360(magneticDeg + declinationDeg)

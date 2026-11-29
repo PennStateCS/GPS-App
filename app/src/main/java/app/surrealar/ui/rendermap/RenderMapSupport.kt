@@ -4,8 +4,7 @@ import android.content.Context
 import app.surrealar.util.DiagnosticsLogger
 import app.surrealar.util.diagnostics.DiagTags
 import com.google.android.gms.maps.model.LatLng
-import kotlin.math.abs
-import kotlin.math.min
+import io.github.pennstatecs.geokit.heading.HeadingMath
 
 // Small helpers shared by RenderMapFragment and its map components (moved out of the fragment).
 
@@ -21,9 +20,8 @@ internal fun logFail(step: String, e: Throwable, level: Char = 'W') {
 internal fun calculateDistance(pos1: LatLng, pos2: LatLng): Double =
     io.github.pennstatecs.geokit.ellipsoid.Geodesic.distanceM(pos1.latitude, pos1.longitude, pos2.latitude, pos2.longitude)
 
-internal fun calculateHeadingChange(h1: Double, h2: Double): Double {
-    val diff = abs(h2 - h1); return min(diff, 360.0 - diff)
-}
+internal fun calculateHeadingChange(h1: Double, h2: Double): Double =
+    HeadingMath.angularDistanceDeg(h1, h2)
 
 internal fun calculateBearing(from: LatLng, to: LatLng): Double =
     io.github.pennstatecs.geokit.ellipsoid.Geodesic.initialBearingDeg(from.latitude, from.longitude, to.latitude, to.longitude)
