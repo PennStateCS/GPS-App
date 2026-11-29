@@ -38,7 +38,7 @@ import app.surrealar.data.local.entity.ModelEntity
     // v13: coordinates gained modelMoveEastM/NorthM/UpM (AR move-model offset; NULL = not moved).
     // v14: coordinates gained provenance: sourceFrame, receiverFrame, coordinateEpoch,
     //      orthometricHeightSource, orthometricModel (all nullable; NULL = unknown/legacy).
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -56,7 +56,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    // Full, contiguous migration chain v2 -> v14. Every step has an explicit
+                    // Full, contiguous migration chain v2 -> v15. Every step has an explicit
                     // migration (3->4 and 6->7 are documented no-op bridges), so release builds
                     // upgrade existing installs without ever losing saved coordinates/models.
                     .addMigrations(
@@ -71,7 +71,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_10_11,
                         MIGRATION_11_12,
                         MIGRATION_12_13,
-                        MIGRATION_13_14
+                        MIGRATION_13_14,
+                        MIGRATION_14_15
                     )
                     // Destructive fallback is OPT-IN only (Gradle property
                     // ALLOW_DESTRUCTIVE_MIGRATION, default false). Field testers run debug builds,
