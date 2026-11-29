@@ -3,6 +3,9 @@ package io.github.pennstatecs.geokit.models.georef
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
 import io.github.pennstatecs.geokit.local.LocalEnu
+import io.github.pennstatecs.geokit.datum.*
+import io.github.pennstatecs.geokit.status.ProductStatus
+import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
 import org.json.JSONObject
 import org.json.JSONArray
 import java.nio.ByteBuffer
@@ -20,7 +23,24 @@ public object ExplicitGlbPreparation {
      * Radius and rounding budgets are in metres. Throws on unsupported or invalid data.
      * Source coordinate quantization and nonlinear edge approximation are not corrected. */
     public fun prepare(bytes:ByteArray,metadata:ModelGeoreferenceMetadata,
-        undulation:ModelUndulation?,maxRadiusM:Double,maxRoundingM:Double):ByteArray {
+        undulation:ModelUndulation?,maxRadiusM:Double,maxRoundingM:Double):ByteArray =
+        prepareInternal(bytes,metadata,undulation,maxRadiusM,maxRoundingM,null)
+
+    /** Convert into a target frame at the SAME known coordinate epoch. Only the
+     * established default registry is used; no beta or guessed transformations.
+     * The output origin is the transformed source origin, not a propagated point. */
+    public fun prepareInFrame(bytes:ByteArray,metadata:ModelGeoreferenceMetadata,
+        undulation:ModelUndulation?,targetFrameId:String,targetEpochYear:Double,
+        maxRadiusM:Double,maxRoundingM:Double):ByteArray {
+        require(targetEpochYear.isFinite()&&metadata.origin.epochYear==targetEpochYear){"Coordinate epoch mismatch"}
+        val lookup=FrameTransformationRegistry.DEFAULT.find(metadata.origin.frameId,targetFrameId,CoordinateEpoch(targetEpochYear))
+        require(lookup is FrameTransformationLookup.Available&&lookup.status==ProductStatus.VERIFIED_LEGACY){"No established frame transformation"}
+        return prepareInternal(bytes,metadata,undulation,maxRadiusM,maxRoundingM,lookup)
+    }
+
+    private fun prepareInternal(bytes:ByteArray,metadata:ModelGeoreferenceMetadata,
+        undulation:ModelUndulation?,maxRadiusM:Double,maxRoundingM:Double,
+        transformation:FrameTransformationLookup.Available?):ByteArray {
         require(bytes.size<=GlbGeoreferenceReprojector.MAX_FILE_BYTES)
         require(maxRadiusM.isFinite()&&maxRadiusM>0&&maxRoundingM.isFinite()&&maxRoundingM>=0)
         val hash=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
@@ -38,6 +58,11 @@ public object ExplicitGlbPreparation {
         val r=metadata.reference;val o=metadata.origin
         require(r.frameId==o.frameId&&r.epochYear==o.epochYear)
         val mapper=ModelCoordinateMapper(r,o,undulation)
+        val transformedOrigin=transformation?.apply(GeodeticPosition(o.latitudeDeg,o.longitudeDeg,o.ellipsoidalHeightM))
+        val targetOrigin=if(transformedOrigin==null)o else ModelEnuOrigin(transformedOrigin.latDeg,transformedOrigin.lonDeg,
+            transformedOrigin.heightM,requireNotNull(transformation).transformation.target.id,o.epochYear)
+        val targetLocal=LocalEnu(targetOrigin.latitudeDeg,targetOrigin.longitudeDeg,targetOrigin.ellipsoidalHeightM,
+            requireNotNull(ReferenceFrame.fromId(targetOrigin.frameId)).ellipsoid)
         // Canonical geographic/projected input is X east, Y north, Z height.
         // Legacy Y-up is X east, Y height, Z south. Both are right handed.
         val canonical=when(r.kind){
@@ -48,7 +73,13 @@ public object ExplicitGlbPreparation {
         val legacy=metadata.sourceAxes=="LONGITUDE_HEIGHT_NEGATIVE_LATITUDE"&&r.kind==ModelCoordinateKind.GEOGRAPHIC
         require(metadata.sourceAxes==canonical||legacy)
         fun map(v:MeshPoint):MeshPoint{
-            val e=mapper.toEnu(if(legacy)MeshPoint(v.x,-v.z,v.y)else v)
+            val canonicalPoint=if(legacy)MeshPoint(v.x,-v.z,v.y)else v
+            val e=if(transformation==null)mapper.toEnu(canonicalPoint) else {
+                val q=transformation.apply(mapper.geographic(canonicalPoint))
+                require(q.latDeg in -90.0..90.0&&q.lonDeg in -180.0..180.0&&q.heightM.isFinite())
+                val enu=targetLocal.toEnu(q.latDeg,q.lonDeg,q.heightM)
+                MeshPoint(enu[0],enu[1],enu[2])
+            }
             return when(metadata.outputAxes){
                 "ENU"->e
                 "WEST_UP_NORTH"->MeshPoint(-e.x,e.z,e.y)
@@ -106,10 +137,19 @@ public object ExplicitGlbPreparation {
         LegacyReprojectionLayout.transformDirections(directions,src,bin.contentStart.toLong(),
             LocalEnu(o.latitudeDeg,o.longitudeDeg,o.ellipsoidalHeightM),dst,bin.contentStart.toLong(),::differential)
         extras.remove(ModelDeclarationReader.EMBEDDED_KEY)
-        extras.put(PREPARED_KEY,JSONObject().put("version",1).put("sourceSha256",hash)
+        val provenance=JSONObject().put("version",if(transformation==null)1 else 2).put("sourceSha256",hash)
             .put("declaration",JSONObject(ModelGeoreferenceCodec.encode(metadata)))
-            .put("operation","same-frame-vertex-reprojection").put("maxRadiusM",maxRadiusM)
-            .put("maxRoundingM",maxRoundingM).put("referenceAssumed",false))
+            .put("operation",if(transformation==null)"same-frame-vertex-reprojection" else "cross-frame-vertex-reprojection").put("maxRadiusM",maxRadiusM)
+            .put("maxRoundingM",maxRoundingM).put("referenceAssumed",false)
+        if(transformation!=null){
+            provenance.put("targetOrigin",JSONObject().put("latitudeDeg",targetOrigin.latitudeDeg)
+                .put("longitudeDeg",targetOrigin.longitudeDeg).put("ellipsoidalHeightM",targetOrigin.ellipsoidalHeightM)
+                .put("frameId",targetOrigin.frameId).put("epochYear",targetOrigin.epochYear))
+                .put("transformation",transformation.transformation.description)
+                .put("status",transformation.status.name)
+                .put("datasetVersions",JSONArray(transformation.transformation.datasetVersions))
+        }
+        extras.put(PREPARED_KEY,provenance)
         val result=requireNotNull(GlbContainer.parse(staged)).rewriteJson(root.toString().toByteArray(Charsets.UTF_8))
         require(result.size<=GlbGeoreferenceReprojector.MAX_FILE_BYTES)
         return result

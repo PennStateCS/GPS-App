@@ -92,6 +92,7 @@ public final class io/github/pennstatecs/geokit/models/georef/ExplicitGlbPrepara
 	public static final field PREPARED_KEY Ljava/lang/String;
 	public final fun placementCompatible (Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;Ljava/lang/String;Ljava/lang/Double;)Z
 	public final fun prepare ([BLio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;Lio/github/pennstatecs/geokit/models/georef/ModelUndulation;DD)[B
+	public final fun prepareInFrame ([BLio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;Lio/github/pennstatecs/geokit/models/georef/ModelUndulation;Ljava/lang/String;DDD)[B
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence : java/lang/Enum {
@@ -482,6 +483,8 @@ public final class io/github/pennstatecs/geokit/models/georef/PreparedModelRefer
 	public final fun getMaxRoundingM ()D
 	public final fun getMetadata ()Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;
 	public final fun getSourceSha256 ()Ljava/lang/String;
+	public final fun getTargetOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getTransformationDescription ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/PreparedReferenceReader {
