@@ -144,6 +144,24 @@ Documented, not changed (changing them would change how existing or new imports 
 - The detector looks at the first primitive of the first mesh only; the reprojector takes its origin
   from the first POSITION accessor and rewrites every POSITION accessor (`FLOAT`/`VEC3`, embedded BIN).
 
+### Geometry, exchange and spatial limits (verified 2026-11-29)
+
+- `GlbMeshReader` / `GlbMeshWriter` are **geometry only**. The writer keeps positions, indices and an optional
+  uniform colour; textures, UVs, normals and materials are dropped, so it is not a format converter. The reader
+  rejects external buffers, sparse or quantized accessors, any `extensionsRequired`, any extension on a node or
+  primitive, skins, morph targets and animations; JSON nested deeper than 128 levels; malformed JSON
+  (`IllegalArgumentException`). Without a `scene` property it uses scene 0.
+- `signedShellVolume` is an algebraic sum (two overlapping closed boxes count twice), never a certified solid
+  volume. `pipeRoute` returns separate, unjoined segments. `OverlayGeometry.box` is wound inward on purpose.
+- Terrain functions assume one surface per location: overlaps, gaps and stacked surfaces are reported, not
+  resolved; projected areas count each triangle separately. Aspect is meaningless on nearly flat facets.
+- Ray hits whose computed point lies off the triangle by more than 1e-9 (relative) — only nearly parallel rays —
+  are misses; this bound makes the BVH's padded culling exact (indexed results equal brute force, ties included).
+  The ray–triangle test is not guaranteed watertight for oblique rays through shared edges.
+- `PlacedMesh` takes a float32 renderer matrix: translations near 6e6 m resolve to about 0.5 m, so rebase
+  (`MeshFrames.rebase`) before placing or writing GLB / STL. The OBJ parser accepts Java number syntax; the STL
+  reader rejects non-zero attribute bytes. BVH build is about 2.3 s for 1 M triangles on a desktop JVM.
+
 ## Tests
 
 `..\gradlew.bat :geokit-models:test` from `libs/` (plain JUnit, no Robolectric or Android), or `.\gradlew.bat :libs:geokit-models:test` from the repository root. Fixture: `src/test/resources/models/surreal-test-cube-1m.glb`
