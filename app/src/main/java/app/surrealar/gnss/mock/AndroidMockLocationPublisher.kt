@@ -328,8 +328,8 @@ class AndroidMockLocationPublisher(
         // Strip the unusable receiver values so the estimator goes to DOP × UERE (it returns any present
         // hAcc/vAcc as-is, e.g. a NaN hAcc or a 999 m vAcc with no hAcc). Estimation input only.
         val dopEstimate = io.github.pennstatecs.geokit.gnss.accuracy.AccuracyEstimator
-            .estimate1SigmaMeters(fix.copy(hAccM = null, vAccM = null), uere)
-            .horizontalMeters?.toFloat()?.takeIf { it.isFinite() && it > 0f }
+            .estimate(fix.copy(hAccM = null, vAccM = null), uere)
+            .horizontalM?.toFloat()?.takeIf { it.isFinite() && it > 0f }
         return HorizontalAccuracy(maxOf(dopEstimate ?: floor, floor), ACCURACY_ESTIMATED)
     }
 

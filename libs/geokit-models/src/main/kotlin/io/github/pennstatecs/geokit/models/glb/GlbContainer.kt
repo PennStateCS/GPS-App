@@ -179,7 +179,7 @@ public class GlbContainer private constructor(
         }
 
         /** Reads up to [HEAD_BYTES] from the current position of [raf] (fewer at end of file). */
-        public fun readHead(raf: RandomAccessFile): Head {
+        internal fun readHead(raf: RandomAccessFile): Head {
             val b = ByteArray(HEAD_BYTES)
             var n = 0
             while (n < HEAD_BYTES) {

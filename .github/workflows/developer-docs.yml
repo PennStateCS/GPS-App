@@ -34,6 +34,13 @@ jobs:
       - name: Generate Dokka HTML
         run: ./gradlew :app:dokkaGenerate
 
+      # GeoKit library reference (independent of the app), published under /geokit/ on the same site.
+      - name: Generate GeoKit library docs
+        run: |
+          ./gradlew -p libs dokkaGenerate
+          mkdir -p app/build/dokka/html/geokit
+          cp -r libs/build/dokka/html/. app/build/dokka/html/geokit/
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

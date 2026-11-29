@@ -1,0 +1,1603 @@
+public final class io/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator;
+	public final fun estimate (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate {
+	public fun <init> (Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/Double;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/accuracy/AccuracyEstimator$AccuracyEstimate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHorizontalM ()Ljava/lang/Double;
+	public final fun getVerticalM ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeMonitor {
+	public fun <init> (DDDJ)V
+	public final fun getAgingS ()D
+	public final fun getHoldMs ()J
+	public final fun getMarginS ()D
+	public final fun getRecovering ()Z
+	public final fun getStaleS ()D
+	public final fun getState ()Lio/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState;
+	public final fun reset ()V
+	public final fun update (ZLjava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;J)Lio/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState : java/lang/Enum {
+	public static final field AGING Lio/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState;
+	public static final field OK Lio/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState;
+	public static final field STALE Lio/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState;
+	public static final field UNAVAILABLE Lio/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getRank ()I
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/accuracy/CorrectionAgeState;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/accuracy/UereTable {
+	public fun <init> ()V
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDevice ()Ljava/util/Map;
+	public final fun getSingleFrequency ()Ljava/util/Map;
+	public final fun getSurveyMultiband ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public final fun uere (Lio/github/pennstatecs/geokit/gnss/model/Provider;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;)Ljava/lang/Double;
+	public final fun uere (Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus : java/lang/Enum {
+	public static final field INVALID Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public static final field NOT_REPORTED Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public static final field VALID Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyValidity {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyValidity;
+	public static final field INVALID_AT_OR_ABOVE_M D
+	public final fun classify (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public final fun classify (Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public final fun classify (Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public final fun isInvalid (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Z
+}
+
+public final class io/github/pennstatecs/geokit/gnss/bus/adapters/GsvEntry {
+	public fun <init> (ILjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Z)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Z
+	public final fun copy (ILjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Z)Lio/github/pennstatecs/geokit/gnss/bus/adapters/GsvEntry;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/bus/adapters/GsvEntry;ILjava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/bus/adapters/GsvEntry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAzimuthDeg ()Ljava/lang/Integer;
+	public final fun getElevationDeg ()Ljava/lang/Integer;
+	public final fun getSnrDbHz ()Ljava/lang/Double;
+	public final fun getSvid ()I
+	public final fun getUsedInFix ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/bus/adapters/GsvMessage {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/bus/adapters/GsvMessage;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/bus/adapters/GsvMessage;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/bus/adapters/GsvMessage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConstellation ()Ljava/lang/String;
+	public final fun getEntries ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun accept (Ljava/lang/String;)V
+	public final fun flush ()V
+	public final fun flushIfStale (J)V
+	public static synthetic fun flushIfStale$default (Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser;JILjava/lang/Object;)V
+	public final fun getExtraSentenceStats ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats;
+	public final fun getTimingStats ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$FuserTimingStats;
+	public final fun reset ()V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource : java/lang/Enum {
+	public static final field DOP_ESTIMATE Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;
+	public static final field RECEIVER_GST Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;
+	public static final field RECEIVER_PROPRIETARY Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats$Companion;
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats;
+	public final fun count (Ljava/lang/String;)I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun flagSeen (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getCountByTag ()Ljava/util/Map;
+	public final fun getFlagsByTag ()Ljava/util/Map;
+	public final fun getLatestByTag ()Ljava/util/Map;
+	public fun hashCode ()I
+	public final fun seen (Ljava/lang/String;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats$Companion {
+	public final fun getEMPTY ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$FuserTimingStats {
+	public fun <init> (IIIIILio/github/pennstatecs/geokit/gnss/model/TimestampSource;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;Ljava/util/Map;Ljava/util/Map;)V
+	public final fun component1 ()I
+	public final fun component10 ()Ljava/lang/Double;
+	public final fun component11 ()Ljava/lang/Double;
+	public final fun component12 ()Ljava/lang/Double;
+	public final fun component13 ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;
+	public final fun component14 ()Ljava/util/Map;
+	public final fun component15 ()Ljava/util/Map;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun component7 ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun component8 ()Ljava/lang/Integer;
+	public final fun component9 ()Ljava/lang/Integer;
+	public final fun copy (IIIIILio/github/pennstatecs/geokit/gnss/model/TimestampSource;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;Ljava/util/Map;Ljava/util/Map;)Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$FuserTimingStats;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$FuserTimingStats;IIIIILio/github/pennstatecs/geokit/gnss/model/TimestampSource;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$FuserTimingStats;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEmittedFixCount ()I
+	public final fun getGgaCount ()I
+	public final fun getGsaCountByTalker ()Ljava/util/Map;
+	public final fun getGstCount ()I
+	public final fun getGsvCountByTalker ()Ljava/util/Map;
+	public final fun getLastAccuracySource ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$AccuracySource;
+	public final fun getLastAltMslM ()Ljava/lang/Double;
+	public final fun getLastGeoidSepM ()Ljava/lang/Double;
+	public final fun getLastHAccM ()Ljava/lang/Double;
+	public final fun getLastRtkStatus ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun getLastSatsUsed ()Ljava/lang/Integer;
+	public final fun getLastSatsVisible ()Ljava/lang/Integer;
+	public final fun getLastTimestampSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun getRmcCount ()I
+	public final fun getZdaCount ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaSource : io/github/pennstatecs/geokit/gnss/bus/adapters/Startable {
+	public abstract fun gsvStream ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun isConnectionActive ()Z
+	public abstract fun nmeaExtraStats ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats;
+	public abstract fun nmeaTimingStats ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$FuserTimingStats;
+	public abstract fun parsedFixes ()Lkotlinx/coroutines/flow/SharedFlow;
+	public abstract fun rawNmeaEvents ()Lkotlinx/coroutines/flow/SharedFlow;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaSource$DefaultImpls {
+	public static fun isConnectionActive (Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaSource;)Z
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/bus/adapters/RawNmeaProvider {
+	public abstract fun getRawNmea ()Lkotlinx/coroutines/flow/SharedFlow;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/bus/adapters/SkyProvider {
+	public abstract fun getSky ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/bus/adapters/SourceAdapter {
+	public abstract fun getFixes ()Lkotlinx/coroutines/flow/SharedFlow;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/bus/adapters/Startable {
+	public abstract fun start ()V
+	public abstract fun stop ()V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/AveragingPolicy {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy$Companion;
+	public fun <init> ()V
+	public fun <init> (IIILio/github/pennstatecs/geokit/gnss/model/RtkStatus;IILjava/lang/Double;)V
+	public synthetic fun <init> (IIILio/github/pennstatecs/geokit/gnss/model/RtkStatus;IILjava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun copy (IIILio/github/pennstatecs/geokit/gnss/model/RtkStatus;IILjava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;IIILio/github/pennstatecs/geokit/gnss/model/RtkStatus;IILjava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHorizontalPrecisionTargetM ()Ljava/lang/Double;
+	public final fun getMaxDiffAgeSec ()I
+	public final fun getMaxDurationSec ()I
+	public final fun getMaxFixAgeSec ()I
+	public final fun getMinDurationSec ()I
+	public final fun getMinSamples ()I
+	public final fun getRequiredMinStatus ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun getRequiresFreshCorrections ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/AveragingPolicy$Companion {
+	public final fun getINTERNAL ()Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/CapturePreset : java/lang/Enum {
+	public static final field CONTROL Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+	public static final field CUSTOM Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset$Companion;
+	public static final field QUICK_TOPO Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+	public static final field STANDARD Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getExternal ()Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;
+	public final fun getInternal ()Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getPrefKey ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/CapturePreset$Companion {
+	public final fun fromPrefKey (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+	public final fun getDEFAULT ()Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/CapturePresetKt {
+	public static final fun resolvePolicy (Lio/github/pennstatecs/geokit/gnss/capture/GnssCaptureSettings;Z)Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/CaptureResult {
+	public fun <init> (Ljava/time/Instant;Ljava/time/Instant;IDDDLkotlin/Triple;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZZLjava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/time/Instant;)V
+	public synthetic fun <init> (Ljava/time/Instant;Ljava/time/Instant;IDDDLkotlin/Triple;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZZLjava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/time/Instant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/time/Instant;
+	public final fun component10 ()Ljava/lang/Integer;
+	public final fun component11 ()Ljava/lang/Double;
+	public final fun component12 ()Ljava/lang/Double;
+	public final fun component13 ()Ljava/lang/Double;
+	public final fun component14 ()Ljava/lang/Double;
+	public final fun component15 ()Ljava/lang/Double;
+	public final fun component16 ()Z
+	public final fun component17 ()Z
+	public final fun component18 ()Ljava/lang/Double;
+	public final fun component19 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/time/Instant;
+	public final fun component20 ()Ljava/lang/Double;
+	public final fun component21 ()Ljava/lang/Double;
+	public final fun component22 ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun component23 ()Ljava/lang/Double;
+	public final fun component24 ()Ljava/lang/Double;
+	public final fun component25 ()Ljava/lang/Double;
+	public final fun component26 ()Ljava/lang/Double;
+	public final fun component27 ()Ljava/lang/Double;
+	public final fun component28 ()Ljava/lang/Double;
+	public final fun component29 ()Ljava/time/Instant;
+	public final fun component3 ()I
+	public final fun component4 ()D
+	public final fun component5 ()D
+	public final fun component6 ()D
+	public final fun component7 ()Lkotlin/Triple;
+	public final fun component8 ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun component9 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/time/Instant;Ljava/time/Instant;IDDDLkotlin/Triple;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZZLjava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/time/Instant;)Lio/github/pennstatecs/geokit/gnss/capture/CaptureResult;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/CaptureResult;Ljava/time/Instant;Ljava/time/Instant;IDDDLkotlin/Triple;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZZLjava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/time/Instant;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/CaptureResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAltEllipsoidalM ()D
+	public final fun getAltMslM ()Ljava/lang/Double;
+	public final fun getCorrectionStationId ()Ljava/lang/String;
+	public final fun getDiffAgeS ()Ljava/lang/Double;
+	public final fun getEcefStd ()Lkotlin/Triple;
+	public final fun getEndedAt ()Ljava/time/Instant;
+	public final fun getGeoidSeparationM ()Ljava/lang/Double;
+	public final fun getHAccM ()Ljava/lang/Double;
+	public final fun getHAccReported ()Z
+	public final fun getHdop ()Ljava/lang/Double;
+	public final fun getLastFixTimeUtc ()Ljava/time/Instant;
+	public final fun getLatDeg ()D
+	public final fun getLonDeg ()D
+	public final fun getMultipathIndex ()Ljava/lang/Double;
+	public final fun getPDop ()Ljava/lang/Double;
+	public final fun getRtkStatus ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun getSamples ()I
+	public final fun getSatsUsed ()Ljava/lang/Integer;
+	public final fun getSatsVisible ()Ljava/lang/Integer;
+	public final fun getSpreadHorizontalM ()Ljava/lang/Double;
+	public final fun getSpreadVerticalM ()Ljava/lang/Double;
+	public final fun getStartedAt ()Ljava/time/Instant;
+	public final fun getStdDevEastM ()Ljava/lang/Double;
+	public final fun getStdDevNorthM ()Ljava/lang/Double;
+	public final fun getStdDevUpM ()Ljava/lang/Double;
+	public final fun getTimestampSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun getVAccM ()Ljava/lang/Double;
+	public final fun getVAccReported ()Z
+	public final fun getVDop ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/EpochReference : java/lang/Enum {
+	public static final field ANTENNA Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public static final field ANTENNA_UNCERTAIN Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public static final field MAY_BE_COMPENSATED Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public static final field NOT_APPLICABLE Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public static final field POLE_TIP Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/FixFreshnessGate {
+	public fun <init> (JLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun isFresh (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Z
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/GnssCaptureSettings {
+	public fun <init> ()V
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;IIIIILio/github/pennstatecs/geokit/gnss/capture/CapturePreset;Ljava/lang/Double;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;IIIIILio/github/pennstatecs/geokit/gnss/capture/CapturePreset;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;IIIIILio/github/pennstatecs/geokit/gnss/capture/CapturePreset;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/capture/GnssCaptureSettings;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/GnssCaptureSettings;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;IIIIILio/github/pennstatecs/geokit/gnss/capture/CapturePreset;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/GnssCaptureSettings;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxDiffAgeSec ()I
+	public final fun getMaxDurationSec ()I
+	public final fun getMaxFixAgeSec ()I
+	public final fun getMinDurationSec ()I
+	public final fun getMinSamples ()I
+	public final fun getPrecisionTargetM ()Ljava/lang/Double;
+	public final fun getPreset ()Lio/github/pennstatecs/geokit/gnss/capture/CapturePreset;
+	public final fun getRequiredMinStatus ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/GnssCaptureSettingsKt {
+	public static final fun toAveragingPolicy (Lio/github/pennstatecs/geokit/gnss/capture/GnssCaptureSettings;)Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/HeightAdmission {
+	public fun <init> ()V
+	public final fun admit (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Decision;
+	public final fun getExcludedEpochs ()I
+	public final fun getInvalidNow ()Z
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Decision {
+	public fun <init> (ZLjava/util/List;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (ZLjava/util/List;)Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Decision;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Decision;ZLjava/util/List;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Decision;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdmitted ()Z
+	public final fun getTransitions ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition {
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$Interrupted : io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition {
+	public fun <init> (Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$Interrupted;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$Interrupted;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$Interrupted;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getVAccM ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$Resumed : io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$Resumed;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$Resumed;IILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$Resumed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExcludedSoFar ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$SeparationZero : io/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/capture/HeightAdmission$Transition$SeparationZero;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/ObservationSession {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$Companion;
+	public static final field TIMEOUT_NO_ACCEPTED_FIXES Ljava/lang/String;
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/Flow;Lio/github/pennstatecs/geokit/gnss/capture/AveragingPolicy;Lio/github/pennstatecs/geokit/gnss/accuracy/UereTable;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun cancel ()V
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun start ()V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/ObservationSession$Companion {
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State {
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Capturing : io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State {
+	public fun <init> (Ljava/time/Instant;IILjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public synthetic fun <init> (Ljava/time/Instant;IILjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/time/Instant;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun copy (Ljava/time/Instant;IILjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Capturing;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Capturing;Ljava/time/Instant;IILjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Capturing;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getElapsedSec ()I
+	public final fun getHAccM ()Ljava/lang/Double;
+	public final fun getRtkStatus ()Ljava/lang/String;
+	public final fun getSamples ()I
+	public final fun getSpreadHorizontalM ()Ljava/lang/Double;
+	public final fun getStartedAt ()Ljava/time/Instant;
+	public final fun getVAccM ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Complete : io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/capture/CaptureResult;Z)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/capture/CaptureResult;
+	public final fun component2 ()Z
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/capture/CaptureResult;Z)Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Complete;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Complete;Lio/github/pennstatecs/geokit/gnss/capture/CaptureResult;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Complete;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRequirementsMet ()Z
+	public final fun getResult ()Lio/github/pennstatecs/geokit/gnss/capture/CaptureResult;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Idle : io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Paused : io/github/pennstatecs/geokit/gnss/capture/ObservationSession$State {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Paused;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Paused;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/ObservationSession$State$Paused;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate {
+	public fun <init> (JJ)V
+	public synthetic fun <init> (JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun commit (Lio/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence;)V
+	public final fun decide (Lio/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence;IJ)Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision;
+	public final fun getAveragedByReference ()Ljava/util/Map;
+	public final fun getBound ()Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public final fun getExcluded ()I
+	public final fun getUncertainAveraged ()Z
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision {
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Accept : io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Accept;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Exclude : io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Exclude;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Exclude;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Exclude;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getWhy ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Stop : io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;Ljava/lang/String;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Stop;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Stop;Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$Decision$Stop;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getReason ()Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason : java/lang/Enum {
+	public static final field FIRMWARE_UNKNOWN Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public static final field MAY_BE_COMPENSATED Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public static final field RECEIVER_WARNING Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public static final field REFERENCE_CHANGED Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public static final field REFERENCE_UNCERTAIN Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public static final field TILT_LOST Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public final fun getCode ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/capture/OccupationReferenceGate$StopReason;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;ZZZZLjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;ZZZZLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;ZZZZLjava/lang/String;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence;Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;ZZZZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFirmwareUnconfirmed ()Z
+	public final fun getMatchDetail ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/String;
+	public final fun getReceiverWarning ()Z
+	public final fun getReference ()Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+	public final fun getTiltMatched ()Z
+	public final fun getTiltStreamStale ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/datum/FixDatum : java/lang/Enum {
+	public static final field ITRF2014 Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;
+	public static final field NAD83_2011 Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/datum/FixDatumNormalizer {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/datum/FixDatumNormalizer;
+	public final fun nad83ToWgs84 (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+	public final fun toWgs84 (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus : java/lang/Enum {
+	public static final field NO_ALTITUDE Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+	public static final field NO_SEPARATION Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+	public static final field RECONSTRUCTED Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+	public static final field SEPARATION_ZERO_AMBIGUOUS Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+	public static final field VERTICAL_ACCURACY_INVALID Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/height/ReceiverHeightAssessment {
+	public fun <init> (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;)V
+	public final fun component1 ()Ljava/lang/Double;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+	public final fun component6 ()Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public final fun copy (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;)Lio/github/pennstatecs/geokit/gnss/height/ReceiverHeightAssessment;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/height/ReceiverHeightAssessment;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/height/ReceiverHeightAssessment;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEllipsoidalM ()Ljava/lang/Double;
+	public final fun getEllipsoidalStatus ()Lio/github/pennstatecs/geokit/gnss/height/EllipsoidalHeightStatus;
+	public final fun getEllipsoidalTrusted ()Z
+	public final fun getReceiverGeoidModel ()Ljava/lang/String;
+	public final fun getReceiverGeoidSeparationM ()Ljava/lang/Double;
+	public final fun getReceiverOrthometricM ()Ljava/lang/Double;
+	public final fun getVerticalAccuracy ()Lio/github/pennstatecs/geokit/gnss/accuracy/VerticalAccuracyStatus;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/height/ReceiverHeights {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/height/ReceiverHeights;
+	public final fun assess (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Lio/github/pennstatecs/geokit/gnss/height/ReceiverHeightAssessment;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/GnssLinkLog : io/github/pennstatecs/geokit/gnss/link/LinkLog {
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun d (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public fun every (Ljava/lang/String;Ljava/lang/String;JLio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)Z
+	public fun i (Ljava/lang/String;Ljava/lang/String;)V
+	public fun logOnChange (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)Z
+	public fun resetThrottles (Ljava/lang/String;)V
+	public fun w (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/link/LinkLog {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/link/LinkLog$Companion;
+	public static final field TAG_NMEA Ljava/lang/String;
+	public static final field TAG_RECEIVER Ljava/lang/String;
+	public abstract fun d (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public abstract fun every (Ljava/lang/String;Ljava/lang/String;JLio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)Z
+	public static synthetic fun every$default (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/lang/String;Ljava/lang/String;JLio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Z
+	public abstract fun i (Ljava/lang/String;Ljava/lang/String;)V
+	public abstract fun logOnChange (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;)Z
+	public static synthetic fun logOnChange$default (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Z
+	public abstract fun resetThrottles (Ljava/lang/String;)V
+	public static synthetic fun resetThrottles$default (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/lang/String;ILjava/lang/Object;)V
+	public abstract fun w (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun w$default (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/LinkLog$Companion {
+	public static final field TAG_NMEA Ljava/lang/String;
+	public static final field TAG_RECEIVER Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/LinkLog$DefaultImpls {
+	public static synthetic fun every$default (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/lang/String;Ljava/lang/String;JLio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Z
+	public static synthetic fun logOnChange$default (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;Ljava/lang/Throwable;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Z
+	public static synthetic fun resetThrottles$default (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/lang/String;ILjava/lang/Object;)V
+	public static synthetic fun w$default (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/LinkLogLevel : java/lang/Enum {
+	public static final field DEBUG Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;
+	public static final field ERROR Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;
+	public static final field INFO Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;
+	public static final field WARN Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/link/LinkLogLevel;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter : io/github/pennstatecs/geokit/gnss/bus/adapters/RawNmeaProvider, io/github/pennstatecs/geokit/gnss/bus/adapters/SkyProvider, io/github/pennstatecs/geokit/gnss/bus/adapters/SourceAdapter, io/github/pennstatecs/geokit/gnss/bus/adapters/Startable {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$Companion;
+	public static final field RETRY_LOG_PREFIX Ljava/lang/String;
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaSource;Lio/github/pennstatecs/geokit/gnss/satellites/SatelliteInventory;Lkotlin/jvm/functions/Function1;Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaSource;Lio/github/pennstatecs/geokit/gnss/satellites/SatelliteInventory;Lkotlin/jvm/functions/Function1;Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAttemptCount ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getConnectionState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getFixes ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun getRawNmea ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun getSky ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun reconnectNow (Ljava/lang/String;)V
+	public fun start ()V
+	public fun stop ()V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState : java/lang/Enum {
+	public static final field CANCELLED Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState;
+	public static final field CONNECTED Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState;
+	public static final field CONNECTING Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState;
+	public static final field DISCONNECTED Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState;
+	public static final field ERROR Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState;
+	public static final field RECONNECTING Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/link/ReconnectingNmeaAdapter$ConnectionState;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/TcpNmeaSource : io/github/pennstatecs/geokit/gnss/bus/adapters/NmeaSource {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/link/TcpNmeaSource$Companion;
+	public static final field DEAD_LINK_TIMEOUTS I
+	public static final field SOCKET_TIMEOUT_MS I
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lio/github/pennstatecs/geokit/gnss/model/Provider;Lkotlin/jvm/functions/Function1;Lio/github/pennstatecs/geokit/gnss/link/LinkLog;I)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;Lio/github/pennstatecs/geokit/gnss/model/Provider;Lkotlin/jvm/functions/Function1;Lio/github/pennstatecs/geokit/gnss/link/LinkLog;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun gsvStream ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun isConnectionActive ()Z
+	public fun nmeaExtraStats ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats;
+	public fun nmeaTimingStats ()Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$FuserTimingStats;
+	public fun parsedFixes ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun rawNmeaEvents ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun start ()V
+	public fun stop ()V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/link/TcpNmeaSource$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/gnss/log/DiagnosticLevel : java/lang/Enum {
+	public static final field ERROR Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;
+	public static final field INFO Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;
+	public static final field WARN Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/log/GnssLog {
+	public static final field DEFAULT_INTERVAL_MS J
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/log/GnssLog;
+	public final fun d (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun d (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public final fun dEvery (Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun dEvery$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLog;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public final fun diagnostic (Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;Ljava/lang/Throwable;)V
+	public static synthetic fun diagnostic$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLog;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public final fun diagnosticError (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun diagnosticError$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public final fun diagnosticWarn (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun diagnosticWarn$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public final fun e (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun e$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public final fun event (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public final fun every (Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;)V
+	public static synthetic fun every$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLog;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+	public final fun getEnabled ()Z
+	public final fun getLogger ()Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;
+	public final fun i (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun i (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public final fun install (Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;)V
+	public final fun setLogger (Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;)V
+	public final fun uninstall ()V
+	public final fun w (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public final fun w (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun w$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLog;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/log/GnssLogger {
+	public abstract fun d (Ljava/lang/String;Ljava/lang/String;)V
+	public abstract fun diagnostic (Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;Ljava/lang/Throwable;)V
+	public static synthetic fun diagnostic$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public abstract fun e (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun e$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public abstract fun getEnabled ()Z
+	public abstract fun i (Ljava/lang/String;Ljava/lang/String;)V
+	public abstract fun isDue (Ljava/lang/String;J)Z
+	public abstract fun trace (Ljava/lang/String;Ljava/lang/String;)V
+	public abstract fun w (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public static synthetic fun w$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/log/GnssLogger$DefaultImpls {
+	public static synthetic fun diagnostic$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public static synthetic fun e$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+	public static synthetic fun w$default (Lio/github/pennstatecs/geokit/gnss/log/GnssLogger;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/log/GnssLogger$NoOp : io/github/pennstatecs/geokit/gnss/log/GnssLogger {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/log/GnssLogger$NoOp;
+	public fun d (Ljava/lang/String;Ljava/lang/String;)V
+	public fun diagnostic (Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/log/DiagnosticLevel;Ljava/lang/Throwable;)V
+	public fun e (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public fun getEnabled ()Z
+	public fun i (Ljava/lang/String;Ljava/lang/String;)V
+	public fun isDue (Ljava/lang/String;J)Z
+	public fun trace (Ljava/lang/String;Ljava/lang/String;)V
+	public fun w (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/log/NmeaDebugSampler {
+	public fun <init> (Ljava/lang/String;JLkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun accept (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public static synthetic fun accept$default (Lio/github/pennstatecs/geokit/gnss/log/NmeaDebugSampler;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/ConnectionStatus : java/lang/Enum {
+	public static final field CONNECTED Lio/github/pennstatecs/geokit/gnss/model/ConnectionStatus;
+	public static final field CONNECTING Lio/github/pennstatecs/geokit/gnss/model/ConnectionStatus;
+	public static final field DEGRADED Lio/github/pennstatecs/geokit/gnss/model/ConnectionStatus;
+	public static final field DISCONNECTED Lio/github/pennstatecs/geokit/gnss/model/ConnectionStatus;
+	public static final field ERROR Lio/github/pennstatecs/geokit/gnss/model/ConnectionStatus;
+	public static final field STREAMING Lio/github/pennstatecs/geokit/gnss/model/ConnectionStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/model/ConnectionStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/model/ConnectionStatus;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/Constellation : java/lang/Enum {
+	public static final field BEIDOU Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static final field GALILEO Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static final field GLONASS Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static final field GPS Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static final field IRNSS Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static final field QZSS Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static final field SBAS Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/Fix {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public final fun component10 ()Ljava/lang/Double;
+	public final fun component11 ()Ljava/lang/Double;
+	public final fun component12 ()Ljava/lang/Double;
+	public final fun component13 ()Ljava/lang/Double;
+	public final fun component14 ()Ljava/lang/Double;
+	public final fun component15 ()Ljava/lang/Double;
+	public final fun component16 ()Ljava/lang/Double;
+	public final fun component17 ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun component18 ()Ljava/lang/Integer;
+	public final fun component19 ()Ljava/lang/Integer;
+	public final fun component2 ()Ljava/time/Instant;
+	public final fun component20 ()Ljava/lang/Double;
+	public final fun component21 ()Ljava/lang/Double;
+	public final fun component22 ()Ljava/lang/Double;
+	public final fun component23 ()Ljava/lang/String;
+	public final fun component24 ()Ljava/lang/Double;
+	public final fun component25 ()Ljava/util/List;
+	public final fun component26 ()Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
+	public final fun component27 ()Ljava/lang/String;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun component4 ()D
+	public final fun component5 ()D
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAccuracyClass ()Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
+	public final fun getAltEllipsoidalM ()Ljava/lang/Double;
+	public final fun getAltMslM ()Ljava/lang/Double;
+	public final fun getCorrectionStationId ()Ljava/lang/String;
+	public final fun getCourseDeg ()Ljava/lang/Double;
+	public final fun getDiffAgeS ()Ljava/lang/Double;
+	public final fun getGeoidSeparationM ()Ljava/lang/Double;
+	public final fun getHAccM ()Ljava/lang/Double;
+	public final fun getHDop ()Ljava/lang/Double;
+	public final fun getLatDeg ()D
+	public final fun getLonDeg ()D
+	public final fun getMultipathIndex ()Ljava/lang/Double;
+	public final fun getPDop ()Ljava/lang/Double;
+	public final fun getProvider ()Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public final fun getRawNmeaSnapshot ()Ljava/util/List;
+	public final fun getReceiverLabel ()Ljava/lang/String;
+	public final fun getRtkStatus ()Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public final fun getSatsUsed ()Ljava/lang/Integer;
+	public final fun getSatsVisible ()Ljava/lang/Integer;
+	public final fun getSpeedMps ()Ljava/lang/Double;
+	public final fun getStdDevEastM ()Ljava/lang/Double;
+	public final fun getStdDevNorthM ()Ljava/lang/Double;
+	public final fun getStdDevUpM ()Ljava/lang/Double;
+	public final fun getTimeUtc ()Ljava/time/Instant;
+	public final fun getTimestampSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun getVAccM ()Ljava/lang/Double;
+	public final fun getVDop ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/FixSnapshot {
+	public fun <init> (JLio/github/pennstatecs/geokit/gnss/model/TimestampSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun component1 ()J
+	public final fun component10 ()Ljava/lang/Integer;
+	public final fun component11 ()Ljava/lang/Double;
+	public final fun component12 ()Ljava/lang/Double;
+	public final fun component13 ()Ljava/lang/Double;
+	public final fun component14 ()Ljava/lang/Integer;
+	public final fun component15 ()Ljava/lang/Double;
+	public final fun component16 ()Ljava/lang/Double;
+	public final fun component17 ()Ljava/lang/Double;
+	public final fun component18 ()Ljava/lang/String;
+	public final fun component19 ()Ljava/lang/Double;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun component20 ()Ljava/lang/String;
+	public final fun component21 ()Ljava/lang/Double;
+	public final fun component22 ()Ljava/lang/Double;
+	public final fun component23 ()Ljava/lang/Double;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (JLio/github/pennstatecs/geokit/gnss/model/TimestampSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/model/FixSnapshot;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/model/FixSnapshot;JLio/github/pennstatecs/geokit/gnss/model/TimestampSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/FixSnapshot;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAltEllipsoidal ()Ljava/lang/Double;
+	public final fun getAltMsl ()Ljava/lang/Double;
+	public final fun getCorrectionAgeS ()Ljava/lang/Double;
+	public final fun getCorrectionStationId ()Ljava/lang/String;
+	public final fun getCourseDeg ()Ljava/lang/Double;
+	public final fun getGeoidSeparation ()Ljava/lang/Double;
+	public final fun getHdop ()Ljava/lang/Double;
+	public final fun getHorizontalAccuracyM ()Ljava/lang/Double;
+	public final fun getLat ()Ljava/lang/Double;
+	public final fun getLon ()Ljava/lang/Double;
+	public final fun getMultipathIndex ()Ljava/lang/Double;
+	public final fun getPDop ()Ljava/lang/Double;
+	public final fun getRtkStatus ()Ljava/lang/String;
+	public final fun getSatellitesInView ()Ljava/lang/Integer;
+	public final fun getSatsUsed ()Ljava/lang/Integer;
+	public final fun getSpeedMps ()Ljava/lang/Double;
+	public final fun getStdAltM ()Ljava/lang/Double;
+	public final fun getStdLatM ()Ljava/lang/Double;
+	public final fun getStdLonM ()Ljava/lang/Double;
+	public final fun getTimestampMillis ()J
+	public final fun getTimestampSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun getVDop ()Ljava/lang/Double;
+	public final fun getVerticalAccuracyM ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class io/github/pennstatecs/geokit/gnss/model/LocationStatus {
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/LocationStatus$Connecting : io/github/pennstatecs/geokit/gnss/model/LocationStatus {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/model/LocationStatus$Connecting;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/LocationStatus$Error : io/github/pennstatecs/geokit/gnss/model/LocationStatus {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/model/LocationStatus$Error;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/LocationStatus$Idle : io/github/pennstatecs/geokit/gnss/model/LocationStatus {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/model/LocationStatus$Idle;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/LocationStatus$Streaming : io/github/pennstatecs/geokit/gnss/model/LocationStatus {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/model/LocationStatus$Streaming;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/Provider : java/lang/Enum {
+	public static final field EXTERNAL_BT Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public static final field EXTERNAL_TCP Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public static final field INTERNAL Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public static final field MODEL Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public static final field OTHER Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public static final field REPLAY Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/model/Provider;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/model/Provider;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/RtkStatus : java/lang/Enum {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/model/RtkStatus$Companion;
+	public static final field DEAD_RECKONING Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static final field DGPS Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static final field FIX Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static final field FLOAT Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static final field INVALID Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static final field NONE Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static final field SINGLE Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getPrefKey ()Ljava/lang/String;
+	public final fun meetsOrExceeds (Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;)Z
+	public final fun qualityRank ()I
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/RtkStatus$Companion {
+	public final fun fromPrefKey (Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;)Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+	public static synthetic fun fromPrefKey$default (Lio/github/pennstatecs/geokit/gnss/model/RtkStatus$Companion;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/SatInfo {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Constellation;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Boolean;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Constellation;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Boolean;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/model/Constellation;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Boolean;)Lio/github/pennstatecs/geokit/gnss/model/SatInfo;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/model/SatInfo;Lio/github/pennstatecs/geokit/gnss/model/Constellation;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Boolean;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/SatInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAzimuthDeg ()Ljava/lang/Double;
+	public final fun getCn0DbHz ()Ljava/lang/Double;
+	public final fun getConstellation ()Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public final fun getElevationDeg ()Ljava/lang/Double;
+	public final fun getSvid ()I
+	public final fun getUsedInFix ()Ljava/lang/Boolean;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/SkyGeometry {
+	public fun <init> (ILio/github/pennstatecs/geokit/gnss/model/Constellation;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Z)V
+	public final fun component1 ()I
+	public final fun component2 ()Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Z
+	public final fun copy (ILio/github/pennstatecs/geokit/gnss/model/Constellation;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Z)Lio/github/pennstatecs/geokit/gnss/model/SkyGeometry;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/model/SkyGeometry;ILio/github/pennstatecs/geokit/gnss/model/Constellation;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/SkyGeometry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAzDeg ()Ljava/lang/Double;
+	public final fun getConstellation ()Lio/github/pennstatecs/geokit/gnss/model/Constellation;
+	public final fun getElDeg ()Ljava/lang/Double;
+	public final fun getSnrDbHz ()Ljava/lang/Double;
+	public final fun getSvid ()I
+	public final fun getUsedInFix ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/SkySnapshot {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot$Companion;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/List;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/SkySource;Ljava/lang/Long;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/SkySource;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/time/Instant;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/gnss/model/SkySource;
+	public final fun component4 ()Ljava/lang/Long;
+	public final fun copy (Ljava/util/List;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/SkySource;Ljava/lang/Long;)Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot;Ljava/util/List;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/SkySource;Ljava/lang/Long;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCn0BySvid ()Ljava/util/Map;
+	public final fun getEpoch ()Ljava/time/Instant;
+	public final fun getSatellites ()Ljava/util/List;
+	public final fun getSmoothWindowMs ()Ljava/lang/Long;
+	public final fun getSource ()Lio/github/pennstatecs/geokit/gnss/model/SkySource;
+	public final fun getTotalUsed ()I
+	public final fun getTotalVisible ()I
+	public final fun getUsedByConstellation ()Ljava/util/Map;
+	public final fun getVisibleByConstellation ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/SkySnapshot$Companion {
+	public final fun empty (Ljava/time/Instant;)Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot;
+	public static synthetic fun empty$default (Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot$Companion;Ljava/time/Instant;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/SkySource : java/lang/Enum {
+	public static final field NMEA_GSV Lio/github/pennstatecs/geokit/gnss/model/SkySource;
+	public static final field PLATFORM_API Lio/github/pennstatecs/geokit/gnss/model/SkySource;
+	public static final field PROPRIETARY Lio/github/pennstatecs/geokit/gnss/model/SkySource;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/gnss/model/SkySource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/model/SkySource;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/model/SkySource;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/TimestampSource : java/lang/Enum {
+	public static final field DEVICE Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public static final field GNSS_PROVIDER Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public static final field NMEA_ZDA Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry;
+	public final fun create (ZZLjava/util/Map;Ljava/util/Set;)Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;
+	public static synthetic fun create$default (Lio/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry;ZZLjava/util/Map;Ljava/util/Set;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;
+	public final fun standardParsers ()Ljava/util/Map;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/parse/GsvParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
+	public fun <init> ()V
+	public fun getTag ()Ljava/lang/String;
+	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSV;
+	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFields {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFields;
+	public final fun finiteDouble (Ljava/lang/String;)Ljava/lang/Double;
+	public final fun latitude (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Double;
+	public final fun longitude (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFrameStatus : java/lang/Enum {
+	public static final field CHECKSUM_MISMATCH Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFrameStatus;
+	public static final field MALFORMED Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFrameStatus;
+	public static final field VALID Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFrameStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFrameStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFrameStatus;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFraming {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFraming;
+	public final fun address (Ljava/lang/String;)Ljava/lang/String;
+	public final fun check (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaFrameStatus;
+	public final fun formatter (Ljava/lang/String;)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry {
+	public fun <init> (Ljava/util/Map;ZZ)V
+	public synthetic fun <init> (Ljava/util/Map;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun logParseSummary (Ljava/lang/String;)V
+	public final fun parse (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
+	public abstract fun getTag ()Ljava/lang/String;
+	public abstract fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/ACCURACY : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/ACCURACY;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/ACCURACY;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/ACCURACY;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getField2 ()Ljava/lang/Double;
+	public final fun getHAccM ()Ljava/lang/Double;
+	public final fun getSpeedAccMps ()Ljava/lang/Double;
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public final fun getVAccM ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/nmea/sentence/FlaggedNmeaSentence : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public abstract fun getDiagnosticFlags ()Ljava/util/Set;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/GGA : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/Double;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Integer;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GGA;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GGA;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GGA;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAltMsl ()Ljava/lang/Double;
+	public final fun getDiffAge ()Ljava/lang/Double;
+	public final fun getFixQuality ()Ljava/lang/Integer;
+	public final fun getGeoidSeparation ()Ljava/lang/Double;
+	public final fun getHdop ()Ljava/lang/Double;
+	public final fun getLat ()Ljava/lang/Double;
+	public final fun getLon ()Ljava/lang/Double;
+	public final fun getSatsUsed ()Ljava/lang/Integer;
+	public final fun getStationId ()Ljava/lang/String;
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public final fun getTimeRaw ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/GSA : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSA;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSA;Ljava/lang/String;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSA;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFixMode ()Ljava/lang/Integer;
+	public final fun getHdop ()Ljava/lang/Double;
+	public final fun getPdop ()Ljava/lang/Double;
+	public final fun getSystemId ()Ljava/lang/Integer;
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public final fun getUsedSvids ()Ljava/util/List;
+	public final fun getVdop ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/GST : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GST;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GST;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GST;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOrientationDeg ()Ljava/lang/Double;
+	public final fun getRmsStdDev ()Ljava/lang/Double;
+	public final fun getStdDevAlt ()Ljava/lang/Double;
+	public final fun getStdDevLat ()Ljava/lang/Double;
+	public final fun getStdDevLon ()Ljava/lang/Double;
+	public final fun getStdDevMajor ()Ljava/lang/Double;
+	public final fun getStdDevMinor ()Ljava/lang/Double;
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public final fun getTimeRaw ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/GSV : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSV;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSV;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSV;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessageNumber ()Ljava/lang/Integer;
+	public final fun getSatellites ()Ljava/util/List;
+	public final fun getSignalId ()Ljava/lang/Integer;
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public final fun getTotalMessages ()Ljava/lang/Integer;
+	public final fun getTotalSatellites ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/GSVSatellite {
+	public fun <init> (Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/Integer;
+	public final fun component2 ()Ljava/lang/Integer;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSVSatellite;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSVSatellite;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GSVSatellite;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAzimuthDeg ()Ljava/lang/Integer;
+	public final fun getElevationDeg ()Ljava/lang/Integer;
+	public final fun getSnrDb ()Ljava/lang/Double;
+	public final fun getSvid ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public abstract fun getTag ()Ljava/lang/String;
+	public abstract fun getTalker ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/RMC : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalTime;Ljava/time/LocalDate;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/Double;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/time/LocalTime;
+	public final fun component5 ()Ljava/time/LocalDate;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalTime;Ljava/time/LocalDate;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/RMC;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/RMC;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/time/LocalTime;Ljava/time/LocalDate;Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/RMC;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCourseDeg ()Ljava/lang/Double;
+	public final fun getDate ()Ljava/time/LocalDate;
+	public final fun getDateRaw ()Ljava/lang/String;
+	public final fun getEpochMillis ()Ljava/lang/Long;
+	public final fun getLat ()Ljava/lang/Double;
+	public final fun getLon ()Ljava/lang/Double;
+	public final fun getSpeedKnots ()Ljava/lang/Double;
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public final fun getTime ()Ljava/time/LocalTime;
+	public final fun getTimeRaw ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/nmea/sentence/ZDA : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Ljava/lang/Integer;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/ZDA;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/ZDA;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/ZDA;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDay ()Ljava/lang/Integer;
+	public final fun getEpochMillis ()Ljava/lang/Long;
+	public final fun getMonth ()Ljava/lang/Integer;
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public final fun getTimeRaw ()Ljava/lang/String;
+	public final fun getYear ()Ljava/lang/Integer;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/AccuracyClass : java/lang/Enum {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass$Companion;
+	public static final field DEVICE Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
+	public static final field SINGLE_FREQUENCY Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
+	public static final field SURVEY_MULTIBAND Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/AccuracyClass$Companion {
+	public final fun defaultFor (Lio/github/pennstatecs/geokit/gnss/model/Provider;)Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/AntennaGeometry {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/receiver/AntennaGeometry$Companion;
+	public static final field MAX_PHASE_CENTER_OFFSET_M D
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/gnss/receiver/AntennaGeometry;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/receiver/AntennaGeometry;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/receiver/AntennaGeometry;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAntennaAboveCameraM ()D
+	public final fun getCameraBelowArpM ()D
+	public final fun getCaptureOffsetM ()D
+	public final fun getPhaseCenterOffsetM ()D
+	public final fun getPoleHeightM ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/AntennaGeometry$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/DiscoveredReceiver {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;)Lio/github/pennstatecs/geokit/gnss/receiver/DiscoveredReceiver;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/receiver/DiscoveredReceiver;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/receiver/DiscoveredReceiver;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getNmeaPort ()Ljava/lang/Integer;
+	public final fun getProfileKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/ReceiverBattery {
+	public fun <init> (IZLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (IZLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/util/Map;
+	public final fun copy (IZLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/util/Map;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverBattery;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverBattery;IZLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverBattery;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChargerStatus ()Ljava/lang/String;
+	public final fun getCurrentA ()Ljava/lang/Double;
+	public final fun getDetails ()Ljava/util/Map;
+	public final fun getPercent ()I
+	public final fun getTemperatureC ()Ljava/lang/Double;
+	public final fun getVoltageV ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public final fun isCharging ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities {
+	public static final field Companion Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities$Companion;
+	public fun <init> ()V
+	public fun <init> (ZZZZ)V
+	public synthetic fun <init> (ZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun copy (ZZZZ)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities;ZZZZILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHasBattery ()Z
+	public final fun getHasCorrectionsStatus ()Z
+	public final fun getHasDeviceStatus ()Z
+	public final fun getSupportsDiscovery ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities$Companion {
+	public final fun getALL ()Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities;
+	public final fun getNONE ()Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/ReceiverCorrections {
+	public fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/Map;)V
+	public synthetic fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Integer;
+	public final fun copy (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/Map;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCorrections;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCorrections;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCorrections;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgeS ()Ljava/lang/Double;
+	public final fun getBaseHeightM ()Ljava/lang/Double;
+	public final fun getBaseLatDeg ()Ljava/lang/Double;
+	public final fun getBaseLonDeg ()Ljava/lang/Double;
+	public final fun getBaseSatellites ()Ljava/lang/Integer;
+	public final fun getBaselineKm ()Ljava/lang/Double;
+	public final fun getChannel ()Ljava/lang/String;
+	public final fun getDetails ()Ljava/util/Map;
+	public final fun getSolution ()Ljava/lang/String;
+	public final fun getStationId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isReceiving ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/receiver/ReceiverDevice {
+	public abstract fun getBattery ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getCapabilities ()Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities;
+	public abstract fun getCorrections ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getDeviceInfo ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun start (Ljava/lang/String;)V
+	public abstract fun stop ()V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/ReceiverDeviceInfo {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Long;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;Ljava/util/Map;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverDeviceInfo;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverDeviceInfo;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;Ljava/util/Map;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverDeviceInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetails ()Ljava/util/Map;
+	public final fun getFirmware ()Ljava/lang/String;
+	public final fun getHost ()Ljava/lang/String;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getModel ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSerial ()Ljava/lang/String;
+	public final fun getStorage ()Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;
+	public final fun getUptimeS ()Ljava/lang/Long;
+	public final fun getUptimeText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/receiver/ReceiverDiscovery {
+	public abstract fun discover (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage {
+	public fun <init> (JJJ)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun copy (JJJ)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;JJJILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverStorage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAvailableMb ()J
+	public final fun getTotalMb ()J
+	public final fun getUsagePercent ()I
+	public final fun getUsedMb ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/receiver/ReceiverVendor : java/lang/Enum {
+	public static final field EMLID Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverVendor;
+	public static final field GENERIC Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverVendor;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverVendor;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverVendor;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/replay/NmeaLineSource {
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun lines ()Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/replay/ReplayAdapter : io/github/pennstatecs/geokit/gnss/bus/adapters/SkyProvider, io/github/pennstatecs/geokit/gnss/bus/adapters/SourceAdapter, io/github/pennstatecs/geokit/gnss/bus/adapters/Startable {
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lio/github/pennstatecs/geokit/gnss/satellites/SatelliteInventory;Lkotlinx/coroutines/CoroutineDispatcher;Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/util/Map;Ljava/util/Set;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lio/github/pennstatecs/geokit/gnss/satellites/SatelliteInventory;Lkotlinx/coroutines/CoroutineDispatcher;Lio/github/pennstatecs/geokit/gnss/link/LinkLog;Ljava/util/Map;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getFixes ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun getSky ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getSourceName ()Ljava/lang/String;
+	public final fun load (Lio/github/pennstatecs/geokit/gnss/replay/NmeaLineSource;)V
+	public fun start ()V
+	public fun stop ()V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/satellites/SatelliteInventory {
+	public fun <init> ()V
+	public fun <init> (DDLkotlin/jvm/functions/Function0;Ljava/lang/String;)V
+	public synthetic fun <init> (DDLkotlin/jvm/functions/Function0;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun consume (Lio/github/pennstatecs/geokit/gnss/bus/adapters/GsvMessage;)Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot;
+	public final fun reset ()V
+}
+

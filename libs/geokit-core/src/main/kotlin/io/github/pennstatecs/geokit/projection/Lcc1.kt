@@ -24,7 +24,7 @@ import kotlin.math.tan
  * @param latOrigin latitude of natural origin (= the standard parallel). @param lonOrigin longitude of
  *   natural origin. @param k0 scale factor at the natural origin. @param fe false easting. @param fn false northing.
  */
-public class Lcc1(
+internal class Lcc1(
     latOrigin: Double,
     private val lonOrigin: Double,
     private val k0: Double,

@@ -22,11 +22,14 @@ class EmlidOccupationIntegrityTest {
 
     private data class Epoch(val reference: EpochReference, val decision: Decision)
 
-    private fun occupy(output: CompensatedNmeaOutput, firmware: String?, model: EmlidReachModel? = EmlidReachModel.RS4): List<Epoch> {
-        val lines = javaClass.getResourceAsStream("/nmea/reach_nmea_withimu.txt")!!.bufferedReader().readLines()
+    private fun occupy(
+        output: CompensatedNmeaOutput, firmware: String?, model: EmlidReachModel? = EmlidReachModel.RS4,
+        resource: String = "/nmea/reach_nmea_withimu.txt",
+    ): List<Epoch> {
+        val lines = javaClass.getResourceAsStream(resource)!!.bufferedReader().readLines()
         val registry = DefaultNmeaRegistry.create(verifyChecksum = true, requireChecksum = true, extraParsers = EmlidNmea.parsers)
         val tracker = EmlidTiltTracker()
-        val gate = OccupationReferenceGate(noValidEpochsMs = 10_000)
+        val gate = OccupationReferenceGate(noValidEpochsMs = 10_000, referenceLossMs = 3_000)
         val out = mutableListOf<Epoch>()
         var pending: Pair<GGA, Long>? = null
         var clockMs = 0L
@@ -40,7 +43,7 @@ class EmlidOccupationIntegrityTest {
                 tiltOnBeforeEpoch = tracker.latestReading()?.state?.let { it != EmlidTiltState.OFF } == true)
             val ref = EmlidEpochReference.of(result)
             val d = gate.decide(EmlidEpochReference.evidence(ref, result, tilt), averaged, at)
-            if (d == Decision.Accept) averaged++
+            if (d == Decision.Accept) { averaged++; gate.commit(EmlidEpochReference.evidence(ref, result, tilt)) }
             out += Epoch(ref, d)
         }
         lines.map { it.trimEnd('\r') }.filter { it.startsWith("$") }.forEach { line ->
@@ -100,5 +103,21 @@ class EmlidOccupationIntegrityTest {
         assertEquals(EpochReference.POLE_TIP, EmlidEpochReference.of(r(PositionReference.RECEIVER_COMPENSATED_POLE_TIP)))
         assertEquals(EpochReference.MAY_BE_COMPENSATED, EmlidEpochReference.of(r(PositionReference.UNKNOWN, may = true)))
         assertEquals(EpochReference.ANTENNA_UNCERTAIN, EmlidEpochReference.of(r(PositionReference.UNKNOWN)))
+    }
+
+    /** SYNTHETIC RS4 stream with drops, stale ETC, state changes and warnings: never a mixed average. */
+    @Test fun `synthetic fault transitions never mix references in one occupation`() {
+        for (output in CompensatedNmeaOutput.entries) {
+            val epochs = occupy(output, "34.10", resource = "/nmea/synthetic/SYNTHETIC_rs4_mixed_faults.nmea")
+            assertTrue(epochs.isNotEmpty())
+            // Up to the first stop, every averaged epoch belongs to one group.
+            val untilStop = epochs.takeWhile { it.decision !is Decision.Stop }
+            val groups = untilStop.filter { it.decision == Decision.Accept }.map {
+                if (it.reference == EpochReference.POLE_TIP) "pole" else if (it.reference == EpochReference.NOT_APPLICABLE) "n/a" else "antenna"
+            }.toSet()
+            assertTrue("$output mixed $groups", groups.size <= 1)
+            assertTrue("$output never averages a possibly compensated epoch",
+                untilStop.none { it.decision == Decision.Accept && it.reference == EpochReference.MAY_BE_COMPENSATED })
+        }
     }
 }

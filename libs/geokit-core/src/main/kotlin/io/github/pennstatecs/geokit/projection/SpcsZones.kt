@@ -217,7 +217,10 @@ public class HomA(latCentre: Double, lonCentre: Double, azimuthDeg: Double, rect
  * @param areaOfUse EPSG area of use: west, south, east, north (degrees).
  */
 public class SpcsZone(public val epsg: Int, public val ngsZone: Int, public val name: String,
-               public val projection: SpcsProjection, public val areaOfUse: DoubleArray) {
+               public val projection: SpcsProjection, areaOfUse: DoubleArray) {
+    /** EPSG area of use [west, south, east, north] in degrees; a read-only copy (zones are shared, immutable data). */
+    public val areaOfUse: List<Double> = areaOfUse.toList()
+
     /** Zero-padded NGS zone number, e.g. "3701". */
     public val zoneCode: String get() = "%04d".format(ngsZone)
     /** "Pennsylvania North (3701)". */

@@ -158,6 +158,23 @@ class CaptureReferenceAcknowledgmentJvmTest {
             PositionReferenceKind.of(c.captureMethod, app.surrealar.data.local.db.ProviderTokens.isExternal(c.provider)))
     }
 
+    /**
+     * 2026-11-28: provenance comes only from averaged epochs. An uncertain (no-ETC) epoch that the reference gate
+     * accepts but the session rejects (RTK Float while Fix is required) must not make the saved point "unconfirmed".
+     */
+    @Test fun uncertainEpochRejectedBySession_doesNotMakeThePointUnconfirmed() = runBlocking {
+        val vm = vm()
+        vm.start(policy(2))
+        sod += 0.2; now += 200
+        fixes.emit(feedDatum.normalise(TiltTestNmea.fix(sod).copy(rtkStatus = RtkStatus.FLOAT)))   // no ETC, Float
+        repeat(2) { epoch(::etcOff) }                                                            // confirmed antenna
+        assertTrue(completed(vm))
+        assertNull(vm.unconfirmedReferenceWarning())
+        assertFalse(vm.referenceAcknowledgmentNeeded())
+        vm.save("P", null, 0, "ic_pin")
+        assertNotEquals(CaptureMethod.EXTERNAL_GNSS_REFERENCE_UNCONFIRMED.storageValue, repo.store.single().captureMethod)
+    }
+
     @Test fun unknownOutput_butReceiverReportsTiltOff_isAntenna_noAcknowledgment() = runBlocking {
         // Product decision 2026-11-25: only genuine uncertainty asks. ETC "tilt off" means the receiver is not
         // compensating, so the epochs are the antenna (today's reduction) and the standing setting hint stays.

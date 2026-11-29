@@ -1,49 +1,73 @@
 package app.surrealar.ui.openinar
 
-import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import app.surrealar.ui.openinar.AltitudePolicy.Choice
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
+/**
+ * AR altitude selection. Behaviour change 2026-11-28: AUTO needs a valid vertical-accuracy figure (the RTK status alone
+ * is not evidence; invalid figures are rejected), explicit STORED accepts unverified accuracy, and a missing point
+ * height never falls back to the live antenna height.
+ */
 class AltitudePolicyTest {
 
-    private fun auto(alt: Double?, vAcc: Double?, rtk: RtkStatus?) = AltitudePolicy.choose(AltitudePolicy.AUTO, alt, vAcc, rtk)
+    private fun auto(alt: Double?, vAcc: Double?) = AltitudePolicy.choose(AltitudePolicy.AUTO, alt, vAcc)
+    private fun stored(alt: Double?, vAcc: Double?) = AltitudePolicy.choose(AltitudePolicy.STORED, alt, vAcc)
+    private fun terrain(alt: Double?, vAcc: Double?) = AltitudePolicy.choose(AltitudePolicy.TERRAIN, alt, vAcc)
 
-    @Test fun `AUTO uses the stored height of an RTK-accurate point`() {
-        assertEquals(Choice.STORED_ACCURATE, auto(390.0, 0.03, RtkStatus.FIX))
-        assertEquals(Choice.STORED_ACCURATE, auto(390.0, 0.5, RtkStatus.FLOAT))   // boundary inclusive
+    @Test fun `AUTO uses a stored height backed by a valid accuracy within the limit`() {
+        assertEquals(Choice.STORED_ACCURATE, auto(390.0, 0.03))
+        assertEquals("boundary inclusive", Choice.STORED_ACCURATE, auto(390.0, AltitudePolicy.MAX_VERTICAL_ACCURACY_M))
+        assertEquals(Choice.TERRAIN_INACCURATE, auto(390.0, Math.nextUp(AltitudePolicy.MAX_VERTICAL_ACCURACY_M)))
+        assertEquals(Choice.TERRAIN_INACCURATE, auto(395.3, 4.2))
     }
 
-    @Test fun `AUTO trusts RTK FIX or FLOAT when no accuracy figure was stored`() {
-        assertEquals(Choice.STORED_RTK, auto(390.0, null, RtkStatus.FIX))
-        assertEquals(Choice.STORED_RTK, auto(390.0, null, RtkStatus.FLOAT))
+    @Test fun `AUTO never infers accuracy from the solution type - a missing figure is unverified`() {
+        // The RTK status is no longer an input: FIX, FLOAT, DGPS, SINGLE and unknown all behave alike without a figure.
+        assertEquals(Choice.TERRAIN_ACCURACY_UNVERIFIED, auto(390.0, null))
     }
 
-    @Test fun `AUTO puts internal-GPS points on terrain`() {
-        assertEquals(Choice.TERRAIN_INACCURATE, auto(395.3, 4.2, RtkStatus.DGPS))   // the tablet's Point 2
-        assertEquals(Choice.TERRAIN_INACCURATE, auto(390.0, null, RtkStatus.SINGLE))
-        assertEquals(Choice.TERRAIN_INACCURATE, auto(390.0, null, null))
-        // A measured accuracy beats the RTK label: a FIX with 2 m vertical is not trusted.
-        assertEquals(Choice.TERRAIN_INACCURATE, auto(390.0, 2.0, RtkStatus.FIX))
+    @Test fun `AUTO rejects invalid accuracy figures and receiver markers`() {
+        for (bad in listOf(-0.02, 0.0, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 999.0, 500.0)) {
+            assertEquals("vAcc=$bad", Choice.TERRAIN_ACCURACY_INVALID, auto(390.0, bad))
+        }
     }
 
-    @Test fun `AUTO puts points without a height on terrain`() {
-        assertEquals(Choice.TERRAIN_NO_HEIGHT, auto(null, 0.02, RtkStatus.FIX))
-        assertEquals(Choice.TERRAIN_NO_HEIGHT, auto(Double.NaN, 0.02, RtkStatus.FIX))
+    @Test fun `zero and negative elevations are real heights, missing ones are not`() {
+        assertEquals(Choice.STORED_ACCURATE, auto(0.0, 0.02))
+        assertEquals(Choice.STORED_ACCURATE, auto(-33.1, 0.02))
+        for (missing in listOf(null, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertEquals("alt=$missing", Choice.TERRAIN_NO_HEIGHT, auto(missing, 0.02))
+        }
+        assertEquals(0.0, AltitudePolicy.storedAnchorHeightM(0.0)!!, 0.0)
+        assertEquals(-33.1, AltitudePolicy.storedAnchorHeightM(-33.1)!!, 0.0)
+        assertNull(AltitudePolicy.storedAnchorHeightM(null))
+        assertNull(AltitudePolicy.storedAnchorHeightM(Double.NaN))
     }
 
-    @Test fun `STORED and TERRAIN force their choice`() {
-        assertEquals(Choice.STORED_FORCED, AltitudePolicy.choose(AltitudePolicy.STORED, 395.3, 4.2, RtkStatus.DGPS))
-        assertEquals(Choice.TERRAIN_FORCED, AltitudePolicy.choose(AltitudePolicy.TERRAIN, 390.0, 0.02, RtkStatus.FIX))
+    @Test fun `explicit STORED uses any finite stored height, even with unverified or invalid accuracy`() {
+        for (vAcc in listOf(null, 4.2, 999.0, -1.0, Double.NaN)) {
+            assertEquals("vAcc=$vAcc", Choice.STORED_FORCED, stored(390.0, vAcc))
+        }
+        assertEquals(Choice.STORED_FORCED, stored(0.0, null))
     }
 
-    @Test fun `stored anchor height falls back to the fix height, then to terrain, never 0 m`() {
-        assertEquals(390.0, AltitudePolicy.storedAnchorHeightM(390.0, 120.0)!!, 0.0)
-        assertEquals(0.0, AltitudePolicy.storedAnchorHeightM(0.0, 120.0)!!, 0.0)      // sea level is a real height
-        assertEquals(120.0, AltitudePolicy.storedAnchorHeightM(null, 120.0)!!, 0.0)
-        assertEquals(120.0, AltitudePolicy.storedAnchorHeightM(Double.NaN, 120.0)!!, 0.0)
-        assertEquals(null, AltitudePolicy.storedAnchorHeightM(null, null))             // → terrain anchor
-        assertEquals(null, AltitudePolicy.storedAnchorHeightM(null, Double.NaN))
+    @Test fun `explicit STORED without a stored height goes on terrain, flagged as unavailable`() {
+        for (missing in listOf(null, Double.NaN)) {
+            val c = stored(missing, 0.02)
+            assertEquals(Choice.TERRAIN_STORED_UNAVAILABLE, c)
+            assertEquals(true, c.onTerrain)
+        }
+    }
+
+    @Test fun `TERRAIN ignores stored heights`() {
+        assertEquals(Choice.TERRAIN_FORCED, terrain(390.0, 0.02))
+        assertEquals(Choice.TERRAIN_FORCED, terrain(null, null))
+    }
+
+    @Test fun `only stored choices leave terrain`() {
+        assertEquals(setOf(Choice.STORED_ACCURATE, Choice.STORED_FORCED), Choice.entries.filter { !it.onTerrain }.toSet())
     }
 
     @Test fun `modes normalize, cycle and label`() {

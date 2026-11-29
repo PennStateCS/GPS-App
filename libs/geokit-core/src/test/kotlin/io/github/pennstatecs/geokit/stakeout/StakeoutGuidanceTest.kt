@@ -14,7 +14,7 @@ class StakeoutGuidanceTest {
     fun `no target gives NO_TARGET`() {
         assertEquals(
             StakeoutStatus.NO_TARGET,
-            StakeoutGuidance.status(hasTarget = false, hasPosition = true, distanceMeters = 1.0, toleranceMeters = 0.1)
+            StakeoutGuidance.status(hasTarget = false, hasPosition = true, distanceM = 1.0, toleranceM = 0.1)
         )
     }
 
@@ -22,12 +22,12 @@ class StakeoutGuidanceTest {
     fun `target but no position gives WAITING_FOR_POSITION`() {
         assertEquals(
             StakeoutStatus.WAITING_FOR_POSITION,
-            StakeoutGuidance.status(hasTarget = true, hasPosition = false, distanceMeters = null, toleranceMeters = 0.1)
+            StakeoutGuidance.status(hasTarget = true, hasPosition = false, distanceM = null, toleranceM = 0.1)
         )
         // hasPosition true but distance null is still "waiting".
         assertEquals(
             StakeoutStatus.WAITING_FOR_POSITION,
-            StakeoutGuidance.status(hasTarget = true, hasPosition = true, distanceMeters = null, toleranceMeters = 0.1)
+            StakeoutGuidance.status(hasTarget = true, hasPosition = true, distanceM = null, toleranceM = 0.1)
         )
     }
 
@@ -35,7 +35,7 @@ class StakeoutGuidanceTest {
     fun `distance beyond tolerance is NAVIGATING`() {
         assertEquals(
             StakeoutStatus.NAVIGATING,
-            StakeoutGuidance.status(true, true, distanceMeters = 1.42, toleranceMeters = 0.10)
+            StakeoutGuidance.status(true, true, distanceM = 1.42, toleranceM = 0.10)
         )
     }
 
@@ -44,17 +44,17 @@ class StakeoutGuidanceTest {
         // Between half-tolerance and tolerance → WITHIN_TOLERANCE.
         assertEquals(
             StakeoutStatus.WITHIN_TOLERANCE,
-            StakeoutGuidance.status(true, true, distanceMeters = 0.08, toleranceMeters = 0.10)
+            StakeoutGuidance.status(true, true, distanceM = 0.08, toleranceM = 0.10)
         )
         // At/under half the tolerance → AT_TARGET.
         assertEquals(
             StakeoutStatus.AT_TARGET,
-            StakeoutGuidance.status(true, true, distanceMeters = 0.04, toleranceMeters = 0.10)
+            StakeoutGuidance.status(true, true, distanceM = 0.04, toleranceM = 0.10)
         )
         // Exactly at tolerance is still WITHIN_TOLERANCE (inclusive).
         assertEquals(
             StakeoutStatus.WITHIN_TOLERANCE,
-            StakeoutGuidance.status(true, true, distanceMeters = 0.10, toleranceMeters = 0.10)
+            StakeoutGuidance.status(true, true, distanceM = 0.10, toleranceM = 0.10)
         )
     }
 
@@ -62,7 +62,7 @@ class StakeoutGuidanceTest {
     fun `non-positive tolerance does not crash and still distinguishes`() {
         assertEquals(
             StakeoutStatus.NAVIGATING,
-            StakeoutGuidance.status(true, true, distanceMeters = 0.05, toleranceMeters = 0.0)
+            StakeoutGuidance.status(true, true, distanceM = 0.05, toleranceM = 0.0)
         )
     }
 

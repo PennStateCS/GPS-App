@@ -145,6 +145,14 @@ class CaptureViewModel @Inject constructor(
     private var referenceGate: app.surrealar.receiver.tilt.CaptureReferenceGate? = null
     /** How long only possibly-compensated epochs may arrive before the occupation stops (tests shorten it). */
     internal var referenceNoValidEpochsMs: Long = app.surrealar.receiver.tilt.CaptureReferenceGate.DEFAULT_NO_VALID_EPOCHS_MS
+    internal var referenceLossMs: Long = app.surrealar.receiver.tilt.CaptureReferenceGate.DEFAULT_REFERENCE_LOSS_MS
+
+    /**
+     * The epoch the reference filter admitted last, with its classification. The reference filter is the last one
+     * before ObservationSession's own gates in the same flow chain, so the fix the session averages (onAveraged) is
+     * always this one; only then is its reference committed to the provenance.
+     */
+    private var lastReferenceAdmitted: Pair<io.github.pennstatecs.geokit.gnss.model.Fix, app.surrealar.receiver.tilt.EpochClassification>? = null
     /** Watches settings that change how an external occupation is interpreted (profile, host, port, compensated output). */
     private var setupWatchJob: Job? = null
     /** Correction base station id the current external occupation is bound to (null: none reported yet). */
@@ -234,7 +242,7 @@ class CaptureViewModel @Inject constructor(
             else -> referenceWarningFor(snap)
         }
         // …and only when an epoch of uncertain reference was actually averaged.
-        return warning?.takeIf { gate.uncertainAdmitted }
+        return warning?.takeIf { gate.uncertainAveraged }
     }
 
     /** An unreadable-profile occupation whose stream carried Emlid ETC sentences (an IMU receiver): genuinely uncertain. */
@@ -368,8 +376,9 @@ class CaptureViewModel @Inject constructor(
         }
         occupationDatum = datum
         // RS4 / RS4 Pro: per-epoch position reference (antenna / receiver pole tip / uncertain), see admitReference.
-        val gate = if (internal) null else app.surrealar.receiver.tilt.CaptureReferenceGate(referenceNoValidEpochsMs)
+        val gate = if (internal) null else app.surrealar.receiver.tilt.CaptureReferenceGate(referenceNoValidEpochsMs, referenceLossMs)
         referenceGate = gate
+        lastReferenceAdmitted = null
         occupationStation = null
         pendingStation = null
         pendingStationEpochs = 0
@@ -393,7 +402,10 @@ class CaptureViewModel @Inject constructor(
                 .filter { admitExternalFix(it, datum.await().datum, sessionRef) }
                 .filter { admitSetup(it, sessionRef) }
                 .filter { admitReference(it, gate!!, snapForDatum, sessionRef) }
-        val s = ObservationSession(viewModelScope, sessionFixes, policy)
+        val s = ObservationSession(viewModelScope, sessionFixes, policy, onAveraged = { f ->
+            val admitted = lastReferenceAdmitted
+            if (gate != null && admitted != null && admitted.first === f) gate.commit(admitted.second)
+        })
         sessionRef = s
         session = s
         if (datum != null) datumWatchJob = viewModelScope.launch { watchReceiverDatum(datum.await().datum, s) }
@@ -586,6 +598,7 @@ class CaptureViewModel @Inject constructor(
         val averaged = (st as? ObservationSession.State.Capturing)?.samples ?: 0
         return when (val d = gate.decide(c, averaged, System.nanoTime() / 1_000_000L)) {
             is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Accept -> {
+                lastReferenceAdmitted = fix to c   // committed to the provenance only if the session averages it
                 if (_positionReference.value != gate.bound) {
                     _positionReference.value = gate.bound
                     DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture position reference bound reference=${gate.bound} " +
@@ -607,6 +620,8 @@ class CaptureViewModel @Inject constructor(
                     io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.TILT_LOST -> TILT_LOST_MESSAGE
                     io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.MAY_BE_COMPENSATED -> MAY_BE_COMPENSATED_MESSAGE
                     io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.FIRMWARE_UNKNOWN -> FIRMWARE_UNKNOWN_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.REFERENCE_UNCERTAIN -> REFERENCE_UNCERTAIN_MESSAGE
+                    io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.StopReason.RECEIVER_WARNING -> RECEIVER_WARNING_MESSAGE
                 }
                 interrupt(d.reason.code, message, d.detail)
                 false
@@ -922,6 +937,8 @@ class CaptureViewModel @Inject constructor(
         const val CORRECTION_BASE_CHANGED_MESSAGE = "Capture stopped: the correction base station changed during the occupation. Restart the capture."
 
         /** RS4 / RS4 Pro pole-tip occupation: the firmware is no longer known to support compensated output (not a tilt loss). */
+        const val REFERENCE_UNCERTAIN_MESSAGE = "Capture stopped: the receiver's tilt data stopped confirming the position reference during the occupation. Check the receiver, then restart the capture."
+        const val RECEIVER_WARNING_MESSAGE = "Capture stopped: the receiver kept reporting a tilt-compensation warning (e.g. fast motion or poor GNSS). Hold the pole steady, then restart the capture."
         const val FIRMWARE_UNKNOWN_MESSAGE = "Capture stopped: the receiver firmware could not be confirmed (34.7 or later is needed for compensated positions). Check the receiver connection, then restart the capture."
 
         /** [referenceWarning]: RS4 / RS4 Pro with "Compensated NMEA output" Unknown (heights keep today's reduction). */

@@ -36,11 +36,14 @@ data class SourcePosition(
     }
 }
 
-/** The app's source position as GeoKit's (field for field; [SourcePosition.isNad83] is implied by the datum). */
+/**
+ * The app's source position as GeoKit's (field for field; [SourcePosition.isNad83] is implied by the datum). A
+ * non-finite stored height (legacy NaN altitudes) is unknown, i.e. null: GeoKit rejects NaN heights.
+ */
 fun SourcePosition.toGeoSource(): io.github.pennstatecs.geokit.convert.SourcePosition =
     io.github.pennstatecs.geokit.convert.SourcePosition(
         latDeg = latDeg, lonDeg = lonDeg,
-        ellipsoidalHeightM = ellipsoidalHeightM, receiverMslHeightM = receiverMslM,
+        ellipsoidalHeightM = ellipsoidalHeightM?.takeIf { it.isFinite() }, receiverMslHeightM = receiverMslM?.takeIf { it.isFinite() },
         datum = datum,
         epochYear = epochYear,
     )
