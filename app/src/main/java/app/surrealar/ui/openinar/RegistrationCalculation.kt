@@ -28,9 +28,13 @@ internal object RegistrationCalculation {
 
     /** Resolves the controls for [calculate]. Must run on the thread that owns [manager]. */
     fun snapshot(manager: ControlPointCorrespondenceManager,
-        resolution: ModelCoordinateResolution): Inputs = Inputs(
-        resolution.controls(manager, ControlPointCorrespondenceManager.Role.FIT),
-        resolution.controls(manager, ControlPointCorrespondenceManager.Role.CHECK))
+        resolution: ModelCoordinateResolution): Inputs {
+        require(manager.modelRevision == resolution.modelRevision && manager.surveyFrame == resolution.surveyFrame)
+        manager.requireDistinctResolved(resolution::resolve)
+        return Inputs(
+            resolution.controls(manager, ControlPointCorrespondenceManager.Role.FIT),
+            resolution.controls(manager, ControlPointCorrespondenceManager.Role.CHECK))
+    }
 
     data class Result(
         val fitCount: Int,
