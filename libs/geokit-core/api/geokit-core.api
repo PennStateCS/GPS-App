@@ -1,82 +1,3 @@
-public abstract interface class io/github/pennstatecs/geokit/convert/BetaTarget {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/convert/GeoidLookup {
-	public static final field Companion Lio/github/pennstatecs/geokit/convert/GeoidLookup$Companion;
-	public abstract fun undulationM (DD)Ljava/lang/Double;
-}
-
-public abstract interface class io/github/pennstatecs/geokit/convert/HeightOutput {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/convert/HorizontalOutput {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/convert/ModelHeight {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/convert/TargetSystem {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/crs/CrsLookup {
-	public fun getDefinitionOrNull ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
-	public abstract fun getQuery ()Ljava/lang/String;
-}
-
-public abstract interface class io/github/pennstatecs/geokit/datum/FrameTransformation {
-	public fun getDatasetVersions ()Ljava/util/List;
-	public abstract fun getDescription ()Ljava/lang/String;
-	public abstract fun getSource ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
-	public fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
-	public abstract fun getSteps ()Ljava/util/List;
-	public abstract fun getTarget ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
-	public abstract fun transform-wd80S88 (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
-}
-
-public abstract interface class io/github/pennstatecs/geokit/datum/FrameTransformationLookup {
-	public abstract fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
-}
-
-public abstract interface class io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidModel {
-	public abstract fun covers (DD)Z
-	public abstract fun getAvailability ()Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
-	public abstract fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
-	public abstract fun undulation (DD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
-	public abstract fun verticalDatumName (DD)Ljava/lang/String;
-}
-
-public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidResult {
-	public abstract fun getModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
-}
-
-public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidTileSource {
-	public abstract fun contains (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)Z
-	public abstract fun getSpec ()Lio/github/pennstatecs/geokit/geoid/GeoidGridSpec;
-	public abstract fun getTileCount ()I
-	public abstract fun loadTile (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)[I
-}
-
-public abstract interface class io/github/pennstatecs/geokit/geoid/TimeDependentGeoid {
-	public static final field Companion Lio/github/pennstatecs/geokit/geoid/TimeDependentGeoid$Companion;
-	public abstract fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
-	public abstract fun undulationAt (DDD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
-}
-
-public abstract interface class io/github/pennstatecs/geokit/grid/GridCrs {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/grid/GridResult {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/projection/SpcsProjection {
-	public abstract fun forward (DD)Lkotlin/Pair;
-	public abstract fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
-	public abstract fun getParameters ()Ljava/util/Map;
-}
-
 public final class io/github/pennstatecs/geokit/accuracy/CartesianCovariance {
 	public fun <init> (DDDDDD)V
 	public final fun ecefToEnu (DD)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
@@ -235,6 +156,9 @@ public final class io/github/pennstatecs/geokit/convert/BetaCoordinate {
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class io/github/pennstatecs/geokit/convert/BetaTarget {
+}
+
 public final class io/github/pennstatecs/geokit/convert/BetaTarget$Geographic : io/github/pennstatecs/geokit/convert/BetaTarget {
 	public fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;)V
 	public final fun component1 ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
@@ -377,6 +301,11 @@ public final class io/github/pennstatecs/geokit/convert/GeodeticDatum$Companion 
 	public final fun fromEpsg (Ljava/lang/Integer;)Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
 }
 
+public abstract interface class io/github/pennstatecs/geokit/convert/GeoidLookup {
+	public static final field Companion Lio/github/pennstatecs/geokit/convert/GeoidLookup$Companion;
+	public abstract fun undulationM (DD)Ljava/lang/Double;
+}
+
 public final class io/github/pennstatecs/geokit/convert/GeoidLookup$Companion {
 	public final fun getNONE ()Lio/github/pennstatecs/geokit/convert/GeoidLookup;
 	public final fun of (Lio/github/pennstatecs/geokit/geoid/Geoid18Grid;)Lio/github/pennstatecs/geokit/convert/GeoidLookup;
@@ -397,6 +326,9 @@ public final class io/github/pennstatecs/geokit/convert/HeightDetail {
 	public final fun getUndulationM ()Ljava/lang/Double;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/HeightOutput {
 }
 
 public final class io/github/pennstatecs/geokit/convert/HeightOutput$Geoid2022 : io/github/pennstatecs/geokit/convert/HeightOutput {
@@ -438,6 +370,9 @@ public final class io/github/pennstatecs/geokit/convert/HeightUnavailableReason 
 	public static fun values ()[Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
 }
 
+public abstract interface class io/github/pennstatecs/geokit/convert/HorizontalOutput {
+}
+
 public final class io/github/pennstatecs/geokit/convert/HorizontalOutput$Beta : io/github/pennstatecs/geokit/convert/HorizontalOutput {
 	public fun <init> (Lio/github/pennstatecs/geokit/convert/BetaTarget;)V
 	public final fun component1 ()Lio/github/pennstatecs/geokit/convert/BetaTarget;
@@ -473,6 +408,9 @@ public final class io/github/pennstatecs/geokit/convert/LengthUnit : java/lang/E
 	public final fun toMetres (D)D
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/convert/LengthUnit;
 	public static fun values ()[Lio/github/pennstatecs/geokit/convert/LengthUnit;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/ModelHeight {
 }
 
 public final class io/github/pennstatecs/geokit/convert/ModelHeight$FrameUnavailable : io/github/pennstatecs/geokit/convert/ModelHeight {
@@ -620,6 +558,9 @@ public final class io/github/pennstatecs/geokit/convert/SourcePosition {
 	public final fun getReceiverMslHeightM ()Ljava/lang/Double;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/TargetSystem {
 }
 
 public final class io/github/pennstatecs/geokit/convert/TargetSystem$Geographic : io/github/pennstatecs/geokit/convert/TargetSystem {
@@ -781,6 +722,11 @@ public final class io/github/pennstatecs/geokit/crs/CrsLocationBasis : java/lang
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
 	public static fun values ()[Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/crs/CrsLookup {
+	public fun getDefinitionOrNull ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public abstract fun getQuery ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/crs/CrsLookup$DefaultImpls {
@@ -983,9 +929,23 @@ public final class io/github/pennstatecs/geokit/datum/FrameReachability {
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class io/github/pennstatecs/geokit/datum/FrameTransformation {
+	public fun getDatasetVersions ()Ljava/util/List;
+	public abstract fun getDescription ()Ljava/lang/String;
+	public abstract fun getSource ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public abstract fun getSteps ()Ljava/util/List;
+	public abstract fun getTarget ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public abstract fun transform-wd80S88 (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
 public final class io/github/pennstatecs/geokit/datum/FrameTransformation$DefaultImpls {
 	public static fun getDatasetVersions (Lio/github/pennstatecs/geokit/datum/FrameTransformation;)Ljava/util/List;
 	public static fun getStatus (Lio/github/pennstatecs/geokit/datum/FrameTransformation;)Lio/github/pennstatecs/geokit/status/ProductStatus;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/datum/FrameTransformationLookup {
+	public abstract fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
 }
 
 public final class io/github/pennstatecs/geokit/datum/FrameTransformationLookup$Available : io/github/pennstatecs/geokit/datum/FrameTransformationLookup {
@@ -1320,6 +1280,9 @@ public final class io/github/pennstatecs/geokit/geoid/Geoid2022TimeDependent : i
 	public fun undulationAt (DDD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
 }
 
+public abstract interface class io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult {
+}
+
 public final class io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Unavailable : io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult {
 	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;Ljava/lang/String;)V
 	public final fun component1 ()Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
@@ -1379,6 +1342,14 @@ public final class io/github/pennstatecs/geokit/geoid/GeoidInterpolation : java/
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidInterpolation;
 	public static fun values ()[Lio/github/pennstatecs/geokit/geoid/GeoidInterpolation;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidModel {
+	public abstract fun covers (DD)Z
+	public abstract fun getAvailability ()Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public abstract fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public abstract fun undulation (DD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+	public abstract fun verticalDatumName (DD)Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/geoid/GeoidModelCapability {
@@ -1482,6 +1453,10 @@ public final class io/github/pennstatecs/geokit/geoid/GeoidProvenance {
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidResult {
+	public abstract fun getModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+}
+
 public final class io/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable : io/github/pennstatecs/geokit/geoid/GeoidResult {
 	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;)V
 	public final fun component1 ()Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
@@ -1583,6 +1558,13 @@ public final class io/github/pennstatecs/geokit/geoid/GeoidTilePack$Companion {
 	public final fun fromManifest (Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
 }
 
+public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidTileSource {
+	public abstract fun contains (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)Z
+	public abstract fun getSpec ()Lio/github/pennstatecs/geokit/geoid/GeoidGridSpec;
+	public abstract fun getTileCount ()I
+	public abstract fun loadTile (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)[I
+}
+
 public final class io/github/pennstatecs/geokit/geoid/GeoidUnavailableReason : java/lang/Enum {
 	public static final field DATA_LOADING Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
 	public static final field INVALID_POSITION Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
@@ -1622,6 +1604,12 @@ public final class io/github/pennstatecs/geokit/geoid/TiledGeoidModel : io/githu
 	public fun verticalDatumName (DD)Ljava/lang/String;
 }
 
+public abstract interface class io/github/pennstatecs/geokit/geoid/TimeDependentGeoid {
+	public static final field Companion Lio/github/pennstatecs/geokit/geoid/TimeDependentGeoid$Companion;
+	public abstract fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public abstract fun undulationAt (DDD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+}
+
 public final class io/github/pennstatecs/geokit/geoid/TimeDependentGeoid$Companion {
 	public final fun of (Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;Lkotlin/jvm/functions/Function3;)Lio/github/pennstatecs/geokit/geoid/TimeDependentGeoid;
 }
@@ -1655,6 +1643,9 @@ public final class io/github/pennstatecs/geokit/grid/GridAxis : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/grid/GridAxis;
 	public static fun values ()[Lio/github/pennstatecs/geokit/grid/GridAxis;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/grid/GridCrs {
 }
 
 public final class io/github/pennstatecs/geokit/grid/GridCrs$Projected : io/github/pennstatecs/geokit/grid/GridCrs {
@@ -1740,6 +1731,9 @@ public final class io/github/pennstatecs/geokit/grid/GridRequest {
 }
 
 public final class io/github/pennstatecs/geokit/grid/GridRequest$Companion {
+}
+
+public abstract interface class io/github/pennstatecs/geokit/grid/GridResult {
 }
 
 public final class io/github/pennstatecs/geokit/grid/GridResult$Grid : io/github/pennstatecs/geokit/grid/GridResult {
@@ -1917,6 +1911,12 @@ public final class io/github/pennstatecs/geokit/projection/ProjectionMethod : ja
 public final class io/github/pennstatecs/geokit/projection/ProjectionMethod$Companion {
 	public final fun fromToken (Ljava/lang/String;)Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
 	public final fun inverse (Lio/github/pennstatecs/geokit/projection/SpcsProjection;DD)Lkotlin/Pair;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/projection/SpcsProjection {
+	public abstract fun forward (DD)Lkotlin/Pair;
+	public abstract fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public abstract fun getParameters ()Ljava/util/Map;
 }
 
 public final class io/github/pennstatecs/geokit/projection/SpcsZone {
