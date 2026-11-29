@@ -38,8 +38,11 @@ jobs:
 
       # The libs/ build is stand-alone (no Android Gradle Plugin). Hide the runner's preinstalled
       # SDK so an accidental Android dependency fails here instead of passing silently.
-      - name: Test geokit libraries (with coverage)
-        run: ./gradlew -p libs test jacocoTestReport
+      # checkKotlinAbi is wired into `check`, not `test`, so it must be named explicitly here or the
+      # committed ABI dumps silently drift (they did: the whole registration/bounds API addition
+      # reached HEAD with stale baselines because this line ran only `test`).
+      - name: Test geokit libraries (with coverage) and verify the public ABI
+        run: ./gradlew -p libs test jacocoTestReport checkKotlinAbi
         env:
           ANDROID_HOME: ''
           ANDROID_SDK_ROOT: ''
