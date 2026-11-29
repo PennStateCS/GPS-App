@@ -13,8 +13,8 @@ import androidx.core.view.WindowInsetsCompat
  * the "Select 3D Model File" picker).
  *
  * - [root] gets the left/right/bottom system-bar (and display-cutout) insets as extra padding.
- * - [topBar] (a toolbar/app bar), when given, absorbs the TOP inset instead: it grows by the inset and
- *   pads its content down, so its background still fills the status-bar strip. Without a [topBar] the
+ * - `topBar` (a toolbar/app bar), when given, absorbs the TOP inset instead: it grows by the inset and
+ *   pads its content down, so its background still fills the status-bar strip. Without a `topBar` the
  *   root takes the top inset too.
  *
  * Each pass uses the larger of the dispatched insets and the window's own root insets, and re-applies
