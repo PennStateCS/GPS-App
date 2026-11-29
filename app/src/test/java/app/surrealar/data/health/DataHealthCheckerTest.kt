@@ -140,4 +140,23 @@ class DataHealthCheckerTest {
         val report = analyze(listOf(coord(altitude = 134.0, altitudeMsl = 100.0, geoidSeparationM = 34.0)))
         assertTrue(report.issues.none { it.message.contains("h = H + N") })
     }
+
+    @Test fun detectsExplicitProvenanceErrorsWithoutRejectingLegacyRecords() {
+        val bad = coord().copy(crsEpsg = 6319, sourceFrame = "itrf2020",
+            receiverFrame = "unknown-frame", coordinateEpoch = Double.NaN)
+        val report = analyze(listOf(bad))
+        assertTrue(report.has(HealthSeverity.WARNING, "inconsistent or unknown source frame"))
+        assertTrue(report.has(HealthSeverity.WARNING, "unknown receiver frame"))
+        assertTrue(report.has(HealthSeverity.WARNING, "invalid coordinate epoch"))
+        assertTrue(analyze(listOf(coord())).issues.isEmpty())
+    }
+
+    @Test fun detectsUnsupportedGeographicCrsAndNonFiniteAccuracy() {
+        val bad = coord().copy(crsEpsg = 32618, horizontalAccuracyM = Double.NaN,
+            verticalAccuracyM = Double.POSITIVE_INFINITY)
+        val report = analyze(listOf(bad))
+        assertTrue(report.has(HealthSeverity.WARNING, "unsupported stored geographic EPSG"))
+        assertTrue(report.has(HealthSeverity.WARNING, "suspicious horizontal accuracy"))
+        assertTrue(report.has(HealthSeverity.WARNING, "suspicious vertical accuracy"))
+    }
 }
