@@ -23,11 +23,7 @@ import io.github.pennstatecs.geokit.convert.VerticalReference as GeoVerticalRefe
  * enums keep their prefKeys and labels; only the meaning is mapped here.
  */
 
-fun LinearUnit.toLengthUnit(): LengthUnit = when (this) {
-    LinearUnit.METERS -> LengthUnit.METRE
-    LinearUnit.US_SURVEY_FEET -> LengthUnit.US_SURVEY_FOOT
-    LinearUnit.INTERNATIONAL_FEET -> LengthUnit.INTERNATIONAL_FOOT
-}
+fun LinearUnit.toLengthUnit(): LengthUnit = geoUnit
 
 /** Inverse of [toLengthUnit]: the settings unit of a GeoKit result unit. */
 fun LengthUnit.toLinearUnit(): LinearUnit = when (this) {
