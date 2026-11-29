@@ -179,6 +179,7 @@ public object GlbGeoreferenceReprojector {
         val lat0 = -z0
         val span = PositionSpan(maxArr.getDouble(0) - minArr.getDouble(0), maxArr.getDouble(2) - minArr.getDouble(2))
 
+        if (!span.spanX.isFinite() || !span.spanZ.isFinite() || span.spanX<0 || span.spanZ<0 || minArr.getDouble(1)>maxArr.getDouble(1)) return not(Result.NotGeoreferenced.Reason.NO_MIN_MAX)
         GeoreferenceRules.reject(lon0, lat0, alt0, span)?.let { return not(it.toReason()) }
 
         // Property of the source file: its vertices are float32 degrees, so their resolution near the
@@ -263,8 +264,8 @@ public object GlbGeoreferenceReprojector {
         // Scene-space geographic coordinates cannot be interpreted through arbitrary
         // node transforms. Validate before rewriting any bytes.
         val directions = try {
-            LegacyReprojectionLayout.inspect(root, posAccessorIdx, binLength)
-        } catch (e: IllegalArgumentException) {
+            LegacyReprojectionLayout.inspect(root, posAccessorIdx, binLength, ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN), binChunk.contentStart.toLong())
+        } catch (e: Exception) {
             return rejected(Result.Rejected.Reason.UNSUPPORTED_LAYOUT)
         }
         // ── Phase 2: transform into separately owned arrays, then build a new GLB. ──
@@ -272,6 +273,8 @@ public object GlbGeoreferenceReprojector {
         val enu = LocalEnu(lat0, lon0, alt0)
         val src = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         val binStart = binChunk.contentStart.toLong()
+        var minLon=Double.POSITIVE_INFINITY;var maxLon=Double.NEGATIVE_INFINITY
+        var minLat=Double.POSITIVE_INFINITY;var maxLat=Double.NEGATIVE_INFINITY
         val transformed = arrayOfNulls<FloatArray>(layouts.size)
         for ((li, layout) in layouts.withIndex()) {
             val out = transformed[aliasOf[li]] ?: FloatArray(layout.count * 3).also { v ->
@@ -285,9 +288,12 @@ public object GlbGeoreferenceReprojector {
                     // the renderer's model convention (+Z = north). Both horizontal axes flip relative to
                     // east→+X / north→−Z: a rotation, not a mirror.
                     if (x !in -180.0..180.0 || -z !in -90.0..90.0 || !y.isFinite() ||
-                        kotlin.math.abs(y) > 100_000.0 || kotlin.math.abs(x-lon0)>0.1 || kotlin.math.abs(-z-lat0)>0.1) {
+                        y !in -1000.0..9000.0 || kotlin.math.abs(x-lon0)>0.05 || kotlin.math.abs(-z-lat0)>0.05) {
                         return rejected(Result.Rejected.Reason.INVALID_POSITION)
                     }
+                    minLon=minOf(minLon,x);maxLon=maxOf(maxLon,x)
+                    minLat=minOf(minLat,-z);maxLat=maxOf(maxLat,-z)
+                    if(maxLon-minLon>0.05||maxLat-minLat>0.05)return rejected(Result.Rejected.Reason.INVALID_POSITION)
                     val p = enu.toEnu(-z, x, y)
                     v[i * 3] = (-p[0]).toFloat()       // east  → −X
                     v[i * 3 + 1] = p[2].toFloat()      // up    → +Y

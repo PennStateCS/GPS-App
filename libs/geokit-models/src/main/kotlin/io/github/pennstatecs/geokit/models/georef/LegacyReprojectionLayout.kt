@@ -17,7 +17,7 @@ internal object LegacyReprojectionLayout {
     }
     internal data class Directions(val position:Layout,val normal:Layout?,val tangent:Layout?)
     
-    fun inspect(root:JSONObject,positions:Set<Int>,binLength:Long):List<Directions> {
+    fun inspect(root:JSONObject,positions:Set<Int>,binLength:Long,src:ByteBuffer,binStart:Long):List<Directions> {
         fun empty(key:String)=!root.has(key)||root.getJSONArray(key).length()==0
         require(empty("animations")&&empty("skins")&&empty("cameras")&&empty("extensionsRequired"))
         require(!root.has("extensions"))
@@ -52,9 +52,46 @@ internal object LegacyReprojectionLayout {
             val v=(o.get(k) as? Number)?.toDouble()?:throw IllegalArgumentException(k)
             require(v.isFinite()&&v>=0&&v<=Int.MAX_VALUE&&v==v.toLong().toDouble());return v.toLong()
         }
+        // Validate the complete forest, including nodes outside the default scene.
+        val nodes=root.optJSONArray("nodes")
+        val nodeCount=nodes?.length()?:0
+        require(nodeCount<=65536)
+        val parent=IntArray(nodeCount){-1}
+        val children=Array(nodeCount){IntArray(0)}
+        val meshCount=root.getJSONArray("meshes").length()
+        for(i in 0 until nodeCount){
+            val n=requireNotNull(nodes).getJSONObject(i)
+            require(!n.has("matrix")||(!n.has("translation")&&!n.has("rotation")&&!n.has("scale")))
+            if(n.has("mesh"))require(integer(n,"mesh")<meshCount)
+            if(n.has("children")){
+                val a=n.getJSONArray("children")
+                require(a.length()<=nodeCount)
+                children[i]=IntArray(a.length()){j->
+                    val v=(a.get(j) as? Number)?.toDouble()?:throw IllegalArgumentException("child")
+                    require(v>=0&&v<nodeCount&&v==v.toInt().toDouble())
+                    val k=v.toInt();require(parent[k]==-1&&k!=i);parent[k]=i;k
+                }
+            }
+        }
+        val queue=java.util.ArrayDeque<Int>()
+        for(i in 0 until nodeCount)if(parent[i]==-1)queue.add(i)
+        var visited=0
+        while(queue.isNotEmpty()){val i=queue.removeFirst();visited++;for(k in children[i])queue.add(k)}
+        require(visited==nodeCount){"Cyclic node graph"}
+        val scenes=root.optJSONArray("scenes")
+        if(root.has("scene"))require(integer(root,"scene")<(scenes?.length()?:0))
+        if(scenes!=null)for(i in 0 until scenes.length()){
+            val a=scenes.getJSONObject(i).optJSONArray("nodes")?:continue
+            val seen=HashSet<Int>()
+            for(j in 0 until a.length()){
+                val v=(a.get(j) as? Number)?.toDouble()?:throw IllegalArgumentException("root")
+                require(v>=0&&v<nodeCount&&v==v.toInt().toDouble())
+                val k=v.toInt();require(parent[k]==-1&&seen.add(k))
+            }
+        }
         fun layout(id:Int,width:Int,strict:Boolean):Layout {
             val a=acc.getJSONObject(id)
-            if(strict)require(a.getInt("componentType")==5126&&a.getString("type")== (if(width==12)"VEC3" else "VEC4"))
+            if(strict)require(integer(a,"componentType")==5126L&&a.getString("type")== (if(width==12)"VEC3" else "VEC4"))
             require(!a.has("sparse")&&!a.has("extensions")&&(!strict||!a.optBoolean("normalized",false)))
             val v=views.getJSONObject(integer(a,"bufferView").toInt())
             require(integer(v,"buffer")==0L&&!v.has("extensions"))
@@ -63,7 +100,9 @@ internal object LegacyReprojectionLayout {
             val stride=integer(v,"byteStride",width.toLong()).let{if(it==0L)width.toLong()else it}
             require(count>0&&stride>=width&&offset+len<=binLength&&offset+len<=integer(buffers.getJSONObject(0),"byteLength",binLength))
             require(inside+(count-1)*stride+width<=len)
-            if(strict)require((offset+inside)%4==0L&&stride%4==0L)
+            val alignment=when(integer(a,"componentType")){5120L,5121L->1;5122L,5123L->2;5125L,5126L->4;else->throw IllegalArgumentException("component")}
+            require((offset+inside)%alignment==0L&&stride%alignment==0L)
+            require(!v.has("byteStride")||v.getLong("byteStride")==0L||stride in 4L..252L)
             return Layout(offset+inside,stride,count.toInt(),width,id)
         }
         require(acc.length()<=4096&&views.length()<=4096&&positions.size<=4096)
@@ -98,9 +137,23 @@ internal object LegacyReprojectionLayout {
                     require(key=="POSITION"||key=="NORMAL"||key=="TANGENT"||key.startsWith("TEXCOORD_")||key.startsWith("COLOR_"))
                     if(key!="POSITION"&&key!="NORMAL"&&key!="TANGENT"){
                         val id=integer(attrs,key).toInt();require(id !in positions&&id !in usage)
+                        val a=acc.getJSONObject(id);require(integer(a,"count")==pl.count.toLong())
+                        val type=a.getString("type");val ct=integer(a,"componentType")
+                        require(if(key.startsWith("TEXCOORD_"))type=="VEC2" else type=="VEC3"||type=="VEC4")
+                        require(ct==5126L&&!a.optBoolean("normalized",false)||(ct==5121L||ct==5123L)&&a.optBoolean("normalized",false))
                     }
                 }
-                if(prim.has("indices"))require(prim.getInt("indices") !in positions&&prim.getInt("indices") !in usage)
+                if(prim.has("indices")){
+                    val id=integer(prim,"indices").toInt();require(id !in positions&&id !in usage)
+                    val a=acc.getJSONObject(id);require(a.getString("type")=="SCALAR"&&!a.optBoolean("normalized",false))
+                    val width=when(integer(a,"componentType")){5121L->1;5123L->2;5125L->4;else->throw IllegalArgumentException("index type")}
+                    val ix=layout(id,width,false);require(ix.stride==width.toLong())
+                    for(k in 0 until ix.count){
+                        val at=(binStart+ix.start+k.toLong()*ix.stride).toInt()
+                        val value=when(width){1->src.get(at).toLong() and 255L;2->src.getShort(at).toLong() and 65535L;else->src.getInt(at).toLong() and 0xffffffffL}
+                        require(value<pl.count){"Index outside POSITION"}
+                    }
+                }
             }
         }
         // Every non-rewritten accessor must be disjoint from rewritten bytes.
