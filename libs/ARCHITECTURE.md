@@ -213,5 +213,5 @@ Reviewed 2026-11-28: the current APIs do not obstruct it; the points below are t
 Status 2026-11-29: the solver exists in geokit-ar `.calibration` (translation, heading, full 3-D rigid, residuals,
 parameter / prediction covariance for translation and heading, leave-one-out, geometry, Huber reweighting), validated
 against NumPy / SciPy references (geokit-ar README). The app does not use it; the frame convention and app work above
-remain open, and covariance for full 3-D rigid fits is designed but not implemented
-(`geokit-ar/docs/rigid-calibration-covariance.md`).
+remain open. Full 3-D rigid covariance (`RigidCalibrationUncertainty`, design in
+`geokit-ar/docs/rigid-calibration-covariance.md`) was added 2026-11-29, library-only.
