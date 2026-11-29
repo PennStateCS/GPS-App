@@ -29,7 +29,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Generate Dokka HTML
         shell: bash
@@ -41,7 +41,7 @@ jobs:
       - name: Generate GeoKit library docs
         run: |
           set -o pipefail
-          ./gradlew -p libs :dokkaGeneratePublicationHtml --console=plain 2>&1 | tee dokka-geokit.log
+          ./gradlew -p libs :dokkaGeneratePublicationHtml --console=plain --no-build-cache --rerun-tasks 2>&1 | tee dokka-geokit.log
 
       - name: Summarize documentation warnings
         if: always()
@@ -68,6 +68,20 @@ jobs:
             echo 'A cached or up-to-date task may emit no analysis warnings.'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Check documentation warning regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Baseline from the verified pre-cleanup run 46309299193.
+          # Count occurrences, not unique symbols. Tighten after a fresh clean run.
+          warnings=$(grep -Ec 'w: .*dokkaGenerate(Publication|Module)Html' dokka-app.log || true)
+          unresolved=$(grep -Ec ' is unresolved' dokka-app.log || true)
+          links=$(grep -Ec "Couldn't resolve link:" dokka-app.log || true)
+          if (( warnings > 204 || unresolved > 140 || links > 64 )); then
+            echo "::error::App documentation warning regression: total=$warnings/204 unresolved=$unresolved/140 links=$links/64"
+            exit 1
+          fi
+
       - name: Stage and validate Pages site
         shell: bash
         run: |
@@ -88,7 +102,7 @@ jobs:
           touch pages-site/.nojekyll
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: pages-site
 
