@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.frame.ArFrames
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import io.github.pennstatecs.geokit.ar.calibration.HeadingTransform
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
@@ -19,7 +20,8 @@ internal object RegistrationComposition {
             Vec3(placement.originOffsetXM,placement.originOffsetYM,placement.originOffsetZM),
             placement.verticalOffsetM)
         val n = io.github.pennstatecs.geokit.ar.model.ModelTransform.nudge(offsets,placement)
-        val old = CalibrationPoint(n.x.toDouble(),-n.z.toDouble(),n.y.toDouble())
+        val (east,north,up) = ArFrames.anchorToEnu(n.x.toDouble(),n.y.toDouble(),n.z.toDouble())
+        val old = CalibrationPoint(east,north,up)
         val next = correction.apply(old)
         val move = ModelMove((next.eastM-old.eastM).toFloat(),
             (next.northM-old.northM).toFloat(),(next.upM-old.upM).toFloat(),
