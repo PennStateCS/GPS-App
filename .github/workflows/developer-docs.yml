@@ -32,19 +32,36 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Generate Dokka HTML
-        run: ./gradlew :app:dokkaGenerate
+        run: ./gradlew :app:dokkaGeneratePublicationHtml
 
       # GeoKit library reference (independent of the app), published under /geokit/ on the same site.
       - name: Generate GeoKit library docs
         run: |
-          ./gradlew -p libs dokkaGenerate
-          mkdir -p app/build/dokka/html/geokit
-          cp -r libs/build/dokka/html/. app/build/dokka/html/geokit/
+          ./gradlew -p libs :dokkaGeneratePublicationHtml
+
+      - name: Stage and validate Pages site
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Check each publication independently, before creating any staging directories.
+          for root in app/build/dokka/html libs/build/dokka/html; do
+            if [[ ! -s "$root/index.html" ]]; then
+              echo "::error::Missing Dokka entry point: $root/index.html"
+              find app/build/dokka libs/build/dokka -name index.html -print 2>/dev/null || true
+              exit 1
+            fi
+          done
+          mkdir -p pages-site/geokit
+          cp -a app/build/dokka/html/. pages-site/
+          cp -a libs/build/dokka/html/. pages-site/geokit/
+          test -s pages-site/index.html
+          test -s pages-site/geokit/index.html
+          touch pages-site/.nojekyll
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: app/build/dokka/html
+          path: pages-site
 
   deploy:
     needs: build-docs
