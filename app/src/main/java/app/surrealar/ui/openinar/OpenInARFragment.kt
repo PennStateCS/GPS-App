@@ -193,8 +193,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     private fun anchorKeyOf(cwm: CoordWithModel): GeoAnchorKey {
         val c = cwm.coordinate
-        val alt = if (c.altitude.isNaN() || !c.altitude.isFinite()) null else c.altitude   // as GeoItem.alt
-        return GeoAnchorKey(c.id, c.latitude, c.longitude, alt, c.color, cwm.modelFilePath, cwm.modelId,
+        val plot = cwm.plottedPosition
+        val alt = plot.heightM.takeIf { it.isFinite() }
+        return GeoAnchorKey(c.id, plot.latDeg, plot.lonDeg, alt, c.color, cwm.modelFilePath, cwm.modelId,
             c.verticalAccuracyM, c.rtkStatus)
     }
     /** The latest published list (always current metadata: names, placements, updatedAt…). */
@@ -1932,8 +1933,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if (DiagnosticsLogger.debugEnabled) for (item in geoItems) {
             val c = item.coordWithModel.coordinate
             DiagnosticsLogger.d(DIAG) {
-                val dM  = Geodesic.distanceM(gnssFix.latDeg, gnssFix.lonDeg, c.latitude, c.longitude)
-                val brg = Geodesic.initialBearingDeg(gnssFix.latDeg, gnssFix.lonDeg, c.latitude, c.longitude)
+                val dM  = Geodesic.distanceM(gnssFix.latDeg, gnssFix.lonDeg, item.lat, item.lng)
+                val brg = Geodesic.initialBearingDeg(gnssFix.latDeg, gnssFix.lonDeg, item.lat, item.lng)
                 "Anchor input coordId=${c.id} " +
                     "hasAltitude=${c.altitude.isFinite()} " +
                     "distFromFixM=${"%.1f".format(dM)} bearingDeg=${"%.0f".format(brg)} " +
@@ -2589,7 +2590,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         for (entry in geoAnchors) {
             val coord = entry.coordWithModel.coordinate
             val entryModelFilePath = entry.modelFilePath
-            val distM = Geodesic.distanceM(userLat, userLon, coord.latitude, coord.longitude)
+            val plot = entry.coordWithModel.plottedPosition
+            val distM = Geodesic.distanceM(userLat, userLon, plot.latDeg, plot.lonDeg)
             // Model-visibility decision (shared with the bottom sheet via ArVisibilityLogic): eligibility
             // (has model + in range unless ALL) AND selection (SELECTED mode). Computed regardless of this
             // anchor's tracking so a visible-but-not-tracking model stays in the Filament scene (no
@@ -2638,7 +2640,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 cubeRenderer?.draw(mvp, entry.rgba[0], entry.rgba[1], entry.rgba[2], entry.rgba[3])
             }
 
-            val bearing = Geodesic.initialBearingDeg(userLat, userLon, coord.latitude, coord.longitude)
+            val bearing = Geodesic.initialBearingDeg(userLat, userLon, plot.latDeg, plot.lonDeg)
             val subtext = "${coordinateSystemService.distanceText(distM)} ${Compass.point8(bearing)}"   // units per Settings → Coordinates
 
             val pinWorldPos = floatArrayOf(model[12], model[13] + 0.6f, model[14], 1f)
@@ -2817,10 +2819,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val panelOpen = debugOverlayVisible
         val anchorDebug: List<AnchorDebugEntry> = if (!panelOpen) emptyList() else geoAnchors.map { entry ->
             val coord = entry.coordWithModel.coordinate
+            val plot = entry.coordWithModel.plottedPosition
             val distM = if (camLat != null && camLon != null)
-                Geodesic.distanceM(camLat, camLon, coord.latitude, coord.longitude) else -1.0
+                Geodesic.distanceM(camLat, camLon, plot.latDeg, plot.lonDeg) else -1.0
             val bear = if (camLat != null && camLon != null)
-                Geodesic.initialBearingDeg(camLat, camLon, coord.latitude, coord.longitude) else 0.0
+                Geodesic.initialBearingDeg(camLat, camLon, plot.latDeg, plot.lonDeg) else 0.0
             AnchorDebugEntry(
                 name     = coord.name,
                 coordId  = coord.id,
@@ -2833,12 +2836,13 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         } + (if (!panelOpen) emptyList() else pendingTerrainAnchors.map { p ->
             // Still resolving: shown so the panel's terrain tally keeps reading TASK_IN_PROGRESS.
             val coord = p.coordWithModel.coordinate
+            val plot = p.coordWithModel.plottedPosition
             AnchorDebugEntry(
                 name = coord.name, coordId = coord.id, tracking = false,
                 distM = if (camLat != null && camLon != null)
-                    Geodesic.distanceM(camLat, camLon, coord.latitude, coord.longitude) else -1.0,
+                    Geodesic.distanceM(camLat, camLon, plot.latDeg, plot.lonDeg) else -1.0,
                 bear = if (camLat != null && camLon != null)
-                    Geodesic.initialBearingDeg(camLat, camLon, coord.latitude, coord.longitude) else 0.0,
+                    Geodesic.initialBearingDeg(camLat, camLon, plot.latDeg, plot.lonDeg) else 0.0,
                 hasModel = p.coordWithModel.modelFilePath != null,
                 terrainState = "TASK_IN_PROGRESS",
             )
@@ -2859,8 +2863,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             else -> {
                 var maxM: Double? = null
                 for (entry in geoAnchors) {
-                    val c = entry.coordWithModel.coordinate
-                    val d = Geodesic.distanceM(camLat, camLon, c.latitude, c.longitude)
+                    val plot = entry.coordWithModel.plottedPosition
+                    val d = Geodesic.distanceM(camLat, camLon, plot.latDeg, plot.lonDeg)
                     if (d >= 0 && (maxM == null || d > maxM)) maxM = d
                 }
                 maxM
@@ -4657,9 +4661,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     /** The point sheet (details, and Move model when it has a model) for [cwm]. Main thread. */
     private fun openPinSheet(cwm: CoordWithModel) {
         val coord = cwm.coordinate
-        // Position/height in the user's coordinate system (AR coordinates are WGS84).
+        // Convert the original stored record, not the WGS84 plotting position.
         val p = runCatching {
-            coordinateSystemService.convertWgs84(coord.latitude, coord.longitude, coord.altitude, coord.timestamp)
+            coordinateSystemService.convertStoredEntity(coord)
         }.getOrNull()
         PinInspectBottomSheet.show(
             childFragmentManager,
