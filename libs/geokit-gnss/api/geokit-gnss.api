@@ -1170,6 +1170,11 @@ public final class io/github/pennstatecs/geokit/gnss/model/FixSnapshot {
 public abstract class io/github/pennstatecs/geokit/gnss/model/LocationStatus {
 }
 
+public final class io/github/pennstatecs/geokit/gnss/model/InternalFixEnrichment {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/model/InternalFixEnrichment;
+	public final fun enrich (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/model/Fix;JD)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+}
+
 public final class io/github/pennstatecs/geokit/gnss/model/LocationStatus$Connecting : io/github/pennstatecs/geokit/gnss/model/LocationStatus {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/model/LocationStatus$Connecting;
 }
