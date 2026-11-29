@@ -26,8 +26,8 @@ import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 data class CoordinateEntity(
     @PrimaryKey val id: String,            // Unique ID (e.g., UUID)
     val name: String,                      // Friendly label
-    val latitude: Double,                  // WGS84 lat
-    val longitude: Double,                 // WGS84 lon
+    val latitude: Double,                  // latitude in stored geographic CRS
+    val longitude: Double,                 // longitude in stored geographic CRS
 
     // IMPORTANT: Ellipsoidal height (as output by RS2+/NMEA GGA). Keep existing field.
     val altitude: Double,                  // ellipsoidal meters
@@ -58,7 +58,7 @@ data class CoordinateEntity(
     val altitudeMsl: Double? = null,       // orthometric (if computed)
     val geoidSeparationM: Double? = null,  // ellipsoidal - MSL
     val antennaHeightM: Double? = null,    // v11: pole/antenna offset applied at capture (provenance)
-    val crsEpsg: Int? = 4326,              // typically 4326
+    val crsEpsg: Int? = 4326,              // geographic CRS of stored position; null = unknown
 
     // Optional projected snapshot (if you display/export it)
     val easting: Double? = null,
