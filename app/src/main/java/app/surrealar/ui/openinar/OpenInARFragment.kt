@@ -3286,7 +3286,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3303,6 +3303,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     13 -> showPivotDialog()
                     14 -> precisionMove.pivot=null
                     15 -> showBaselineAlignment()
+                    16 -> chooseCorrespondence()
+                    17 -> correspondenceMode=null
                 }
                 updateMovePanel()
             }.show()
@@ -3337,6 +3339,42 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             }
         }
         dialog.show()
+    }
+
+    private var correspondenceMode:ModelCorrespondenceGeometry.Snap?=null
+
+    private fun chooseCorrespondence(){
+        val id=moveTargetId?:return
+        val ctx=context?:return
+        val choices=ModelCorrespondenceGeometry.Snap.entries
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Select a model reference")
+            .setItems(arrayOf("Surface","Nearest triangle vertex","Nearest triangle edge","Triangle edge midpoint")){_,which->
+                if(moveTargetId==id&&!moveSession.isConfirming){
+                    correspondenceMode=choices[which]
+                    updateMovePanel()
+                    showMoveMessage("Tap a visible model surface. Snapping limit: 25 cm.")
+                }
+            }.setNegativeButton(android.R.string.cancel,null).show()
+    }
+
+    private fun captureCorrespondence(x:Float,y:Float,snapMode:ModelCorrespondenceGeometry.Snap){
+        val id=moveTargetId?:return
+        val ray=correspondenceRay(x,y)?:run{showMoveMessage("AR tracking unavailable");return}
+        val snapshot=arRenderSnapshot?:return
+        if(id !in snapshot.visibleKeys){showMoveMessage("Model is not visible");return}
+        val hit=filamentRenderer?.pickCorrespondence(id,ray,snapMode,.25)
+            ?:run{showMoveMessage("No exact surface or snap within 25 cm; try again");return}
+        val ctx=context?:return
+        val text=String.format(java.util.Locale.US,
+            "Model-local X: %.6f\\nY: %.6f\\nZ: %.6f\\nTriangle: %d\\nSnap displacement: %.3f m\\n\\nThese are authored model coordinates, not surveyed coordinates.",
+            hit.local.x,hit.local.y,hit.local.z,hit.triangleIndex,hit.snapDisplacementM)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Model reference").setMessage(text)
+            .setPositiveButton("Copy XYZ"){_,_->
+                val clipboard=ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Model reference",String.format(java.util.Locale.US,"%.9f, %.9f, %.9f",hit.local.x,hit.local.y,hit.local.z)))
+            }.setNegativeButton(android.R.string.cancel,null).show()
+        correspondenceMode=null;updateMovePanel()
     }
 
     private fun showPivotDialog(){
@@ -3431,6 +3469,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if (moveTargetId != null) endModelMove(restore = false, reason = "switched")
         moveSession.start(coordId)
         precisionMove.start()
+        correspondenceMode=null
         dragStartHit = null; twisting = false
         val p = binding.arMovePanel
         p.txtMoveTitle.text = getString(R.string.ar_move_title, item.coordinate.name)
@@ -3473,6 +3512,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private fun leaveMoveMode() {
         moveTicker?.cancel(); moveTicker = null
         moveFrame = null; dragStartHit = null; twisting = false
+        correspondenceMode=null
         _binding?.arMovePanel?.root?.visibility = View.GONE
     }
 
@@ -3632,13 +3672,19 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val canSave = block == null
         p.chkMoveSave.isEnabled = canSave
         if (!canSave && p.chkMoveSave.isChecked) p.chkMoveSave.isChecked = false
-        p.txtMoveHint.text = if (moveFrame?.anchor == null) "Point the camera at the model to move it"
+        p.txtMoveHint.text = if(correspondenceMode!=null) "Tap model reference (${correspondenceMode?.name}); reopen options to change mode"
+                             else if (moveFrame?.anchor == null) "Point the camera at the model to move it"
                              else getString(R.string.ar_move_hint)
     }
 
     /** Move mode gestures: one finger drags across the ground; two fingers twist to turn and slide to raise/lower. */
     private fun handleMoveTouch(v: View, ev: MotionEvent): Boolean {
-        if(!precisionMove.gesturesEnabled||moveSession.isConfirming)return true
+        if(moveSession.isConfirming)return true
+        correspondenceMode?.let{mode->
+            if(ev.actionMasked==MotionEvent.ACTION_UP){captureCorrespondence(ev.x,ev.y,mode);v.performClick()}
+            return true
+        }
+        if(!precisionMove.gesturesEnabled)return true
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 moveTargetId?.let{precisionMove.beginGesture(moveSession.sessionMove(it))}
@@ -3746,6 +3792,31 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * The visible model whose on-screen box contains ([x], [y]), nearest the camera when several do, or
      * null. Uses the renderer's world box per model and the last frame's camera matrices. Main thread.
      */
+    private fun correspondenceRay(x:Float,y:Float):io.github.pennstatecs.geokit.models.spatial.MeshRay? {
+        val snap=arRenderSnapshot?:return null
+        if(!snap.cameraTracking)return null
+        val vp = FloatArray(16).also { Matrix.multiplyMM(it, 0, snap.projMatrix, 0, snap.viewMatrix, 0) }
+        val v = snap.viewMatrix
+        // Camera position from the view matrix: c = -Rᵀ·t.
+        val camX = -(v[0] * v[12] + v[1] * v[13] + v[2] * v[14])
+        val camY = -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14])
+        val camZ = -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14])
+        // Unproject the tap through the same frame matrices used by the existing selection.
+        val inv = FloatArray(16)
+        return if (surfaceWidth > 0 && surfaceHeight > 0 && Matrix.invertM(inv, 0, vp, 0)) {
+            val nx = 2f * x / surfaceWidth - 1f
+            val ny = 1f - 2f * y / surfaceHeight
+            val far = FloatArray(4)
+            Matrix.multiplyMV(far, 0, inv, 0, floatArrayOf(nx,ny,1f,1f), 0)
+            try {
+                val origin = io.github.pennstatecs.geokit.models.mesh.MeshPoint(camX.toDouble(),camY.toDouble(),camZ.toDouble())
+                val end = io.github.pennstatecs.geokit.models.mesh.MeshPoint((far[0]/far[3]).toDouble(),(far[1]/far[3]).toDouble(),(far[2]/far[3]).toDouble())
+                io.github.pennstatecs.geokit.models.spatial.MeshRay(origin,end-origin)
+            } catch (e: IllegalArgumentException) { null }
+        } else null
+
+    }
+
     private fun modelAtScreen(x: Float, y: Float): CoordWithModel? {
         val snap = arRenderSnapshot ?: return null
         if (!snap.cameraTracking) return null
