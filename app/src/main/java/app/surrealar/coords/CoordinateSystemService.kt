@@ -324,9 +324,9 @@ internal const val GEOID18_LOADING = "GEOID18 data is loading"
 
 internal fun storedEpochYear(c: Coordinate, s: CoordinateSystemSettings): Double =
     // usesCoordinateEpoch: ITRF2020, a 2022 beta frame / SPCS2022 (Phase 4 WP X) or a GEOID2022 height.
-    (if (s.usesCoordinateEpoch || StoredDatum.isItrf2020(c.crsEpsg))
-        app.surrealar.domain.model.validCoordinateEpochOrNull(c.coordinateEpoch) else null)
-        ?: CoordinateEpoch.fromEpochMillis(c.timestamp).decimalYear
+    StoredDatum.resolvedEpoch(
+        if (s.usesCoordinateEpoch || StoredDatum.isItrf2020(c.crsEpsg)) c.coordinateEpoch else null,
+        c.timestamp).decimalYear
 
 /**
  * A stored point as the converter's source: lat/lon/heights in the datum its `crsEpsg` names
