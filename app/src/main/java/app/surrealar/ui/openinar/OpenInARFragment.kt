@@ -3258,8 +3258,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         p.btnNudgeToward.setOnClickListener { nudgeView(0f, -nudgeStepM) }
         p.btnNudgeUp.setOnClickListener { nudgeBy(ModelMove(upM = nudgeStepM)) }
         p.btnNudgeDown.setOnClickListener { nudgeBy(ModelMove(upM = -nudgeStepM)) }
-        p.btnTurnLeft.setOnClickListener { nudgeBy(ModelMove(yawDeg = turnStepDeg())) }     // counter-clockwise = +yaw
-        p.btnTurnRight.setOnClickListener { nudgeBy(ModelMove(yawDeg = -turnStepDeg())) }
+        p.btnTurnLeft.setOnClickListener { turnModel(turnStepDeg()) }     // counter-clockwise = +yaw
+        p.btnTurnRight.setOnClickListener { turnModel(-turnStepDeg()) }
         p.btnNudgeStep.setOnClickListener {
             showPrecisionMoveOptions()
         }
@@ -3285,7 +3285,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val ctx=context ?: return
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
-            "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures")
+            "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3299,9 +3300,96 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     10 -> precisionMove.lockUp=!precisionMove.lockUp
                     11 -> precisionMove.lockYaw=!precisionMove.lockYaw
                     12 -> precisionMove.gesturesEnabled=!precisionMove.gesturesEnabled
+                    13 -> showPivotDialog()
+                    14 -> precisionMove.pivot=null
+                    15 -> showBaselineAlignment()
                 }
                 updateMovePanel()
             }.show()
+    }
+
+    /** Numeric fields in metric anchor axes. The inputs deliberately describe the already placed model,
+     * not authored XYZ or projected geographic coordinates. No physical observation is inferred. */
+    private fun showAlignmentNumbers(id:String,title:String,message:String,labels:List<String>,
+                                     defaults:List<Double?>,accept:(List<Double>)->Boolean) {
+        val ctx=context?:return
+        val panel=android.widget.LinearLayout(ctx).apply {
+            orientation=android.widget.LinearLayout.VERTICAL
+            val pad=(16*resources.displayMetrics.density).toInt();setPadding(pad,0,pad,pad)
+        }
+        val scroll=android.widget.ScrollView(ctx).apply{addView(panel)}
+        val fields=labels.mapIndexed{i,label->
+            panel.addView(android.widget.TextView(ctx).apply{text=label})
+            android.widget.EditText(ctx).apply{
+                inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+                setText(defaults[i]?.toString()?:"");contentDescription=label;panel.addView(this)
+            }
+        }
+        val dialog=com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle(title).setMessage(message).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                if(moveTargetId!=id||moveSession.isConfirming){dialog.dismiss();return@setOnClickListener}
+                val values=fields.map{it.text.toString().toDoubleOrNull()}
+                if(values.any{it==null||!it.isFinite()}){showMoveMessage("Enter finite numeric values");return@setOnClickListener}
+                if(accept(values.map{requireNotNull(it)}))dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showPivotDialog(){
+        val id=moveTargetId?:return
+        val current=moveSession.sessionMove(id)
+        val p=precisionMove.pivot?.relativeAt(current.yawDeg)
+        showAlignmentNumbers(id,"Rotation pivot",
+            "Enter the pivot's horizontal displacement from the current model rotation origin, in placed ENU metres. The pivot follows the model during translation. Turns preserve this point.",
+            listOf("East from rotation origin (m)","North from rotation origin (m)"),listOf(p?.first?:0.0,p?.second?:0.0)){v->
+            precisionMove.pivot=PrecisionMoveEditor.Pivot(v[0],v[1],moveSession.sessionMove(id).yawDeg)
+            updateMovePanel();true
+        }
+    }
+
+    private fun showBaselineAlignment(){
+        val id=moveTargetId?:return
+        val initial=moveSession.sessionMove(id)
+        val p=precisionMove.pivot?.relativeAt(initial.yawDeg)
+        showAlignmentNumbers(id,"Two-point heading alignment",
+            "Enter directed start-to-end horizontal vectors in the same ENU metre frame. The model start is held fixed; it must already coincide with the surveyed start. No scale or elevation change is made.",
+            listOf("Model baseline east (m)","Model baseline north (m)","Survey baseline east (m)","Survey baseline north (m)",
+                "Model start east from rotation origin (m)","Model start north from rotation origin (m)","Minimum baseline length (m)"),
+            listOf(null,null,null,null,p?.first?:0.0,p?.second?:0.0,1.0)){v->
+            val result=try{PrecisionAlignment.alignHeading(v[0],v[1],v[2],v[3],v[4],v[5],v[6])}
+                catch(e:IllegalArgumentException){showMoveMessage(e.message?:"Invalid baseline");return@showAlignmentNumbers false}
+            if(moveSession.sessionMove(id)!=initial){showMoveMessage("Placement changed; reopen alignment");return@showAlignmentNumbers false}
+            val candidate=precisionMove.coupled(initial,result.move)
+            if(candidate==null){showMoveMessage("Unlock the required movement axes first");return@showAlignmentNumbers false}
+            val ctx=context?:return@showAlignmentNumbers false
+            val summary=String.format(java.util.Locale.US,
+                "Heading correction: %+.3f°\nModel baseline: %.3f m\nSurvey baseline: %.3f m\nEndpoint length discrepancy: %.3f m\n\nThe start stays fixed. This is a heading adjustment, not independent accuracy validation.",
+                result.move.yawDeg,result.sourceLengthM,result.targetLengthM,result.endpointResidualM)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle("Review heading correction").setMessage(summary)
+                .setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton("Apply"){_,_->
+                    if(moveTargetId==id&&!moveSession.isConfirming&&moveSession.sessionMove(id)==initial){
+                        val after=precisionMove.coupled(initial,result.move)
+                        if(after!=null){precisionMove.record(initial,after);applySessionMove(id,after)}
+                        else showMoveMessage("Adjustment blocked by axis locks")
+                    }
+                }.show()
+            true
+        }
+    }
+
+    private fun turnModel(degrees:Float){
+        val id=moveTargetId?:return
+        if(moveSession.isConfirming)return
+        val before=moveSession.sessionMove(id)
+        val after=precisionMove.turned(before,degrees)
+            ?:run{showMoveMessage("Turn blocked by axis locks or invalid pivot");return}
+        precisionMove.record(before,after);applySessionMove(id,after)
     }
 
     private fun showNumericMove() {
@@ -3522,7 +3610,16 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val locked=listOf("E" to precisionMove.lockEast,"N" to precisionMove.lockNorth,"Up" to precisionMove.lockUp,"Yaw" to precisionMove.lockYaw).filter{it.second}.joinToString(","){it.first}
         p.txtMovePrecision.text=(if(precisionMove.geographicNudges)"ENU" else "Camera")+
             " · turn "+precisionMove.rotationStepDeg+"° · "+(if(precisionMove.gesturesEnabled)"gestures" else "buttons only")+
-            (if(locked.isEmpty())"" else " · locked: "+locked)
+            (if(locked.isEmpty())"" else " · locked: "+locked)+
+            (if(precisionMove.pivot==null)"" else " · custom pivot")
+        p.btnNudgeLeft.text=if(precisionMove.geographicNudges)"W" else "◀"
+        p.btnNudgeRight.text=if(precisionMove.geographicNudges)"E" else "▶"
+        p.btnNudgeAway.text=if(precisionMove.geographicNudges)"N" else "▲"
+        p.btnNudgeToward.text=if(precisionMove.geographicNudges)"S" else "▼"
+        p.btnNudgeLeft.contentDescription=if(precisionMove.geographicNudges)"Nudge west" else getString(R.string.ar_move_nudge_left)
+        p.btnNudgeRight.contentDescription=if(precisionMove.geographicNudges)"Nudge east" else getString(R.string.ar_move_nudge_right)
+        p.btnNudgeAway.contentDescription=if(precisionMove.geographicNudges)"Nudge north" else getString(R.string.ar_move_nudge_away)
+        p.btnNudgeToward.contentDescription=if(precisionMove.geographicNudges)"Nudge south" else getString(R.string.ar_move_nudge_toward)
         val block = moveSession.saveBlock(moveConditions())
         val h = lastGeoHAccM?.let { String.format(java.util.Locale.US, "±%.1f m", it) } ?: "—"
         val y = lastGeoYawAccDeg?.let { String.format(java.util.Locale.US, "±%.0f°", it) } ?: "—"
@@ -3607,7 +3704,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val id = moveTargetId ?: return
         val yaw = ArMoveMath.twistToYawDeg(twistStartAngle, ArMoveMath.pointerAngleDeg(ev.getX(0), ev.getY(0), ev.getX(1), ev.getY(1)))
         val up = moveFrame?.let { ArMoveMath.verticalDragToUpM(it.camera, (ev.getY(0) + ev.getY(1)) / 2f - twistStartCy, twistDistM) } ?: 0f
-        precisionMove.constrained(twistStartMove,twistStartMove + ModelMove(upM = up, yawDeg = yaw))?.let{applySessionMove(id,it)}
+        precisionMove.turned(twistStartMove,yaw,up)?.let{applySessionMove(id,it)}
     }
 
     /** GL thread: the camera this frame (display-oriented, as the view matrix uses) and the move target's anchor. */
