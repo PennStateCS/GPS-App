@@ -121,4 +121,5 @@ data class Coordinate(
     val orthometricHeightSource: String? = null,
     /** Geoid model of [altitudeMsl] when known ([OrthometricModel]); null = unknown. */
     val orthometricModel: String? = null,
+    val measurementSummaryJson: String? = null,
 )
