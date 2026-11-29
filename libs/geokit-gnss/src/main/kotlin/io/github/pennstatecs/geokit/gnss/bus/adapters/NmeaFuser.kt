@@ -130,9 +130,29 @@ public class NmeaFuser(
      * unknown sentences are ignored. May call [onFix] / [onGsv] before returning.
      */
     public fun accept(line: String) {
-        val sentence = try { registry.parse(line) } catch (_: Exception) { return } ?: return
-        synchronized(lock) { handle(sentence) }
+        accept(line, null, null)
     }
+
+    /**
+     * As [accept], recording where the line came from: [arrivalMonotonicMs] (host monotonic clock when the line was
+     * received) and [connectionGeneration] (the source's connection that delivered it). A GGA keeps the values of
+     * its own line through a GST hold, a timer or end-of-stream release, so the published fix's
+     * [io.github.pennstatecs.geokit.gnss.model.FixProvenance] names the original observation, not whichever sentence
+     * or ticker released it. Null values leave the fix's provenance unset (as with [accept]).
+     */
+    public fun accept(line: String, arrivalMonotonicMs: Long?, connectionGeneration: Long?) {
+        val sentence = try { registry.parse(line) } catch (_: Exception) { return } ?: return
+        synchronized(lock) {
+            lineArrivalMs = arrivalMonotonicMs; lineGeneration = connectionGeneration
+            try { handle(sentence) } finally { lineArrivalMs = null; lineGeneration = null }
+        }
+    }
+
+    /** Provenance of the line being handled (under [lock]); copied to a GGA when it is held. */
+    private var lineArrivalMs: Long? = null
+    private var lineGeneration: Long? = null
+    private var pendingArrivalMs: Long? = null
+    private var pendingGeneration: Long? = null
 
     /*
      * Epoch alignment. Emlid sends RMC, GGA, GSA, GSV, VTG, GST, ZDA, so GST (accuracy) and GSA
@@ -160,8 +180,9 @@ public class NmeaFuser(
                 val gstInHand = lastGst?.let { timesMatch(it.timeRaw, sentence.timeRaw) } == true
                 if (!gstInHand && expectGstFor(sentence, now)) {
                     pendingGga = sentence; pendingAtMs = now
+                    pendingArrivalMs = lineArrivalMs; pendingGeneration = lineGeneration
                 } else {
-                    maybeEmitFix(sentence)
+                    maybeEmitFix(sentence, lineArrivalMs, lineGeneration)
                 }
             }
             is RMC -> { rmcCount++; lastRmc = sentence; lastRmcAtMs = now }  // Enrich speed/course; does not trigger a fix
@@ -478,7 +499,9 @@ public class NmeaFuser(
     private fun releasePending() {
         val p = pendingGga ?: return
         pendingGga = null
-        maybeEmitFix(p)
+        val arrival = pendingArrivalMs; val generation = pendingGeneration
+        pendingArrivalMs = null; pendingGeneration = null
+        maybeEmitFix(p, arrival, generation)
     }
 
     /** True when this stream sends GST and its cadence puts one at this GGA's time. */
@@ -533,7 +556,7 @@ public class NmeaFuser(
         if (pendingGga != null && nowMs - pendingAtMs > GST_HOLD_MS) releasePending()
     }
 
-    private fun maybeEmitFix(gga: GGA) {
+    private fun maybeEmitFix(gga: GGA, arrivalMs: Long?, generation: Long?) {
         val lat = gga.lat ?: return
         val lon = gga.lon ?: return
         // Quality 0 = "fix not valid". Some chipsets keep repeating the last coordinates with
@@ -656,7 +679,9 @@ public class NmeaFuser(
                 diffAgeS            = gga.diffAge,
                 speedMps            = rmc?.speedKnots?.let { it * 0.514444 },
                 courseDeg           = rmc?.courseDeg,
-                correctionStationId = gga.stationId
+                correctionStationId = gga.stationId,
+                provenance          = if (arrivalMs == null && generation == null) null
+                    else io.github.pennstatecs.geokit.gnss.model.FixProvenance(arrivalMonotonicMs = arrivalMs, connectionGeneration = generation),
             )
         )
     }
@@ -703,7 +728,7 @@ public class NmeaFuser(
         gsvSignalsByTalker.clear(); ggaSinceLastGsa = false; lastGsaAtMs = 0L
         lastAccuracy = null; lastAccuracyAtMs = 0L
         lastGga = null; lastRmc = null; lastGsa = null; lastZda = null; lastGst = null; lastZdaAtMs = 0L; lastRmcAtMs = 0L
-        pendingGga = null; pendingAtMs = 0L; lastGstAtMs = 0L; lastGstTodMs = null; gstPeriodMs = 1_000L; gstEpochRtk = null
+        pendingGga = null; pendingAtMs = 0L; pendingArrivalMs = null; pendingGeneration = null; lastGstAtMs = 0L; lastGstTodMs = null; gstPeriodMs = 1_000L; gstEpochRtk = null
         lastEmittedGgaTimeUtc = null; lastTimestampSource = null
         ggaCount = 0; rmcCount = 0; zdaCount = 0; gstCount = 0; emittedFixCount = 0
         gsaCountByTalker.clear(); gsvCountByTalker.clear()
