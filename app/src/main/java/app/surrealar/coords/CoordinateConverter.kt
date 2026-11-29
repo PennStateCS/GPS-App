@@ -186,6 +186,11 @@ class CoordinateConverter(
     fun elevation(src: SourcePosition, settings: CoordinateSystemSettings, p: ConvertedPosition): ElevationDetail =
         elevation(src, settings, convertDetailed(src, settings), p)
 
+    /** Map details from the exact same native conversion, including app loading annotations. */
+    fun elevation(src: GeoSourcePosition, settings: CoordinateSystemSettings, d: Detailed,
+        p: ConvertedPosition = d.position): ElevationDetail =
+        CoordinateElevationMapper.map(src, settings, p, d.result)
+
     /** [elevation] for GeoKit's source position. */
     fun elevation(src: GeoSourcePosition, settings: CoordinateSystemSettings): ElevationDetail =
         convertDetailed(src, settings).let { CoordinateElevationMapper.map(src, settings, it.position, it.result) }
