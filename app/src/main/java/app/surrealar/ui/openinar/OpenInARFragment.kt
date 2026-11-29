@@ -1,5 +1,8 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.calibration.RegistrationQuality
+import io.github.pennstatecs.geokit.ar.calibration.RegistrationAssessment
+
 import app.surrealar.util.diagnostics.LogPrivacy
 import android.Manifest
 import android.annotation.SuppressLint
@@ -3647,7 +3650,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
     }
 
-    private fun showRegistrationQuality(controller:SurveyReferenceController,result:RegistrationCalculation.Result) {
+    private fun showRegistrationQuality(controller:SurveyReferenceController,result:RegistrationAssessment.Result) {
         val ctx=context ?: return
         val q=result.quality
         fun fmt(s:RegistrationQuality.Sigma)=String.format(java.util.Locale.US,
@@ -3732,7 +3735,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * stale while it was running, so an obsolete solution can never be offered or applied.
      */
     private suspend fun calculateRegistrationOffThread(id: String, controller: SurveyReferenceController):
-        Pair<RegistrationComputation,RegistrationCalculation.Result>? {
+        Pair<RegistrationComputation,RegistrationAssessment.Result>? {
         val snap = snapshotRegistration(id,controller) ?: return null
         val result = withContext(Dispatchers.Default) {
             RegistrationCalculation.calculate(snap.inputs,criteria=snap.criteria)
@@ -3757,7 +3760,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private fun showRegistrationCalculationResult(id: String, controller: SurveyReferenceController,
-        result: RegistrationCalculation.Result) {
+        result: RegistrationAssessment.Result) {
         val ctx = context ?: return
         fun geometry(name: String, g: io.github.pennstatecs.geokit.ar.calibration.ControlGeometry?): String =
             if (g == null) "$name: unavailable" else String.format(java.util.Locale.US,
@@ -3827,7 +3830,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private fun selectRegistrationSolution(id: String, controller: SurveyReferenceController,
-        result: RegistrationCalculation.Result, original: ModelPlacement, originalMove: ModelMove,
+        result: RegistrationAssessment.Result, original: ModelPlacement, originalMove: ModelMove,
         scale: Float, pairs: List<ControlPointCorrespondenceManager.Pairing>) {
         val ctx = context ?: return
         val choices = listOfNotNull(
@@ -3860,7 +3863,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     private fun showRegistrationPreview(id: String, controller: SurveyReferenceController, name: String,
         proposal: RegistrationPreview, warnings: List<String>, criteria: RegistrationQuality.Criteria,
-        result: RegistrationCalculation.Result) {
+        result: RegistrationAssessment.Result) {
         val ctx = context ?: return
         if (registrationPreviewDialog != null) { showMoveMessage("A registration preview is already open"); return }
         var corrected = true
@@ -4008,7 +4011,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
     }
 
-    private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationCalculation.Result) {
+    private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationAssessment.Result) {
         val ctx = context ?: return
         val a = result.assessment
         val reports = listOf("Before fit" to a.fitBefore,"Before check" to a.checkBefore,

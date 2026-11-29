@@ -57,7 +57,7 @@ internal object RegistrationArchive {
             .put("rendererYawDelta",d.yawDeg.toDouble()).put("fit",report(it.fitResiduals)).put("check",report(check))
     } ?: JSONObject.NULL
     fun capture(anchor:CoordinateEntity,modelId:String,hash:String,controller:SurveyReferenceController,
-        p:ModelPlacement,scale:Float,result:RegistrationCalculation.Result):JSONObject = JSONObject().apply {
+        p:ModelPlacement,scale:Float,result:RegistrationAssessment.Result):JSONObject = JSONObject().apply {
         require(hash.matches(Regex("[0-9a-f]{64}")))
         put("version",VERSION);put("createdAtMs",System.currentTimeMillis());put("modelId",modelId)
         put("modelSha256",hash);put("anchor",provenance(anchor));put("frame","anchor ENU metres; ellipsoidal height")

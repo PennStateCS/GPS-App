@@ -1,11 +1,10 @@
-package app.surrealar.ui.openinar
+package io.github.pennstatecs.geokit.ar.calibration
 
-import io.github.pennstatecs.geokit.ar.calibration.*
 import kotlin.math.*
 
 /** Conditional statistical diagnostics; relative weights are not GNSS inverse variances. */
-internal object RegistrationQuality {
-    data class Criteria(
+public object RegistrationQuality {
+    public data class Criteria(
         val maxFitRmsM: Double = .10, val maxCheckRmsM: Double = .10,
         val maxCheckPointM: Double = .20, val minChecks: Int = 1,
         val maxHeadingSigmaDeg: Double = 1.0, val maxParameterSigmaM: Double = .10,
@@ -17,25 +16,25 @@ internal object RegistrationQuality {
             require(minChecks in 0..10000)
         }
     }
-    data class Sigma(val east:Double,val north:Double,val up:Double) {
-        val horizontal get()=hypot(east,north)
-        val spatial get()=hypot(horizontal,up)
+    public data class Sigma(val east:Double,val north:Double,val up:Double) {
+        public val horizontal: Double get()=hypot(east,north)
+        public val spatial: Double get()=hypot(horizontal,up)
     }
-    data class Sample(val id:String,val sigma:Sigma)
-    data class Uncertainty(val anchor:Sigma,val centroid:Sigma,val headingDeg:Double?,
+    public data class Sample(val id:String,val sigma:Sigma)
+    public data class Uncertainty(val anchor:Sigma,val centroid:Sigma,val headingDeg:Double?,
         val samples:List<Sample>,val covariance:CalibrationUncertainty)
-    data class HeldOut(val id:String,val residualM:Double?,val reason:String?)
-    data class Solution(val uncertainty:Uncertainty?,val heldOut:List<HeldOut>,val failures:List<String>)
-    data class Robust(val fit:CalibrationFit,val check:ResidualReport?,val multipliers:Map<String,Double>,
+    public data class HeldOut(val id:String,val residualM:Double?,val reason:String?)
+    public data class Solution(val uncertainty:Uncertainty?,val heldOut:List<HeldOut>,val failures:List<String>)
+    public data class Robust(val fit:CalibrationFit,val check:ResidualReport?,val multipliers:Map<String,Double>,
         val converged:Boolean,val iterations:Int,val failures:List<String>)
-    data class Result(val criteria:Criteria,val translation:Solution?,val heading:Solution?,
+    public data class Result(val criteria:Criteria,val translation:Solution?,val heading:Solution?,
         val robust:Robust?,val robustUnavailable:String?)
 
     private fun sigma(c:io.github.pennstatecs.geokit.accuracy.CartesianCovariance)=
         Sigma(sqrt(c.xx),sqrt(c.yy),sqrt(c.zz))
-    fun at(u:Uncertainty,p:CalibrationPoint)=sigma(u.covariance.propagated(p))
+    public fun at(u:Uncertainty,p:CalibrationPoint): Sigma =sigma(u.covariance.propagated(p))
 
-    fun failures(criteria:Criteria,fit:CalibrationFit,check:ResidualReport?,uncertainty:Uncertainty?,
+    public fun failures(criteria:Criteria,fit:CalibrationFit,check:ResidualReport?,uncertainty:Uncertainty?,
         heading:Boolean,converged:Boolean=true):List<String> = buildList {
         if(fit.fitResiduals.spatialRmsM>criteria.maxFitRmsM)add("Fit 3D RMS exceeds limit")
         if((check?.residuals?.size ?: 0)<criteria.minChecks)add("Too few independent checks")
@@ -52,7 +51,7 @@ internal object RegistrationQuality {
         if(!converged)add("Robust fit did not converge")
     }
 
-    fun calculate(fit:List<ControlPoint>,check:List<ControlPoint>,translation:CalibrationFit?,
+    public fun calculate(fit:List<ControlPoint>,check:List<ControlPoint>,translation:CalibrationFit?,
         heading:CalibrationFit?,minRadius:Double,criteria:Criteria):Result {
         fun evaluate(t:HeadingTransform)=if(check.isEmpty())null else ControlPointCalibration.evaluate(t,check)
         fun uncertainty(isHeading:Boolean):Uncertainty? = try {
@@ -91,7 +90,7 @@ internal object RegistrationQuality {
             val weights=r.weightMultipliers()
             val effective=fit.mapIndexed { i,p -> ControlPoint(p.id,p.source,p.target,p.weight*weights[i]) }
             // Guard only, result intentionally discarded: reject a reweighted geometry that no
-            // longer meets the app's heading-radius floor. Throws InsufficientControlGeometryException
+            // longer meets the caller's heading-radius floor. Throws InsufficientControlGeometryException
             // (an IllegalArgumentException), caught below as "robust unavailable". Do not delete.
             @Suppress("UNUSED_VARIABLE") val robustGeometryGuard =
                 ControlPointCalibration.fitHeading(effective,minRadius)
