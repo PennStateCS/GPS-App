@@ -4148,9 +4148,16 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         if (currentPoint != point || !controller.isCurrent(latestAnchor,latestRevision,altitudeMode,latest)) {
                             showMoveMessage("Reference or model changed; select again"); return@setItems
                         }
+                        val item = moveItem(id) ?: return@setItems
+                        val path = item.modelFilePath ?: return@setItems
+                        val resolution = filamentRenderer?.correspondenceResolution(id,path,
+                            controller.modelRevision,controller.frameId,effectivePlacement(item),arModelScale,
+                            controller.origin,controller.origin)
+                            ?: run { showMoveMessage("Current model placement unavailable; select again"); return@setItems }
                         try {
                             controller.pair(hit,point,if(roleIndex==0) ControlPointCorrespondenceManager.Role.FIT
-                                else ControlPointCorrespondenceManager.Role.CHECK, acknowledgeStaticEpoch = true)
+                                else ControlPointCorrespondenceManager.Role.CHECK, acknowledgeStaticEpoch = true,
+                                resolveSource = resolution::resolve)
                             val pairs = controller.manager.snapshot()
                             showMoveMessage("Paired ${point.name}: ${pairs.count { it.role == ControlPointCorrespondenceManager.Role.FIT }} fit, ${pairs.count { it.role == ControlPointCorrespondenceManager.Role.CHECK }} check")
                         } catch (e: IllegalArgumentException) {
