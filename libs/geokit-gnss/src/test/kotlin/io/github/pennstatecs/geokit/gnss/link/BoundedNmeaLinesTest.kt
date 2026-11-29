@@ -85,4 +85,17 @@ class BoundedNmeaLinesTest {
         val long = "\$PXXX," + "1,".repeat(1500)
         assertEquals(long, BoundedNmeaLines(StringReader("$long\n")).readLine())
     }
+
+    /** Development throughput baseline (GEOKIT_BENCH=1 only; no timing assertion): character-at-a-time over a
+     * BufferedReader, as TcpNmeaSource uses it. */
+    @Test fun `throughput baseline`() {
+        org.junit.Assume.assumeTrue(System.getenv("GEOKIT_BENCH") == "1")
+        val line = "\$GNGGA,170000.00,4100.0000000,N,07600.0000000,W,4,20,0.7,183.000,M,-33.000,M,1.0,*5C"
+        val text = (line + "\r\n").repeat(40_000)
+        fun run() { val r = BoundedNmeaLines(java.io.BufferedReader(StringReader(text), 1024)); var c = 0; while (r.readLine() != null) c++ }
+        run()
+        val t = (1..5).map { val t0 = System.nanoTime(); run(); (System.nanoTime() - t0) / 1e9 }.sorted()[2]
+        println("BENCH BoundedNmeaLines lines %10.0f ops/s (median of 5, 40000 lines of %d chars)".format(40_000 / t, line.length))
+    }
 }
+
