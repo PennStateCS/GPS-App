@@ -3293,7 +3293,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3315,6 +3315,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     18 -> showControlPointManagement()
                     19 -> showRegistrationCalculation()
                     20 -> showRegistrationOverlayOptions()
+                    21 -> showRegistrationArchiveOptions()
+                    22 -> restoreRegistrationArchive()
                 }
                 updateMovePanel()
             }.show()
@@ -3435,6 +3437,101 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         return controller.isCurrent(anchor,revision,altitudeMode,lastDbItems.map { it.coordinate })
     }
 
+    private fun showRegistrationArchiveOptions() {
+        val id=moveTargetId ?: return
+        val ctx=context ?: return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Calibration archive")
+            .setMessage("Full exports contain precise surveyed coordinates and point identifiers. Share only with trusted recipients. Saving replaces the last archive for this anchor.")
+            .setItems(arrayOf("Save calibration locally","Share JSON","Share residual CSV")) { _,which ->
+                archiveRegistration(id,which)
+            }.setNegativeButton(android.R.string.cancel,null).show()
+    }
+
+    private fun archiveRegistration(id:String, action:Int) {
+        val ctx=context?.applicationContext ?: return
+        val controller=surveyReferences ?: run { showMoveMessage("Pair control points first");return }
+        val item=moveItem(id) ?: return
+        val path=item.modelFilePath ?: return
+        val modelId=item.modelId ?: return
+        val placement=effectivePlacement(item)
+        val scale=arModelScale
+        val pairs=controller.manager.snapshot()
+        val result=try { calculateRegistration(id,controller) } catch (_:IllegalArgumentException) { null }
+        if(result==null || result.fitCount==0){showMoveMessage("Calculate a valid registration first");return}
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
+                val latest=moveItem(id)
+                if(latest==null || !currentControlSession(id,controller) || effectivePlacement(latest)!=placement ||
+                    arModelScale!=scale || controller.manager.snapshot()!=pairs ||
+                    latest.modelId!=modelId || latest.modelFilePath!=path) {
+                    showMoveMessage("Registration changed; recalculate");return@launch
+                }
+                val record=RegistrationArchive.capture(latest.coordinate,modelId,hash,controller,placement,scale,result)
+                val file=withContext(Dispatchers.IO) {
+                    if(action==0){RegistrationArchive.save(ctx,id,record);null}
+                    else {
+                        val dir=java.io.File(ctx.cacheDir,"registration_exports").apply{mkdirs()}
+                        dir.listFiles()?.filter { System.currentTimeMillis()-it.lastModified()>86400000L }?.forEach{it.delete()}
+                        java.io.File.createTempFile("registration-",if(action==1)".json" else ".csv",dir).apply {
+                            writeText(if(action==1)record.toString(2) else RegistrationArchive.csv(record))
+                        }
+                    }
+                }
+                if(file==null){
+                    app.surrealar.util.ArSessionDiagnostics.registrationArchiveSaved=true
+                    showMoveMessage("Calibration saved locally; no placement changed")
+                }else{
+                    val uri=androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName+".fileprovider",file)
+                    val send=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
+                        type=if(action==1)"application/json" else "text/csv"
+                        putExtra(android.content.Intent.EXTRA_STREAM,uri)
+                        clipData=android.content.ClipData.newRawUri("Registration export",uri)
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(android.content.Intent.createChooser(send,"Share calibration"))
+                }
+            } catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){showMoveMessage("Calibration save/export failed")}
+        }
+    }
+
+    private fun restoreRegistrationArchive() {
+        val id=moveTargetId ?: return
+        val ctx=context ?: return
+        val item=moveItem(id) ?: return
+        val path=item.modelFilePath ?: return
+        val modelId=item.modelId ?: return
+        val revision=registrationRevision(id) ?: return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Restore saved calibration?")
+            .setMessage("Replaces current control pairs only. The stored solution will not be applied; recalculate against the current model placement.")
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton("Restore") { _,_ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val (record,hash)=withContext(Dispatchers.IO){
+                            RegistrationArchive.load(ctx.applicationContext,id) to RegistrationArchive.sha256(java.io.File(path))
+                        }
+                        val latest=moveItem(id)
+                        if(latest==null || moveTargetId!=id || moveSession.isConfirming ||
+                            registrationRevision(id)!=revision || latest.modelId!=modelId ||
+                            !hasLiveStoredAnchor(id)) {showMoveMessage("Current tracked model changed");return@launch}
+                        val restored=RegistrationArchive.restore(record,latest.coordinate,modelId,hash,revision,
+                            altitudeMode,lastDbItems.map{it.coordinate})
+                        surveyReferences=restored
+                        app.surrealar.util.ArSessionDiagnostics.registrationArchiveRestored=true
+                        showMoveMessage("Control pairs restored; calculate registration again")
+                    }catch(e:kotlinx.coroutines.CancellationException){throw e}
+                    catch(_:Exception){
+                        app.surrealar.util.ArSessionDiagnostics.registrationRestoreRejected=true
+                        showMoveMessage("Cannot restore: missing archive, changed model/reference, or invalid record")
+                    }
+                }
+            }.show()
+    }
+
     private fun calculateRegistration(id: String, controller: SurveyReferenceController): RegistrationCalculation.Result? {
         if (!currentControlSession(id,controller) || !hasLiveStoredAnchor(id)) return null
         val item = moveItem(id) ?: return null
@@ -3442,7 +3539,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val resolution = filamentRenderer?.correspondenceResolution(id,path,
             controller.modelRevision,controller.frameId,effectivePlacement(item),arModelScale,
             controller.origin,controller.origin) ?: return null
-        return RegistrationCalculation.calculate(controller.manager,resolution)
+        return RegistrationCalculation.calculate(controller.manager,resolution).also {
+            app.surrealar.util.ArSessionDiagnostics.registrationFitCount=it.fitCount
+            app.surrealar.util.ArSessionDiagnostics.registrationCheckCount=it.checkCount
+            app.surrealar.util.ArSessionDiagnostics.registrationCalculated=true
+        }
     }
 
     private fun showRegistrationCalculation() {
@@ -3598,6 +3699,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     return@setOnClickListener
                 }
                 applied = true
+                app.surrealar.util.ArSessionDiagnostics.registrationVerifiedApplied=true
                 precisionMove.record(proposal.original,proposal.candidate)
                 applySessionMove(id,proposal.candidate)
                 dialog.dismiss()
