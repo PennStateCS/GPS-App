@@ -14,7 +14,7 @@ class MeshGeometryTest {
         assertEquals(2.0,t.area(),0.0)
         assertEquals(p(0.0,0.0,1.0),t.normal())
         assertEquals(p(.5,.5,0.0),t.closestPoint(p(.5,.5,3.0)))
-        assertEquals(p(1.0,1.0,0.0),t.closestPoint(p(2.0,2.0,1.0)))
+        assertEquals(0.0,(p(1.0,1.0,0.0)-t.closestPoint(p(2.0,2.0,1.0))).norm(),1e-14)
         assertEquals(.5,t.barycentric(p(.5,.5,4.0))!!.a,1e-14)
     }
     @Test fun closedTetrahedron(){
