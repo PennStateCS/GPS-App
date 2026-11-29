@@ -4196,8 +4196,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             showMoveMessage("Model is not currently tracked; point the camera at it and wait for tracking");return
         }
         val renderer=filamentRenderer?:run{showMoveMessage("Model renderer unavailable");return}
+        val availability=renderer.geometryAvailability(id)
+        if(availability!=ModelGeometryAvailability.READY){
+            showMoveMessage(availability.explanation);return
+        }
         val distance=renderer.pickDistance(id,ray)
-            ?:run{showMoveMessage("Exact geometry is unavailable or the model is not ready");return}
+            ?:run{showMoveMessage(ModelGeometryAvailability.INVALID_TRANSFORM.explanation);return}
         if(!distance.isFinite()){
             showMoveMessage("Tap directly on the model surface");return
         }
