@@ -2179,6 +2179,101 @@ public final class io/github/pennstatecs/geokit/status/ProductStatus : java/lang
 	public static fun values ()[Lio/github/pennstatecs/geokit/status/ProductStatus;
 }
 
+public final class io/github/pennstatecs/geokit/survey/AdjustedLevelSection {
+	public final fun getAdjustedRiseM ()D
+	public final fun getCorrectionM ()D
+	public final fun getElevationM ()D
+	public final fun getObserved ()Lio/github/pennstatecs/geokit/survey/LevelSection;
+}
+
+public final class io/github/pennstatecs/geokit/survey/AdjustedTraverseLeg {
+	public final fun getAdjustedEastM ()D
+	public final fun getAdjustedNorthM ()D
+	public final fun getEastCorrectionM ()D
+	public final fun getEndpoint ()Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
+	public final fun getNorthCorrectionM ()D
+	public final fun getObserved ()Lio/github/pennstatecs/geokit/survey/TraverseLeg;
+}
+
+public final class io/github/pennstatecs/geokit/survey/DifferentialLeveling {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/DifferentialLeveling;
+	public final fun adjust (DDLjava/util/List;Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;)Lio/github/pennstatecs/geokit/survey/LevelAdjustment;
+	public final fun closure (DDLjava/util/List;)Lio/github/pennstatecs/geokit/survey/LevelClosure;
+}
+
+public final class io/github/pennstatecs/geokit/survey/LevelAdjustment {
+	public final fun getClosure ()Lio/github/pennstatecs/geokit/survey/LevelClosure;
+	public final fun getMethod ()Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;
+	public final fun getSections ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/survey/LevelAdjustmentMethod : java/lang/Enum {
+	public static final field DISTANCE Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;
+	public static final field EQUAL_SECTIONS Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;
+	public static fun values ()[Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;
+}
+
+public final class io/github/pennstatecs/geokit/survey/LevelClosure {
+	public final fun getMisclosureM ()D
+	public final fun getNormalizedMisclosureMmPerSqrtKm ()D
+	public final fun getRouteLengthM ()D
+	public final fun withinTolerance (D)Z
+}
+
+public final class io/github/pennstatecs/geokit/survey/LevelSection {
+	public fun <init> (DDD)V
+	public final fun getBacksightM ()D
+	public final fun getForesightM ()D
+	public final fun getObservedRiseM ()D
+	public final fun getRouteLengthM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/SurveyPoint2D {
+	public fun <init> (DD)V
+	public final fun getEastM ()D
+	public final fun getNorthM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/TraverseAdjustment {
+	public final fun getClosure ()Lio/github/pennstatecs/geokit/survey/TraverseClosure;
+	public final fun getLegs ()Ljava/util/List;
+	public final fun getMethod ()Lio/github/pennstatecs/geokit/survey/TraverseAdjustmentMethod;
+}
+
+public final class io/github/pennstatecs/geokit/survey/TraverseAdjustmentMethod : java/lang/Enum {
+	public static final field BOWDITCH Lio/github/pennstatecs/geokit/survey/TraverseAdjustmentMethod;
+	public static final field TRANSIT Lio/github/pennstatecs/geokit/survey/TraverseAdjustmentMethod;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/survey/TraverseAdjustmentMethod;
+	public static fun values ()[Lio/github/pennstatecs/geokit/survey/TraverseAdjustmentMethod;
+}
+
+public final class io/github/pennstatecs/geokit/survey/TraverseClosure {
+	public final fun getEastMisclosureM ()D
+	public final fun getLinearMisclosureM ()D
+	public final fun getNorthMisclosureM ()D
+	public final fun getRelativePrecision ()Ljava/lang/Double;
+	public final fun getTotalLengthM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/TraverseLeg {
+	public fun <init> (DD)V
+	public final fun getBearingDeg ()D
+	public final fun getDeltaEastM ()D
+	public final fun getDeltaNorthM ()D
+	public final fun getDistanceM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/TraverseSurvey {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/TraverseSurvey;
+	public final fun adjust (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;Ljava/util/List;Lio/github/pennstatecs/geokit/survey/TraverseAdjustmentMethod;)Lio/github/pennstatecs/geokit/survey/TraverseAdjustment;
+	public final fun adjustInteriorAngles ([D)[D
+	public final fun angularMisclosureDeg ([D)D
+	public final fun closure (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;Ljava/util/List;)Lio/github/pennstatecs/geokit/survey/TraverseClosure;
+}
+
 public final class io/github/pennstatecs/geokit/validation/LatLonValidation {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/validation/LatLonValidation;
 	public static final field NULL_ISLAND_EPSILON_DEG D
