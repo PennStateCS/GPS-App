@@ -3390,6 +3390,24 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     /** Project current renderer-derived positions using the same GL snapshot as this Filament frame.
      * Overlay is diagnostic only: both endpoints share the AR anchor's tracking error. */
     private var lastRegistrationOverlayNs=0L
+    /**
+     * Invalidation token for the overlay's camera-independent metric geometry. Every input that can
+     * change a marker's ENU position, role or warning state is a field here; the camera is
+     * deliberately NOT, because screen projection is recomputed every tick while this is not.
+     */
+    private data class RegistrationOverlayKey(val modelRevision:String, val surveyFrame:String,
+        val placement:ModelPlacement, val globalScale:Float, val anchorId:String,
+        val pairs:List<ControlPointCorrespondenceManager.Pairing>, val warningM:Double)
+    private class CachedOverlayMarker(val marker:RegistrationOverlayGeometry.Marker, val name:String)
+    private var registrationOverlayKey:RegistrationOverlayKey?=null
+    private var registrationOverlayMarkers:List<CachedOverlayMarker> = emptyList()
+    // Reused per tick: the overlay path allocated these on every frame it projected.
+    private val registrationOverlayVp=FloatArray(16)
+    private val registrationOverlayWorld=FloatArray(4)
+
+    private fun clearRegistrationOverlayCache() {
+        registrationOverlayKey=null; registrationOverlayMarkers=emptyList()
+    }
     private fun updateRegistrationOverlay(snapshot: ArRenderSnapshot?) {
         val overlay=_binding?.registrationOverlay ?: return
         fun clear()=overlay.update(emptyList(),registrationOverlayOptions)
@@ -3417,24 +3435,35 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if(!currentControlSession(id,controller)) {clear();return}
         val expected=previewRenderedPlacement ?: effectivePlacement(item)
         val entries=try {
-            val resolution=filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
-                controller.frameId,expected,arModelScale,controller.origin,controller.origin)
-                ?: run {clear();return}
-            val vp=FloatArray(16)
+            // Metric marker geometry depends on placement and correspondences, not on the camera,
+            // so it is resolved only when one of those changes. Previously every marker was
+            // re-resolved from the mutable manager at 30 Hz.
+            val key=RegistrationOverlayKey(controller.modelRevision,controller.frameId,expected,
+                arModelScale,id,controller.manager.snapshot(),registrationWarningM)
+            if(registrationOverlayKey!=key) {
+                val resolution=filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
+                    controller.frameId,expected,arModelScale,controller.origin,controller.origin)
+                    ?: run {clearRegistrationOverlayCache();clear();return}
+                registrationOverlayMarkers=RegistrationOverlayGeometry
+                    .markers(controller.manager,resolution,registrationWarningM)
+                    .map { CachedOverlayMarker(it,controller.reference(it.id)?.name ?: it.id) }
+                registrationOverlayKey=key
+            }
+            val vp=registrationOverlayVp
             Matrix.multiplyMM(vp,0,snapshot.projMatrix,0,snapshot.viewMatrix,0)
             fun project(p:io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint):RegistrationOverlay.ScreenPoint? {
-                val screen=projectToScreen(RegistrationOverlayGeometry.world(p,pose.worldMatrix),vp,surfaceWidth,surfaceHeight)
-                    ?: return null
+                val world=RegistrationOverlayGeometry.worldInto(p,pose.worldMatrix,registrationOverlayWorld)
+                val screen=projectToScreen(world,vp,surfaceWidth,surfaceHeight) ?: return null
                 if(!screen.onScreen || !screen.sx.isFinite() || !screen.sy.isFinite())return null
                 return RegistrationOverlay.ScreenPoint(screen.sx*overlay.width/surfaceWidth,screen.sy*overlay.height/surfaceHeight)
             }
-            RegistrationOverlayGeometry.markers(controller.manager,resolution,registrationWarningM).mapNotNull { marker ->
+            registrationOverlayMarkers.mapNotNull { cached ->
+                val marker=cached.marker
                 val source=project(marker.source);val target=project(marker.target)
-                if(source==null && target==null)null else RegistrationOverlay.Entry(
-                    controller.reference(marker.id)?.name ?: marker.id,
+                if(source==null && target==null)null else RegistrationOverlay.Entry(cached.name,
                     marker.role==ControlPointCorrespondenceManager.Role.CHECK,source,target,marker.residualM,marker.problematic)
             }
-        } catch (_:IllegalArgumentException) {emptyList()}
+        } catch (_:IllegalArgumentException) {clearRegistrationOverlayCache();emptyList()}
         overlay.update(entries,registrationOverlayOptions)
     }
 
@@ -3473,10 +3502,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val placement=effectivePlacement(item)
         val scale=arModelScale
         val pairs=controller.manager.snapshot()
-        val result=try { calculateRegistration(id,controller) } catch (_:IllegalArgumentException) { null }
-        if(result==null || result.fitCount==0){showMoveMessage("Calculate a valid registration first");return}
         viewLifecycleOwner.lifecycleScope.launch {
             try {
+                val result=try { calculateRegistrationOffThread(id,controller)?.second }
+                    catch (_:IllegalArgumentException) { null }
+                if(result==null || result.fitCount==0){showMoveMessage("Calculate a valid registration first");return@launch}
                 val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
                 if(hash!=filamentRenderer?.indexedModelFingerprint(id,path)){showMoveMessage("Model bytes changed; reopen AR");return@launch}
                 val latest=moveItem(id)
@@ -3643,28 +3673,77 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setNegativeButton("Close",null).setPositiveButton("Recalculate"){_,_->showRegistrationCalculation()}.show()
     }
 
-    private fun calculateRegistration(id: String, controller: SurveyReferenceController): RegistrationCalculation.Result? {
+    /**
+     * Main-thread snapshot of every input a background registration computation reads, so the
+     * computation never touches the mutable correspondence manager, the renderer or session state.
+     * Also the yardstick for revalidating a finished result before it may be published.
+     */
+    private class RegistrationComputation(
+        val inputs: RegistrationCalculation.Inputs,
+        val pairs: List<ControlPointCorrespondenceManager.Pairing>,
+        val placement: ModelPlacement,
+        val scale: Float,
+        val criteria: RegistrationQuality.Criteria,
+        val modelId: String?,
+        val path: String)
+
+    private fun snapshotRegistration(id: String, controller: SurveyReferenceController): RegistrationComputation? {
         if (!currentControlSession(id,controller) || !hasLiveStoredAnchor(id)) return null
         val item = moveItem(id) ?: return null
         val path = item.modelFilePath ?: return null
+        val placement = effectivePlacement(item)
+        val scale = arModelScale
         val resolution = filamentRenderer?.correspondenceResolution(id,path,
-            controller.modelRevision,controller.frameId,effectivePlacement(item),arModelScale,
+            controller.modelRevision,controller.frameId,placement,scale,
             controller.origin,controller.origin) ?: return null
-        return RegistrationCalculation.calculate(controller.manager,resolution,criteria=registrationCriteria).also {
-            app.surrealar.util.ArSessionDiagnostics.registrationFitCount=it.fitCount
-            app.surrealar.util.ArSessionDiagnostics.registrationCheckCount=it.checkCount
-            app.surrealar.util.ArSessionDiagnostics.registrationCalculated=true
+        return RegistrationComputation(RegistrationCalculation.snapshot(controller.manager,resolution),
+            controller.manager.snapshot(),placement,scale,registrationCriteria,item.modelId,path)
+    }
+
+    /** True while the live session still matches [snap]; otherwise a finished result is stale. */
+    private fun registrationStillMatches(id: String, controller: SurveyReferenceController,
+        snap: RegistrationComputation): Boolean {
+        val item = moveItem(id) ?: return false
+        return currentControlSession(id,controller) && hasLiveStoredAnchor(id) &&
+            item.modelFilePath == snap.path && item.modelId == snap.modelId &&
+            effectivePlacement(item) == snap.placement && arModelScale == snap.scale &&
+            registrationCriteria == snap.criteria && controller.manager.snapshot() == snap.pairs
+    }
+
+    /**
+     * Snapshots on the main thread, solves on [Dispatchers.Default], then revalidates. The solve is
+     * roughly `3n + 50` closed-form fits (leave-one-out twice, two covariance solves, up to 50 IRLS
+     * iterations), which ran on the UI thread from a dialog tap. Returns null when the inputs went
+     * stale while it was running, so an obsolete solution can never be offered or applied.
+     */
+    private suspend fun calculateRegistrationOffThread(id: String, controller: SurveyReferenceController):
+        Pair<RegistrationComputation,RegistrationCalculation.Result>? {
+        val snap = snapshotRegistration(id,controller) ?: return null
+        val result = withContext(Dispatchers.Default) {
+            RegistrationCalculation.calculate(snap.inputs,criteria=snap.criteria)
         }
+        if (!registrationStillMatches(id,controller,snap)) return null
+        app.surrealar.util.ArSessionDiagnostics.registrationFitCount=result.fitCount
+        app.surrealar.util.ArSessionDiagnostics.registrationCheckCount=result.checkCount
+        app.surrealar.util.ArSessionDiagnostics.registrationCalculated=true
+        return snap to result
     }
 
     private fun showRegistrationCalculation() {
         val id = moveTargetId ?: return
-        val ctx = context ?: return
         val controller = surveyReferences ?: run { showMoveMessage("Pair control points first"); return }
-        val result = try { calculateRegistration(id,controller) }
-        catch (e: IllegalArgumentException) {
-            showMoveMessage(e.message ?: "Invalid registration input"); return
-        } ?: run { showMoveMessage("Current tracked placement unavailable; retry when model is visible"); return }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val computed = try { calculateRegistrationOffThread(id,controller) }
+            catch (e: IllegalArgumentException) {
+                showMoveMessage(e.message ?: "Invalid registration input"); return@launch
+            } ?: run { showMoveMessage("Current tracked placement unavailable; retry when model is visible"); return@launch }
+            showRegistrationCalculationResult(id,controller,computed.second)
+        }
+    }
+
+    private fun showRegistrationCalculationResult(id: String, controller: SurveyReferenceController,
+        result: RegistrationCalculation.Result) {
+        val ctx = context ?: return
         fun geometry(name: String, g: io.github.pennstatecs.geokit.ar.calibration.ControlGeometry?): String =
             if (g == null) "$name: unavailable" else String.format(java.util.Locale.US,
                 "%s RMS radius %.3f m; major / minor spread %.3f / %.3f m",
@@ -4221,6 +4300,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         registrationCriteria = try { RegistrationCriteriaStore.load(requireContext(),coordId) }
             catch (_:Exception) { RegistrationQuality.Criteria(enforce=true).also { showMoveMessage("Saved criteria invalid; review quality criteria") } }
         precisionMove.start()
+        clearRegistrationOverlayCache()
         correspondenceMode=null
         dragStartHit = null; twisting = false
         val p = binding.arMovePanel
@@ -4252,6 +4332,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private fun endModelMove(restore: Boolean, reason: String) {
         val id = moveSession.targetId ?: return
         closeRegistrationPreview()
+        clearRegistrationOverlayCache()
         val move = moveSession.sessionMove(id)
         if (restore) moveSession.cancel() else moveSession.end()
         dismissMoveConfirm()

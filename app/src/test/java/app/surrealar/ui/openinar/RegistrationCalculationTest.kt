@@ -80,4 +80,57 @@ class RegistrationCalculationTest {
         assertEquals(0,r.fitCount);assertEquals(1,r.checkCount)
         assertNull(r.translation);assertNull(r.heading)
     }
+
+    /**
+     * The solve runs on a background dispatcher, so it must read a snapshot rather than the live
+     * correspondence manager. These pin that the snapshot is a real copy: mutating the manager
+     * afterwards cannot change a computation already in flight, and cannot change its result.
+     */
+    @Test fun snapshotIsolatesTheComputationFromLaterManagerMutation() {
+        val expected=HeadingTransform(35.0,CalibrationPoint(2.0,-3.0,4.0))
+        for((i,p) in listOf(0.0 to 0.0,10.0 to 0.0,0.0 to 8.0).withIndex())
+            add("p$i",p.first,p.second,expected.apply(CalibrationPoint(p.first,p.second,0.0)))
+        val inputs=RegistrationCalculation.snapshot(manager,resolution())
+        assertEquals(3,inputs.fit.size)
+        assertEquals(0,inputs.check.size)
+        val before=RegistrationCalculation.calculate(inputs)
+
+        // Mutate the live manager in every way the UI can between snapshot and publication.
+        add("late",4.0,4.0,expected.apply(CalibrationPoint(4.0,4.0,0.0)))
+        manager.changeRole("p0",ControlPointCorrespondenceManager.Role.CHECK)
+        manager.remove("p1")
+
+        assertEquals(3,inputs.fit.size)
+        val after=RegistrationCalculation.calculate(inputs)
+        assertEquals(before.fitCount,after.fitCount)
+        assertEquals(before.checkCount,after.checkCount)
+        assertEquals(before.heading!!.transform.headingDeg,after.heading!!.transform.headingDeg,0.0)
+        assertEquals(35.0,after.heading!!.transform.headingDeg,1e-9)
+        // And the live manager really did change, so the test is not vacuous.
+        assertNotEquals(3,RegistrationCalculation.snapshot(manager,resolution()).fit.size)
+    }
+
+    @Test fun snapshotThenCalculateMatchesTheOneStepForm() {
+        val expected=HeadingTransform(-20.0,CalibrationPoint(1.0,2.0,-0.5))
+        for((i,p) in listOf(0.0 to 0.0,6.0 to 1.0,1.0 to 7.0,5.0 to 5.0).withIndex())
+            add("q$i",p.first,p.second,expected.apply(CalibrationPoint(p.first,p.second,0.0)))
+        add("chk",9.0,9.0,expected.apply(CalibrationPoint(9.0,9.0,0.0)),
+            ControlPointCorrespondenceManager.Role.CHECK)
+        val direct=RegistrationCalculation.calculate(manager,resolution())
+        val staged=RegistrationCalculation.calculate(RegistrationCalculation.snapshot(manager,resolution()))
+        assertEquals(direct.fitCount,staged.fitCount)
+        assertEquals(direct.checkCount,staged.checkCount)
+        assertEquals(direct.heading!!.transform.headingDeg,staged.heading!!.transform.headingDeg,0.0)
+        assertEquals(direct.translation!!.transform.translation.eastM,
+            staged.translation!!.transform.translation.eastM,0.0)
+        assertEquals(direct.assessment.warnings,staged.assessment.warnings)
+    }
+
+    @Test fun snapshotListsAreUnmodifiable() {
+        add("a",0.0,0.0,CalibrationPoint(2.0,3.0,4.0))
+        val inputs=RegistrationCalculation.snapshot(manager,resolution())
+        assertTrue(runCatching {
+            (inputs.fit as MutableList<io.github.pennstatecs.geokit.ar.calibration.ControlPoint>).clear()
+        }.isFailure)
+    }
 }
