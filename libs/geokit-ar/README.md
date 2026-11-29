@@ -13,7 +13,7 @@ plain numbers and float arrays and applies the results.
 | `.frame` | `ArFrames`: East-Up-South ⇄ ENU (`anchorToEnu`, `enuToAnchor`, `worldDirToAnchor`, `worldDeltaToEnu`), column-major `transformPoint` / `multiplyMV` / `multiplyMM` / `identity`, NDC ⇄ screen pixels |
 | `.model` | `Vec3`, `ModelPlacementOrigin` (stored tokens), `PlacementOffsets`, `ModelBounds` (`anchorPoint`, `resolveOffsets`), `ModelPlacement` + `ModelMove`, `ModelCorrectionMatrix.base`, `ModelTransform` (`NORMALIZE_HALF_EXTENT_M`, `normalizationScale`, `nudge`, `compose`, `toLocal`) |
 | `.gesture` | `ArMoveMath` (screen ray to ground plane, world delta / view nudge to east-north-up, twist to yaw, vertical drag to metres) |
-| `.projection` | `projectToScreen`, `ScreenProjection` |
+| `.projection` | `projectToScreen`, `ScreenProjection`; `screenEdgePoint` / `ScreenEdgePoint` (off-screen indicator: centre ray clipped to the margin-inset viewport, plus direction in degrees, 0 = right, 90 = down; null instead of NaN for an empty viewport, non-finite point, invalid margin or a point at the centre) |
 | `.accuracy` | `ArGnssOffset.compute` (WGS84 geodesic north/east offset from the GNSS fix to ARCore's camera, bearing, camera-height difference), `ArPlacementError.expectedErrorM` (h + d·tan yaw: a rough estimate from ARCore's own accuracies, not a worst case or a measurement; null outside 0° ≤ yaw < 90°) |
 | `.ground` | `GroundSurface`, `MainFloor.choose` (lowest large detected surface) |
 
@@ -49,7 +49,7 @@ when changing it.
   `resolveOffsets`, and sets each model's correction from `ModelCorrectionMatrix.base` +
   `ModelTransform.compose`.
 - `OpenInARFragment` keeps a session `ModelMove` per point and uses `ArMoveMath` for drag/twist/nudge;
-  `projectToScreen` places labels and off-screen arrows; `ArPlacementError` feeds the anchor-gate log.
+  `projectToScreen` places labels and `screenEdgePoint` places off-screen arrows (the app keeps the drawing, sizes, colours and visibility rules); `ArPlacementError` feeds the anchor-gate log.
 - `ArVsGnss` (app) wraps `ArGnssOffset` with ARCore's accuracy and the GOOD/FAIR/POOR grade;
   `GroundSnapper` (app) reads ARCore planes and picks the floor with `MainFloor`.
 - `ModelPlacement.resolve(coordinate, model)` is an app extension on `ModelPlacement.Companion`, because
