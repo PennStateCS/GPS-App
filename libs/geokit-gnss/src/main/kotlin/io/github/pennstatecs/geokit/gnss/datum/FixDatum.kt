@@ -48,7 +48,10 @@ public object FixDatumNormalizer {
         require(fix.provenance?.normalized != true) {
             "Fix already normalised from ${fix.provenance?.sourceDatum} to ${fix.provenance?.outputDatum}"
         }
-        val out = toWgs84(fix, sourceDatum)
+        val out = when (sourceDatum) {
+            FixDatum.ITRF2014 -> fix
+            FixDatum.NAD83_2011 -> transformNad83(fix)
+        }
         val transformed = sourceDatum == FixDatum.NAD83_2011
         return out.copy(provenance = (fix.provenance ?: FixProvenance()).copy(
             sourceDatum = sourceDatum,
@@ -59,16 +62,15 @@ public object FixDatumNormalizer {
     }
 
     /**
-     * Returns [fix] expressed in WGS84 (ITRF2014): the same instance when [datum] is
-     * [FixDatum.ITRF2014], otherwise [nad83ToWgs84].
+     * Returns [fix] expressed in WGS84 (ITRF2014), with normalization provenance.
+     * Delegates to [normalize] and refuses already-normalized fixes.
      */
-    public fun toWgs84(fix: Fix, datum: FixDatum): Fix = when (datum) {
-        FixDatum.ITRF2014 -> fix
-        FixDatum.NAD83_2011 -> nad83ToWgs84(fix)
-    }
+    public fun toWgs84(fix: Fix, datum: FixDatum): Fix = normalize(fix, datum)
 
     /** Converts a NAD83(2011) [fix] to WGS84 (ITRF2014) at the fix's epoch. */
-    public fun nad83ToWgs84(fix: Fix): Fix {
+    public fun nad83ToWgs84(fix: Fix): Fix = normalize(fix, FixDatum.NAD83_2011)
+
+    private fun transformNad83(fix: Fix): Fix {
         val epoch = Itrf2014ToNad83.decimalYear(fix.timeUtc.toEpochMilli())
         // Height barely affects the horizontal result (< 0.1 mm per 400 m), so 0 is fine when absent.
         val src = GeodeticPosition(fix.latDeg, fix.lonDeg, fix.altEllipsoidalM ?: 0.0)
