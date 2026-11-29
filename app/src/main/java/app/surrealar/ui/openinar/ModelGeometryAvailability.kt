@@ -6,18 +6,22 @@ internal enum class ModelGeometryAvailability(val explanation: String) {
     NOT_READY("Model geometry is still loading or not currently visible"),
     TEST_ASSET("Exact selection is unavailable for this test model"),
     UNSUPPORTED_FORMAT("Exact selection requires an embedded GLB model"),
-    FILE_LIMIT("Exact selection is unavailable: GLB exceeds the 4 MiB indexing limit"),
-    MESH_LIMIT("Exact selection is unavailable: mesh exceeds the 20,000 vertex or 30,000 triangle limit"),
+    FILE_LIMIT("Exact selection is unavailable: GLB exceeds the 32 MiB indexing limit"),
+    MESH_LIMIT("Exact selection is unavailable: mesh exceeds the 200,000 vertex or 300,000 triangle limit"),
     UNSUPPORTED_GEOMETRY("Exact selection is unavailable: geometry is unsupported or invalid"),
     EMPTY_GEOMETRY("Exact selection is unavailable: no static triangles"),
-    INDEX_CAPACITY("Exact selection is unavailable: four model indexes are already active; reopen AR with fewer models"),
+    INDEX_CAPACITY("Exact selection is unavailable: geometry memory budget reached; select the model again to request an index"),
+    INDEX_BUILDING("Building exact model geometry; tap again when ready"),
+    MODEL_CHANGED("Model file changed since rendering; reopen AR before exact selection"),
     INVALID_TRANSFORM("Exact selection is unavailable: model placement transform is not valid");
 
     companion object {
-        const val MAX_FILE_BYTES = 4 * 1024 * 1024
-        const val MAX_VERTICES = 20_000
-        const val MAX_TRIANGLES = 30_000
-        const val MAX_ACTIVE_INDEXES = 4
+        const val MAX_FILE_BYTES = 32 * 1024 * 1024
+        const val MAX_VERTICES = 200_000
+        const val MAX_TRIANGLES = 300_000
+        const val EAGER_FILE_BYTES = 4 * 1024 * 1024
+        const val EAGER_VERTICES = 20_000
+        const val EAGER_TRIANGLES = 30_000
 
         fun preflight(testAsset: Boolean, fileName: String, size: Int): ModelGeometryAvailability = when {
             testAsset -> TEST_ASSET
