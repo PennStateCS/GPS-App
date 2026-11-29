@@ -166,3 +166,7 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ### Rigid calibration uncertainty (unreleased)
 - Add centred six-parameter rigid covariance, origin conversion, independent-point prediction and rotational observability diagnostics. Analytical tests added; independent validation pending.
+
+
+### Extended GNSS simulation (unreleased)
+- Timed waypoint trajectories, temporally correlated noise, deterministic drift, GST generation and virtual-time NMEA fault scheduling.
