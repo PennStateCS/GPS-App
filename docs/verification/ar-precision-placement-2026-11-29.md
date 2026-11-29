@@ -78,7 +78,7 @@ owning a disjoint set of files, all read-only, with the lead owning every build 
 
 Read-only auditing with a single build coordinator was chosen deliberately over six writable
 worktrees: it removes any possibility of two agents editing one file, avoids concurrent heavyweight
-Gradle builds on one Windows machine (the documented hazard in `CLAUDE.md`), and means every change
+Gradle builds on one Windows machine (a known hazard on this hardware), and means every change
 in §7 was reviewed by the lead before it landed. Agent findings were treated as claims, not facts:
 each one acted on below was re-verified against source by the lead, and two were corrected (§4).
 
