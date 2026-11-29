@@ -23,6 +23,12 @@ internal class PrecisionMoveEditor {
         return ModelMove(if(lockEast)base.eastM else desired.eastM,if(lockNorth)base.northM else desired.northM,
             if(lockUp)base.upM else desired.upM,if(lockYaw)base.yawDeg else desired.yawDeg)
     }
+    /** A coupled alignment must not be partially applied when a lock blocks compensation. */
+    fun coupled(base:ModelMove,delta:ModelMove):ModelMove? {
+        val desired=base+delta
+        val allowed=constrained(base,desired)?:return null
+        return allowed.takeIf{it==desired}
+    }
     private fun push(stack:ArrayDeque<ModelMove>,move:ModelMove){if(stack.size>=64)stack.removeFirst();stack.addLast(move)}
     fun record(before:ModelMove,after:ModelMove){if(before!=after){push(undo,before);redo.clear()}}
     fun beginGesture(before:ModelMove){gestureStart=before}
