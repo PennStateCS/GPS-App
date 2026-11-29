@@ -348,7 +348,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     /** The "save to point" confirmation while it shows (main thread). */
     private var moveConfirmDialog: androidx.appcompat.app.AlertDialog? = null
     private var moveTicker: kotlinx.coroutines.Job? = null
-    private var nudgeStepM = 0.10f
+    private val precisionMove = PrecisionMoveEditor()
+    private val nudgeStepM get() = precisionMove.translationStepM
     // Gesture state (main thread).
     private var dragStartHit: FloatArray? = null
     private var dragStartMove = ModelMove()
@@ -3260,22 +3261,88 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         p.btnTurnLeft.setOnClickListener { nudgeBy(ModelMove(yawDeg = turnStepDeg())) }     // counter-clockwise = +yaw
         p.btnTurnRight.setOnClickListener { nudgeBy(ModelMove(yawDeg = -turnStepDeg())) }
         p.btnNudgeStep.setOnClickListener {
-            nudgeStepM = if (nudgeStepM >= 0.1f) 0.01f else 0.10f
-            p.btnNudgeStep.text = if (nudgeStepM >= 0.1f) "10 cm" else "1 cm"
+            showPrecisionMoveOptions()
         }
+        p.btnMoveUndo.setOnClickListener {
+            val id=moveTargetId ?: return@setOnClickListener
+            if (!moveSession.isConfirming) precisionMove.undo(moveSession.sessionMove(id))?.let { applySessionMove(id,it) }
+        }
+        p.btnMoveRedo.setOnClickListener {
+            val id=moveTargetId ?: return@setOnClickListener
+            if (!moveSession.isConfirming) precisionMove.redo(moveSession.sessionMove(id))?.let { applySessionMove(id,it) }
+        }
+        p.btnMoveNumeric.setOnClickListener { showNumericMove() }
         p.btnMoveReset.setOnClickListener { resetModelMove() }
         p.btnMoveCancel.setOnClickListener { endModelMove(restore = true, reason = "cancel") }
         p.btnMoveDone.setOnClickListener { doneModelMove(p.chkMoveSave.isChecked) }
     }
 
-    /** 10° per tap at the 10 cm step, 1° at the 1 cm step. */
-    private fun turnStepDeg() = if (nudgeStepM >= 0.1f) 10f else 1f
+    private fun turnStepDeg() = precisionMove.rotationStepDeg
+
+    private fun showPrecisionMoveOptions() {
+        val id=moveTargetId ?: return
+        if(moveSession.isConfirming)return
+        val ctx=context ?: return
+        val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
+            "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
+            "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures")
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Precision placement")
+            .setItems(labels){_,which->
+                if(moveTargetId!=id)return@setItems
+                when(which){
+                    in 0..3 -> precisionMove.translationStepM=floatArrayOf(.001f,.01f,.1f,1f)[which]
+                    in 4..6 -> precisionMove.rotationStepDeg=floatArrayOf(.1f,1f,10f)[which-4]
+                    7 -> precisionMove.geographicNudges=!precisionMove.geographicNudges
+                    8 -> precisionMove.lockEast=!precisionMove.lockEast
+                    9 -> precisionMove.lockNorth=!precisionMove.lockNorth
+                    10 -> precisionMove.lockUp=!precisionMove.lockUp
+                    11 -> precisionMove.lockYaw=!precisionMove.lockYaw
+                    12 -> precisionMove.gesturesEnabled=!precisionMove.gesturesEnabled
+                }
+                updateMovePanel()
+            }.show()
+    }
+
+    private fun showNumericMove() {
+        val id=moveTargetId ?: return
+        if(moveSession.isConfirming)return
+        val item=moveItem(id) ?: return
+        val ctx=context ?: return
+        val eff=effectivePlacement(item)
+        val panel=android.widget.LinearLayout(ctx).apply{orientation=android.widget.LinearLayout.VERTICAL;setPadding(32,8,32,8)}
+        val labels=listOf("East offset (m)","North offset (m)","Up offset (m)","Yaw (degrees, +CCW)")
+        val values=listOf(eff.moveEastM,eff.moveNorthM,eff.moveUpM,eff.yawDeg)
+        val fields=labels.mapIndexed{i,label->
+            panel.addView(android.widget.TextView(ctx).apply{text=label})
+            android.widget.EditText(ctx).apply{
+                inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+                setText(values[i].toString());contentDescription=label;panel.addView(this)
+            }
+        }
+        val dialog=com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Absolute model adjustment").setView(panel)
+            .setMessage("Offsets relative to the surveyed point. Adjustment resolution is not field accuracy.")
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                if(moveTargetId!=id||moveSession.isConfirming){dialog.dismiss();return@setOnClickListener}
+                val v=fields.map{it.text.toString().toFloatOrNull()}
+                if(v.any{it==null||!it.isFinite()}){showMoveMessage("Enter finite numeric values");return@setOnClickListener}
+                val base=moveItem(id)?.let{basePlacement(it)}?:return@setOnClickListener
+                editMove(id,ModelMove(v[0]!!-base.moveEastM,v[1]!!-base.moveNorthM,v[2]!!-base.moveUpM,v[3]!!-base.yawDeg))
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
 
     /** Enters Move mode for [coordId]'s model (from the pin sheet's "Move model"). */
     private fun startModelMove(coordId: String) {
         val item = moveItem(coordId) ?: run { showMoveMessage("This point's model isn't in AR right now"); return }
         if (moveTargetId != null) endModelMove(restore = false, reason = "switched")
         moveSession.start(coordId)
+        precisionMove.start()
         dragStartHit = null; twisting = false
         val p = binding.arMovePanel
         p.txtMoveTitle.text = getString(R.string.ar_move_title, item.coordinate.name)
@@ -3405,7 +3472,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private fun resetModelMove() {
         val id = moveTargetId ?: return
         val item = moveItem(id) ?: return
+        if(moveSession.isConfirming)return
+        val before=moveSession.sessionMove(id)
         moveSession.reset(basePlacement(item)) ?: return
+        precisionMove.record(before,moveSession.sessionMove(id))
         applySessionMove(id, moveSession.sessionMove(id))
     }
 
@@ -3416,13 +3486,22 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if (id == moveTargetId) updateMovePanel()
     }
 
+    private fun editMove(id:String,desired:ModelMove) {
+        if(moveTargetId!=id||moveSession.isConfirming)return
+        val before=moveSession.sessionMove(id)
+        val after=precisionMove.constrained(before,desired)?:return
+        precisionMove.record(before,after)
+        applySessionMove(id,after)
+    }
+
     private fun nudgeBy(delta: ModelMove) {
         val id = moveTargetId ?: return
-        applySessionMove(id, (sessionMoves[id] ?: ModelMove()) + delta)
+        editMove(id, moveSession.sessionMove(id) + delta)
     }
 
     /** A nudge relative to the view: [rightM] to the right, [forwardM] away from the user. */
     private fun nudgeView(rightM: Float, forwardM: Float) {
+        if(precisionMove.geographicNudges){nudgeBy(ModelMove(eastM=rightM,northM=forwardM));return}
         val frame = moveFrame
         val anchor = frame?.anchor ?: run { showMoveMessage("Point the camera at the model first"); return }
         val enu = ArMoveMath.viewNudgeToEnu(frame.camera, anchor, rightM, forwardM) ?: return
@@ -3435,8 +3514,15 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val item = moveItem(id) ?: return
         val eff = effectivePlacement(item)
         val turn = sessionMoves[id]?.yawDeg ?: 0f
-        p.txtMoveOffset.text = String.format(java.util.Locale.US, "E %+.2f m · N %+.2f m · Up %+.2f m · Turn %+.0f°",
+        p.txtMoveOffset.text = String.format(java.util.Locale.US, "E %+.3f m · N %+.3f m · Up %+.3f m · Turn %+.1f°",
             eff.moveEastM, eff.moveNorthM, eff.moveUpM, turn)
+        p.btnNudgeStep.text = when(nudgeStepM){.001f->"1 mm";.01f->"1 cm";.1f->"10 cm";else->"1 m"}
+        p.btnMoveUndo.isEnabled=precisionMove.canUndo
+        p.btnMoveRedo.isEnabled=precisionMove.canRedo
+        val locked=listOf("E" to precisionMove.lockEast,"N" to precisionMove.lockNorth,"Up" to precisionMove.lockUp,"Yaw" to precisionMove.lockYaw).filter{it.second}.joinToString(","){it.first}
+        p.txtMovePrecision.text=(if(precisionMove.geographicNudges)"ENU" else "Camera")+
+            " · turn "+precisionMove.rotationStepDeg+"° · "+(if(precisionMove.gesturesEnabled)"gestures" else "buttons only")+
+            (if(locked.isEmpty())"" else " · locked: "+locked)
         val block = moveSession.saveBlock(moveConditions())
         val h = lastGeoHAccM?.let { String.format(java.util.Locale.US, "±%.1f m", it) } ?: "—"
         val y = lastGeoYawAccDeg?.let { String.format(java.util.Locale.US, "±%.0f°", it) } ?: "—"
@@ -3455,8 +3541,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Move mode gestures: one finger drags across the ground; two fingers twist to turn and slide to raise/lower. */
     private fun handleMoveTouch(v: View, ev: MotionEvent): Boolean {
+        if(!precisionMove.gesturesEnabled||moveSession.isConfirming)return true
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> beginDrag(ev.getX(0), ev.getY(0))
+            MotionEvent.ACTION_DOWN -> {
+                moveTargetId?.let{precisionMove.beginGesture(moveSession.sessionMove(it))}
+                beginDrag(ev.getX(0), ev.getY(0))
+            }
             MotionEvent.ACTION_POINTER_DOWN -> if (ev.pointerCount >= 2) beginTwist(ev)
             MotionEvent.ACTION_MOVE -> when {
                 twisting && ev.pointerCount >= 2 -> updateTwist(ev)
@@ -3472,6 +3562,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dragStartHit = null; twisting = false
+                moveTargetId?.let{precisionMove.finishGesture(moveSession.sessionMove(it))}
+                updateMovePanel()
                 if (ev.actionMasked == MotionEvent.ACTION_UP) v.performClick()
             }
         }
@@ -3496,7 +3588,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val anchor = frame.anchor ?: return
         val hit = ArMoveMath.hitHorizontalPlane(frame.camera, x, y, dragPlaneY) ?: return
         val enu = ArMoveMath.worldDeltaToEnu(anchor, hit[0] - start[0], 0f, hit[2] - start[2])
-        applySessionMove(id, dragStartMove + ModelMove(eastM = enu[0], northM = enu[1]))
+        precisionMove.constrained(dragStartMove,dragStartMove + ModelMove(eastM = enu[0], northM = enu[1]))?.let{applySessionMove(id,it)}
     }
 
     private fun beginTwist(ev: MotionEvent) {
@@ -3515,7 +3607,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val id = moveTargetId ?: return
         val yaw = ArMoveMath.twistToYawDeg(twistStartAngle, ArMoveMath.pointerAngleDeg(ev.getX(0), ev.getY(0), ev.getX(1), ev.getY(1)))
         val up = moveFrame?.let { ArMoveMath.verticalDragToUpM(it.camera, (ev.getY(0) + ev.getY(1)) / 2f - twistStartCy, twistDistM) } ?: 0f
-        applySessionMove(id, twistStartMove + ModelMove(upM = up, yawDeg = yaw))
+        precisionMove.constrained(twistStartMove,twistStartMove + ModelMove(upM = up, yawDeg = yaw))?.let{applySessionMove(id,it)}
     }
 
     /** GL thread: the camera this frame (display-oriented, as the view matrix uses) and the move target's anchor. */
