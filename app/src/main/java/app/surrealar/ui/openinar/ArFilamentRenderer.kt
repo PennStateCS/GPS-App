@@ -140,6 +140,7 @@ class ArFilamentRenderer {
          */
         var everAddedToScene: Boolean = false,
         val pickIndex: ModelCorrespondenceGeometry? = null,
+        val geometryAvailability: ModelGeometryAvailability = ModelGeometryAvailability.NOT_READY,
         val indexedSha256: String? = null,
         var pickMatrix: FloatArray? = null,
         var renderedScale: Float? = null,
@@ -200,6 +201,14 @@ class ArFilamentRenderer {
      * maxY, maxZ), or null when it isn't in the scene. Lets a tap anywhere on a model select it.
      */
     fun worldBounds(key: String): FloatArray? = worldBounds[key]
+
+    internal fun geometryAvailability(key: String): ModelGeometryAvailability {
+        val cached = anchorAssets[key] ?: return ModelGeometryAvailability.NOT_READY
+        if (cached.geometryAvailability != ModelGeometryAvailability.READY) return cached.geometryAvailability
+        if (!cached.addedToScene || key !in worldBounds || cached.pickMatrix == null)
+            return ModelGeometryAvailability.NOT_READY
+        return ModelGeometryAvailability.READY
+    }
 
     /** Null means exact picking unavailable; positive infinity means a confirmed miss. Main thread. */
     fun pickDistance(key: String, ray: io.github.pennstatecs.geokit.models.spatial.MeshRay): Double? {
@@ -586,15 +595,18 @@ class ArFilamentRenderer {
                         }
                     }
                     // Small static assets only. Build off main; the load ticket gates publication.
-                    val pickIndex = if (!testKey && fileName.endsWith(".glb", true) && bytes.size <= 4 * 1024 * 1024) {
+                    val preflight = ModelGeometryAvailability.preflight(testKey, fileName, bytes.size)
+                    val (pickIndex, availability) = if (preflight == ModelGeometryAvailability.READY) {
                         withContext(Dispatchers.Default) {
                             try {
-                                val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes, 20_000, 30_000)
-                                if (mesh.triangleCount == 0) null else ModelCorrespondenceGeometry(mesh)
+                                val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes,
+                                    ModelGeometryAvailability.MAX_VERTICES, ModelGeometryAvailability.MAX_TRIANGLES)
+                                if (mesh.triangleCount == 0) null to ModelGeometryAvailability.EMPTY_GEOMETRY
+                                else ModelCorrespondenceGeometry(mesh) to ModelGeometryAvailability.READY
                             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                            catch (e: Exception) { null }
+                            catch (e: Exception) { null to ModelGeometryAvailability.extractionFailure(e) }
                         }
-                    } else null
+                    } else null to preflight
                     val indexedSha256 = if(pickIndex!=null) withContext(Dispatchers.Default) {
                         java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
                             .joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -636,7 +648,13 @@ class ArFilamentRenderer {
                         }
                         loaderFor(key).asyncBeginLoad(asset)
                         asset.releaseSourceData()
-                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath, pickIndex = if (anchorAssets.values.count { it.pickIndex != null } < 4) pickIndex else null, indexedSha256 = indexedSha256)
+                        val indexAllowed = pickIndex != null && anchorAssets.values.count { it.pickIndex != null } <
+                            ModelGeometryAvailability.MAX_ACTIVE_INDEXES
+                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath,
+                            pickIndex = if (indexAllowed) pickIndex else null,
+                            geometryAvailability = if (pickIndex != null && !indexAllowed)
+                                ModelGeometryAvailability.INDEX_CAPACITY else availability,
+                            indexedSha256 = if (indexAllowed) indexedSha256 else null)
                         loadingKeys.remove(key)
                         loadingPaths.remove(key)
                         // The GLB is now parsed and its GPU upload is queued — the raw file bytes are no
