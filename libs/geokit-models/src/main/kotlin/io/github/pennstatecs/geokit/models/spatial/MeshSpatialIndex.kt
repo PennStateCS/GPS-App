@@ -56,7 +56,7 @@ public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
         require(!maxDistance.isNaN()&&maxDistance>=0)
         var best:MeshHit?=null;var limit=maxDistance
         fun visit(n:Node){
-            if(MeshQueries.boxEntry(ray,n.box,limit)==null)return
+            if(!MeshQueries.overlapsPadded(ray,n.box,limit))return
             val l=n.left;val r=n.right
             if(l==null||r==null){
                 for(i in n.start until n.end){
@@ -68,10 +68,10 @@ public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
                     }
                 }
             }else{
-                val a=MeshQueries.boxEntry(ray,l.box,limit)
-                val b=MeshQueries.boxEntry(ray,r.box,limit)
-                if(a!=null&&b!=null){if(a<=b){visit(l);visit(r)}else{visit(r);visit(l)}}
-                else if(a!=null)visit(l) else if(b!=null)visit(r)
+                // Visit order only affects speed; culling inside visit is conservative.
+                val a=MeshQueries.boxEntry(ray,l.box,limit)?:Double.POSITIVE_INFINITY
+                val b=MeshQueries.boxEntry(ray,r.box,limit)?:Double.POSITIVE_INFINITY
+                if(a<=b){visit(l);visit(r)}else{visit(r);visit(l)}
             }
         }
         root?.let{visit(it)};return best
@@ -84,7 +84,7 @@ public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
         require(!maxDistance.isNaN()&&maxDistance>=0&&maxHits>0)
         val hits=ArrayList<MeshHit>()
         fun visit(n:Node){
-            if(MeshQueries.boxEntry(ray,n.box,maxDistance)==null)return
+            if(!MeshQueries.overlapsPadded(ray,n.box,maxDistance))return
             val l=n.left;val r=n.right
             if(l==null||r==null){
                 for(i in n.start until n.end){
@@ -108,8 +108,15 @@ public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
             fun gap(v:Double,lo:Double,hi:Double)=when{v<lo->lo-v;v>hi->v-hi;else->0.0}
             return hypot(hypot(gap(point.x,b.min.x,b.max.x),gap(point.y,b.min.y,b.max.y)),gap(point.z,b.min.z,b.max.z))
         }
+        val pointMagnitude=maxOf(abs(point.x),abs(point.y),abs(point.z))
+        // Conservative pruning: a rounding-level slack keeps exact-distance ties on box faces.
+        fun pruned(b:MeshBox):Boolean {
+            val mag=maxOf(maxOf(abs(b.min.x),abs(b.min.y),abs(b.min.z)),maxOf(abs(b.max.x),abs(b.max.y),abs(b.max.z)))
+            val ext=b.size().let{maxOf(it.x,it.y,it.z)}
+            return lower(b)-limit>4*MeshQueries.HIT_TOLERANCE*(mag+ext+pointMagnitude+limit)
+        }
         fun visit(n:Node){
-            if(lower(n.box)>limit)return
+            if(pruned(n.box))return
             val l=n.left;val r=n.right
             if(l==null||r==null){
                 for(i in n.start until n.end){

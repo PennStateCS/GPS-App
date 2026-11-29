@@ -3,6 +3,7 @@ package io.github.pennstatecs.geokit.models.gltf
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
 import io.github.pennstatecs.geokit.models.mesh.TriangleMesh
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import kotlin.math.abs
 
@@ -14,14 +15,44 @@ import kotlin.math.abs
  * Caller owns the input bytes and must not mutate them during extraction.
  */
 public object GlbMeshReader {
-    /** Explicit output limits include repeated node instances. Input JSON is capped separately. */
+    /** Maximum JSON array/object nesting accepted before parsing (glTF needs fewer than 10 levels;
+     * the limit leaves room for deep `extras` while keeping the recursive JSON parser's stack bounded). */
+    private const val MAX_JSON_NESTING: Int = 128
+
+    /** Explicit output limits include repeated node instances. Input JSON is capped separately
+     * (8 MiB, and at most 128 levels of array/object nesting).
+     * Every rejection, including malformed or incomplete JSON, is an [IllegalArgumentException]. */
     public fun read(bytes:ByteArray,maxVertices:Int,maxTriangles:Int):TriangleMesh {
         require(maxVertices in 1..(Int.MAX_VALUE/3)&&maxTriangles in 1..(Int.MAX_VALUE/3))
         val glb=requireNotNull(GlbContainer.parse(bytes)){"Invalid GLB container"}
         val json=requireNotNull(glb.json)
         require(json.length<=8*1024*1024){"GLB JSON exceeds extraction budget"}
         val bin=requireNotNull(glb.bin){"Embedded BIN required"}
-        val r=JSONObject(glb.text(json))
+        val text=glb.text(json)
+        require(nestingWithin(text,MAX_JSON_NESTING)){"GLB JSON nesting exceeds $MAX_JSON_NESTING"}
+        return try { extract(bytes,bin,text,maxVertices,maxTriangles) }
+            catch(e:JSONException){ throw IllegalArgumentException("Invalid or incomplete glTF JSON: "+e.message,e) }
+    }
+
+    /** Structural nesting depth outside string literals; no allocation or recursion. */
+    private fun nestingWithin(text:String,limit:Int):Boolean {
+        var depth=0;var inString=false;var escaped=false
+        for(ch in text){
+            if(inString){
+                if(escaped)escaped=false else if(ch=='\\')escaped=true else if(ch=='"')inString=false
+                continue
+            }
+            when(ch){
+                '"'->inString=true
+                '{','['->{depth++;if(depth>limit)return false}
+                '}',']'->depth--
+            }
+        }
+        return true
+    }
+
+    private fun extract(bytes:ByteArray,bin:GlbContainer.Chunk,text:String,maxVertices:Int,maxTriangles:Int):TriangleMesh {
+        val r=JSONObject(text)
         require(r.getJSONObject("asset").getString("version")=="2.0")
         require((r.optJSONArray("extensionsRequired")?.length()?:0)==0){"Required extensions not supported by static reader"}
         require((r.optJSONArray("animations")?.length()?:0)==0){"Animated geometry not supported"}

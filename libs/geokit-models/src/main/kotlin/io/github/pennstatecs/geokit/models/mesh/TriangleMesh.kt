@@ -36,18 +36,24 @@ public class MeshTriangle(public val a:MeshPoint,public val b:MeshPoint,public v
         val n=(b-a).cross(c-a);return if(n.norm()==0.0)null else n.unit()
     }
     public fun centroid():MeshPoint=a+(b-a)*(1.0/3)+(c-a)*(1.0/3)
-    /** Orthogonal projection onto the triangle plane; null for degenerate geometry. */
+    /** Orthogonal projection onto the triangle plane; null for degenerate geometry, or when the
+     * weights are not representable (a tiny triangle very far from [p] relative to its size). */
     public fun barycentric(p:MeshPoint):Barycentric? {
         val u=b-a;val v=c-a;val w=p-a
         val scale=maxOf(u.norm(),v.norm())
         if(scale==0.0)return null
+        val wx=w.x/scale;val wy=w.y/scale;val wz=w.z/scale
+        // Bounded so the cross/dot products below cannot overflow.
+        if(!(abs(wx)<=1e300&&abs(wy)<=1e300&&abs(wz)<=1e300))return null
         val us=MeshPoint(u.x/scale,u.y/scale,u.z/scale)
         val vs=MeshPoint(v.x/scale,v.y/scale,v.z/scale)
-        val ws=MeshPoint(w.x/scale,w.y/scale,w.z/scale)
+        val ws=MeshPoint(wx,wy,wz)
         val n=us.cross(vs);val d=n.dot(n)
         if(d==0.0)return null
-        val beta=ws.cross(vs).dot(n)/d
-        val gamma=us.cross(ws).dot(n)/d
+        val wv=ws.cross(vs).let{x->x.x*n.x+x.y*n.y+x.z*n.z}
+        val uw=us.cross(ws).let{x->x.x*n.x+x.y*n.y+x.z*n.z}
+        val beta=wv/d;val gamma=uw/d
+        if(!beta.isFinite()||!gamma.isFinite()||!(1-beta-gamma).isFinite())return null
         return Barycentric(1-beta-gamma,beta,gamma)
     }
     /** Closest point on the closed triangle, including its edges and degenerate cases. */
