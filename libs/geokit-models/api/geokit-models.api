@@ -669,11 +669,34 @@ public final class io/github/pennstatecs/geokit/models/spatial/NearestMeshPoint 
 	public final fun getTriangleIndex ()I
 }
 
+public final class io/github/pennstatecs/geokit/models/spatial/SectionPolyline {
+	public final fun getClosed ()Z
+	public final fun getLength ()D
+	public final fun getPoints ()Ljava/util/List;
+}
+
 public final class io/github/pennstatecs/geokit/models/spatial/SectionSegment {
 	public final fun getEnd ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 	public final fun getLength ()D
 	public final fun getStart ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/SectionStitching {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/spatial/SectionStitching;
+	public final fun stitch (Lio/github/pennstatecs/geokit/models/spatial/MeshSection;DI)Lio/github/pennstatecs/geokit/models/spatial/StitchedSection;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/StitchedSection {
+	public final fun getBranchVertices ()I
+	public final fun getCollapsedSegments ()I
+	public final fun getDuplicateSegments ()I
+	public final fun getPaths ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/TriangleClipping {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/spatial/TriangleClipping;
+	public final fun clip (Lio/github/pennstatecs/geokit/models/mesh/MeshTriangle;Lio/github/pennstatecs/geokit/models/spatial/MeshPlane;Z)Ljava/util/List;
 }
 
 public final class io/github/pennstatecs/geokit/models/spatial/TriangleHit {
@@ -682,9 +705,25 @@ public final class io/github/pennstatecs/geokit/models/spatial/TriangleHit {
 	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 }
 
+public final class io/github/pennstatecs/geokit/models/terrain/Earthwork {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/terrain/Earthwork;
+	public final fun againstElevation (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/terrain/PlaneEarthwork;
+}
+
 public final class io/github/pennstatecs/geokit/models/terrain/ElevationContour {
 	public final fun getElevationM ()D
 	public final fun getSection ()Lio/github/pennstatecs/geokit/models/spatial/MeshSection;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/PlaneEarthwork {
+	public final fun getCutAreaM2 ()D
+	public final fun getCutM3 ()D
+	public final fun getFillAreaM2 ()D
+	public final fun getFillM3 ()D
+	public final fun getLevelAreaM2 ()D
+	public final fun getNetM3 ()D
+	public final fun getProjectedAreaM2 ()D
+	public final fun getReferenceElevationM ()D
 }
 
 public final class io/github/pennstatecs/geokit/models/terrain/ProfileSample {
