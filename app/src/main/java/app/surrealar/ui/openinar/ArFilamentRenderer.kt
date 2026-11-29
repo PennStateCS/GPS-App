@@ -136,7 +136,9 @@ class ArFilamentRenderer {
          * (addedToScene=false) that was previously shown has already finished its upload and
          * must not be re-submitted to [ResourceLoader.asyncBeginLoad].
          */
-        var everAddedToScene: Boolean = false
+        var everAddedToScene: Boolean = false,
+        val pickIndex: io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex? = null,
+        var pickMatrix: FloatArray? = null
     )
 
     private lateinit var engine: Engine
@@ -193,6 +195,17 @@ class ArFilamentRenderer {
      * maxY, maxZ), or null when it isn't in the scene. Lets a tap anywhere on a model select it.
      */
     fun worldBounds(key: String): FloatArray? = worldBounds[key]
+
+    /** Null means exact picking unavailable; positive infinity means a confirmed miss. Main thread. */
+    fun pickDistance(key: String, ray: io.github.pennstatecs.geokit.models.spatial.MeshRay): Double? {
+        val cached = anchorAssets[key] ?: return null
+        if (!cached.addedToScene) return null
+        val index = cached.pickIndex ?: return null
+        val matrix = cached.pickMatrix ?: return null
+        return try {
+            io.github.pennstatecs.geokit.models.spatial.PlacedMesh(index, matrix).firstHit(ray, Double.POSITIVE_INFINITY)?.distance ?: Double.POSITIVE_INFINITY
+        } catch (e: IllegalArgumentException) { null }
+    }
 
     /** The asset's bounding box corners through [world], as an axis-aligned world box. */
     private fun worldAabb(asset: FilamentAsset, world: FloatArray): FloatArray =
@@ -533,6 +546,16 @@ class ArFilamentRenderer {
                             }
                         }
                     }
+                    // Small static assets only. Build off main; the load ticket gates publication.
+                    val pickIndex = if (!testKey && fileName.endsWith(".glb", true) && bytes.size <= 4 * 1024 * 1024) {
+                        withContext(Dispatchers.Default) {
+                            try {
+                                val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes, 20_000, 30_000)
+                                if (mesh.triangleCount == 0) null else io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex(mesh, 8)
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (e: Exception) { null }
+                        }
+                    } else null
                     DevLog.d(TAG) { "preload($key) IO done — ${bytes.size}B read" }
                     withContext(Dispatchers.Main) {
                         if (!initialized) {
@@ -570,7 +593,7 @@ class ArFilamentRenderer {
                         }
                         loaderFor(key).asyncBeginLoad(asset)
                         asset.releaseSourceData()
-                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath)
+                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath, pickIndex = if (anchorAssets.values.count { it.pickIndex != null } < 4) pickIndex else null)
                         loadingKeys.remove(key)
                         loadingPaths.remove(key)
                         // The GLB is now parsed and its GPU upload is queued — the raw file bytes are no
@@ -844,7 +867,10 @@ class ArFilamentRenderer {
                 pose.worldMatrix
             }
             tm.setTransform(ti, world)
-            if (!isTestKey(pose.key)) worldBounds[pose.key] = worldAabb(cached.asset, world)
+            if (!isTestKey(pose.key)) {
+                worldBounds[pose.key] = worldAabb(cached.asset, world)
+                if (cached.pickIndex != null) cached.pickMatrix = world.copyOf()
+            }
         }
         trace?.let { t -> DevLog.d(TAG) { t.toString() } }
     }
