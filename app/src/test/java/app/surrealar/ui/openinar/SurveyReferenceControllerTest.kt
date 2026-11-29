@@ -35,6 +35,27 @@ class SurveyReferenceControllerTest {
         assertNull(c.issue(reference))
     }
 
+    @Test fun shortEpochGapRequiresAcknowledgementAndLargeGapIsRejected() {
+        val c=SurveyReferenceController(anchor,"v1",AltitudePolicy.STORED)
+        val recent=reference.copy(coordinateEpoch=2026.5+1.0/366.0)
+        assertNull(c.issue(recent))
+        assertEquals(1.0,c.epochGapDays(recent),1e-8)
+        try { c.pair(hit,recent,ControlPointCorrespondenceManager.Role.FIT); fail("Expected acknowledgement") }
+        catch (_: IllegalArgumentException) {}
+        assertTrue(c.manager.snapshot().isEmpty())
+        c.pair(hit,recent,ControlPointCorrespondenceManager.Role.FIT,acknowledgeStaticEpoch=true)
+        assertNotNull(c.issue(reference.copy(coordinateEpoch=2026.5+8.0/366.0)))
+        assertTrue(c.changeRole(recent.id,ControlPointCorrespondenceManager.Role.CHECK))
+        assertEquals(ControlPointCorrespondenceManager.Role.CHECK,c.manager.snapshot().single().role)
+        assertTrue(c.remove(recent.id))
+        assertNull(c.reference(recent.id))
+        assertTrue(c.isCurrent(anchor,"v1",AltitudePolicy.STORED,emptyList()))
+        c.pair(hit,reference,ControlPointCorrespondenceManager.Role.FIT)
+        c.clear()
+        assertTrue(c.manager.snapshot().isEmpty())
+        assertNull(c.reference(reference.id))
+    }
+
     @Test fun invalidatesEditedOrDeletedReferencesAndTerrainMode() {
         val c=SurveyReferenceController(anchor,"v1",AltitudePolicy.STORED)
         c.pair(hit,reference,ControlPointCorrespondenceManager.Role.FIT)
