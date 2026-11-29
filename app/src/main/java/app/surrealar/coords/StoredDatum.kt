@@ -5,6 +5,8 @@ import io.github.pennstatecs.geokit.convert.GeodeticDatum
 import io.github.pennstatecs.geokit.convert.transformTo
 import io.github.pennstatecs.geokit.datum.CoordinateEpoch
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
+import io.github.pennstatecs.geokit.datum.ReferenceFrame
+import app.surrealar.domain.model.validCoordinateEpochOrNull
 
 /** EPSG codes recorded in Coordinate.crsEpsg for the datum of stored lat/lon/height. */
 object StoredDatum {
@@ -26,6 +28,29 @@ object StoredDatum {
      * everything else (4326/4979, null, unknown codes) → WGS84 (ITRF2014), the historical default.
      */
     fun geodeticDatum(epsg: Int?): GeodeticDatum = GeodeticDatum.fromEpsg(epsg) ?: GeodeticDatum.WGS84_ITRF2014
+
+    /** Explicit provenance, unlike the legacy display fallback. */
+    fun knownDatum(epsg: Int?): GeodeticDatum? = GeodeticDatum.fromEpsg(epsg)
+
+    /** True only for known EPSG and an explicit, compatible frame token. */
+    fun hasConsistentFrame(epsg: Int?, sourceFrame: String?): Boolean {
+        val datum = knownDatum(epsg) ?: return false
+        val frame = ReferenceFrame.fromId(sourceFrame) ?: return false
+        return datum.frame.coordinatesFrame == frame.coordinatesFrame
+    }
+
+    /** Prefer recorded coordinate epoch, falling back to capture time only for legacy display. */
+    fun resolvedEpoch(epoch: Double?, timestamp: Long): CoordinateEpoch =
+        validCoordinateEpochOrNull(epoch)?.let(::CoordinateEpoch) ?: CoordinateEpoch.fromEpochMillis(timestamp)
+
+    /** A separate geographic position for plotting, without modifying the stored record. */
+    fun plottedPosition(epsg: Int?, lat: Double, lon: Double, height: Double,
+        epoch: Double?, timestamp: Long): GeodeticPosition {
+        val position = GeodeticPosition(lat, lon, height)
+        val datum = geodeticDatum(epsg)
+        return if (datum == GeodeticDatum.WGS84_ITRF2014) position
+        else datum.transformTo(GeodeticDatum.WGS84_ITRF2014, position, resolvedEpoch(epoch,timestamp))
+    }
 
     /** Short label of the stored datum for display: "NAD83", "ITRF2020" or "WGS84". */
     fun label(epsg: Int?): String = when (geodeticDatum(epsg)) {
