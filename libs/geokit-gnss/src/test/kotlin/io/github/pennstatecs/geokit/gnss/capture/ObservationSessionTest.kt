@@ -192,17 +192,42 @@ class ObservationSessionTest {
     }
 
     @Test
-    fun `onAveraged reports exactly the fixes that were averaged`() = runTest {
+    fun `admit is offered exactly the fixes that passed the policy gates`() = runTest {
         val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
         val averaged = mutableListOf<Fix>()
         val session = ObservationSession(backgroundScope, fixes, policy(minDur = 0, maxDur = 100, minSamples = 2),
-            onAveraged = { averaged += it })
+            admit = { f, average -> average(); averaged += f; true })
         session.start(); runCurrent()
-        val float = validFix(rtk = RtkStatus.FLOAT)      // policy requires FIX: rejected
+        val float = validFix(rtk = RtkStatus.FLOAT)      // policy requires FIX: rejected before admission
         val fix1 = validFix(); val fix2 = validFix()
         fixes.emit(float); fixes.emit(fix1); fixes.emit(fix2); runCurrent()
         assertEquals(listOf(fix1, fix2), averaged)
         assertTrue(averaged.none { it === float })
+        // Two samples satisfy the policy: the result averages exactly the admitted fixes.
+        assertEquals(2, (session.state.value as ObservationSession.State.Complete).result.samples)
+    }
+
+    /** Regression (2026-11-29): the host's commit used to run after the accumulators changed (onAveraged), so a failed
+     * commit (stale admission token, stopped gate) could not undo a fix that was already in the average. */
+    @Test
+    fun `a refused admission leaves the average untouched`() = runTest {
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+        var refuse = false
+        val session = ObservationSession(backgroundScope, fixes, policy(minDur = 0, maxDur = 100, minSamples = 50),
+            admit = { _, average -> if (refuse) false else { average(); true } })
+        session.start(); runCurrent()
+        fixes.emit(validFix()); runCurrent()
+        val before = session.state.value as ObservationSession.State.Capturing
+        refuse = true
+        fixes.emit(validFix().copy(latDeg = 42.0)); runCurrent()        // 111 km away: would move the mean if averaged
+        val after = session.state.value as ObservationSession.State.Capturing
+        assertEquals(1, after.samples)
+        assertEquals(before, after.copy(elapsedSec = before.elapsedSec))
+        // A host that returns true without averaging is treated as a refusal (nothing was added).
+        refuse = false
+        val lazy = ObservationSession(backgroundScope, fixes, policy(minDur = 0, maxDur = 100, minSamples = 50), admit = { _, _ -> true })
+        lazy.start(); runCurrent(); fixes.emit(validFix()); runCurrent()
+        assertEquals(0, (lazy.state.value as? ObservationSession.State.Capturing)?.samples ?: 0)
     }
 
     @Test

@@ -13,6 +13,24 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### GNSS simulation, Emlid lifecycle integrity and verification (2026-11-29)
+- **Provenance:** a fix's `arrivalMonotonicMs` / `connectionGeneration` are its GGA's, recorded at ingestion
+  (`NmeaFuser.accept(line, arrival, generation)`) and kept through GST hold / timer / EOF release — previously stamped
+  at publication by whichever reader released it.
+- **TCP:** scope cancellation closes a blocked socket at once; host callbacks run outside the lifecycle lock; a stream
+  with no NMEA sentences ends the connection; `BoundedNmeaLines` counts discarded records.
+- **Capture admission:** `ObservationSession(admit = { fix, average -> })` replaces `onAveraged`; commit and averaging
+  are one step. `EmlidTiltAssociator.evidenceRevision` / `runIfCurrent` make SurReal AR's admission atomic with
+  resets; obsolete classifications no longer overwrite tilt status; AR / mock heights are conservative for an IMU
+  receiver under a profile without tilt.
+- **Simulation fixes:** pivoted covariance factor (valid singular covariances were rejected); HDOP rounding to zero
+  rejected; ETC values in plain notation; corrected ETC checksum expectations (Emlid PDF misprints).
+- **Simulation additions:** `gstFromCovariance`, `MAX_LINE_LENGTH`, transient outliers, `epochList`,
+  `NmeaFaultSchedule.applyToScenario`, codec input limits and canonical-number parsing, centisecond ETC times.
+  `@JvmStatic` on simulation/writer object functions (Java binary change).
+- **Verification:** NumPy / SciPy Gauss–Markov and covariance references; virtual receiver harness with 35 end-to-end
+  scenarios and adversarial fuzzing; Java and Kotlin consumer tests; opt-in performance baseline.
+
 ### Full 3-D rigid calibration uncertainty (2026-11-29)
 - `RigidCalibrationDiagnostics.uncertainty` → `RigidCalibrationUncertainty`: 6×6 covariance of translation and a
   left-multiplicative target-frame rotation vector, centred at the weighted source centroid (origin form via

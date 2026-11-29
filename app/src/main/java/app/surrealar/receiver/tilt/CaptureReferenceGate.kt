@@ -28,7 +28,7 @@ class CaptureReferenceGate(
     /** Token of the epoch [decide] accepted last (until the next decide); commit it if the session averages that epoch. */
     val lastAdmission: OccupationReferenceGate.Admission? get() = gate.lastAdmission
 
-    /** The session averaged the epoch [admission] was issued for (from ObservationSession's onAveraged); false if stale. */
+    /** Commits [admission] (from CaptureViewModel.admitForAveraging, immediately before ObservationSession averages the epoch); false if stale. */
     fun commit(admission: OccupationReferenceGate.Admission): Boolean = gate.commit(admission)
 
     /** Epochs excluded so far (diagnostics). */
