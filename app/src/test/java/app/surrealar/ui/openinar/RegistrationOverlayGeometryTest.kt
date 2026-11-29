@@ -33,4 +33,28 @@ class RegistrationOverlayGeometryTest {
         assertTrue(after.all { !it.problematic && it.residualM<1e-6 })
         assertTrue(RegistrationOverlayGeometry.markers(manager,resolve(identity),.3).none { it.problematic })
     }
+
+    /** The per-frame overlay path uses the non-allocating form; it must agree exactly. */
+    @Test fun worldIntoMatchesWorldAndReusesTheBuffer() {
+        val anchor=floatArrayOf(0f,0f,-1f,0f, 0f,1f,0f,0f, 1f,0f,0f,0f, 5f,6f,7f,1f)
+        val out=FloatArray(4)
+        for(p in listOf(CalibrationPoint(0.0,0.0,0.0),CalibrationPoint(2.0,3.0,4.0),
+            CalibrationPoint(-11.5,7.25,-0.5))) {
+            val allocating=RegistrationOverlayGeometry.world(p,anchor)
+            val reused=RegistrationOverlayGeometry.worldInto(p,anchor,out)
+            assertSame(out,reused)
+            for(i in 0..3) assertEquals(allocating[i],reused[i],0f)
+        }
+    }
+
+    @Test fun worldIntoRejectsAnUndersizedBufferAndANonFiniteAnchor() {
+        val anchor=floatArrayOf(1f,0f,0f,0f, 0f,1f,0f,0f, 0f,0f,1f,0f, 0f,0f,0f,1f)
+        assertTrue(runCatching {
+            RegistrationOverlayGeometry.worldInto(CalibrationPoint(1.0,1.0,1.0),anchor,FloatArray(3))
+        }.isFailure)
+        val bad=anchor.copyOf().also { it[12]=Float.NaN }
+        assertTrue(runCatching {
+            RegistrationOverlayGeometry.worldInto(CalibrationPoint(1.0,1.0,1.0),bad,FloatArray(4))
+        }.isFailure)
+    }
 }

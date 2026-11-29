@@ -12,6 +12,26 @@ internal object RegistrationCalculation {
         val translationCheck: ResidualReport?, val headingCheck: ResidualReport?,
         val warnings: List<String>)
 
+    /**
+     * Immutable, thread-confinement-free snapshot of everything [calculate] reads.
+     *
+     * [ControlPointCorrespondenceManager] is mutable session state owned by the main thread, and
+     * [ModelCoordinateResolution] resolves against the renderer's cached placement, so neither may
+     * be handed to a background computation. Resolve on the main thread into this, then compute
+     * anywhere. The lists are copied and unmodifiable; `ControlPoint` and `CalibrationPoint` are
+     * themselves immutable.
+     */
+    class Inputs internal constructor(fit: List<ControlPoint>, check: List<ControlPoint>) {
+        val fit: List<ControlPoint> = java.util.Collections.unmodifiableList(ArrayList(fit))
+        val check: List<ControlPoint> = java.util.Collections.unmodifiableList(ArrayList(check))
+    }
+
+    /** Resolves the controls for [calculate]. Must run on the thread that owns [manager]. */
+    fun snapshot(manager: ControlPointCorrespondenceManager,
+        resolution: ModelCoordinateResolution): Inputs = Inputs(
+        resolution.controls(manager, ControlPointCorrespondenceManager.Role.FIT),
+        resolution.controls(manager, ControlPointCorrespondenceManager.Role.CHECK))
+
     data class Result(
         val fitCount: Int,
         val checkCount: Int,
@@ -25,12 +45,22 @@ internal object RegistrationCalculation {
         val quality: RegistrationQuality.Result
     )
 
+    /** Resolves and computes in one step; only safe on the thread that owns [manager]. */
     fun calculate(manager: ControlPointCorrespondenceManager, resolution: ModelCoordinateResolution,
+        minimumHeadingRadiusM: Double = MIN_HEADING_RADIUS_M,
+        criteria: RegistrationQuality.Criteria = RegistrationQuality.Criteria()): Result =
+        calculate(snapshot(manager, resolution), minimumHeadingRadiusM, criteria)
+
+    /**
+     * Pure: reads only [inputs]. Safe on any thread, and safe to discard when its inputs go stale.
+     * The caller must revalidate the live session against the snapshot before publishing a result.
+     */
+    fun calculate(inputs: Inputs,
         minimumHeadingRadiusM: Double = MIN_HEADING_RADIUS_M,
         criteria: RegistrationQuality.Criteria = RegistrationQuality.Criteria()): Result {
         require(minimumHeadingRadiusM.isFinite() && minimumHeadingRadiusM > 0)
-        val fit = resolution.controls(manager, ControlPointCorrespondenceManager.Role.FIT)
-        val check = resolution.controls(manager, ControlPointCorrespondenceManager.Role.CHECK)
+        val fit = inputs.fit
+        val check = inputs.check
         val identity = HeadingTransform(0.0,CalibrationPoint(0.0,0.0,0.0))
         fun evaluate(t: HeadingTransform, points: List<ControlPoint>): ResidualReport? =
             if (points.isEmpty()) null else ControlPointCalibration.evaluate(t,points)
