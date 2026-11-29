@@ -3384,26 +3384,69 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             if (g == null) "$name: unavailable" else String.format(java.util.Locale.US,
                 "%s RMS radius %.3f m; major / minor spread %.3f / %.3f m",
                 name,g.rmsRadiusM,g.majorSpreadM,g.minorSpreadM)
-        fun solution(name: String, fit: io.github.pennstatecs.geokit.ar.calibration.CalibrationFit?): String {
+        val placement = moveItem(id)?.let { effectivePlacement(it) } ?: return
+        fun summary(name: String, report: io.github.pennstatecs.geokit.ar.calibration.ResidualReport?): String =
+            if (report == null) "$name: unavailable" else String.format(java.util.Locale.US,
+                "%s H / V / 3D RMS: %.4f / %.4f / %.4f m; max 3D %.4f m",
+                name,report.horizontalRmsM,report.verticalRmsM,report.spatialRmsM,report.maxSpatialM)
+        fun solution(name: String, fit: io.github.pennstatecs.geokit.ar.calibration.CalibrationFit?,
+            check: io.github.pennstatecs.geokit.ar.calibration.ResidualReport?): String {
             if (fit == null) return "$name: unavailable"
             val t = fit.transform
-            return String.format(java.util.Locale.US,
-                "%s\nEast %.4f m, North %.4f m, Up %.4f m\nHeading %.4f° clockwise from north (renderer yaw delta %.4f° counterclockwise)\nFit RMS %.4f m",
-                name,t.translation.eastM,t.translation.northM,t.translation.upM,
-                t.headingDeg,-t.headingDeg,fit.fitResiduals.spatialRmsM)
+            val move = try { RegistrationComposition.delta(placement,t) }
+                catch (_: IllegalArgumentException) { null }
+            return listOf(String.format(java.util.Locale.US,
+                "%s\nAnchor correction E / N / U: %.4f / %.4f / %.4f m\nHeading correction %.4f° clockwise",
+                name,t.translation.eastM,t.translation.northM,t.translation.upM,t.headingDeg),
+                if (move == null) "Renderer composition unavailable" else String.format(java.util.Locale.US,
+                    "Composed move delta E / N / U: %.4f / %.4f / %.4f m; yaw %.4f° CCW",
+                    move.eastM,move.northM,move.upM,move.yawDeg),
+                summary("Fit after",fit.fitResiduals),summary("Check after",check)).joinToString("\n")
         }
+        val assessment = result.assessment
+        val epochWarning = controller.manager.snapshot().any { pair ->
+            controller.reference(pair.referenceId)?.let { controller.epochGapDays(it)>0.0 } == true
+        }
+        val warnings = assessment.warnings + if (epochWarning)
+            listOf("Static-site epoch approximation; no epoch propagation") else emptyList()
         val message = listOf(
             "${result.fitCount} fit / ${result.checkCount} independent check (not fitted)",
             geometry("Model",result.sourceGeometry),geometry("Survey",result.targetGeometry),
             "Minimum heading RMS radius: ${result.minimumHeadingRadiusM} m in both frames",
-            solution("Translation only",result.translation),solution("Translation + heading",result.heading),
+            summary("Fit before",assessment.fitBefore),summary("Check before",assessment.checkBefore),
+            solution("Translation only",result.translation,assessment.translationCheck),
+            solution("Translation + heading",result.heading,assessment.headingCheck),
+            if (warnings.isEmpty()) "" else warnings.joinToString("\n",prefix="Warnings:\n"),
             result.headingUnavailable?.let { "Heading unavailable: $it" } ?: "",
             "Corrections are in anchor ENU, about the anchor origin; not direct Move offsets. No scale or tilt change. Read-only calculation; fit residuals are not field accuracy."
         ).filter { it.isNotEmpty() }.joinToString("\n\n")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Registration calculation").setMessage(message)
+            .setNeutralButton("Point residuals") { _,_ -> showRegistrationResiduals(controller,result) }
             .setNegativeButton("Close",null)
             .setPositiveButton("Controls") { _,_ -> showControlPointManagement() }.show()
+    }
+
+    private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationCalculation.Result) {
+        val ctx = context ?: return
+        val a = result.assessment
+        val reports = listOf("Before fit" to a.fitBefore,"Before check" to a.checkBefore,
+            "Translation fit" to result.translation?.fitResiduals,"Translation check" to a.translationCheck,
+            "Heading fit" to result.heading?.fitResiduals,"Heading check" to a.headingCheck)
+        val message = controller.manager.snapshot().joinToString("\n\n") { pair ->
+            val name = controller.reference(pair.referenceId)?.name ?: pair.referenceId
+            val lines = reports.mapNotNull { (label,report) ->
+                val residual = report?.residuals?.firstOrNull { it.id == pair.referenceId } ?: return@mapNotNull null
+                String.format(java.util.Locale.US,"%s: E %+.4f, N %+.4f, U %+.4f m (3D %.4f m)",
+                    label,residual.delta.eastM,residual.delta.northM,residual.delta.upM,residual.spatialM)
+            }
+            "$name — ${pair.role.name}\n" + lines.joinToString("\n")
+        }.ifEmpty { "No control pairs" }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Point residuals (target minus model)")
+            .setMessage("Calculated snapshot; not measured field accuracy.\n\n$message")
+            .setNegativeButton("Close",null)
+            .setPositiveButton("Recalculate") { _,_ -> showRegistrationCalculation() }.show()
     }
 
     private fun showControlPointManagement() {
