@@ -24,6 +24,26 @@ public object ArFrames {
     /** Metres east / north / up → anchor-frame (East-Up-South) x, y, z. */
     public fun enuToAnchor(eastM: Float, northM: Float, upM: Float): FloatArray = floatArrayOf(eastM, upM, -northM)
 
+    /** Double-precision anchor EUS to ENU, without narrowing survey coordinates. */
+    public fun anchorToEnu(x: Double, y: Double, z: Double): DoubleArray = doubleArrayOf(x, -z, y)
+
+    /** Double-precision ENU to anchor EUS. */
+    public fun enuToAnchor(eastM: Double, northM: Double, upM: Double): DoubleArray =
+        doubleArrayOf(eastM, upM, -northM)
+
+    /** Float renderer matrix applied to a double-precision authored point. */
+    public fun transformPoint(m: FloatArray, x: Double, y: Double, z: Double): DoubleArray =
+        DoubleArray(3) { i -> m[i]*x + m[i+4]*y + m[i+8]*z + m[i+12] }
+
+    /** ENU point to homogeneous world coordinates; no temporary vector allocation. */
+    public fun enuToWorldInto(m: FloatArray, eastM: Double, northM: Double, upM: Double,
+        out: FloatArray): FloatArray {
+        require(m.size == 16 && m.all { it.isFinite() } && out.size >= 4)
+        for (i in 0..3) out[i] = (m[i]*eastM + m[i+4]*upM + m[i+8]*(-northM) + m[i+12]).toFloat()
+        require((0..3).all { out[it].isFinite() })
+        return out
+    }
+
     /**
      * A world-frame direction expressed in the anchor frame: `Rᵀ · d`, where R is the rotation part of
      * [anchorWorld] (column-major; its columns are the anchor's X, Y, Z axes in world).
