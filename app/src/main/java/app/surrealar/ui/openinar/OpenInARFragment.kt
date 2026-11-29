@@ -3293,7 +3293,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3317,6 +3317,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     20 -> showRegistrationOverlayOptions()
                     21 -> showRegistrationArchiveOptions()
                     22 -> restoreRegistrationArchive()
+                    23 -> showRegistrationCriteria()
                 }
                 updateMovePanel()
             }.show()
@@ -3532,6 +3533,67 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             }.show()
     }
 
+    private var registrationCriteria = RegistrationQuality.Criteria()
+
+    private fun showRegistrationCriteria() {
+        val id=moveTargetId ?: return
+        val c=registrationCriteria
+        showAlignmentNumbers(id,"Registration quality criteria",
+            "Project-specific limits, not certified accuracy standards. Enforcement 0 = advisory, 1 = block solutions that fail any criterion. Robust covariance is unavailable, so enforced uncertainty criteria block robust application.",
+            listOf("Max fit 3D RMS (m)","Max check 3D RMS (m)","Max individual check error (m)",
+                "Minimum check points (integer)","Max heading sigma (degrees)","Max propagated parameter sigma (m)",
+                "Huber cutoff (m)","Enforce (0 or 1)"),
+            listOf(c.maxFitRmsM,c.maxCheckRmsM,c.maxCheckPointM,c.minChecks.toDouble(),c.maxHeadingSigmaDeg,
+                c.maxParameterSigmaM,c.robustCutoffM,if(c.enforce)1.0 else 0.0)) { v ->
+            try {
+                require(v[3] in 0.0..10000.0 && v[3]==v[3].toInt().toDouble() && v[7] in listOf(0.0,1.0))
+                registrationCriteria=RegistrationQuality.Criteria(v[0],v[1],v[2],v[3].toInt(),v[4],v[5],v[6],v[7]==1.0)
+                true
+            }catch(_:IllegalArgumentException){showMoveMessage("Enter positive limits, integer check count and enforcement 0 or 1");false}
+        }
+    }
+
+    private fun showRegistrationQuality(controller:SurveyReferenceController,result:RegistrationCalculation.Result) {
+        val ctx=context ?: return
+        val q=result.quality
+        fun fmt(s:RegistrationQuality.Sigma)=String.format(java.util.Locale.US,
+            "E/N/U %.4f / %.4f / %.4f m; spatial %.4f m",s.east,s.north,s.up,s.spatial)
+        fun describe(name:String,s:RegistrationQuality.Solution?):String {
+            if(s==null)return "$name: unavailable"
+            val u=s.uncertainty
+            val lines=mutableListOf(name)
+            if(u==null)lines.add("Conditional uncertainty unavailable (no redundancy or invalid covariance)")
+            else {
+                lines.add("Anchor parameter sigma: "+fmt(u.anchor))
+                lines.add("Centroid parameter sigma: "+fmt(u.centroid))
+                u.headingDeg?.let { lines.add(String.format(java.util.Locale.US,"Heading sigma %.5f°",it)) }
+                lines.add("Propagated parameter-only sigma at selected model locations:")
+                u.samples.forEach { lines.add((controller.reference(it.id)?.name ?: it.id)+": "+fmt(it.sigma)) }
+            }
+            lines.add("Leave-one-out (fit controls only):")
+            if(s.heldOut.isEmpty())lines.add("Unavailable or skipped (>128 controls)")
+            s.heldOut.forEach { h -> lines.add((controller.reference(h.id)?.name ?: h.id)+": "+
+                (h.residualM?.let { String.format(java.util.Locale.US,"%.4f m",it) } ?: h.reason ?: "unavailable")) }
+            lines.add(if(s.failures.isEmpty())"Meets configured numerical criteria" else s.failures.joinToString("\n",prefix="Criteria not met:\n"))
+            return lines.joinToString("\n")
+        }
+        val robust=q.robust?.let { r ->
+            val lines=mutableListOf("Robust heading: "+(if(r.converged)"converged" else "not converged")+" in "+r.iterations+" iterations")
+            lines.add(String.format(java.util.Locale.US,"All-fit RMS %.4f m; check RMS %s",
+                r.fit.fitResiduals.spatialRmsM,r.check?.spatialRmsM?.let { String.format(java.util.Locale.US,"%.4f m",it) } ?: "unavailable"))
+            lines.add("Downweighted candidates (not proven outliers):")
+            r.multipliers.filterValues { it<.999 }.forEach { (id,w) ->
+                lines.add((controller.reference(id)?.name ?: id)+": "+String.format(java.util.Locale.US,"%.3f",w)) }
+            lines.add(r.failures.joinToString("\n"))
+            lines.joinToString("\n")
+        } ?: q.robustUnavailable.orEmpty()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Registration quality")
+            .setMessage(listOf("Conditional 1σ estimates assume exact model features, independent isotropic target errors and relative weights. Excludes GNSS systematic error, picking error, epoch motion and AR drift. Zero does not mean perfect accuracy.",
+                describe("Translation",q.translation),describe("Heading",q.heading),robust,
+                "Criteria: "+(if(q.criteria.enforce)"enforced" else "advisory")).joinToString("\n\n"))
+            .setNegativeButton("Close",null).setPositiveButton("Recalculate"){_,_->showRegistrationCalculation()}.show()
+    }
+
     private fun calculateRegistration(id: String, controller: SurveyReferenceController): RegistrationCalculation.Result? {
         if (!currentControlSession(id,controller) || !hasLiveStoredAnchor(id)) return null
         val item = moveItem(id) ?: return null
@@ -3539,7 +3601,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val resolution = filamentRenderer?.correspondenceResolution(id,path,
             controller.modelRevision,controller.frameId,effectivePlacement(item),arModelScale,
             controller.origin,controller.origin) ?: return null
-        return RegistrationCalculation.calculate(controller.manager,resolution).also {
+        return RegistrationCalculation.calculate(controller.manager,resolution,criteria=registrationCriteria).also {
             app.surrealar.util.ArSessionDiagnostics.registrationFitCount=it.fitCount
             app.surrealar.util.ArSessionDiagnostics.registrationCheckCount=it.checkCount
             app.surrealar.util.ArSessionDiagnostics.registrationCalculated=true
@@ -3595,11 +3657,18 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             solution("Translation + heading",result.heading,assessment.headingCheck),
             if (warnings.isEmpty()) "" else warnings.joinToString("\n",prefix="Warnings:\n"),
             result.headingUnavailable?.let { "Heading unavailable: $it" } ?: "",
+            result.quality.robust?.let { solution("Robust heading",it.fit,it.check) } ?: result.quality.robustUnavailable.orEmpty(),
+            "Quality criteria: "+(if(result.quality.criteria.enforce)"enforced" else "advisory"),
             "Corrections are in anchor ENU, about the anchor origin; not direct Move offsets. No scale or tilt change. Read-only calculation; fit residuals are not field accuracy."
         ).filter { it.isNotEmpty() }.joinToString("\n\n")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Registration calculation").setMessage(message)
-            .setNeutralButton("Point residuals") { _,_ -> showRegistrationResiduals(controller,result) }
+            .setNeutralButton("Details") { _,_ ->
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Registration details")
+                    .setItems(arrayOf("Point residuals","Uncertainty and quality")) { _,index ->
+                        if(index==0)showRegistrationResiduals(controller,result) else showRegistrationQuality(controller,result)
+                    }.show()
+            }
             .setNegativeButton("Close",null)
             .setPositiveButton("Preview solution") { _,_ ->
                 selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs)
@@ -3615,12 +3684,17 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val ctx = context ?: return
         val choices = listOfNotNull(
             result.translation?.let { Triple("Translation only",it,result.assessment.translationCheck) },
-            result.heading?.let { Triple("Translation + heading",it,result.assessment.headingCheck) })
+            result.heading?.let { Triple("Translation + heading",it,result.assessment.headingCheck) },
+            result.quality.robust?.takeIf { it.converged }?.let { Triple("Robust heading",it.fit,it.check) })
         if (choices.isEmpty()) { showMoveMessage("No registration solution available"); return }
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Preview registration solution")
             .setItems(choices.map { it.first }.toTypedArray()) { _,index ->
                 val (name,fit,check) = choices[index]
+                val q=result.quality
+                val failures=when(name){"Translation only"->q.translation?.failures.orEmpty();"Translation + heading"->q.heading?.failures.orEmpty();else->q.robust?.failures.orEmpty()}
+                if(registrationCriteria!=q.criteria){showMoveMessage("Quality criteria changed; recalculate");return@setItems}
+                if(q.criteria.enforce && failures.isNotEmpty()){showMoveMessage("Criteria not met: "+failures.joinToString());return@setItems}
                 val item = moveItem(id) ?: return@setItems
                 if (!currentControlSession(id,controller) || !hasLiveStoredAnchor(id) ||
                     effectivePlacement(item) != original || moveSession.sessionMove(id) != originalMove ||
@@ -3632,19 +3706,19 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 if (candidate == null) { showMoveMessage("Correction blocked by placement locks or numeric limits"); return@setItems }
                 val proposal = RegistrationPreview(originalMove,candidate,original,basePlacement(item)+candidate,
                     scale,pairs,fit.fitResiduals,check)
-                showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings)
+                showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings+failures,q.criteria)
             }.setNegativeButton(android.R.string.cancel,null).show()
     }
 
     private fun showRegistrationPreview(id: String, controller: SurveyReferenceController, name: String,
-        proposal: RegistrationPreview, warnings: List<String>) {
+        proposal: RegistrationPreview, warnings: List<String>, criteria: RegistrationQuality.Criteria) {
         val ctx = context ?: return
         if (registrationPreviewDialog != null) return
         var corrected = true
         var applied = false
         fun current(): Boolean {
             val item = moveItem(id) ?: return false
-            return currentControlSession(id,controller) && hasLiveStoredAnchor(id) &&
+            return registrationCriteria==criteria && currentControlSession(id,controller) && hasLiveStoredAnchor(id) &&
                 proposal.isCurrent(moveSession.sessionMove(id),effectivePlacement(item),arModelScale,controller.manager) &&
                 precisionMove.constrained(proposal.original,proposal.candidate) == proposal.candidate
         }
@@ -3716,7 +3790,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val a = result.assessment
         val reports = listOf("Before fit" to a.fitBefore,"Before check" to a.checkBefore,
             "Translation fit" to result.translation?.fitResiduals,"Translation check" to a.translationCheck,
-            "Heading fit" to result.heading?.fitResiduals,"Heading check" to a.headingCheck)
+            "Heading fit" to result.heading?.fitResiduals,"Heading check" to a.headingCheck,
+            "Robust fit" to result.quality.robust?.fit?.fitResiduals,"Robust check" to result.quality.robust?.check)
         val message = controller.manager.snapshot().joinToString("\n\n") { pair ->
             val name = controller.reference(pair.referenceId)?.name ?: pair.referenceId
             val lines = reports.mapNotNull { (label,report) ->
