@@ -34,7 +34,7 @@ class MigrationsRobolectricTest {
     /** Same chain, same order as AppDatabase.getDatabase. */
     private val allMigrations: Array<Migration> = arrayOf(
         MIGRATION_2_3, MIGRATION_3_4, Migration4To5(), MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
+        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
     )
 
     @Before fun clean() { ctx.databaseList().forEach { ctx.deleteDatabase(it) } }
@@ -107,7 +107,7 @@ class MigrationsRobolectricTest {
             val m = room.modelDao().getModelById("m$v") ?: error("model lost migrating from v$v")
             assertEquals(4_000_000_000L, m.fileSize)
             assertEquals("/models/m$v.glb", m.filePath)
-            assertEquals(14, room.openHelper.readableDatabase.version)
+            assertEquals(15, room.openHelper.readableDatabase.version)
             room.close()
         }
     }
@@ -220,7 +220,7 @@ class MigrationsRobolectricTest {
     fun migratedDatabase_carriesTheCurrentIdentityHash() {
         createAt("hash.db", 9) { it.insertBasicCoordinate("h", "ic_pin", 1L) }
         val room = openMigrated("hash.db")
-        val expected = schemaJson(14).getJSONObject("database").getString("identityHash")
+        val expected = schemaJson(15).getJSONObject("database").getString("identityHash")
         room.openHelper.readableDatabase.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use {
             assertTrue(it.moveToFirst())
             assertEquals(expected, it.getString(0))
@@ -317,7 +317,7 @@ class MigrationsRobolectricTest {
 
         val room = openMigrated("from-13.db")
         val sql = room.openHelper.readableDatabase
-        assertEquals(14, sql.version)
+        assertEquals(15, sql.version)
         assertEquals(coordsBefore, snapshot({ sql.query(it) }, "coordinates", coordCols))
         assertEquals(modelsBefore, snapshot({ sql.query(it) }, "models", modelCols))
 
@@ -337,7 +337,7 @@ class MigrationsRobolectricTest {
                     c.getInt(c.getColumnIndexOrThrow("notnull")) to c.getString(c.getColumnIndexOrThrow("dflt_value"))
             }
             for (col in v14ProvenanceColumns) assertEquals("$col nullable, no default", 0 to null, seen[col])
-            assertEquals(coordCols.size + v14ProvenanceColumns.size, seen.size)
+            assertEquals(coordCols.size + v14ProvenanceColumns.size + 1, seen.size)
         }
 
         // Room maps the migrated rows (schema validated) and unknown stays unknown.
@@ -371,6 +371,6 @@ class MigrationsRobolectricTest {
     @Test
     fun migrations_declareAContiguousChain() {
         val steps = allMigrations.map { it.startVersion to it.endVersion }
-        assertEquals((2 until 14).map { it to it + 1 }, steps)
+        assertEquals((2 until 15).map { it to it + 1 }, steps)
     }
 }
