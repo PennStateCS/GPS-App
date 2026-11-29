@@ -29,9 +29,7 @@ import io.github.pennstatecs.geokit.ar.model.Vec3
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -323,10 +321,8 @@ class ArFilamentRenderer {
     private val anchorAssets = mutableMapOf<String, CachedAsset>()
     /** Keys currently being loaded so duplicate preload requests are ignored. */
     private val loadingKeys = Collections.synchronizedSet(mutableSetOf<String>())
-    /** Shared GLB bytes cache by file path to avoid repeated large allocations. */
-    private val fileBytesCache = mutableMapOf<String, ByteArray>()
-    /** Serialize file reads/cache population to prevent concurrent readBytes() spikes. */
-    private val fileReadMutex = Mutex()
+    // Raw bytes belong to each bounded preload. No shared path-keyed cache: a replacement
+    // at the same path must not reuse another load's bytes, and teardown must not race IO.
     /** Limit concurrent preload work to reduce pressure during large test grids. */
     private val preloadSemaphore = Semaphore(permits = 2)
 
@@ -581,17 +577,11 @@ class ArFilamentRenderer {
             try {
                 preloadSemaphore.withPermit {
                     val bytes = withContext(Dispatchers.IO) {
-                        fileReadMutex.withLock {
-                            fileBytesCache[filePath] ?: try {
-                                File(filePath).readBytes()
-                            } catch (oom: OutOfMemoryError) {
-                                // Too big for the heap: fail this model through the normal
-                                // exception path below instead of crashing the AR session.
-                                throw java.io.IOException("Out of memory reading model file " +
-                                    "(${File(filePath).length()} bytes)", oom)
-                            }.also {
-                                fileBytesCache[filePath] = it
-                            }
+                        try {
+                            File(filePath).readBytes()
+                        } catch (oom: OutOfMemoryError) {
+                            throw java.io.IOException("Out of memory reading model file " +
+                                "(${File(filePath).length()} bytes)", oom)
                         }
                     }
                     // Small static assets only. Build off main; the load ticket gates publication.
@@ -629,7 +619,6 @@ class ArFilamentRenderer {
                             DiagnosticsLogger.i(DIAG, "Model load discarded: request superseded key=$key op=$op file=${LogPrivacy.file(fileName)}")
                             ArSessionDiagnostics.setStatus(key, ArSessionDiagnostics.ModelStatus.SKIPPED, "superseded")
                             loadingKeys.remove(key)
-                            fileReadMutex.withLock { fileBytesCache.remove(filePath) }
                             settlePreload(key, ok = false, ticket)
                             return@withContext
                         }
@@ -657,12 +646,6 @@ class ArFilamentRenderer {
                             indexedSha256 = if (indexAllowed) indexedSha256 else null)
                         loadingKeys.remove(key)
                         loadingPaths.remove(key)
-                        // The GLB is now parsed and its GPU upload is queued — the raw file bytes are no
-                        // longer needed. Drop them (under the same mutex that guards the cache) so a long
-                        // session with many/large models doesn't retain every file's bytes until destroy().
-                        // The cache still de-dups concurrent reads of a shared file; a later re-preload of
-                        // the same path simply re-reads it from disk.
-                        fileReadMutex.withLock { fileBytesCache.remove(filePath) }
                         if (testKey) app.surrealar.util.DevLog.d(TAG) { "preload success key=$key entities=${asset.entities.size}" }
                         else DiagnosticsLogger.i(DiagTags.MODEL, DiagLine.of(DiagEvents.MODEL_LOAD, "result" to "OK",
                             DiagEvents.K_OP to op, DiagEvents.K_AR to ar, extra = "key=$key entities=${asset.entities.size}",
@@ -1118,7 +1101,6 @@ class ArFilamentRenderer {
         loadingPaths.clear()
         pendingPreloads.clear()
         worldBounds.clear()
-        fileBytesCache.clear()
         loadStartMs.clear()
         stuckLogged.clear()
         placementLogged.clear()
