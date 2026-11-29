@@ -3,7 +3,6 @@ package app.surrealar.data.export
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.FileType
 import app.surrealar.domain.model.Model
-import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -324,17 +323,23 @@ class CoordinateBackupFidelityTest {
 
     @Test
     fun malformedText_throws_withoutPartialResult() {
-        assertThrows(JSONException::class.java) { CoordinateBackup.parse("not json") }
-        assertThrows(JSONException::class.java) { CoordinateBackup.parse("") }
+        // The import now routes user-selected text through BoundedJson, whose documented contract
+        // is that EVERY rejection is an IllegalArgumentException -- the same convention the
+        // geometry library's external entry points use, so a caller catches one type instead of
+        // org.json's JSONException plus the codec's own IllegalArgumentException. Equally strict,
+        // and UnsupportedBackupException already extended IllegalArgumentException.
+        assertThrows(IllegalArgumentException::class.java) { CoordinateBackup.parse("not json") }
+        assertThrows(IllegalArgumentException::class.java) { CoordinateBackup.parse("") }
         // A JSON array (the legacy basic format) is not a full backup object.
-        assertThrows(JSONException::class.java) { CoordinateBackup.parse("""[{"id":"a"}]""") }
+        assertThrows(IllegalArgumentException::class.java) { CoordinateBackup.parse("""[{"id":"a"}]""") }
     }
 
     @Test
     fun truncatedBackup_throws_insteadOfImportingTheRowsBeforeTheCut() {
         val full = CoordinateBackup.export(listOf(everyField("a"), everyField("b"), everyField("c")), listOf(model()), null)
         for (cut in listOf(full.length / 3, full.length / 2, full.length - 2)) {
-            assertThrows("cut at $cut", JSONException::class.java) { CoordinateBackup.parse(full.substring(0, cut)) }
+            // IllegalArgumentException, not JSONException: see malformedText_throws_withoutPartialResult.
+            assertThrows("cut at $cut", IllegalArgumentException::class.java) { CoordinateBackup.parse(full.substring(0, cut)) }
         }
     }
 

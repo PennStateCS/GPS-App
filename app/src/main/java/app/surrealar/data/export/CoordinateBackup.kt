@@ -4,6 +4,7 @@ import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.model.validCoordinateEpochOrNull
 import app.surrealar.domain.usecase.ValidateCoordinateForSaveUseCase
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,9 +32,39 @@ object CoordinateBackup {
     /** Stateless; the single place that decides whether a coordinate may be persisted. */
     private val saveGate = ValidateCoordinateForSaveUseCase()
 
-    /** Returns true when [raw] looks like a full backup (vs. the basic JSON array). */
+    /**
+     * Upper bound on the text of a backup file. A coordinate backup is JSON text; real exports are
+     * orders of magnitude smaller, and the cap keeps both the read and the parse bounded.
+     */
+    const val MAX_BACKUP_CHARS = 16 * 1024 * 1024
+
+    /**
+     * The single bounded entry point for user-supplied backup text with an object root.
+     *
+     * The import parses a file the user picks through the document picker, so this is an external
+     * trust boundary. org.json parses recursively and leniently, so an unbounded parse here meant a
+     * deeply nested file could exhaust the thread stack, and duplicate member names resolved
+     * last-wins — two tools could read the same backup differently. [BoundedJson] is the same
+     * strict, iterative, depth-bounded validator the geometry library uses for every external
+     * document: strict RFC 8259, nesting at most [BoundedJson.MAX_NESTING], duplicate member names
+     * rejected, every rejection an [IllegalArgumentException].
+     */
+    fun parseRoot(raw: String): JSONObject = BoundedJson.parseObject(raw, MAX_BACKUP_CHARS)
+
+    /** As [parseRoot], for the legacy "basic" format whose root is a JSON array. */
+    fun parseRootArray(raw: String): JSONArray = BoundedJson.parseArray(raw, MAX_BACKUP_CHARS)
+
+    /** Returns true when [root] is a full backup (vs. the basic JSON array). */
+    fun isFullBackup(root: JSONObject): Boolean = root.optString("format") == FORMAT_ID
+
+    /**
+     * Returns true when [raw] looks like a full backup (vs. the basic JSON array).
+     *
+     * Prefer [parseRoot] + the [JSONObject] overload when the document will also be parsed, so the
+     * text is validated and parsed once instead of three times.
+     */
     fun isFullBackup(raw: String): Boolean =
-        runCatching { JSONObject(raw).optString("format") == FORMAT_ID }.getOrDefault(false)
+        runCatching { isFullBackup(parseRoot(raw)) }.getOrDefault(false)
 
     // ── Export ──────────────────────────────────────────────────────────────────
 
@@ -165,8 +196,10 @@ object CoordinateBackup {
      * (never silently dropped). A coordinate that references a model id not present in the
      * backup's model list is still imported but flagged in [ImportResult.missingModelRefs].
      */
-    fun parse(raw: String): ImportResult {
-        val root = JSONObject(raw)
+    fun parse(raw: String): ImportResult = parse(parseRoot(raw))
+
+    /** As [parse], for a document already validated and parsed by [parseRoot]. */
+    fun parse(root: JSONObject): ImportResult {
         val schema = schemaVersionOf(root)
         // A full backup without a coordinate list is damaged, not empty (an empty backup has "coordinates": []).
         val arr = root.optJSONArray("coordinates")
