@@ -470,20 +470,8 @@ internal class StakeoutController(
         }
     }
 
-    /** 8-point compass abbreviation for a bearing in degrees (display-only; geokit-core helper). */
-    private fun compassPoint(bearing: Double): String = io.github.pennstatecs.geokit.heading.Compass.point8(bearing)
-
-    /** Human-readable "move" word for a bearing (display-only). */
-    private fun compassDirectionWord(bearing: Double): String = when (compassPoint(bearing)) {
-        "N"  -> "north"
-        "NE" -> "northeast"
-        "E"  -> "east"
-        "SE" -> "southeast"
-        "S"  -> "south"
-        "SW" -> "southwest"
-        "W"  -> "west"
-        else -> "northwest"
-    }
+    private fun compassDirectionWord(bearing: Double): String =
+        io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.directionWord(bearing)
 
     /** Local north/east offsets (metres) from [from] to [to] — same WGS84 frame as distance/bearing. */
     private fun northEastDeltaMeters(from: LatLng, to: LatLng): Pair<Double, Double> =
