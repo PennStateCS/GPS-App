@@ -1893,6 +1893,41 @@ public final class io/github/pennstatecs/geokit/gnss/simulation/NmeaLineFault {
 	public final fun getDuplicateAfterMs ()Ljava/lang/Long;
 }
 
+public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverEventKind : java/lang/Enum {
+	public static final field CONNECT Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverEventKind;
+	public static final field DISCONNECT Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverEventKind;
+	public static final field LINE Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverEventKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverEventKind;
+	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverEventKind;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario {
+	public fun <init> (Ljava/util/List;)V
+	public final fun getEvents ()Ljava/util/List;
+	public final fun replay (Lkotlin/jvm/functions/Function1;)V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarioCodec {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarioCodec;
+	public final fun decode (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public final fun encode (Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarioEvent {
+	public fun <init> (JJLio/github/pennstatecs/geokit/gnss/simulation/ReceiverEventKind;Ljava/lang/String;)V
+	public final fun getElapsedMs ()J
+	public final fun getGeneration ()J
+	public final fun getKind ()Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverEventKind;
+	public final fun getLine ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarios {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarios;
+	public final fun clockDiscontinuity (Ljava/lang/String;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public final fun reconnectWithLateLine (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+}
+
 public final class io/github/pennstatecs/geokit/gnss/simulation/ScheduledNmeaLine {
 	public fun <init> (JLjava/lang/String;)V
 	public final fun getElapsedMs ()J
@@ -1919,6 +1954,7 @@ public final class io/github/pennstatecs/geokit/gnss/simulation/SyntheticGnss {
 public final class io/github/pennstatecs/geokit/gnss/simulation/WaypointGnss {
 	public fun <init> (DDDJLjava/util/List;Lio/github/pennstatecs/geokit/gnss/simulation/GnssNoiseModel;)V
 	public final fun epochs (Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence;
+	public final fun epochsWithErrors (Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lkotlin/sequences/Sequence;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/time/HostClockObservation$Measured : io/github/pennstatecs/geokit/gnss/time/HostClockObservation {
