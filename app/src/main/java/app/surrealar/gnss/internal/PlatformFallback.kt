@@ -69,23 +69,19 @@ internal object PlatformFallback {
      *    ellipsoidal, which also yields the geoid separation.
      * Values already present in the NMEA are never overwritten. Position is never touched.
      */
-    fun enrich(fix: Fix, loc: PlatformLocation?): Fix {
-        if (loc == null) return fix
-        if (kotlin.math.abs(loc.timeMs - fix.timeUtc.toEpochMilli()) > SAME_EPOCH_MS) return fix
-        var out = fix
-        if (out.altEllipsoidalM == null && out.altMslM != null) {
-            loc.altEllipsoidalM?.takeIf { it.isFinite() }?.let { ell ->
-                out = out.copy(altEllipsoidalM = ell, geoidSeparationM = ell - out.altMslM!!)
-            }
-        }
-        if (out.hAccM == null) loc.hAccM?.takeIf { it.isFinite() && it > 0.0 }?.let { out = out.copy(hAccM = it) }
-        if (out.vAccM == null) loc.vAccM?.takeIf { it.isFinite() && it > 0.0 }?.let { out = out.copy(vAccM = it) }
-        return out
-    }
+    // Phone GNSS may differ between NMEA and platform solutions; this is a gross mismatch
+    // guard, not a survey accuracy threshold or proof that two observations are identical.
+    const val MAX_ENRICHMENT_GAP_M = 20.0
+
+    fun enrich(fix: Fix, loc: PlatformLocation?): Fix =
+        if (loc == null) fix else
+            io.github.pennstatecs.geokit.gnss.model.InternalFixEnrichment.enrich(
+                fix, toFix(loc,null,null), SAME_EPOCH_MS, MAX_ENRICHMENT_GAP_M)
 
     fun toFix(loc: PlatformLocation, satsUsed: Int?, satsVisible: Int?): Fix {
         val ell = loc.altEllipsoidalM?.takeIf { it.isFinite() }
         val msl = loc.altMslM?.takeIf { it.isFinite() }
+        val used = (satsUsed ?: loc.satellitesExtra)?.takeIf { it >= 0 }
         return Fix(
             provider = Provider.INTERNAL,
             timeUtc = Instant.ofEpochMilli(loc.timeMs),
@@ -100,16 +96,16 @@ internal object PlatformFallback {
             pDop = null,
             // Android's accuracy is a 68 % radius — slightly conservative as a 1-sigma value.
             hAccM = loc.hAccM?.takeIf { it.isFinite() && it > 0.0 },
-            vAccM = loc.vAccM?.takeIf { it.isFinite() && it > 0.0 },
+            vAccM = loc.vAccM?.takeIf { io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyValidity.classify(it) == io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus.VALID },
             stdDevEastM = null,
             stdDevNorthM = null,
             stdDevUpM = null,
             rtkStatus = RtkStatus.SINGLE,
-            satsUsed = satsUsed ?: loc.satellitesExtra,   // null = unknown, never 0
-            satsVisible = satsVisible?.takeIf { it >= (satsUsed ?: 0) },
+            satsUsed = used,   // null = unknown, never 0
+            satsVisible = satsVisible?.takeIf { it >= (used ?: 0) },
             diffAgeS = null,
-            speedMps = loc.speedMps,
-            courseDeg = loc.bearingDeg,
+            speedMps = loc.speedMps?.takeIf { it.isFinite() && it >= 0.0 },
+            courseDeg = loc.bearingDeg?.takeIf { it.isFinite() && it in 0.0..360.0 },
         )
     }
 
