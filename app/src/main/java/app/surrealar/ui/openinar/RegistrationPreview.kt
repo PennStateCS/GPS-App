@@ -3,7 +3,6 @@ package app.surrealar.ui.openinar
 import io.github.pennstatecs.geokit.ar.calibration.*
 import io.github.pennstatecs.geokit.ar.model.ModelMove
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
-import kotlin.math.hypot
 
 /** Immutable registration proposal. A visual preview must never mutate session moves or undo history. */
 internal class RegistrationPreview(
@@ -38,13 +37,9 @@ internal class RegistrationPreview(
             require(controls.size == (predicted?.residuals?.size ?: 0)) { "Residual count changed" }
             if (controls.isEmpty()) continue
             val actual = ControlPointCalibration.evaluate(identity,controls)
-            val expected = requireNotNull(predicted).residuals.associateBy { it.id }
-            for (r in actual.residuals) {
-                val p = requireNotNull(expected[r.id]).delta
-                val d = r.delta
-                max = maxOf(max,hypot(hypot(d.eastM-p.eastM,d.northM-p.northM),d.upM-p.upM))
-                count++
-            }
+            val difference = ResidualComparison.compare(requireNotNull(predicted),actual)
+            max = maxOf(max,difference.maximumDifferenceM)
+            count += difference.count
         }
         return Verification(max,count)
     }
