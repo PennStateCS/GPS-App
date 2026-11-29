@@ -77,7 +77,7 @@ public class ModelCoordinateMapper(
         require((reference.heightReference==ModelHeightReference.ORTHOMETRIC)==(undulation!=null))
         require(zone==null||zone.projection is Lcc2||zone.projection is Tm){"State Plane inverse unavailable"}
     }
-    private fun geographic(point:MeshPoint):GeodeticPosition {
+    internal fun geographic(point:MeshPoint):GeodeticPosition {
         val h=point.z*reference.verticalMetresPerUnit
         val x=point.x*reference.horizontalMetresPerUnit
         val y=point.y*reference.horizontalMetresPerUnit

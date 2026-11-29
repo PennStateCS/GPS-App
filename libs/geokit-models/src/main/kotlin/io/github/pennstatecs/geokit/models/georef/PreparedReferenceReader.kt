@@ -8,7 +8,8 @@ import java.io.RandomAccessFile
 /** Parsed preparation provenance, not a certification of geographic accuracy. */
 public class PreparedModelReference internal constructor(
     public val metadata:ModelGeoreferenceMetadata,public val sourceSha256:String,
-    public val maxRadiusM:Double,public val maxRoundingM:Double
+    public val maxRadiusM:Double,public val maxRoundingM:Double,
+    public val targetOrigin:ModelEnuOrigin,public val transformationDescription:String?
 )
 
 public object PreparedReferenceReader {
@@ -25,14 +26,27 @@ public object PreparedReferenceReader {
         if(extras==null||!extras.has(ExplicitGlbPreparation.PREPARED_KEY))return null
         require(!extras.has(ModelDeclarationReader.EMBEDDED_KEY)&&!extras.has(GlbGeoreferenceReprojector.REPROJECTION_MARKER_KEY))
         val j=extras.getJSONObject(ExplicitGlbPreparation.PREPARED_KEY)
-        require((j.get("version") as? Number)?.toDouble()==1.0&&j.get("referenceAssumed")==false)
-        require(j.get("operation")=="same-frame-vertex-reprojection")
+        val version=(j.get("version") as? Number)?.toDouble()
+        require(version in setOf(1.0,2.0)&&j.get("referenceAssumed")==false)
+        require(j.get("operation")==if(version==1.0)"same-frame-vertex-reprojection" else "cross-frame-vertex-reprojection")
         val hash=j.get("sourceSha256") as String;require(hash.matches(Regex("[0-9a-f]{64}")))
         val metadata=ModelGeoreferenceCodec.decode(j.getJSONObject("declaration").toString())
         require(metadata.sourceSha256==null||metadata.sourceSha256==hash)
         val radius=(j.get("maxRadiusM") as Number).toDouble()
         val rounding=(j.get("maxRoundingM") as Number).toDouble()
         require(radius.isFinite()&&radius>0&&rounding.isFinite()&&rounding>=0)
-        PreparedModelReference(metadata,hash,radius,rounding)
+        val target=if(version==1.0)metadata.origin else {
+            val o=j.getJSONObject("targetOrigin")
+            fun number(key:String)=(o.get(key) as Number).toDouble()
+            ModelEnuOrigin(number("latitudeDeg"),number("longitudeDeg"),number("ellipsoidalHeightM"),
+                o.get("frameId") as String,number("epochYear")).also{
+                require(it.epochYear==metadata.origin.epochYear)
+            }
+        }
+        val description=if(version==1.0)null else {
+            require(j.get("status")=="VERIFIED_LEGACY")
+            (j.get("transformation") as String).also{require(it.isNotBlank())}
+        }
+        PreparedModelReference(metadata,hash,radius,rounding,target,description)
     }
 }
