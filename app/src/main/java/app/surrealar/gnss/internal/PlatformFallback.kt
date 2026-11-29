@@ -131,26 +131,20 @@ internal object PlatformFallback {
      * Groups GnssStatus satellites into one [GsvMessage] per constellation. Multi-band chips list a
      * satellite once per signal; these are merged (strongest C/N0, used if any signal is used).
      */
-    fun toGsvMessages(sats: List<PlatformSatellite>): List<GsvMessage> =
+    private fun rawMessages(sats: List<PlatformSatellite>): List<GsvMessage> =
         sats.groupBy { it.constellation }.map { (constellation, list) ->
-            val entries = list.groupBy { it.svid }.map { (svid, signals) ->
-                val best = signals.maxByOrNull { it.cn0DbHz }!!
-                GsvEntry(
-                    svid = svid,
-                    // Rounded exactly like GsvParser (kotlin.math.round), so a satellite reads the same
-                    // whichever path produced it; toInt() truncated (12.7 → 12, −0.6 → 0).
-                    elevationDeg = best.elevationDeg.takeIf { it.isFinite() }?.let { kotlin.math.round(it).toInt() },
-                    azimuthDeg = best.azimuthDeg.takeIf { it.isFinite() }?.let { kotlin.math.round(it).toInt() },
-                    snrDbHz = best.cn0DbHz.takeIf { it.isFinite() && it > 0f }?.toDouble(),
-                    usedInFix = signals.any { it.usedInFix },
-                )
-            }
-            GsvMessage(constellation, entries)
+            GsvMessage(constellation,list.map { signal ->
+                GsvEntry(svid = signal.svid,
+                    elevationDeg = signal.elevationDeg.takeIf { it.isFinite() }?.let { kotlin.math.round(it).toInt() },
+                    azimuthDeg = signal.azimuthDeg.takeIf { it.isFinite() }?.let { kotlin.math.round(it).toInt() },
+                    snrDbHz = signal.cn0DbHz.takeIf { it.isFinite() && it > 0 }?.toDouble(),
+                    usedInFix = signal.usedInFix)
+            })
         }
 
-    /** Distinct (constellation, svid) counts: used, visible. */
-    fun counts(sats: List<PlatformSatellite>): Pair<Int, Int> {
-        val distinct = sats.groupBy { it.constellation to it.svid }
-        return distinct.count { (_, s) -> s.any { it.usedInFix } } to distinct.size
-    }
+    fun toGsvMessages(sats: List<PlatformSatellite>): List<GsvMessage> =
+        io.github.pennstatecs.geokit.gnss.satellites.SatelliteSignalAggregation.messages(rawMessages(sats))
+
+    fun counts(sats: List<PlatformSatellite>): Pair<Int, Int> =
+        io.github.pennstatecs.geokit.gnss.satellites.SatelliteSignalAggregation.counts(rawMessages(sats))
 }
