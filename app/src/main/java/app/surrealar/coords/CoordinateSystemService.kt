@@ -212,7 +212,7 @@ class CoordinateSystemService @Inject constructor(
     /**
      * Stored coordinate → configured system. `altitude` is ellipsoidal (antenna height already
      * removed) and `altitudeMsl` the receiver MSL height; `crsEpsg` says which datum they are in
-     * (null/4326/4979 = WGS84, 6318/6319 = NAD83(2011), 9989/9990 = ITRF2020; see [storedSourcePosition]).
+     * (null/4326/4979 = WGS84, 6318/6319 = NAD83(2011), 9989/9990 = ITRF2020; see [storedGeoSourcePosition]).
      * The transformation epoch is the capture time ([storedEpochYear]).
      */
     fun convertCoordinate(c: Coordinate, s: CoordinateSystemSettings): ConvertedPosition =
@@ -228,7 +228,7 @@ class CoordinateSystemService @Inject constructor(
         trackDetailed(src, s, live).second
 
     /** [track] plus the conversion the position came from (for its elevation details: one calculation). */
-    private fun trackDetailed(src: SourcePosition, s: CoordinateSystemSettings, live: Boolean = false):
+    private fun trackDetailed(src: GeoSourcePosition, s: CoordinateSystemSettings, live: Boolean = false):
         Pair<CoordinateConverter.Detailed, ConvertedPosition> =
         try {
             val d = converter.convertDetailed(src, s)
