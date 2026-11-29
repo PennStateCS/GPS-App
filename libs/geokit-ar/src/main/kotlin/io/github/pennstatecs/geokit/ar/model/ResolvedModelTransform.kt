@@ -3,8 +3,8 @@ package io.github.pennstatecs.geokit.ar.model
 /** The anchor-local placement used by the renderer, including global scale.
  * Uses the existing float renderer operations, not a geographic transformation. */
 public class ResolvedModelTransform(public val bounds:ModelBounds,public val placement:ModelPlacement,
-    public val globalScale:Float) {
-    public val maxHalfExtent:Float=maxOf(bounds.size.x,bounds.size.y,bounds.size.z)/2f
+    public val globalScale:Float,public val maxHalfExtent:Float) {
+    public constructor(bounds:ModelBounds,placement:ModelPlacement,globalScale:Float):this(bounds,placement,globalScale,maxOf(bounds.size.x,bounds.size.y,bounds.size.z)/2f)
     public val normalizationScale:Float=ModelTransform.normalizationScale(maxHalfExtent)
     public val effectiveScale:Float=normalizationScale*placement.scale*globalScale
     private val offsets=bounds.resolveOffsets(placement.placementOrigin,

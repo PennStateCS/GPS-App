@@ -72,6 +72,12 @@ public final class io/github/pennstatecs/geokit/models/generate/MeshGeneration {
 	public final fun pipeRoute (Ljava/util/List;DIZII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
 }
 
+public final class io/github/pennstatecs/geokit/models/generate/OverlayGeometry {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/OverlayGeometry;
+	public final fun box (FFFFFF)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun quad (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence : java/lang/Enum {
 	public static final field HIGH Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
 	public static final field LOW Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;

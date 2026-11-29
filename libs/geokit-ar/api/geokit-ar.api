@@ -426,6 +426,7 @@ public final class io/github/pennstatecs/geokit/ar/model/PlacementResolution {
 
 public final class io/github/pennstatecs/geokit/ar/model/ResolvedModelTransform {
 	public fun <init> (Lio/github/pennstatecs/geokit/ar/model/ModelBounds;Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;F)V
+	public fun <init> (Lio/github/pennstatecs/geokit/ar/model/ModelBounds;Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;FF)V
 	public final fun correctionMatrix ()[F
 	public final fun getAnchorPoint ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
 	public final fun getBounds ()Lio/github/pennstatecs/geokit/ar/model/ModelBounds;
