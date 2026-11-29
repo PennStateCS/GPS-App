@@ -316,5 +316,41 @@ class ObservationSessionTest {
         val r = (session.state.value as ObservationSession.State.Complete).result
         assertEquals(t2, r.lastFixTimeUtc)
     }
-}
 
+    @Test fun `invalid numerical observations never enter average`() = runTest {
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+        val session = ObservationSession(backgroundScope,fixes,policy(0,100,1))
+        session.start(); runCurrent()
+        for (bad in listOf(validFix().copy(latDeg = 91.0),validFix(alt = Double.NaN),
+            validFix().copy(diffAgeS = -1.0),validFix().copy(diffAgeS = Double.NaN),
+            validFix().copy(vAccM = 999.0))) {
+            fixes.emit(bad); runCurrent()
+            assertTrue(session.state.value is ObservationSession.State.Idle)
+        }
+        fixes.emit(validFix()); runCurrent()
+        assertEquals(1,(session.state.value as ObservationSession.State.Complete).result.samples)
+    }
+
+    @Test fun `capture summary counts accepted origins only and final accuracy separately`() = runTest {
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+        val session = ObservationSession(backgroundScope,fixes,policy(0,100,2))
+        val nmea = io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA
+        val platform = io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.PLATFORM
+        fun tagged(origin: io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin) =
+            validFix().copy(geoidSeparationM = -30.0,provenance =
+                io.github.pennstatecs.geokit.gnss.model.FixProvenance(measurements =
+                    io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance(
+                        ellipsoidalHeight = origin,geoidSeparation = origin,
+                        horizontalAccuracy = origin,verticalAccuracy = origin)))
+        session.start(); runCurrent()
+        fixes.emit(tagged(platform).copy(vAccM = 999.0)); runCurrent()
+        fixes.emit(tagged(nmea)); runCurrent()
+        fixes.emit(tagged(platform)); runCurrent()
+        val s = (session.state.value as ObservationSession.State.Complete).result.measurementSummary!!
+        assertEquals(1,s.ellipsoidalNmea)
+        assertEquals(1,s.ellipsoidalPlatform)
+        assertEquals(1,s.geoidNmea)
+        assertEquals(1,s.geoidPlatform)
+        assertEquals(platform,s.lastHorizontalAccuracy)
+    }
+}
