@@ -296,6 +296,14 @@ public final class io/github/pennstatecs/geokit/ar/model/ModelBounds$Companion {
 	public final fun fromMinMax (FFFFFF)Lio/github/pennstatecs/geokit/ar/model/ModelBounds;
 }
 
+public final class io/github/pennstatecs/geokit/ar/model/ModelCamera {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/model/ModelCamera;
+	public final fun aspectRatio (II)D
+	public final fun fitDistance (DDDD)D
+	public final fun legacyDistance ([FF)F
+	public final fun orbitEye (Lio/github/pennstatecs/geokit/ar/model/Vec3;FDD)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+}
+
 public final class io/github/pennstatecs/geokit/ar/model/ModelCorrectionMatrix {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/model/ModelCorrectionMatrix;
 	public final fun base (FFFF)[F
@@ -422,6 +430,13 @@ public final class io/github/pennstatecs/geokit/ar/model/PlacementResolution {
 	public static synthetic fun finite$default (Lio/github/pennstatecs/geokit/ar/model/PlacementResolution;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)D
 	public final fun resolve (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;
 	public final fun scale (Ljava/lang/Double;Ljava/lang/Double;)D
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/PlaneGeometry {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/model/PlaneGeometry;
+	public final fun closestDistance ([FI[FFFF)F
+	public final fun insideConvex ([FIFF)Z
+	public final fun segmentDistance (FFFFFF)F
 }
 
 public final class io/github/pennstatecs/geokit/ar/model/ResolvedModelTransform {
