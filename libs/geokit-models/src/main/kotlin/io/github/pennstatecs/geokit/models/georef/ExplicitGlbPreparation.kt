@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.georef
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
 import io.github.pennstatecs.geokit.local.LocalEnu
@@ -47,7 +48,7 @@ public object ExplicitGlbPreparation {
         require(metadata.sourceSha256==null||metadata.sourceSha256==hash)
         val glb=requireNotNull(GlbContainer.parse(bytes));val json=requireNotNull(glb.json);val bin=requireNotNull(glb.bin)
         require(json.length<=GlbGeoreferenceDetector.MAX_JSON_BYTES)
-        val root=JSONObject(glb.text(json))
+        val root=BoundedJson.parseObject(glb.text(json),GlbGeoreferenceDetector.MAX_JSON_BYTES)
         val asset=root.getJSONObject("asset")
         val extras=asset.optJSONObject("extras")?:JSONObject().also{require(!asset.has("extras"));asset.put("extras",it)}
         require(!extras.has(PREPARED_KEY)&&!extras.has(GlbGeoreferenceReprojector.REPROJECTION_MARKER_KEY))

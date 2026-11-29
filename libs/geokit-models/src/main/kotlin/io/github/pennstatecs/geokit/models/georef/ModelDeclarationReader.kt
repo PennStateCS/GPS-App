@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.georef
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
 import java.io.File
 import java.io.RandomAccessFile
@@ -29,7 +30,8 @@ public object ModelDeclarationReader {
                 require(h.firstChunkLength in 1..GlbGeoreferenceDetector.MAX_JSON_BYTES&&h.firstChunkLength%4==0&&
                     20L+h.firstChunkLength<=input.length())
                 val data=ByteArray(h.firstChunkLength);input.readFully(data)
-                val extras=JSONObject(String(data,Charsets.UTF_8)).optJSONObject("asset")?.optJSONObject("extras")
+                val extras=BoundedJson.parseObject(String(data,Charsets.UTF_8),GlbGeoreferenceDetector.MAX_JSON_BYTES)
+                    .optJSONObject("asset")?.optJSONObject("extras")
                 if(extras?.has(ExplicitGlbPreparation.PREPARED_KEY)==true)throw IllegalArgumentException("Already explicitly prepared")
                 if(extras?.has(EMBEDDED_KEY)==true){
                     require(!extras.has(GlbGeoreferenceReprojector.REPROJECTION_MARKER_KEY)){"Conflicting prepared marker"}

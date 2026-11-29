@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.gltf
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,8 +25,12 @@ public object GltfFactsReader {
         val size = runCatching { file.length() }.getOrDefault(0L)
         return try {
             readOrThrow(file, size)
-        } catch (t: Throwable) {
-            failed(size, t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName)
+        } catch (e: Exception) {
+            failed(size, e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName)
+        } catch (e: OutOfMemoryError) {
+            // Allocation budget exceeded for this model (up to 64 MiB of JSON): report it, as before. Other JVM
+            // Errors (StackOverflowError is prevented by BoundedJson) are not swallowed.
+            failed(size, "Model too large to inspect")
         }
     }
 
@@ -64,7 +69,7 @@ public object GltfFactsReader {
                     return failed(size, "GLB JSON chunk is invalid")
                 }
                 val jsonBytes = ByteArray(jsonLen.toInt()).also { raf.readFully(it) }
-                json = JSONObject(String(jsonBytes, Charsets.UTF_8).trimEnd(' ', '\u0000'))
+                json = BoundedJson.parseObject(String(jsonBytes, Charsets.UTF_8), MAX_JSON_BYTES.toInt())
                 val binHeaderAt = 20 + ((jsonLen + 3) / 4) * 4
                 if (binHeaderAt + 8 <= declared) {
                     raf.seek(binHeaderAt)
@@ -80,7 +85,7 @@ public object GltfFactsReader {
             if (size > MAX_JSON_BYTES) return failed(size, "Not a GLB, and too large to be a glTF JSON file")
             val text = file.readText(Charsets.UTF_8).trimStart('﻿')
             if (!text.trimStart().startsWith("{")) return failed(size, "Not a glTF or GLB file")
-            json = JSONObject(text)
+            json = BoundedJson.parseObject(text, MAX_JSON_BYTES.toInt())
         }
         val doc = json ?: return failed(size, "Couldn't read the model's JSON")
         val version = doc.optJSONObject("asset")?.optString("version").orEmpty()

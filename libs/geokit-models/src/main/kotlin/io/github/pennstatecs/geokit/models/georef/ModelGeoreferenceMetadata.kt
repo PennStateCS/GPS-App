@@ -40,7 +40,7 @@ public object ModelGeoreferenceCodec {
     public fun decode(text:String):ModelGeoreferenceMetadata {
         require(text.length<=65536){"Metadata exceeds size budget"}
         // Malformed JSON is invalid input like any other: IllegalArgumentException, not org.json's JSONException.
-        val j=try{JSONObject(text)}catch(e:org.json.JSONException){throw IllegalArgumentException("Malformed metadata JSON",e)}
+        val j=io.github.pennstatecs.geokit.models.glb.BoundedJson.parseObject(text,65536)
         fun raw(o:JSONObject,k:String):Any? { require(o.has(k)){"Missing $k"};return if(o.isNull(k))null else o.get(k) }
         fun string(o:JSONObject,k:String):String?=raw(o,k)?.let{require(it is String);it}
         fun number(o:JSONObject,k:String):Double?=raw(o,k)?.let{require(it is Number);it.toDouble().also{v->require(v.isFinite())}}
