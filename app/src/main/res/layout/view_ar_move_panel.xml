@@ -112,13 +112,13 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
             <com.google.android.material.button.MaterialButton android:id="@+id/btnMoveNumeric"
                 style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:minHeight="48dp" android:text="Numeric" />
+                android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/ar_move_numeric" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btnMoveUndo"
                 style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:minHeight="48dp" android:text="Undo" />
+                android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/ar_move_undo" />
             <com.google.android.material.button.MaterialButton android:id="@+id/btnMoveRedo"
                 style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:minHeight="48dp" android:text="Redo" />
+                android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/ar_move_redo" />
         </LinearLayout>
 
         <com.google.android.material.checkbox.MaterialCheckBox
