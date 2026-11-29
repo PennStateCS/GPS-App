@@ -11,6 +11,7 @@ import io.github.pennstatecs.geokit.receiver.emlid.nmea.EmlidNmea
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltAssociation
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltReading
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltState
+import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltAssociator
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltTracker
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.TiltMatch
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +25,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Receiver tilt status for the active external source (Phase 4 WP C): one [EmlidTiltTracker], fed with the
@@ -58,14 +58,14 @@ class ReceiverTiltMonitor(
     tickMs: Long? = DEFAULT_TICK_MS,
 ) {
     private val tracker = EmlidTiltTracker()
+    /** geokit's asynchronous ETC ↔ fix association (arrival-based wait, reset generations) over [tracker]. */
+    private val associator = EmlidTiltAssociator(clockMs, etcWaitMs, tracker)
     /** ETC only (the registry rejects every other sentence as unknown without parsing it). */
     private val etcRegistry = NmeaRegistry(
         mapOf(EmlidNmea.TAG_ETC to EmlidNmea.parsers.getValue(EmlidNmea.TAG_ETC)),
         verifyChecksum = true, requireChecksum = true,
     )
 
-    /** Incremented per ETC (wakes [associate] waiting for an epoch's ETC). */
-    private val etcArrivals = MutableStateFlow(0L)
     private val rateLock = Any()
     private val recentEtcAtMs = ArrayDeque<Long>()
     @Volatile private var etcTotal = 0L
@@ -94,13 +94,12 @@ class ReceiverTiltMonitor(
         if (!line.contains("ETC,")) return
         val sentence = try { etcRegistry.parse(line) } catch (_: Exception) { null } ?: return
         val now = clockMs()
-        if (tracker.onSentence(sentence, now)) {
+        if (associator.onSentence(sentence)) {
             etcTotal++
             synchronized(rateLock) {
                 recentEtcAtMs.addLast(now)
                 while (recentEtcAtMs.size > RATE_WINDOW) recentEtcAtMs.removeFirst()
             }
-            etcArrivals.value = etcArrivals.value + 1
         }
     }
 
@@ -111,7 +110,7 @@ class ReceiverTiltMonitor(
 
     /** Forgets every ETC and the last interpretation (source, profile or connection changed). */
     fun reset() {
-        tracker.reset()
+        associator.reset()   // also ends associations pending across the reset (new generation)
         synchronized(rateLock) { recentEtcAtMs.clear() }
         lastFixClassification = null
         lastFixClassifiedAtMs = null
@@ -139,20 +138,8 @@ class ReceiverTiltMonitor(
      * at most [seenAtMs] + [etcWaitMs]: a fix processed late never waits beyond that, so a dropped ETC costs at
      * most one wait and never delays the fixes behind it. Never pairs an older ETC.
      */
-    suspend fun associate(fix: Fix, seenAtMs: Long = arrivalOf(fix) ?: clockMs()): EmlidTiltAssociation {
-        val tod = timeOfDaySeconds(fix)
-        var a = tracker.associate(tod, seenAtMs)
-        if (a.match == TiltMatch.NOT_MATCHED && etcWaitMs > 0) {
-            val remaining = seenAtMs + etcWaitMs - clockMs()
-            if (remaining > 0) withTimeoutOrNull(remaining) {
-                etcArrivals.first {
-                    a = tracker.associate(tod, seenAtMs)
-                    a.match != TiltMatch.NOT_MATCHED
-                }
-            }
-        }
-        return a
-    }
+    suspend fun associate(fix: Fix, seenAtMs: Long = arrivalOf(fix) ?: clockMs()): EmlidTiltAssociation =
+        associator.associate(fix, seenAtMs)
 
     /**
      * Interprets [fix] with the given settings ([profile] / [output]; [firmware], default the live firmware). A
@@ -283,19 +270,13 @@ class ReceiverTiltMonitor(
         /** A fix interpretation older than this is not shown as current. */
         const val FIX_STATUS_MAX_AGE_MS = 5_000L
         private const val RATE_WINDOW = 26
-        private const val DAY_MS = 86_400_000L
 
         /**
          * UTC time of day of a fix, seconds: the feed's fix time is the GGA time-of-day on a date from ZDA/RMC
          * (or the device date). A pure device-clock time (no GGA time at all) is not on the 10 ms NMEA grid and
          * is treated as unknown, so it is never matched to an ETC by chance.
          */
-        fun timeOfDaySeconds(fix: Fix): Double? {
-            val ms = fix.timeUtc.toEpochMilli()
-            if (fix.timestampSource == TimestampSource.DEVICE && Math.floorMod(ms, 10L) != 0L) return null
-            if (fix.timestampSource == TimestampSource.UNKNOWN) return null
-            return Math.floorMod(ms, DAY_MS) / 1000.0
-        }
+        fun timeOfDaySeconds(fix: Fix): Double? = EmlidTiltAssociator.timeOfDaySeconds(fix)
     }
 }
 
