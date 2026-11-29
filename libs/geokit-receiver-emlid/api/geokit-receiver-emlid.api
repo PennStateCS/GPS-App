@@ -484,6 +484,7 @@ public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAss
 	public final fun associateNow (Lio/github/pennstatecs/geokit/gnss/model/Fix;J)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;
 	public static synthetic fun associateNow$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator;Lio/github/pennstatecs/geokit/gnss/model/Fix;JILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;
 	public final fun beginConnection (J)V
+	public final fun getEvidenceRevision ()J
 	public final fun isCurrent (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Z
 	public final fun isStreamLive (J)Z
 	public static synthetic fun isStreamLive$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator;JILjava/lang/Object;)Z
@@ -491,6 +492,7 @@ public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAss
 	public final fun onSentence (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;)Z
 	public final fun onSentence (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;J)Z
 	public final fun reset ()V
+	public final fun runIfCurrent (Lio/github/pennstatecs/geokit/gnss/model/Fix;JLkotlin/jvm/functions/Function0;)Z
 }
 
 public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociator$Companion {
