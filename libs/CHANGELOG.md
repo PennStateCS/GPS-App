@@ -13,6 +13,18 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Uncertainty propagation validation (2026-11-28)
+- PROJ reference Jacobians (`tools/stats/gen_propagation_vectors.py`) for UTM / SPCS projections and ITRF2014 →
+  NAD83(2011) / ITRF2020 datum transformations at three epochs; analytic geoid, pole and stakeout checks.
+- `SurveyUncertainty.jacobian` rejects a step across a discontinuity (forward / backward derivatives disagree): UTM
+  hemisphere or zone changes, a raw antimeridian wrap, geoid tile / model jumps.
+- `SurveyUncertainty.datum` takes the ellipsoids from the datums (parameters removed) and requires
+  `modelCovarianceEnu` (transformation uncertainty is never assumed zero).
+- `SurveyUncertainty.orthometric` returns null when a perturbed lookup changes model or vertical datum.
+- `Utm.projection(zone, hemisphere)` is public (a fixed zone for propagation).
+- Fixed: `CartesianCovariance.transform` measured roundoff against the input scale, so amplifying Jacobians with a
+  singular result (e.g. a 10 km pole at zero tilt) were rejected; tolerances are now relative to each output term.
+
 ### Independent statistics validation (2026-11-28)
 - Reference vectors from NumPy 2.5.5 / SciPy 1.18.1 (`geokit-core/tools/stats/gen_stats_vectors.py`, seed 20261128)
   for 2-D / 3-D covariance, ellipses, ellipsoids, running and weighted statistics and weighted least squares; weighted
