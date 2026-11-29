@@ -271,7 +271,7 @@ internal class MapOverlayController(
             if (count >= LABEL_MAX_COUNT) break
             if (markers.visibility[id] != true) continue
             val dist = if (distanceMode && live != null)
-                calculateDistance(live, LatLng(coord.latitude, coord.longitude)) else null
+                markers.plottedPosition(id)?.let { calculateDistance(live, it) } else null
             // Elevation in the configured height reference and units (Settings → Coordinates).
             val elevText = if (pointLabelMode == PointLabelMode.ELEVATION) runCatching {
                 coordinateSystemService.convertCoordinate(coord, coordSystemSettings())
@@ -280,7 +280,7 @@ internal class MapOverlayController(
             val text = PointLabel.labelText(pointLabelMode, coord.name, coord.altitude, dist, elevText,
                 distanceText = dist?.let { coordinateSystemService.distanceText(it) }) ?: continue
             val descriptor = buildLabelDescriptor(text, cache = !distanceMode) ?: continue
-            val pos = LatLng(coord.latitude, coord.longitude)
+            val pos = markers.plottedPosition(id) ?: continue
             val existing = labelMarkers[id]
             if (existing == null) {
                 map.addMarker(
@@ -345,14 +345,14 @@ internal class MapOverlayController(
             val coords = markers.coordinates.values.filter { markers.visibility[it.id] == true }.sortedBy { it.timestamp }
             if (coords.size < 2) return
             for (i in 0 until coords.size - 1) {
-                val s = LatLng(coords[i].latitude, coords[i].longitude)
-                val e = LatLng(coords[i + 1].latitude, coords[i + 1].longitude)
+                val s = markers.plottedPosition(coords[i].id) ?: continue
+                val e = markers.plottedPosition(coords[i + 1].id) ?: continue
                 try { map()?.addPolyline(PolylineOptions().add(s, e).color(0xFF2196F3.toInt()).width(3f).geodesic(true))
                     ?.let { boundaryLines.add(it) } } catch (_: Exception) {}
             }
             if (coords.size >= 3) {
-                val s = LatLng(coords.last().latitude, coords.last().longitude)
-                val e = LatLng(coords.first().latitude, coords.first().longitude)
+                val s = markers.plottedPosition(coords.last().id) ?: return
+                val e = markers.plottedPosition(coords.first().id) ?: return
                 try { map()?.addPolyline(PolylineOptions().add(s, e).color(0xFF2196F3.toInt()).width(3f).geodesic(true)
                     .pattern(listOf(Dash(20f), Gap(10f))))?.let { boundaryLines.add(it) } } catch (_: Exception) {}
             }
