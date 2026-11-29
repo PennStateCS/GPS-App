@@ -18,6 +18,7 @@ Package root `io.github.pennstatecs.geokit`:
 | `.projection` | `Tm` (Krüger series, forward + inverse), `Lcc2`, `HomA`, `Utm`, `SpcsZone` / `SpcsZones` (all 118 SPCS83 zones on NAD83(2011)), `SpcsZoneLocator` / `SpcsZoneSet` / `SpcsZoneSuggestion` (zone suggestion from county-defined zone extents) |
 | `.crs` | `CrsRegistry` (catalogs `GEOGRAPHIC`, `UTM`, `SPCS83`, `SPCS2022`; `byId` / `byEpsg` → `Found` / `Unsupported` / `NotFound`, `search`, `atPosition`), `CrsDefinition` (id, EPSG, name, zone code, frame, `ProjectionMethod` + parameters, unit, `AreaOfUse`, dataset, `operational`), `CrsCatalogCsv` (catalog file format for SPCS2022) |
 | `.geoid` | `Geoid18Grid` (`fromClasspath()` loads the GEOID18 grid bundled in this jar; or from a `ByteArray` / `InputStream` of a packed SRGT grid); the geoid-model layer `GeoidModel` / `GeoidResult` / `GeoidModelInfo` / `GeoidModelId` with `Geoid18Model`, `GlobalGeoidModels` (`egm2008()`, `egm96()`, `geoid18()`), `Geoid2022Model` (beta), `TiledGeoidModel`, `GeoidTileSource` / `GeoidTilePack` / `CompositeGeoidTileSource`, `GeoidTileCacheLimits` (see [Geoid models](#geoid-models)) |
+| `.capability` | `CoordinateCapabilities.discover` → `CoordinateCapabilityReport` (frame reachability, CRS catalogs, supplied geoid models, optional location); built on `FrameTransformationRegistry.reachability`, `CrsCatalog` counts/status and `GeoidModelCapability` (see [Capability discovery](#capability-discovery-capability)) |
 | `.grid` | `ProjectedGrid.generate(GridRequest)` → `GridResult.Grid` (constant-easting / constant-northing lines of one projected CRS as lat/lon polylines) or `GridResult.Unsupported(GridUnsupportedReason)`; `GridSpacing` (nice metric spacings 0.5 m … 5 km and their selection) (see [Survey grid](#survey-grid-grid)) |
 | `.local` | `LocalEnu` (east/north/up about an origin, for short-range local work: `toEnu`, and its exact inverse `toGeodetic`) |
 | `.accuracy` | `HorizontalAccuracy` (horizontal accuracy is a **68 % radius**; vertical is **1σ**) |
@@ -296,6 +297,46 @@ ratio, clamped), `step(spacingM, steps)` and `nextCoarser`. SurReal AR keeps its
 to 110 dp, Fine = one step finer, Coarse = two steps coarser), labels, colours and drawing. Tests:
 `grid/ProjectedGridTest` (zone boundary, equator, southern hemisphere, antimeridian, limits, edge sampling,
 PROJ UTM vectors from `utm_vectors.csv` through the grid CRS) and `grid/GridSpacingTest`.
+
+## Capability discovery (`.capability`)
+
+What a configuration can do, read only from the registries' and models' own metadata — no second registry,
+no duplicated version strings or zone counts:
+
+```kotlin
+val crs = CrsRegistry(frameRegistry = FrameTransformationRegistry.NSRS2022_BETA)   // or CrsRegistry.DEFAULT
+val report = CoordinateCapabilities.discover(
+    crs,                                            // frames default to crs.frameRegistry
+    geoidModels = listOf(GlobalGeoidModels.geoid18(), egm2008),   // models the caller actually supplies
+    knownGeoids = listOf(Geoid2022Model.INFO),      // known by metadata only: never reported as installed
+    latDeg = 40.79, lonDeg = -77.86,                // optional location
+)
+report.frames            // FrameReachability per frame: isReachable, status, requiresBetaOptIn, steps, datasetVersions, explanation
+report.crsCatalogs       // CrsCatalogCapability: catalog.definedCount / operationalCount / productStatus / operationalFrames, atLocation
+report.geoidModels       // GeoidModelCapability: info (dataVersion, coverage, provenance), dataSupplied, availability, coversLocation, usable
+report.hasBetaProducts
+```
+
+The same answers are available from the existing types directly:
+`FrameTransformationRegistry.reachability(source, targets, epoch)` / `reachabilityByIds(...)` (one `find` per
+target), `CrsCatalog.definedCount`, `operationalCount`, `productStatus` (weakest status of the operational
+definitions, `UNAVAILABLE` when none), `requiresBetaOptIn`, `operationalFrames`, and
+`GeoidModelCapability.of(model, lat, lon)` / `known(info)`.
+
+The distinctions it keeps:
+
+| Question | Where |
+|---|---|
+| Known | listed at all (`catalog.entries`, every `ReferenceFrame`, `knownGeoids`) |
+| Verified implementation | status ≠ `UNAVAILABLE` (`FrameReachability.status`, `CrsCatalog.productStatus`, `GeoidModelCapability.isVerified`) |
+| Data supplied | `GeoidModelCapability.dataSupplied` (true only for a model instance the caller passed) and its `availability` (`NOT_LOADED` / `AVAILABLE` / `PARTIAL` / `FAILED`; reading it never loads) |
+| Available at a location | `CrsCatalogCapability.atLocation` (`CrsRegistry.atPosition`, beta included), `GeoidModelCapability.coversLocation` (area of definition; a covered point can still lack a tile) |
+| Requires beta opt-in | `requiresBetaOptIn` on each (status `VERIFIED_BETA`) |
+
+Beta opt-in is unchanged: the default registries report the NSRS 2022 frames and SPCS2022 as unavailable with
+the registries' own explanations; only a registry built on `NSRS2022_BETA` makes them reachable (beta).
+SurReal AR maps the report to its Settings wording (`Nsrs2022Capabilities`: UI states, labels, selectability,
+instructions); tests: `capability/CoordinateCapabilitiesTest`.
 
 ## Verified accuracy
 
