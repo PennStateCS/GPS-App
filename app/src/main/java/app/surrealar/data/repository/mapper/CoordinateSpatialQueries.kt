@@ -1,0 +1,49 @@
+package app.surrealar.data.repository.mapper
+
+import app.surrealar.coords.StoredDatum
+import app.surrealar.data.local.entity.CoordinateEntity
+import io.github.pennstatecs.geokit.ellipsoid.Geodesic
+import io.github.pennstatecs.geokit.validation.LatLonValidation
+import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
+
+/** WGS84 visualization queries, not common-epoch survey certification. Unknown CRS codes
+ * and contradictory explicit frame metadata are excluded; legacy null frame on known CRS
+ * remains eligible. No stored record is rewritten.
+ */
+internal object CoordinateSpatialQueries {
+    private fun position(row: CoordinateEntity): GeodeticPosition? {
+        if (StoredDatum.knownDatum(row.crsEpsg) == null ||
+            (row.sourceFrame != null && !StoredDatum.hasConsistentFrame(row.crsEpsg,row.sourceFrame))) return null
+        if (!LatLonValidation.isValidLatitude(row.latitude) ||
+            !LatLonValidation.isValidLongitude(row.longitude)) return null
+        return try {
+            StoredDatum.plot(row).takeIf {
+                LatLonValidation.isValidLatitude(it.latDeg) && LatLonValidation.isValidLongitude(it.lonDeg)
+            }
+        } catch (e: java.util.concurrent.CancellationException) { throw e }
+        catch (_: IllegalArgumentException) { null }
+    }
+
+    fun nearest(rows: List<CoordinateEntity>, lat: Double, lon: Double, limit: Int): List<CoordinateEntity> {
+        require(LatLonValidation.isValidLatitude(lat) && LatLonValidation.isValidLongitude(lon))
+        require(limit >= 0)
+        if (limit == 0) return emptyList()
+        return rows.mapNotNull { row ->
+            position(row)?.let { row to Geodesic.distanceM(lat,lon,it.latDeg,it.lonDeg) }
+        }.filter { it.second.isFinite() }.sortedWith(compareBy<Pair<CoordinateEntity,Double>> { it.second }
+            .thenBy { it.first.id }).take(limit).map { it.first }
+    }
+
+    fun within(rows: List<CoordinateEntity>, minLat: Double, minLon: Double,
+        maxLat: Double, maxLon: Double): List<CoordinateEntity> {
+        require(LatLonValidation.isValidLatitude(minLat) && LatLonValidation.isValidLatitude(maxLat) && minLat <= maxLat)
+        require(LatLonValidation.isValidLongitude(minLon) && LatLonValidation.isValidLongitude(maxLon))
+        fun contains(lon: Double): Boolean =
+            if (minLon <= maxLon) lon in minLon..maxLon else lon >= minLon || lon <= maxLon
+        return rows.filter { row -> position(row)?.let {
+            it.latDeg in minLat..maxLat && (contains(it.lonDeg) ||
+                (it.lonDeg == 180.0 && contains(-180.0)) ||
+                (it.lonDeg == -180.0 && contains(180.0)))
+        } == true }
+    }
+}
