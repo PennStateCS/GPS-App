@@ -3388,6 +3388,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Project current renderer-derived positions using the same GL snapshot as this Filament frame.
      * Overlay is diagnostic only: both endpoints share the AR anchor's tracking error. */
+    private var lastRegistrationOverlayNs=0L
     private fun updateRegistrationOverlay(snapshot: ArRenderSnapshot?) {
         val overlay=_binding?.registrationOverlay ?: return
         fun clear()=overlay.update(emptyList(),registrationOverlayOptions)
@@ -3401,6 +3402,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val path=item.modelFilePath ?: run {clear();return}
         val pose=snapshot.modelPoses.firstOrNull { it.key==id && it.filePath==path &&
             it.storedHeightAnchor && it.coordScale==arModelScale } ?: run {clear();return}
+        // Avoid repeating the same projection at display refresh rate when AR camera frames are slower.
+        // Limit active projection to 30 Hz, but clear invalid overlays immediately above.
+        val now=System.nanoTime()
+        if(now-lastRegistrationOverlayNs<33_000_000L)return
+        lastRegistrationOverlayNs=now
         val expected=previewRenderedPlacement ?: effectivePlacement(item)
         val entries=try {
             val resolution=filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
@@ -3879,10 +3885,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             "Translation fit" to result.translation?.fitResiduals,"Translation check" to a.translationCheck,
             "Heading fit" to result.heading?.fitResiduals,"Heading check" to a.headingCheck,
             "Robust fit" to result.quality.robust?.fit?.fitResiduals,"Robust check" to result.quality.robust?.check)
+            .map { (label,report) -> label to report?.residuals?.associateBy { it.id } }
         val message = controller.manager.snapshot().joinToString("\n\n") { pair ->
             val name = controller.reference(pair.referenceId)?.name ?: pair.referenceId
             val lines = reports.mapNotNull { (label,report) ->
-                val residual = report?.residuals?.firstOrNull { it.id == pair.referenceId } ?: return@mapNotNull null
+                val residual = report?.get(pair.referenceId) ?: return@mapNotNull null
                 String.format(java.util.Locale.US,"%s: E %+.4f, N %+.4f, U %+.4f m (3D %.4f m)",
                     label,residual.delta.eastM,residual.delta.northM,residual.delta.upM,residual.spatialM)
             }
