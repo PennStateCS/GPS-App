@@ -30,4 +30,19 @@ class CalibrationConsumerTest {
         assertTrue(e is InsufficientControlGeometryException)
         assertEquals(3,RigidCalibration.fit(pts).fitResiduals.residuals.size)
     }
+
+    @Test fun rigidCalibrationUncertainty() {
+        val pts=listOf(
+            ControlPoint("a",CalibrationPoint(0.0,0.0,0.0),CalibrationPoint(1.0,2.0,0.5)),
+            ControlPoint("b",CalibrationPoint(20.0,0.0,0.0),CalibrationPoint(21.01,2.0,0.5)),
+            ControlPoint("c",CalibrationPoint(0.0,20.0,0.0),CalibrationPoint(1.0,21.99,0.5)),
+            ControlPoint("d",CalibrationPoint(0.0,0.0,15.0),CalibrationPoint(1.0,2.0,15.51)))
+        val u=RigidCalibrationDiagnostics.uncertainty(pts,absoluteWeights=true)
+        val far:CartesianCovariance=u.propagated(CalibrationPoint(500.0,0.0,0.0))
+        assertTrue(far.yy>u.propagated(u.centroid).yy)                       // rotation error grows with the lever arm
+        assertEquals(9,u.rotationCovarianceRad2().size)
+        assertTrue(!RigidCalibrationDiagnostics.rotationObservability(pts).rankDeficient)
+        val line=(0..3).map{ControlPoint("l$it",CalibrationPoint(it*10.0,0.0,0.0),CalibrationPoint(it*10.0,1.0,0.0))}
+        assertTrue(RigidCalibrationDiagnostics.rotationObservability(line).rankDeficient)
+    }
 }
