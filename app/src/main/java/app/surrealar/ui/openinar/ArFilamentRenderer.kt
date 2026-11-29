@@ -141,6 +141,7 @@ class ArFilamentRenderer {
         val geometryAvailability: ModelGeometryAvailability = ModelGeometryAvailability.NOT_READY,
         val indexedSha256: String? = null,
         var pickMatrix: FloatArray? = null,
+        var poseTick: Long = -1L,
         var renderedScale: Float? = null,
         var renderedStoredAnchor: Boolean = false
     )
@@ -198,12 +199,15 @@ class ArFilamentRenderer {
      * Where model [key] is in the world this frame, as an axis-aligned box (minX, minY, minZ, maxX,
      * maxY, maxZ), or null when it isn't in the scene. Lets a tap anywhere on a model select it.
      */
-    fun worldBounds(key: String): FloatArray? = worldBounds[key]
+    fun worldBounds(key: String): FloatArray? = worldBounds[key]?.takeIf { anchorAssets[key]?.poseTick == tickCount }
+
+    internal fun hasCurrentPose(key: String): Boolean =
+        anchorAssets[key]?.let { it.addedToScene && it.poseTick == tickCount } == true
 
     internal fun geometryAvailability(key: String): ModelGeometryAvailability {
         val cached = anchorAssets[key] ?: return ModelGeometryAvailability.NOT_READY
         if (cached.geometryAvailability != ModelGeometryAvailability.READY) return cached.geometryAvailability
-        if (!cached.addedToScene || key !in worldBounds || cached.pickMatrix == null)
+        if (!hasCurrentPose(key) || key !in worldBounds || cached.pickMatrix == null)
             return ModelGeometryAvailability.NOT_READY
         return ModelGeometryAvailability.READY
     }
@@ -211,7 +215,7 @@ class ArFilamentRenderer {
     /** Null means exact picking unavailable; positive infinity means a confirmed miss. Main thread. */
     fun pickDistance(key: String, ray: io.github.pennstatecs.geokit.models.spatial.MeshRay): Double? {
         val cached = anchorAssets[key] ?: return null
-        if (!cached.addedToScene) return null
+        if (!hasCurrentPose(key)) return null
         val index = cached.pickIndex ?: return null
         val matrix = cached.pickMatrix ?: return null
         return try {
@@ -223,7 +227,7 @@ class ArFilamentRenderer {
     internal fun pickCorrespondence(key:String,ray:io.github.pennstatecs.geokit.models.spatial.MeshRay,
         snap:ModelCorrespondenceGeometry.Snap,maxSnapM:Double):ModelCorrespondenceGeometry.Selection? {
         val cached=anchorAssets[key]?:return null
-        if(!cached.addedToScene||key !in worldBounds)return null
+        if(!hasCurrentPose(key)||key !in worldBounds)return null
         val geometry=cached.pickIndex?:return null
         val matrix=cached.pickMatrix?:return null
         return try{geometry.select(matrix,ray,snap,maxSnapM)}catch(_:IllegalArgumentException){null}
@@ -245,7 +249,7 @@ class ArFilamentRenderer {
         anchor: io.github.pennstatecs.geokit.local.LocalEnu,
         survey: io.github.pennstatecs.geokit.local.LocalEnu): ModelCoordinateResolution? {
         val cached = anchorAssets[key] ?: return null
-        if (!cached.addedToScene || key !in worldBounds ||
+        if (!hasCurrentPose(key) || key !in worldBounds ||
             cached.filePath != expectedFilePath || cached.pickIndex == null ||
             cached.pickMatrix == null || cached.placement != expectedPlacement ||
             cached.renderedScale != expectedScale || !cached.renderedStoredAnchor) return null
@@ -274,6 +278,9 @@ class ArFilamentRenderer {
         val cached = anchorAssets[key] ?: return
         if (cached.placement == placement) return
         cached.placement = placement
+        cached.poseTick = -1L
+        cached.pickMatrix = null
+        worldBounds.remove(key)
         if (cached.addedToScene) {
             runCatching { scene.removeEntities(cached.asset.entities) }
             cached.addedToScene = false
@@ -798,6 +805,13 @@ class ArFilamentRenderer {
                 trace?.append("  | ${pose.key} not cached")
                 continue
             }
+            if (cached.filePath != pose.filePath) {
+                if (cached.addedToScene) scene.removeEntities(cached.asset.entities)
+                cached.addedToScene = false
+                cached.pickMatrix = null
+                worldBounds.remove(pose.key)
+                continue
+            }
             if (cached.addedToScene && cached.renderedScale != pose.coordScale) {
                 scene.removeEntities(cached.asset.entities)
                 cached.addedToScene = false
@@ -915,6 +929,7 @@ class ArFilamentRenderer {
                 pose.worldMatrix
             }
             tm.setTransform(ti, world)
+            cached.poseTick = tickCount
             cached.renderedScale = pose.coordScale
             cached.renderedStoredAnchor = pose.storedHeightAnchor
             if (!isTestKey(pose.key)) {
