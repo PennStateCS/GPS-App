@@ -1,3 +1,13 @@
+public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
+}
+
+public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+}
+
+public abstract class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence : java/lang/Enum {
 	public static final field HIGH Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
 	public static final field LOW Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
@@ -43,9 +53,6 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDet
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector;
 	public static final field MAX_JSON_BYTES I
 	public final fun detect (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result;
-}
-
-public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Found : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
@@ -168,10 +175,6 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 	public final fun getLonResM ()D
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
-	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Failed : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
@@ -343,6 +346,11 @@ public final class io/github/pennstatecs/geokit/models/gltf/Base64Decoder {
 	public final fun decode (Ljava/lang/String;)[B
 }
 
+public final class io/github/pennstatecs/geokit/models/gltf/GlbMeshReader {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GlbMeshReader;
+	public final fun read ([BII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
 public final class io/github/pennstatecs/geokit/models/gltf/GltfBounds {
 	public fun <init> (DDDDDD)V
 	public final fun component1 ()D
@@ -426,9 +434,6 @@ public final class io/github/pennstatecs/geokit/models/gltf/GltfUris {
 	public final fun isInside (Ljava/io/File;Ljava/io/File;)Z
 	public final fun relativePath (Ljava/lang/String;)Ljava/lang/String;
 	public final fun resolve (Ljava/io/File;Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution;
-}
-
-public abstract class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
 }
 
 public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Embedded : io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
@@ -576,6 +581,12 @@ public final class io/github/pennstatecs/geokit/models/spatial/MeshRay {
 	public final fun at (D)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 	public final fun getDirection ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;I)V
+	public final fun firstHit (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;D)Lio/github/pennstatecs/geokit/models/spatial/MeshHit;
+	public final fun nearestPoint (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/spatial/NearestMeshPoint;
 }
 
 public final class io/github/pennstatecs/geokit/models/spatial/NearestMeshPoint {
