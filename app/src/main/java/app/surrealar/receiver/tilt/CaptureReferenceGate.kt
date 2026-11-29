@@ -19,10 +19,10 @@ class CaptureReferenceGate(
 
     private val gate = OccupationReferenceGate(noValidEpochsMs, referenceLossMs)
 
-    /** The group the occupation is bound to: [EpochReference.ANTENNA] or [EpochReference.POLE_TIP]; null = none yet. */
+    /** The group the occupation is bound to: [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.ANTENNA] or [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.POLE_TIP]; null = none yet. */
     val bound: EpochReference? get() = gate.bound
 
-    /** True when an averaged epoch was [EpochReference.ANTENNA_UNCERTAIN] (the saved point is "uncertain"). */
+    /** True when an averaged epoch was [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.ANTENNA_UNCERTAIN] (the saved point is "uncertain"). */
     val uncertainAveraged: Boolean get() = gate.uncertainAveraged
 
     /** Token of the epoch [decide] accepted last (until the next decide); commit it if the session averages that epoch. */
