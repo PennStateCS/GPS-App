@@ -166,7 +166,7 @@ class ReceiverTiltMonitor(
 
     /**
      * Interprets [fix] with the given settings ([profile] / [output]; [firmware], default the live firmware). A
-     * non-RS4 profile is [EpochReference.NOT_APPLICABLE] at once, without waiting for an ETC, unless the stream has
+     * non-RS4 profile is [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.NOT_APPLICABLE] at once, without waiting for an ETC, unless the stream has
      * carried ETC (wrong profile: the unreadable-profile rules apply).
      *
      * @param profileKnown false when the receiver profile could not be read: the fix is then interpreted
