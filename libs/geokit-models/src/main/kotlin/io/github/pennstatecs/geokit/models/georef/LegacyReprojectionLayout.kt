@@ -231,10 +231,13 @@ internal object LegacyReprojectionLayout {
             output(cp*cl,cp*sl,sp),
             output(sp*cl*northScale,sp*sl*northScale,-cp*northScale))
     }
-    /** Area-weighted per-vertex normals of the primitives' triangles in SOURCE coordinates (glTF winding);
-     * null when the record has no triangle primitive (points / lines), i.e. no geometric evidence. */
-    private fun sourceVertexNormals(r:Directions,src:ByteBuffer,binStart:Long,read:(Layout,Int)->MeshPoint):DoubleArray? {
-        val acc=DoubleArray(r.position.count*3);var any=false
+    /** Per-vertex triangle evidence for the normal-convention vote. [normals]: area-weighted normals of the
+     * non-degenerate triangles in SOURCE coordinates (glTF winding), float precision (12 B per vertex; votes only),
+     * zero for a vertex no rendered triangle uses. [nonTriangle]: vertices referenced by point or line primitives. */
+    private class Evidence(val normals:FloatArray,val nonTriangle:java.util.BitSet)
+
+    private fun triangleEvidence(r:Directions,src:ByteBuffer,binStart:Long,read:(Layout,Int)->MeshPoint):Evidence {
+        val acc=FloatArray(r.position.count*3);val nonTriangle=java.util.BitSet()
         fun index(p:Prim,k:Int):Int{
             val ix=p.indices?:return k
             val at=(binStart+ix.start+k.toLong()*ix.stride).toInt()
@@ -244,8 +247,8 @@ internal object LegacyReprojectionLayout {
             if(i==j||j==k||i==k)return
             val a=read(r.position,i);val b=read(r.position,j);val c=read(r.position,k)
             val f=(b-a).cross(c-a)
-            for(v in intArrayOf(i,j,k)){acc[3*v]+=f.x;acc[3*v+1]+=f.y;acc[3*v+2]+=f.z}
-            any=true
+            if(!(f.norm()>0))return
+            for(v in intArrayOf(i,j,k)){acc[3*v]+=f.x.toFloat();acc[3*v+1]+=f.y.toFloat();acc[3*v+2]+=f.z.toFloat()}
         }
         for(p in r.primitives){
             val n=p.indices?.count?:r.position.count
@@ -253,40 +256,33 @@ internal object LegacyReprojectionLayout {
                 4->for(t in 0 until n/3)add(index(p,3*t),index(p,3*t+1),index(p,3*t+2))
                 5->for(t in 0 until n-2)if(t%2==0)add(index(p,t),index(p,t+1),index(p,t+2)) else add(index(p,t+1),index(p,t),index(p,t+2))
                 6->for(t in 1 until n-1)add(index(p,0),index(p,t),index(p,t+1))
+                else->for(k in 0 until n)nonTriangle.set(index(p,k))
             }
         }
-        return if(any)acc else null
+        return Evidence(acc,nonTriangle)
     }
 
     /**
      * Source normals are interpreted as covectors of the SOURCE coordinates (X, Y, Z in their declared units), so
      * they transform with J⁻ᵀ. An exporter could instead have stored metric normals while baking positions in
      * anisotropic units (degrees with metres, feet with metres); the two conventions disagree for oblique normals
-     * (they coincide for axis-aligned normals and for conformal maps). Rather than guess, every vertex whose two
-     * interpretations differ by more than [AMBIGUITY_RAD] must have a stored normal that agrees with the triangle
-     * geometry under the coordinate convention (within [AGREEMENT_RAD] for ≥ 90 % of such vertices); otherwise the
-     * convention is unsupported and the file is rejected.
+     * (they coincide for axis-aligned normals and for conformal maps). Rather than guess, the stored normals must be
+     * shown to follow the coordinate convention by the triangle geometry, per record (position + normal accessor):
+     *
+     * - a vertex is *sensitive* when its two interpretations differ by more than [AMBIGUITY_RAD];
+     * - a sensitive vertex used by a rendered (non-degenerate) triangle votes "coordinate" only when its coordinate
+     *   interpretation is within [AGREEMENT_RAD] of the area-weighted geometric normal AND closer to it than the
+     *   metric interpretation (the two conventions are compared, not only one against a loose bound);
+     * - at least 90 % of the voting vertices must vote "coordinate";
+     * - a sensitive vertex used only by point or line primitives has no geometric evidence: the file is rejected;
+     * - a vertex no rendered triangle, point or line uses does not vote (its normal is never displayed).
+     *
+     * This is a heuristic consistency test, not proof of the exporter's convention: it can reject legitimately
+     * authored normals that deviate strongly from the geometry (bent / artist normals), and it cannot detect a
+     * convention error below [AMBIGUITY_RAD]. An explicit normal convention in the declaration would replace it.
      */
-    private fun checkNormalConvention(r:Directions,n:Layout,src:ByteBuffer,binStart:Long,read:(Layout,Int)->MeshPoint,
-                                      jac:(MeshPoint)->Array<MeshPoint>){
-        var geometry:DoubleArray?=null;var computed=false
-        var sensitive=0;var agree=0
-        for(i in 0 until r.position.count){
-            val p=read(r.position,i);val s=read(n,i)
-            val (a,b,c)=jac(p)
-            val det=a.dot(b.cross(c));require(det.isFinite()&&det>1e-12)
-            val coord=((b.cross(c)*s.x+c.cross(a)*s.y+a.cross(b)*s.z)*(1/det)).unit()
-            val metric=(a.unit()*s.x+b.unit()*s.y+c.unit()*s.z).unit()
-            if(coord.dot(metric)>=cos(AMBIGUITY_RAD))continue
-            sensitive++
-            if(!computed){geometry=sourceVertexNormals(r,src,binStart,read);computed=true}
-            val g=geometry?:throw IllegalArgumentException("Normal convention cannot be established: no triangle geometry")
-            val gs=MeshPoint(g[3*i],g[3*i+1],g[3*i+2])
-            if(!(gs.norm()>0))continue
-            val geo=((b.cross(c)*gs.x+c.cross(a)*gs.y+a.cross(b)*gs.z)*(1/det)).unit()
-            if(coord.dot(geo)>=cos(AGREEMENT_RAD))agree++
-        }
-        require(sensitive==0||agree>=0.9*sensitive){"Normals do not follow the source-coordinate convention ($agree of $sensitive)"}
+    private class ConventionVote {
+        var voting=0;var coordinate=0;var unevaluable=0
     }
     private val AMBIGUITY_RAD=Math.toRadians(1.0)
     private val AGREEMENT_RAD=Math.toRadians(45.0)
@@ -303,16 +299,26 @@ internal object LegacyReprojectionLayout {
         val written=HashSet<Int>()
         for(r in records){
             val n=requireNotNull(r.normal)
-            checkNormalConvention(r,n,src,binStart,::read){p->differential?.invoke(p)?:jacobian(enu,p.x,p.y,p.z)}
             val writeNormal=written.add(n.id)
             val writeTangent=r.tangent?.let{written.add(it.id)}?:false
+            var evidence:Evidence?=null;val vote=ConventionVote()
             for(i in 0 until r.position.count){
                 val p=read(r.position,i);val normal=read(n,i)
                 require(abs(normal.norm()-1)<0.01)
-                val (a,b,c)=differential?.invoke(p)?:jacobian(enu,p.x,p.y,p.z)
+                val (a,b,c)=differential?.invoke(p)?:jacobian(enu,p.x,p.y,p.z)   // once per vertex
                 val det=a.dot(b.cross(c));require(det.isFinite()&&det>1e-12)
-                val q=(b.cross(c)*normal.x+c.cross(a)*normal.y+a.cross(b)*normal.z)*(1/det)
-                val unit=q.unit()
+                fun covector(v:MeshPoint)=(b.cross(c)*v.x+c.cross(a)*v.y+a.cross(b)*v.z)*(1/det)
+                val unit=covector(normal).unit()
+                val metric=(a.unit()*normal.x+b.unit()*normal.y+c.unit()*normal.z).unit()
+                if(unit.dot(metric)<cos(AMBIGUITY_RAD)){
+                    val e=evidence?:triangleEvidence(r,src,binStart,::read).also{evidence=it}
+                    val g=MeshPoint(e.normals[3*i].toDouble(),e.normals[3*i+1].toDouble(),e.normals[3*i+2].toDouble())
+                    if(g.norm()>0){
+                        val geo=covector(g).unit()
+                        vote.voting++
+                        if(unit.dot(geo)>=cos(AGREEMENT_RAD)&&unit.dot(geo)>metric.dot(geo))vote.coordinate++
+                    }else if(e.nonTriangle.get(i))vote.unevaluable++
+                }
                 if(writeNormal)write(offset(n,i),unit.x,unit.y,unit.z)
                 r.tangent?.let{t->
                     val v=read(t,i);require(abs(v.norm()-1)<0.01&&abs(v.dot(normal))<0.01)
@@ -322,6 +328,10 @@ internal object LegacyReprojectionLayout {
                     if(writeTangent){write(offset(t,i),u.x,u.y,u.z);dst.putFloat((outBinStart+offset(t,i)+12).toInt(),if(det<0)-w else w)}
                 }
             }
+            // Output written above is staged (discarded by the caller on rejection).
+            require(vote.unevaluable==0){"Normal convention cannot be established: normals on points or lines only"}
+            require(vote.voting==0||vote.coordinate>=0.9*vote.voting){
+                "Normals do not follow the source-coordinate convention (${vote.coordinate} of ${vote.voting})"}
         }
     }
 }
