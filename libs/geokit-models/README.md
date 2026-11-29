@@ -167,3 +167,8 @@ asserted too.
 ### Earthwork and contour stitching
 
 `TriangleClipping` clips a triangle to either half-space without capping. `Earthwork.againstElevation` integrates positive and negative vertical differences exactly over individual planar triangles in ENU metres, splitting at the reference elevation. A caller must establish a single-valued terrain and intended footprint; overlaps are counted multiple times, gaps are not filled, no physical stockpile or solid validity is certified. `SectionStitching` joins section endpoints with an explicit tolerance, removes duplicate/collapsed edges, stops at ambiguous branches, and exposes polyline lengths. No transitive welding or coplanar-patch reconstruction. Verification pending.
+
+
+### Procedural geometry and GLB export
+
+`MeshGeneration` creates outward-oriented boxes, faceted cylinders with optional caps, independent cylinder routes, strictly convex XY extrusions, and combined indexed meshes with explicit budgets. Routes are visualization envelopes, not joined or hollow pipe solids. `GlbMeshWriter` emits a static position-only indexed GLB in caller-supplied glTF-compatible metre axes. It checks Euclidean float32 rounding error and rejects collapsed or reversed originally nondegenerate triangles; rebase before export if necessary. No materials, textures, normals, geographic metadata or application placement are emitted. Round-trip and analytic tests added; compilation, ABI and independent validation pending.

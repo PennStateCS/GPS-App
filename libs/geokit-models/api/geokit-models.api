@@ -42,6 +42,15 @@ public final class io/github/pennstatecs/geokit/models/analysis/SurveyCheckPoint
 	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 }
 
+public final class io/github/pennstatecs/geokit/models/generate/MeshGeneration {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/MeshGeneration;
+	public final fun box (Lio/github/pennstatecs/geokit/models/mesh/MeshBox;)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun combine (Ljava/util/List;II)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun cylinder (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;DIZ)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun extrudeConvex (Ljava/util/List;D)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun pipeRoute (Ljava/util/List;DIZII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence : java/lang/Enum {
 	public static final field HIGH Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
 	public static final field LOW Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
@@ -383,6 +392,11 @@ public final class io/github/pennstatecs/geokit/models/gltf/Base64Decoder {
 public final class io/github/pennstatecs/geokit/models/gltf/GlbMeshReader {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GlbMeshReader;
 	public final fun read ([BII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
+public final class io/github/pennstatecs/geokit/models/gltf/GlbMeshWriter {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GlbMeshWriter;
+	public final fun write (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DI)[B
 }
 
 public final class io/github/pennstatecs/geokit/models/gltf/GltfBounds {
