@@ -1,6 +1,7 @@
 package app.surrealar.ui.rendermap
 
 import android.view.View
+import io.github.pennstatecs.geokit.ellipsoid.WrappedGeographicBounds
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.CameraPosition
@@ -68,6 +69,11 @@ internal class MapCameraController(
     /** No saved coordinates (or the view went away). */
     fun clearCoordinates() { lastLatLngs = emptyList() }
 
+    private fun geographicBounds(points: List<LatLng>): LatLngBounds {
+        val b = requireNotNull(WrappedGeographicBounds.fromPoints(points.map { it.latitude to it.longitude }))
+        return LatLngBounds(LatLng(b.southDeg,b.westDeg),LatLng(b.northDeg,b.eastDeg))
+    }
+
     fun updateCamera(latLngs: List<LatLng>) {
         val map = map() ?: return
         if (latLngs.isEmpty()) return
@@ -75,7 +81,7 @@ internal class MapCameraController(
             if (latLngs.size == 1) {
                 map.animateCamera(CameraUpdateFactory.newLatLngZoom(latLngs.first(), 20f))
             } else if (!cameraInitialized) {
-                val bounds = LatLngBounds.builder().also { b -> latLngs.forEach { b.include(it) } }.build()
+                val bounds = geographicBounds(latLngs)
                 mapView()?.post { try { map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 100)) } catch (_: Exception) {} }
             }
             cameraInitialized = true
@@ -113,7 +119,7 @@ internal class MapCameraController(
             map()?.animateCamera(CameraUpdateFactory.newLatLngZoom(visiblePositions.first(), 18f))
             return
         }
-        val bounds = LatLngBounds.builder().also { b -> visiblePositions.forEach { b.include(it) } }.build()
+        val bounds = geographicBounds(visiblePositions)
         mapView()?.post {
             try { map()?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 80)) }
             catch (_: Exception) { map()?.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 0)) }

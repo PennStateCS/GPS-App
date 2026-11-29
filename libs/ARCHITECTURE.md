@@ -215,3 +215,23 @@ parameter / prediction covariance for translation and heading, leave-one-out, ge
 against NumPy / SciPy references (geokit-ar README). The app does not use it; the frame convention and app work above
 remain open. Full 3-D rigid covariance (`RigidCalibrationUncertainty`, design in
 `geokit-ar/docs/rigid-calibration-covariance.md`) was added 2026-11-29, library-only.
+
+## Application mathematics ownership (registration and geometry)
+
+New geospatial algorithms belong in the owning library before application integration. Reuse existing
+APIs rather than duplicating formulas in controllers, renderers, repositories or UI helpers.
+
+- Core: ellipsoidal distance/bearing, circular headings, ordinary persisted extents and explicitly
+  wrapped point-set envelopes (`GeographicBounds`, `WrappedGeographicBounds`). Do not silently migrate
+  stored footprints or projected-grid viewport semantics.
+- AR: `PrecisionAlignment`, `RegistrationComposition`, `RegistrationAssessment`, `RegistrationQuality`,
+  `ResidualComparison`, `ModelSurveyTransform`, `PlacementInspection`. Conditional uncertainties are not
+  physical accuracy guarantees; fit and independent check controls must remain separate.
+- Models: `MeshSnapping`, spatial indexing and world-space hit/snap tolerances.
+- GNSS: `NmeaStreamStatistics` counts caller-selected formatters without naming vendors.
+
+Keep renderer/session ownership, frame provenance, settings, persistence and UI in the app. Add a
+library unit test for numerical changes, app integration tests for adapters, and a published-consumer
+smoke test for new public APIs. Existing dependency guards remain authoritative; app-side guards
+also prevent reintroducing selected extracted implementations. Text guards are intentionally narrow,
+not a substitute for reviewing mathematical equivalence.
