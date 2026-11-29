@@ -446,7 +446,7 @@ class CaptureViewModel @Inject constructor(
 
     /**
      * Gate for an external occupation bound to [expected]: a fix is averaged only when the feed
-     * normalised it under [expected] ([ReceiverFeedDatum.datumOf]).
+     * normalised it under [expected] (`ReceiverFeedDatum.datumOf`).
      *
      * - Before the first accepted fix, fixes normalised under another datum are discarded: they are
      *   the ones still in flight from before a datum change made just before the capture started (the
