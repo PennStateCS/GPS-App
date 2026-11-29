@@ -6,7 +6,7 @@ package app.surrealar.util.diagnostics
  * a while (the caller debounces), it returns a line when the mismatch starts or changes, and a plain
  * "resolved" sentence when it ends. Thread-safe.
  *
- * [reason] is a SourceRoutingDecisions.classifySelectedActiveMismatch reason (null = aligned).
+ * `reason` is a SourceRoutingDecisions.classifySelectedActiveMismatch reason (null = aligned).
  */
 class SourceMismatchTracker {
     private val lock = Any()
