@@ -1316,10 +1316,12 @@ public final class io/github/pennstatecs/geokit/gnss/model/TimestampSource : jav
 
 public final class io/github/pennstatecs/geokit/gnss/nmea/NmeaWriter {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/nmea/NmeaWriter;
-	public final fun frame (Ljava/lang/String;)Ljava/lang/String;
-	public final fun gga (Ljava/time/Instant;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Ljava/lang/String;
-	public final fun gst (Ljava/time/Instant;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Ljava/lang/String;
-	public final fun rmc (Ljava/time/Instant;Ljava/lang/Double;Ljava/lang/Double;ZLjava/lang/Double;Ljava/lang/Double;)Ljava/lang/String;
+	public static final field MAX_LINE_LENGTH I
+	public static final fun frame (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun gga (Ljava/time/Instant;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Ljava/lang/String;
+	public static final fun gst (Ljava/time/Instant;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Ljava/lang/String;
+	public static final fun gstFromCovariance (Ljava/time/Instant;Ljava/lang/Double;DDDLjava/lang/Double;)Ljava/lang/String;
+	public static final fun rmc (Ljava/time/Instant;Ljava/lang/Double;Ljava/lang/Double;ZLjava/lang/Double;Ljava/lang/Double;)Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry {
@@ -1879,7 +1881,8 @@ public final class io/github/pennstatecs/geokit/gnss/simulation/GnssWaypoint {
 
 public final class io/github/pennstatecs/geokit/gnss/simulation/NmeaFaultSchedule {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/simulation/NmeaFaultSchedule;
-	public final fun apply (Ljava/util/List;Lkotlin/jvm/functions/Function2;)Ljava/util/List;
+	public static final fun apply (Ljava/util/List;Lkotlin/jvm/functions/Function2;)Ljava/util/List;
+	public static final fun applyToScenario (Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;Lkotlin/jvm/functions/Function2;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/simulation/NmeaLineFault {
@@ -1906,9 +1909,15 @@ public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario
 }
 
 public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarioCodec {
+	public static final field DEFAULT_MAX_CHARS I
+	public static final field DEFAULT_MAX_EVENTS I
+	public static final field HEADER Ljava/lang/String;
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarioCodec;
-	public final fun decode (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
-	public final fun encode (Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;)Ljava/lang/String;
+	public static final fun decode (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public static final fun decode (Ljava/lang/String;I)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public static final fun decode (Ljava/lang/String;II)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public static synthetic fun decode$default (Ljava/lang/String;IIILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public static final fun encode (Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;)Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarioEvent {
@@ -1921,8 +1930,8 @@ public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario
 
 public final class io/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarios {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenarios;
-	public final fun clockDiscontinuity (Ljava/lang/String;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
-	public final fun reconnectWithLateLine (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public static final fun clockDiscontinuity (Ljava/lang/String;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public static final fun reconnectWithLateLine (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/simulation/ScheduledNmeaLine {
@@ -1945,13 +1954,24 @@ public final class io/github/pennstatecs/geokit/gnss/simulation/SyntheticEpoch {
 
 public final class io/github/pennstatecs/geokit/gnss/simulation/SyntheticGnss {
 	public fun <init> (DDDJ)V
+	public final fun epochList (Ljava/time/Instant;IJDDDDDDLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
 	public final fun epochs (Ljava/time/Instant;IJDDDDDDLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/simulation/WaypointGnss {
 	public fun <init> (DDDJLjava/util/List;Lio/github/pennstatecs/geokit/gnss/simulation/GnssNoiseModel;)V
+	public final fun epochList (Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+	public final fun epochList (Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Ljava/util/List;
+	public final fun epochList (Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Ljava/util/List;)Ljava/util/List;
+	public static synthetic fun epochList$default (Lio/github/pennstatecs/geokit/gnss/simulation/WaypointGnss;Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Ljava/util/List;ILjava/lang/Object;)Ljava/util/List;
 	public final fun epochs (Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence;
 	public final fun epochsWithErrors (Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lkotlin/sequences/Sequence;
+	public final fun epochsWithErrors (Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Ljava/util/List;)Lkotlin/sequences/Sequence;
+	public static synthetic fun epochsWithErrors$default (Lio/github/pennstatecs/geokit/gnss/simulation/WaypointGnss;Ljava/time/Instant;IJLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Ljava/util/List;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Ljava/util/List;ILjava/lang/Object;)Lkotlin/sequences/Sequence;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/gnss/time/HostClockObservation {
+	public abstract fun getSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
 }
 
 public abstract interface class io/github/pennstatecs/geokit/gnss/time/HostClockObservation {

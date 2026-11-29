@@ -23,10 +23,14 @@ public class SyntheticEpoch internal constructor(public val time:Instant,public 
 }
 
 /** Deterministic stationary or constant-velocity local ENU trajectory.
- * Independent Gaussian noise per axis, generated from a fresh seeded RNG for each call.
+ * Independent Gaussian noise per axis (no temporal correlation), generated from a fresh seeded RNG for each
+ * iteration; three `nextGaussian` values per epoch, also during quality-0 epochs.
  * Quality/correction age callbacks permit RTK degradation and correction outages.
  * Returns a lazy sequence; no wall-clock sleeping, live provider, or automatic replay activation.
- * This is a local tangent-plane scenario, not a satellite or atmospheric simulator.
+ * Speed is horizontal and course is clockwise from the origin's north; both describe the truth velocity, not noise.
+ * This is a local tangent-plane scenario, not a satellite or atmospheric simulator: the supported domain and the
+ * meridian-convergence and height-curvature approximations are those documented on [WaypointGnss].
+ * Invalid arguments, including an epoch time outside [Instant]'s range, fail when this is called.
  */
 public class SyntheticGnss(
     private val latitudeDeg:Double,private val longitudeDeg:Double,private val heightM:Double,
@@ -36,7 +40,7 @@ public class SyntheticGnss(
     public fun epochs(start:Instant,count:Int,intervalMs:Long,eastVelocityMps:Double,northVelocityMps:Double,
         upVelocityMps:Double,eastSigmaM:Double,northSigmaM:Double,upSigmaM:Double,
         qualityAt:(Int)->Int,correctionAgeAt:(Int)->Double?):Sequence<SyntheticEpoch> {
-        require(count>=0&&intervalMs>0)
+        validateTimeline(start,count,intervalMs)
         require(listOf(eastVelocityMps,northVelocityMps,upVelocityMps).all(Double::isFinite))
         require(listOf(eastSigmaM,northSigmaM,upSigmaM).all{it.isFinite()&&it>=0})
         val frame=LocalEnu(latitudeDeg,longitudeDeg,heightM)
@@ -60,4 +64,11 @@ public class SyntheticGnss(
             }
         }
     }
+
+    /** [epochs] as an eagerly evaluated, unmodifiable list (for Java callers). */
+    public fun epochList(start:Instant,count:Int,intervalMs:Long,eastVelocityMps:Double,northVelocityMps:Double,
+        upVelocityMps:Double,eastSigmaM:Double,northSigmaM:Double,upSigmaM:Double,
+        qualityAt:(Int)->Int,correctionAgeAt:(Int)->Double?):List<SyntheticEpoch> =
+        java.util.Collections.unmodifiableList(epochs(start,count,intervalMs,eastVelocityMps,northVelocityMps,
+            upVelocityMps,eastSigmaM,northSigmaM,upSigmaM,qualityAt,correctionAgeAt).toList())
 }

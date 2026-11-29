@@ -368,12 +368,12 @@ public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode
 
 public final class io/github/pennstatecs/geokit/receiver/emlid/simulation/EmlidEtcWriter {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/simulation/EmlidEtcWriter;
-	public final fun etc (Ljava/time/Instant;Lio/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticEtc;)Ljava/lang/String;
+	public static final fun etc (Ljava/time/Instant;Lio/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticEtc;)Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/receiver/emlid/simulation/EmlidSimulationScenarios {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/simulation/EmlidSimulationScenarios;
-	public final fun tiltLossAndRecovery (Ljava/util/List;Ljava/util/List;Lio/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticEtc;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+	public static final fun tiltLossAndRecovery (Ljava/util/List;Ljava/util/List;Lio/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticEtc;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
 }
 
 public final class io/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticEtc {
