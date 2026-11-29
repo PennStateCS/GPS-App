@@ -76,11 +76,17 @@ internal object PlatformFallback {
     fun enrich(fix: Fix, loc: PlatformLocation?): Fix =
         if (loc == null) fix else
             io.github.pennstatecs.geokit.gnss.model.InternalFixEnrichment.enrich(
-                fix, toFix(loc,null,null), SAME_EPOCH_MS, MAX_ENRICHMENT_GAP_M)
+                fix, toFix(loc,null,null).copy(vAccM = loc.vAccM?.takeUnless { it == 0.0 }),
+                SAME_EPOCH_MS, MAX_ENRICHMENT_GAP_M)
 
     fun toFix(loc: PlatformLocation, satsUsed: Int?, satsVisible: Int?): Fix {
-        val ell = loc.altEllipsoidalM?.takeIf { it.isFinite() }
-        val msl = loc.altMslM?.takeIf { it.isFinite() }
+        // Zero is Android's missing-accuracy convention; other invalid vertical values
+        // must not silently turn into trusted heights.
+        val invalidVertical = loc.vAccM != 0.0 &&
+            io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyValidity.classify(loc.vAccM) ==
+            io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus.INVALID
+        val ell = loc.altEllipsoidalM?.takeIf { it.isFinite() && !invalidVertical }
+        val msl = loc.altMslM?.takeIf { it.isFinite() && !invalidVertical }
         val used = (satsUsed ?: loc.satellitesExtra)?.takeIf { it >= 0 }
         return Fix(
             provider = Provider.INTERNAL,
