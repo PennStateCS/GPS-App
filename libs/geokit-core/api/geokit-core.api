@@ -2120,6 +2120,17 @@ public final class io/github/pennstatecs/geokit/stats/RunningStats {
 	public final fun variance ()D
 }
 
+public final class io/github/pennstatecs/geokit/stats/WeightedCartesianStatistics {
+	public fun <init> ()V
+	public final fun effectiveSampleSize ()Ljava/lang/Double;
+	public final fun getCount ()J
+	public final fun meanM ()[D
+	public final fun populationCovariance ()Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public final fun push (DDDD)V
+	public final fun reset ()V
+	public final fun sampleCovariance ()Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+}
+
 public final class io/github/pennstatecs/geokit/stats/WeightedLeastSquares {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/stats/WeightedLeastSquares;
 	public final fun solve ([[D[D[D)Lio/github/pennstatecs/geokit/stats/LeastSquaresFit;
