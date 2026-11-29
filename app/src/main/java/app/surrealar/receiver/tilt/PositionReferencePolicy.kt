@@ -33,9 +33,9 @@ data class EpochClassification(
  *
  * Conservative rule (applied by geokit's [EmlidPositionReference.classify] since 2026-11-28): with the setting still
  * UNKNOWN, Emlid Flow could be sending compensated NMEA whenever the tilt engine is on, so such an epoch is
- * [EpochReference.MAY_BE_COMPENSATED] when the matched ETC shows the engine on (any state but OFF), or when the epoch
+ * [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.MAY_BE_COMPENSATED] when the matched ETC shows the engine on (any state but OFF), or when the epoch
  * could not be matched while the last ETC (live or stale) showed it on. Without any sign of the tilt engine (no ETC, or ETC says OFF) it stays
- * [EpochReference.ANTENNA_UNCERTAIN] / [EpochReference.ANTENNA] (today's maths).
+ * [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.ANTENNA_UNCERTAIN] / [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.ANTENNA] (today's maths).
  */
 object PositionReferencePolicy {
 
@@ -55,7 +55,7 @@ object PositionReferencePolicy {
      *   stream is still live (a stale or dropped stream does not show the engine was switched off); used only when
      *   this epoch's own ETC could not be matched.
      *
-     * A profile without tilt (RS2+, generic NMEA) is [EpochReference.NOT_APPLICABLE] while no ETC has been seen
+     * A profile without tilt (RS2+, generic NMEA) is [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.NOT_APPLICABLE] while no ETC has been seen
      * (unchanged behaviour). ETC in the stream means an IMU receiver is connected under the wrong profile: the epoch
      * is then interpreted like an unreadable profile ([evaluateUnknownProfile]), never passed through untouched.
      */
@@ -80,7 +80,7 @@ object PositionReferencePolicy {
      * [evaluate] when the receiver profile could not be read (the capture's start snapshot failed), or names a
      * receiver without tilt while the stream carries ETC: treated as an IMU-capable receiver (geokit model unknown)
      * with "Compensated NMEA output" UNKNOWN — the same conservative rules as an RS4 / RS4 Pro with the setting
-     * Unknown. Never [EpochReference.POLE_TIP] (that needs the output declared ENABLED); possibly compensated when
+     * Unknown. Never [io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference.POLE_TIP] (that needs the output declared ENABLED); possibly compensated when
      * the ETC shows the tilt engine on; otherwise antenna (uncertain), i.e. today's maths.
      */
     fun evaluateUnknownProfile(firmware: String?, tilt: EmlidTiltAssociation, lastTiltOn: Boolean): EpochClassification {
