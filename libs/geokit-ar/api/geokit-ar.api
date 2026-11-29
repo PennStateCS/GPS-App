@@ -182,8 +182,11 @@ public final class io/github/pennstatecs/geokit/ar/calibration/RotationObservabi
 
 public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/frame/ArFrames;
+	public final fun anchorToEnu (DDD)[D
 	public final fun anchorToEnu (FFF)[F
+	public final fun enuToAnchor (DDD)[D
 	public final fun enuToAnchor (FFF)[F
+	public final fun enuToWorldInto ([FDDD[F)[F
 	public final fun identity ()[F
 	public final fun multiplyMM ([F[F)[F
 	public final fun multiplyMV ([F[F)[F
@@ -191,6 +194,7 @@ public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
 	public final fun ndcToScreenY (FI)F
 	public final fun screenToNdcX (FI)F
 	public final fun screenToNdcY (FI)F
+	public final fun transformPoint ([FDDD)[D
 	public final fun transformPoint ([FFFF)[F
 	public final fun worldDeltaToEnu ([FFFF)[F
 	public final fun worldDirToAnchor ([FFFF)[F
