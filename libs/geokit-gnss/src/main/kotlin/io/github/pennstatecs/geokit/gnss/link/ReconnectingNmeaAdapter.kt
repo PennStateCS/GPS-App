@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -302,6 +303,10 @@ public class ReconnectingNmeaAdapter(
                             "External receiver fix stamping failed: publishing unstamped fix"
                         }; fix
                     }
+                    // A collector cancelled by a stop/reconnect may still be inside this block (cancellation is
+                    // cooperative): never let it publish after its replacement started. Downstream consumers also
+                    // reject obsolete connection generations; this narrows the window at the source.
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     _fixes.emit(stamped)
                 }
         }

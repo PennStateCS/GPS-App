@@ -39,6 +39,8 @@ dependencies {
     runtimeOnly(libs.org.json)
     testImplementation(libs.android.json)
     testImplementation(libs.junit)
+    // Test-only: the virtual receiver scenarios build trajectories with geokit-core LocalEnu (production deps unchanged).
+    testImplementation(project(":geokit-core"))
     testImplementation(libs.kotlinx.coroutines.test)
 }
 

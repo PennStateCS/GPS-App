@@ -106,10 +106,16 @@ public class TcpNmeaSource(
         // tryEmit (never fails: DROP_OLDEST buffers) keeps fixes in receive order. A coroutine per
         // fix on the multi-threaded app scope could deliver an older fix after a newer one.
         // Dropped if the connection that parsed it has been stopped (see [generation]).
+        // The fuser carries each GGA's own arrival time and connection generation (recorded when its line was
+        // read) through a GST hold, so the fix is published only if the connection that DELIVERED it is still
+        // current — not whichever reader or ticker released it — and keeps its original arrival time.
         onFix    = { fix ->
-            val gen = readerGeneration.get()
-            if (gen != null && gen == generation) _fixes.tryEmit(fix.copy(provenance =
-                (fix.provenance ?: FixProvenance()).copy(arrivalMonotonicMs = monotonicNowMs(), connectionGeneration = gen)))
+            val p = fix.provenance
+            val gen = p?.connectionGeneration ?: readerGeneration.get()
+            if (gen != null && gen == generation) _fixes.tryEmit(
+                if (p?.connectionGeneration != null && p.arrivalMonotonicMs != null) fix
+                else fix.copy(provenance = (p ?: FixProvenance()).copy(
+                    arrivalMonotonicMs = p?.arrivalMonotonicMs ?: monotonicNowMs(), connectionGeneration = gen)))
         },
         onGsv    = { gsv -> if (readerGeneration.get() == generation) _gsv.tryEmit(gsv) }
     )
@@ -236,10 +242,19 @@ public class TcpNmeaSource(
         var reader: BufferedReader? = null
         readerGeneration.set(myGeneration)
         var socketConnected = false   // only for the "disconnected" log line
+        var closer: Job? = null
         try {
             socket = synchronized(lifecycleLock) {
                 if (myGeneration != generation) return
                 Socket().also { activeSocket = it }
+            }
+            // Blocking connect/read do not observe coroutine cancellation: without this, cancelling the owning
+            // scope (not via stop()) left the socket open until the next read timeout (SOCKET_TIMEOUT_MS).
+            // A child of this connection's job: cancelling the job (or its scope) cancels the child at once, even while
+            // this coroutine is blocked in connect()/read(), and the child's finally closes the socket to unblock it.
+            val owned = socket
+            closer = CoroutineScope(coroutineContext).launch {
+                try { kotlinx.coroutines.awaitCancellation() } finally { runCatching { owned.close() } }
             }
             // Assign the local owner before any operation that can throw, including DNS/connect.
             socket.soTimeout = readTimeoutMs
@@ -260,10 +275,14 @@ public class TcpNmeaSource(
             }
             val lines = BoundedNmeaLines(reader)
             var silentTimeouts = 0
+            // A stream of discarded / non-NMEA records is not "data": it must not hold a dead link open forever.
+            var lastValidSentenceMs = monotonicNowMs()
+            val invalidStreamLimitMs = DEAD_LINK_TIMEOUTS.toLong() * readTimeoutMs
             try {
             while (coroutineContext.isActive) {
                 try {
                     val line = lines.readLine()
+                    val arrivalMs = monotonicNowMs()
                     silentTimeouts = 0
                     if (line == null) {
                         linkLog.logOnChange(TAG_RECEIVER, RETRY + "remoteclosed", true, LinkLogLevel.WARN) {
@@ -273,7 +292,18 @@ public class TcpNmeaSource(
                     }
                     if (myGeneration != generation) break   // stopped while reading this line
                     val clean = line.trim()
-                    if (clean.isNotEmpty() && clean[0] == '$') {
+                    if (clean.isEmpty() || clean[0] != '$') {
+                        if (arrivalMs - lastValidSentenceMs >= invalidStreamLimitMs) {
+                            linkLog.logOnChange(TAG_RECEIVER, RETRY + "invalidstream", true, LinkLogLevel.WARN) {
+                                "External receiver TCP stream carries no NMEA sentences, reconnecting host=$host port=$port " +
+                                    "discarded=${lines.discardedRecords}"
+                            }
+                            break
+                        }
+                        continue
+                    }
+                    lastValidSentenceMs = arrivalMs
+                    run {
                         if (!firstDataLogged) {
                             firstDataLogged = true
                             linkLog.i(TAG_RECEIVER, "External receiver first NMEA sentence received host=$host port=$port")
@@ -282,18 +312,20 @@ public class TcpNmeaSource(
                         // listeners) used to end the connection and force a reconnect. Drop just
                         // that sentence and log it (throttled, never the sentence text).
                         try {
+                            // Host callbacks run OUTSIDE the lifecycle lock, so slow host code never delays stop()
+                            // and a reentrant start/stop cannot deadlock against another thread. They are
+                            // generation-checked: a tagged line carries its reader generation, which receivers
+                            // compare themselves, and a line from a stopped reader is not delivered at all.
+                            if (myGeneration == generation) {
+                                hostCallback("line") { onLine?.invoke(clean) }
+                                if (myGeneration == generation) hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
+                            }
+                            // Fusion stays under the lock so stop()'s fuser reset can never interleave with it.
                             synchronized(lifecycleLock) {
                                 if (myGeneration == generation) {
-                                    // Isolated: a failing host callback never keeps the sentence from the fuser.
-                                    hostCallback("line") { onLine?.invoke(clean) }
-                                    // A synchronous host callback may reenter stop(). Recheck ownership
-                                    // before touching the new generation's fuser or publishing events.
-                                    if (myGeneration == generation) hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
-                                    if (myGeneration == generation) {
-                                        _rawNmea.tryEmit(Unit)
-                                        fuser.accept(clean)
-                                        debugSampler.accept(clean) { "$host:$port" }
-                                    }
+                                    _rawNmea.tryEmit(Unit)
+                                    fuser.accept(clean, arrivalMs, myGeneration)
+                                    debugSampler.accept(clean) { "$host:$port" }
                                 }
                             }
                         } catch (ce: CancellationException) {
@@ -326,6 +358,7 @@ public class TcpNmeaSource(
             // Close directly (already on Dispatchers.IO). The previous withContext(...) threw
             // immediately in a cancelled coroutine without running its block, leaking the socket
             // on every stop/reconnect.
+            closer?.cancel()
             runCatching { reader?.close() }
             runCatching { socket?.close() }
             synchronized(lifecycleLock) {
@@ -341,15 +374,23 @@ public class TcpNmeaSource(
     }
 }
 
-/** Bounded CR/LF line reader, preserving partial input across socket timeouts.
- * Oversized records are discarded through their terminator; an empty string signals
- * a discarded record. A generous 4096-char cap accommodates proprietary extensions.
+/** Bounded CR/LF line reader, preserving partial input across socket timeouts (a SocketTimeoutException from
+ * [reader] leaves the partial record, an oversized state and a pending CR intact; the next call continues). LF, CRLF
+ * and lone CR all end a record. Records longer than [limit] characters are discarded through their terminator and
+ * returned as "" (counted in [discardedRecords], so they are distinguishable from genuinely empty lines); memory is
+ * bounded by [limit] whatever the input. The 4096-character default is far above NMEA 0183's 82 characters and
+ * accommodates proprietary sentences. One reader belongs to one connection: partial input never crosses connections.
  */
-internal class BoundedNmeaLines(private val reader: java.io.Reader, private val limit: Int = 4096) {
+internal class BoundedNmeaLines(private val reader: java.io.Reader, private val limit: Int = MAX_RECORD_CHARS) {
     init { require(limit > 0) }
     private val pending = StringBuilder()
     private var oversized = false
     private var skipLf = false
+    /** Records discarded for exceeding [limit]. */
+    var discardedRecords: Long = 0
+        private set
+
+    companion object { const val MAX_RECORD_CHARS: Int = 4096 }
 
     fun readLine(): String? {
         while (true) {
@@ -376,6 +417,7 @@ internal class BoundedNmeaLines(private val reader: java.io.Reader, private val 
     }
 
     private fun finish(): String {
+        if (oversized) discardedRecords++
         val line = if (oversized) "" else pending.toString()
         pending.setLength(0)
         oversized = false
