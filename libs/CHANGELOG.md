@@ -108,3 +108,7 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ### Point exchange (unreleased)
 - Fixed-schema survey point CSV round-trip, POINT/POINT Z WKT round-trip and WGS84 GeoJSON point export; no new dependencies or app changes.
+
+
+### Plane survey geometry (unreleased)
+- Added bearing reconstruction, grid forward/inverse, polygon area/perimeter and slope reduction.

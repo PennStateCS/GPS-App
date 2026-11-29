@@ -480,3 +480,6 @@ convention, datum transformation or AR placement is changed.
 ### Point data exchange
 
 `exchange.SurveyPointCsv` reads and writes the fixed `id,x,y,z,description` schema (UTF-8 text, quoted CSV, optional z). `PointWkt` reads/writes explicit 2D and Z POINT geometry. `GeoJsonPoints.encodeWgs84` exports RFC 7946 point features; caller must supply WGS84 longitude/latitude and optional ellipsoidal height. CSV and WKT carry no CRS metadata: retain CRS, units, epoch and vertical reference separately. No format guessing, datum conversion, generic geometry parser, or vendor CSV compatibility is implied. CSV is raw interchange text, not spreadsheet-safe sanitization; treat untrusted text as text when importing into spreadsheets.
+
+
+`SurveyGeometry` adds planar forward/inverse grid calculations, clockwise/counterclockwise interior-angle bearing reconstruction, simple polygon signed area and perimeter, and slope reduction from elevation angle, zenith angle or signed rise. Use the existing `Geodesic` API for ellipsoidal distance and azimuth. Polygon topology is a caller precondition; no grid-to-ground or atmospheric correction is applied.
