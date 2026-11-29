@@ -201,6 +201,9 @@ class ArFilamentRenderer {
      */
     fun worldBounds(key: String): FloatArray? = worldBounds[key]?.takeIf { anchorAssets[key]?.poseTick == tickCount }
 
+    internal fun hasRetainedPose(key: String): Boolean =
+        anchorAssets[key]?.addedToScene == true && key in worldBounds
+
     internal fun hasCurrentPose(key: String): Boolean =
         anchorAssets[key]?.let { it.addedToScene && it.poseTick == tickCount } == true
 
@@ -1050,20 +1053,20 @@ class ArFilamentRenderer {
         viewMatrix: FloatArray,
         projMatrix: FloatArray,
         hideModels: Boolean = false,
-    ) {
-        if (!initialized) return
+    ): Boolean {
+        if (!initialized) return false
 
         val ready = uiHelper.isReadyToRender
         if (ready != lastReadyToRender) {
             DevLog.d(TAG) { "renderFrame: isReadyToRender changed → $ready  swapChain=${swapChain != null}" }
             lastReadyToRender = ready
         }
-        if (!ready) return
+        if (!ready) return false
         val sc = swapChain ?: run {
             DiagnosticsLogger.every(DIAG, "ar.render.noswapchain", 10_000L, 'W') {
                 "AR frame skipped: no swap chain while ready to render, models not drawn"
             }
-            return
+            return false
         }
 
         // Camera — ARCore gives world→camera; Filament camera.setModelMatrix wants camera→world.
@@ -1074,7 +1077,7 @@ class ArFilamentRenderer {
             DiagnosticsLogger.every(DIAG, "ar.render.singular", 10_000L, 'W') {
                 "AR frame skipped: view matrix is singular"
             }
-            return
+            return false
         }
         camera.setModelMatrix(cameraWorld)
         camera.setCustomProjection(
@@ -1088,7 +1091,9 @@ class ArFilamentRenderer {
         if (renderer.beginFrame(sc, frameTimeNs)) {
             renderer.render(view)
             renderer.endFrame()
+            return true
         }
+        return false
     }
 
     // -------------------------------------------------------------------------
