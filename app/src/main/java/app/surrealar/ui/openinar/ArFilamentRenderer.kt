@@ -229,7 +229,7 @@ class ArFilamentRenderer {
                 GeometryIndexBudget.Entry(id, asset.indexBytes, asset.indexLastUsed,
                     !allowEviction || id == protectedGeometryKey)
         }
-        val plan = GeometryIndexBudget.evictionPlan(geometryBudget, bytes, entries) ?: return false
+        val plan = GeometryIndexBudget.evictionPlan((geometryBudget - geometryReservation).coerceAtLeast(0L), bytes, entries) ?: return false
         for (id in plan) {
             anchorAssets[id]?.apply {
                 pickIndex = null
@@ -252,29 +252,39 @@ class ArFilamentRenderer {
                 geometryBuildSemaphore.withPermit {
                     if (!initialized || anchorAssets[key] !== cached) return@withPermit
                     // Reserve a conservative worst-case allowance before reading and building.
-                    val reservation = GeometryIndexBudget.estimate(ModelGeometryAvailability.MAX_VERTICES,
-                        ModelGeometryAvailability.MAX_TRIANGLES)
+                    val limits = GeometryIndexBudget.limits(geometryBudget)
+                    val reservation = GeometryIndexBudget.estimate(limits.first, limits.second)
                     if (!admitGeometry(key, reservation, allowEviction = true)) {
                         cached.geometryAvailability = ModelGeometryAvailability.INDEX_CAPACITY
                         return@withPermit
                     }
-                    val (geometry, state) = withContext(Dispatchers.Default) {
+                    geometryReservation = reservation
+                    val (geometry, state) = try { withContext(Dispatchers.Default) {
                         try {
                             val bytes = withContext(Dispatchers.IO) {
                                 java.io.FileInputStream(path).use { input ->
-                                    input.readNBytes(ModelGeometryAvailability.MAX_FILE_BYTES + 1)
+                                    val out = java.io.ByteArrayOutputStream()
+                                    val buffer = ByteArray(64 * 1024)
+                                    var remaining = ModelGeometryAvailability.MAX_FILE_BYTES + 1
+                                    while (remaining > 0) {
+                                        val n = input.read(buffer, 0, minOf(buffer.size, remaining))
+                                        if (n < 0) break
+                                        out.write(buffer, 0, n)
+                                        remaining -= n
+                                    }
+                                    out.toByteArray()
                                 }
                             }
                             if (bytes.size > ModelGeometryAvailability.MAX_FILE_BYTES)
                                 null to ModelGeometryAvailability.FILE_LIMIT
                             else if (geometryHash(bytes) != expectedHash)
                                 null to ModelGeometryAvailability.MODEL_CHANGED
-                            else buildGeometry(bytes, ModelGeometryAvailability.MAX_VERTICES,
-                                ModelGeometryAvailability.MAX_TRIANGLES)
+                            else buildGeometry(bytes, limits.first, limits.second)
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: OutOfMemoryError) { null to ModelGeometryAvailability.INDEX_CAPACITY }
                         catch (e: Exception) { null to ModelGeometryAvailability.UNSUPPORTED_GEOMETRY }
                     }
+                    } finally { geometryReservation = 0L }
                     if (!initialized || anchorAssets[key] !== cached) return@withPermit
                     val cost = geometry?.let { GeometryIndexBudget.estimate(it.mesh.vertexCount, it.mesh.triangleCount) } ?: 0L
                     if (geometry != null && admitGeometry(key, cost, allowEviction = true)) {
@@ -438,6 +448,7 @@ class ArFilamentRenderer {
     private val geometryBudget = GeometryIndexBudget.capacity(Runtime.getRuntime().maxMemory())
     private var protectedGeometryKey: String? = null
     private var indexClock = 0L
+    private var geometryReservation = 0L
 
     private var initialized = false
 
@@ -1229,6 +1240,7 @@ class ArFilamentRenderer {
         pendingPreloads.clear()
         desiredPlacements.clear()
         protectedGeometryKey = null
+        geometryReservation = 0L
         worldBounds.clear()
         loadStartMs.clear()
         stuckLogged.clear()
