@@ -325,6 +325,11 @@ class ModelsFragment : Fragment() {
 
             val filesDir = requireContext().filesDir   // read now: the copy runs off the main thread
             viewLifecycleOwner.lifecycleScope.launch {
+                // Files of this import until the Add dialog owns them; removed if the screen goes away first
+                // (rotation / navigation cancels this coroutine and the import can no longer complete).
+                var staged: File? = null
+                var handedOff = false
+                try {
                 // The try/catch around launch never saw failures inside it: a stream dropped by a
                 // cloud provider or a full disk crashed the app. Fail into the "target null" path.
                 val targetFile = withContext(Dispatchers.IO) {
@@ -332,6 +337,7 @@ class ModelsFragment : Fragment() {
                         .onFailure { DiagnosticsLogger.e("MODEL", "Model file copy failed op=$op file=${LogPrivacy.file(fileName)}", it) }
                         .getOrNull()
                 }
+                staged = targetFile
                 if (targetFile == null) {
                     // The copy failure was logged (with the exception) by onFailure above.
                     Toast.makeText(requireContext(), "Failed to import model file", Toast.LENGTH_LONG).show()
@@ -371,19 +377,33 @@ class ModelsFragment : Fragment() {
                 }
                 val renderFile = prepared.renderFile
                 val embedded = prepared.location
-                val finalSize = renderFile.length()
+                val storage = withContext(Dispatchers.IO) { ModelBundleStorage.measure(targetFile, renderFile, modelsRoot) }
+                val finalSize = storage.renderBytes
                 DiagnosticsLogger.i("MODEL", "Model file copied op=$op file=${LogPrivacy.file(targetFile.name)} " +
-                    "sizeBytes=$finalSize dir=models georeferenced=${embedded != null}")
+                    "sizeBytes=$finalSize ${storage.logFields()} dir=models georeferenced=${embedded != null}")
 
                 // Prompt user for name/description — once the screen is started again (the copy and
                 // reprojection can take seconds; showing a dialog after the state is saved throws).
-                viewLifecycleOwner.withStarted { showAddModelDialog(
-                    fileName.substringBeforeLast("."),
-                    renderFile.name,
-                    renderFile.absolutePath,
-                    finalSize,
-                    embedded
-                ) }
+                viewLifecycleOwner.withStarted {
+                    showAddModelDialog(
+                        fileName.substringBeforeLast("."),
+                        renderFile.name,
+                        renderFile.absolutePath,
+                        finalSize,
+                        embedded
+                    )
+                    handedOff = true   // the dialog now removes the bundle on cancel, or the row keeps it
+                }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    val files = staged
+                    if (!handedOff && files != null) {
+                        withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                            ModelFileCleaner.deleteModelFile(files.absolutePath, File(filesDir, ModelFileCleaner.MODELS_DIR_NAME))
+                        }
+                        DiagnosticsLogger.i("MODEL", "Model import cancelled before naming: staged files removed op=$op")
+                    }
+                    throw e
+                }
             }
 
         } catch (e: Exception) {
