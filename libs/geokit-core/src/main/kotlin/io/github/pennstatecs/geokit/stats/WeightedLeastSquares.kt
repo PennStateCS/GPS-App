@@ -45,43 +45,60 @@ public object WeightedLeastSquares {
         require(x.all(Double::isFinite) && residuals.all(Double::isFinite)) { "Fit overflow" }
         val rms = residuals.indices.fold(0.0) { h,i -> hypot(h,residuals[i]*w[i]) } / sqrt(w.sumOf { it*it })
         require(rms.isFinite())
-        // R from the scaled, normalized weighted design. Invert by triangular solves.
-        val inv=Array(n){DoubleArray(n)}
-        for(j in 0 until n) for(i in n-1 downTo 0)
-            inv[i][j]=((if(i==j)1.0 else 0.0)-(i+1 until n).sumOf{a[i][it]*inv[it][j]})/a[i][i]
-        val unit=DoubleArray(n*n){k ->
-            val i=k/n; val j=k%n
-            (0 until n).sumOf{(inv[i][it]/scales[i])*(inv[j][it]/scales[j])}
-        }
-        require(unit.all(Double::isFinite)) { "Parameter covariance overflow" }
-        // For relative weights the estimated variance factor cancels maxWeight normalization.
+        // The parameter covariance is computed on request (LeastSquaresFit): a covariance that is not representable
+        // (e.g. design columns ~1e-160, whose inverse normal matrix overflows) must not fail a valid solution.
+        val r=Array(n){i->DoubleArray(n){j->if(j>=i)a[i][j] else 0.0}}
         val dof=m-n
-        val estimated=if(dof>0) {
-            val factor=rms*rms*w.sumOf{it*it}/dof
-            DoubleArray(unit.size){unit[it]*factor}.also{require(it.all(Double::isFinite))}
-        } else null
-        return LeastSquaresFit(x,residuals,rms,dof,unit,maxWeight,estimated)
+        // For relative weights the estimated variance factor cancels maxWeight normalization.
+        val factor=if(dof>0) rms*rms*w.sumOf{it*it}/dof else null
+        return LeastSquaresFit(x,residuals,rms,dof,r,scales,maxWeight,factor)
     }
 }
 
 /** Fit snapshot. Arrays returned to consumers are defensive copies.
  * Weighted RMS is descriptive, not a parameter confidence interval.
+ * Parameter covariances are computed when first requested, from the QR factor of the column-scaled weighted design.
  */
 public class LeastSquaresFit internal constructor(
     parameters: DoubleArray, residuals: DoubleArray,
     public val weightedRms: Double, public val degreesOfFreedom: Int,
-    private val normalizedUnitCovariance: DoubleArray,
+    private val r: Array<DoubleArray>,
+    private val scales: DoubleArray,
     private val maxWeight: Double,
-    private val estimatedCovariance: DoubleArray?,
+    private val varianceFactor: Double?,
 ) {
     private val p = parameters.copyOf()
-    private val r = residuals.copyOf()
+    private val res = residuals.copyOf()
     public fun parameters(): DoubleArray = p.copyOf()
-    public fun residuals(): DoubleArray = r.copyOf()
-    /** Row-major covariance using supplied weights as absolute inverse variances. */
-    public fun knownVarianceCovariance(): DoubleArray = DoubleArray(normalizedUnitCovariance.size) {
-        (normalizedUnitCovariance[it]/maxWeight).also { v -> require(v.isFinite()) }
+    public fun residuals(): DoubleArray = res.copyOf()
+
+    /** (Aᵀ W' A)⁻¹ with W' = W / maxWeight, row-major; null when not representable as finite doubles. */
+    private val unit: DoubleArray? by lazy {
+        val n = p.size
+        val inv = Array(n) { DoubleArray(n) }
+        for (j in 0 until n) for (i in n-1 downTo 0)
+            inv[i][j] = ((if (i == j) 1.0 else 0.0) - (i+1 until n).sumOf { r[i][it]*inv[it][j] })/r[i][i]
+        DoubleArray(n*n) { k ->
+            val i = k/n; val j = k%n
+            (0 until n).sumOf { (inv[i][it]/scales[i])*(inv[j][it]/scales[j]) }
+        }.takeIf { c -> c.all(Double::isFinite) }
     }
-    /** Row-major residual-scaled covariance for relative weights; null with zero redundancy. */
-    public fun estimatedParameterCovariance(): DoubleArray? = estimatedCovariance?.copyOf()
+
+    /** Row-major covariance using supplied weights as absolute inverse variances, (Aᵀ W A)⁻¹.
+     * @throws IllegalStateException when the covariance is not representable as finite doubles (the fit itself is valid).
+     */
+    public fun knownVarianceCovariance(): DoubleArray {
+        val u = checkNotNull(unit) { "Parameter covariance is not representable" }
+        return DoubleArray(u.size) { (u[it]/maxWeight).also { v -> check(v.isFinite()) { "Parameter covariance is not representable" } } }
+    }
+
+    /** Row-major residual-scaled covariance for relative weights, σ̂₀² (Aᵀ W A)⁻¹ with σ̂₀² = Σ wᵢrᵢ² / dof;
+     * null with zero redundancy.
+     * @throws IllegalStateException when the covariance is not representable as finite doubles (the fit itself is valid).
+     */
+    public fun estimatedParameterCovariance(): DoubleArray? {
+        val f = varianceFactor ?: return null
+        val u = checkNotNull(unit) { "Parameter covariance is not representable" }
+        return DoubleArray(u.size) { (u[it]*f).also { v -> check(v.isFinite()) { "Parameter covariance is not representable" } } }
+    }
 }

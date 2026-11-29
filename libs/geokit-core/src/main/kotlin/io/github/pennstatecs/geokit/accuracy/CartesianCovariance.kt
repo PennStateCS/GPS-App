@@ -4,7 +4,8 @@ import kotlin.math.*
 
 /** Symmetric Cartesian covariance in m², ordered x,y,z. The caller owns the frame convention.
  * Finite positive-semidefinite matrices, including singular matrices, are supported.
- * PSD validation allows a relative correlation determinant tolerance of 1e-12 for roundoff.
+ * PSD validation allows a relative tolerance of 1e-12 for roundoff, on each pairwise bound |c| ≤ √a·√b and on the
+ * correlation determinant, so singular covariances produced by rotation or propagation are accepted.
  */
 public class CartesianCovariance(
     public val xx: Double, public val yy: Double, public val zz: Double,
@@ -65,9 +66,11 @@ public class CartesianCovariance(
 
     private fun correlation(a: Double,b: Double,c: Double): Double {
         val bound = sqrt(a)*sqrt(b)
-        require(abs(c) <= bound) { "Invalid cross covariance" }
-        return if (bound == 0.0) 0.0 else c/bound
+        require(abs(c) <= bound * (1.0 + PSD_TOLERANCE)) { "Invalid cross covariance" }
+        return if (bound == 0.0) 0.0 else (c/bound).coerceIn(-1.0, 1.0)
     }
+
+    private companion object { const val PSD_TOLERANCE = 1e-12 }
 
     private fun rotation(lat: Double,lon: Double): DoubleArray {
         require(lat in -90.0..90.0 && lon in -180.0..180.0)

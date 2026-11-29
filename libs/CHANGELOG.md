@@ -13,6 +13,18 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Independent statistics validation (2026-11-28)
+- Reference vectors from NumPy 2.5.5 / SciPy 1.18.1 (`geokit-core/tools/stats/gen_stats_vectors.py`, seed 20261128)
+  for 2-D / 3-D covariance, ellipses, ellipsoids, running and weighted statistics and weighted least squares; weighted
+  expectations in exact rational arithmetic.
+- Fixed: `CartesianCovariance` / `HorizontalCovariance` rejected valid singular covariances (rotated rank-one / rank-two)
+  because the pairwise bound had no roundoff tolerance; now 1e-12 relative, as documented for the determinant.
+- Fixed: running and weighted accumulators lost ~1e-9 relative precision at ECEF offsets; samples are now accumulated
+  relative to the first sample (1e-12 vs batch references).
+- Fixed: `WeightedLeastSquares` computed the parameter covariance eagerly, so a covariance overflow failed a valid fit;
+  covariances are now computed on request and throw `IllegalStateException` only from the accessor.
+- Documented the supported numerical domain (geokit-core README).
+
 ### Traditional surveying calculations
 - Added plane traverse closure, interior-angle closure, Bowditch and transit correction, and differential leveling closure and adjustment.
 - Standalone APIs; no live application changes.

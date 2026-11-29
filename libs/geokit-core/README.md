@@ -338,6 +338,42 @@ the registries' own explanations; only a registry built on `NSRS2022_BETA` makes
 SurReal AR maps the report to its Settings wording (`Nsrs2022Capabilities`: UI states, labels, selectability,
 instructions); tests: `capability/CoordinateCapabilitiesTest`.
 
+## Statistics and uncertainty: numerical domain
+
+`accuracy` (covariances, ellipses, ellipsoids, propagation) and `stats` (running / weighted statistics, least squares) are
+checked against NumPy / SciPy reference vectors (`tools/stats/gen_stats_vectors.py`, see the table below). What they
+support, and where they stop:
+
+- **Units and meaning.** Variances in m², horizontal `radialRmsM` is DRMS (not a confidence radius); ellipses use χ²(2),
+  ellipsoids χ²(3). These describe the supplied error model. Sample spread (`Running*`, `WeightedCartesianStatistics`)
+  is repeatability, not absolute accuracy, and GNSS epochs are not independent: a sample covariance is not the
+  uncertainty of an occupation mean.
+- **PSD validation.** Covariances must be finite and positive semidefinite; a relative roundoff tolerance of 1e-12 is
+  allowed on |c| ≤ √a·√b and on the correlation determinant, so singular matrices from rotation or propagation are
+  accepted. A joint (A, B) matrix passed to `SurveyUncertainty.difference` is checked as a whole (pivoted elimination on
+  the correlation matrix): blocks and pairwise correlations that are each valid do not make an indefinite joint matrix
+  acceptable.
+- **Magnitudes.** Variances from ~1e-300 to ~1e300 m² are handled by scaling by the largest variance. Eigenvalues and
+  minor axes are accurate to ~1e-15 of the **largest** eigenvalue, so an axis whose variance is below ~1e-13 of the
+  largest (an eigenvalue spread beyond 1e13) has little relative accuracy; that is inherent to double precision
+  (NumPy's `eigh` behaves the same). The ellipsoid's Jacobi iteration stops at off-diagonals ≤ 1e-15 of the largest
+  variance (at most 64 rotations; a 3×3 matrix converges in far fewer).
+- **Singular and repeated cases.** Rank-deficient covariances keep the full-rank χ² scaling (conservative). Directions in a
+  repeated eigenspace are not unique; a circular or zero horizontal ellipse has no bearing (null).
+- **Probabilities.** Ellipses: 0 < p < 1 (closed form −2 ln(1 − p)). Ellipsoids: 1e-6 ≤ p ≤ 1 − 1e-12 (bisection of the
+  χ²(3) survival function, 1e-10 relative).
+- **Online statistics.** Samples are accumulated relative to the first sample, so projected / ECEF offsets do not cost
+  precision. Weights are positive relative (reliability) weights; results do not depend on a common weight scale. A
+  weight ratio beyond the double range (e.g. 1e-300 then 1e300) is rejected. The reliability correction uses
+  2·Σᵢ<ⱼ wᵢwⱼ / Σw, exact where `numpy.cov(aweights, ddof=1)`'s Σw − Σw²/Σw cancels (≈5 digits lost at 1e12 : 1).
+  Invalid input is rejected without changing the accumulator.
+- **Least squares.** Column-scaled Householder QR on √W·A (no normal equations). Columns whose remaining norm after
+  scaling is ≤ 1e-12 are rejected as rank deficient or nearly dependent, so accepted systems have an equilibrated
+  condition number up to ~1e12, and the relative parameter error grows like κ·1e-16. Residuals are observed − fitted.
+  `knownVarianceCovariance` treats weights as absolute inverse variances; `estimatedParameterCovariance` scales by
+  σ̂₀² = Σwᵢrᵢ² / (m − n) and is null without redundancy. Covariances are computed on request: an unrepresentable
+  covariance (e.g. design columns ~1e-160) throws `IllegalStateException` from the accessor and never fails the fit.
+
 ## Verified accuracy
 
 Reference: PROJ 9.8.1 (pyproj 3.8.0), NGS NCAT and the NGS geoid service. The tests that check each
@@ -356,6 +392,11 @@ row live in `libs/geokit-core/src/test` unless noted.
 | ECEF (GRS80 / WGS84) | NCAT XYZ to 1 mm (NCAT's rounding); merged code within 7.2 × 10⁻⁷ m of the previous implementations | `convert/ReferencePointsTest`, `LegacyEllipsoidComparisonTest` |
 | Conversion engine | SPCS (all PROJ vectors) and UTM vectors to 1 µm through the engine; PROJ datum shift to 2 × 10⁻⁹ °; NCAT PA North / UTM 18N to 1–2 mm; NGS GEOID18 heights to 1 cm | `convert/CoordinateConverterTest` |
 | Geodesic distance / bearing | GeographicLib (Karney): nanometre-level; stakeout ENU agreement 0.5 mm at 5 km | `GeodesicTest` |
+| 2-D covariance / confidence ellipses | semi-major 1e-12 relative, bearing 1e-9° vs numpy `eigh`; χ²(2) scale 1e-13 vs SciPy (p = 1e-9 … 1 − 1e-12); circular, rank-one, zero, near-singular, 1e±200 variances | `accuracy/HorizontalCovarianceReferenceTest` (`stats/horizontal_covariance.txt`) |
+| 3-D covariance propagation | ECEF ⇄ ENU, J C Jᵀ, marginals, round trips 1e-13–1e-12 (relative to the largest variance) vs numpy with a geometrically built ENU basis; correlated A − B; invalid joint matrices rejected | `accuracy/CartesianCovarianceReferenceTest` (`stats/cartesian_covariance.txt`) |
+| 3-D confidence ellipsoids | χ²(3) quantile 1e-10 vs SciPy (p = 1e-6 … 1 − 1e-12); eigenvalues within 1e-13·λmax of numpy; orthonormality, residuals and reconstruction 1e-13; repeated eigenspaces compared as projectors | `accuracy/ConfidenceEllipsoidReferenceTest` (`stats/confidence_ellipsoid.txt`) |
+| Running / weighted statistics | online vs batch 1e-12 relative at ECEF offsets (~5e6 m, 1 cm spread); weighted values vs exact rational arithmetic 1e-12; weight scale invariance over 1e±150 | `stats/RunningStatisticsReferenceTest` (`stats/running_statistics.txt`) |
+| Weighted least squares | parameters, residuals, RMS and both covariances vs numpy `lstsq` / SciPy QR within 1e-14·κ + 1e-13 (κ up to 1.9e7 tested); rank deficiency rejected | `stats/WeightedLeastSquaresReferenceTest` (`stats/weighted_least_squares.txt`) |
 
 ## Using it from another Gradle project
 
