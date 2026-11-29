@@ -28,13 +28,25 @@ public object InternalFixEnrichment {
         val separation = if (h != null && msl != null) h - msl else null
         val fillHeight = verticalUsable && primary.altEllipsoidalM == null &&
             primary.geoidSeparationM == null && h?.isFinite() == true && separation?.isFinite() == true
+        val horizontal = primary.hAccM ?: supplemental.hAccM?.takeIf { it.isFinite() && it > 0 }
+        val vertical = primary.vAccM ?: supplemental.vAccM?.takeIf {
+            verticalUsable && VerticalAccuracyValidity.classify(it) == VerticalAccuracyStatus.VALID
+        }
+        val old = primary.provenance?.measurements ?: MeasurementProvenance()
+        val incoming = supplemental.provenance?.measurements
+        val origins = old.copy(
+            ellipsoidalHeight = if (fillHeight) incoming?.ellipsoidalHeight ?: MeasurementOrigin.UNKNOWN else old.ellipsoidalHeight,
+            geoidSeparation = if (fillHeight) MeasurementOrigin.DERIVED_MIXED else old.geoidSeparation,
+            horizontalAccuracy = if (primary.hAccM == null && horizontal != null) incoming?.horizontalAccuracy ?: MeasurementOrigin.UNKNOWN else old.horizontalAccuracy,
+            verticalAccuracy = if (primary.vAccM == null && vertical != null) incoming?.verticalAccuracy ?: MeasurementOrigin.UNKNOWN else old.verticalAccuracy,
+        )
+        if (!fillHeight && horizontal == primary.hAccM && vertical == primary.vAccM) return primary
         return primary.copy(
             altEllipsoidalM = if (fillHeight) h else primary.altEllipsoidalM,
             geoidSeparationM = if (fillHeight) separation else primary.geoidSeparationM,
-            hAccM = primary.hAccM ?: supplemental.hAccM?.takeIf { it.isFinite() && it > 0 },
-            vAccM = primary.vAccM ?: supplemental.vAccM?.takeIf {
-                verticalUsable && VerticalAccuracyValidity.classify(it) == VerticalAccuracyStatus.VALID
-            }
+            hAccM = horizontal,
+            vAccM = vertical,
+            provenance = (primary.provenance ?: FixProvenance()).copy(measurements = origins)
         )
     }
 }
