@@ -243,7 +243,7 @@ class ArFilamentRenderer {
     /** Build exact geometry on demand, verifying bytes against the rendered asset before publishing. */
     internal fun requestGeometry(key: String, scope: CoroutineScope) {
         val cached = anchorAssets[key] ?: return
-        if (!initialized || cached.geometryAvailability != ModelGeometryAvailability.INDEX_CAPACITY) return
+        if (!initialized || cached.geometryAvailability !in setOf(ModelGeometryAvailability.INDEX_CAPACITY, ModelGeometryAvailability.MEMORY_LIMIT)) return
         val expectedHash = cached.indexedSha256 ?: return
         val path = cached.filePath ?: return
         cached.geometryAvailability = ModelGeometryAvailability.INDEX_BUILDING
@@ -255,7 +255,7 @@ class ArFilamentRenderer {
                     val limits = GeometryIndexBudget.limits(geometryBudget)
                     val reservation = GeometryIndexBudget.estimate(limits.first, limits.second)
                     if (!admitGeometry(key, reservation, allowEviction = true)) {
-                        cached.geometryAvailability = ModelGeometryAvailability.INDEX_CAPACITY
+                        cached.geometryAvailability = ModelGeometryAvailability.MEMORY_LIMIT
                         return@withPermit
                     }
                     geometryReservation = reservation
@@ -320,6 +320,7 @@ class ArFilamentRenderer {
         val cached = anchorAssets[key] ?: return null
         if (!hasCurrentPose(key)) return null
         val index = cached.pickIndex ?: return null
+        cached.indexLastUsed = ++indexClock
         val matrix = cached.pickMatrix ?: return null
         return try {
             index.distance(matrix,ray)
@@ -332,6 +333,7 @@ class ArFilamentRenderer {
         val cached=anchorAssets[key]?:return null
         if(!hasCurrentPose(key)||key !in worldBounds)return null
         val geometry=cached.pickIndex?:return null
+        cached.indexLastUsed = ++indexClock
         val matrix=cached.pickMatrix?:return null
         return try{geometry.select(matrix,ray,snap,maxSnapM)}catch(_:IllegalArgumentException){null}
     }
