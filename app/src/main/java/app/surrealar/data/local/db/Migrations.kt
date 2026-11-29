@@ -200,3 +200,10 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         db.execSQL("ALTER TABLE models ADD COLUMN embeddedAltitudeM REAL")
     }
 }
+
+/** Additive provenance migration; existing records keep unknown measurement origins. */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN measurementSummaryJson TEXT")
+    }
+}
