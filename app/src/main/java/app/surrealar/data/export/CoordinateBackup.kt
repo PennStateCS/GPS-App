@@ -177,6 +177,7 @@ object CoordinateBackup {
         putN("coordinateEpoch", c.coordinateEpoch)
         putN("orthometricHeightSource", c.orthometricHeightSource)
         putN("orthometricModel", c.orthometricModel)
+        putN("measurementSummaryJson", c.measurementSummaryJson)
     }
 
     // ── Import ──────────────────────────────────────────────────────────────────
@@ -352,6 +353,8 @@ object CoordinateBackup {
             coordinateEpoch = validCoordinateEpochOrNull(runCatching { o.optDoubleN("coordinateEpoch") }.getOrNull()),
             orthometricHeightSource = o.optStringN("orthometricHeightSource"),
             orthometricModel = o.optStringN("orthometricModel"),
+            measurementSummaryJson = app.surrealar.domain.model.MeasurementSummaryCodec.validated(
+                o.optStringN("measurementSummaryJson"),o.optIntN("averagedSamples")),
         )
     }
 }
