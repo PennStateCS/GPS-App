@@ -39,7 +39,15 @@ public object ExplicitGlbPreparation {
         return prepareInternal(bytes,metadata,undulation,maxRadiusM,maxRoundingM,lookup)
     }
 
+    /** Every rejection is an IllegalArgumentException (org.json access errors on a malformed document included). */
     private fun prepareInternal(bytes:ByteArray,metadata:ModelGeoreferenceMetadata,
+        undulation:ModelUndulation?,maxRadiusM:Double,maxRoundingM:Double,
+        transformation:FrameTransformationLookup.Available?):ByteArray =
+        try { prepareChecked(bytes,metadata,undulation,maxRadiusM,maxRoundingM,transformation) }
+        catch(e:org.json.JSONException){ throw IllegalArgumentException("Invalid glTF JSON: ${e.message}",e) }
+        catch(e:ClassCastException){ throw IllegalArgumentException("Invalid glTF JSON value type",e) }
+
+    private fun prepareChecked(bytes:ByteArray,metadata:ModelGeoreferenceMetadata,
         undulation:ModelUndulation?,maxRadiusM:Double,maxRoundingM:Double,
         transformation:FrameTransformationLookup.Available?):ByteArray {
         require(bytes.size<=GlbGeoreferenceReprojector.MAX_FILE_BYTES)
@@ -156,8 +164,11 @@ public object ExplicitGlbPreparation {
         return result
     }
 
-    /** True only for an identical declared frame and coordinate epoch. Unknown
-     * epoch is not evidence of compatibility. No implicit WGS84/ITRF equivalence. */
+    /** SOURCE-declaration check: true only when the declaration's own frame and coordinate epoch are identical to
+     * the caller's and its output axes are WEST_UP_NORTH. Unknown epoch is not evidence of compatibility; no implicit
+     * WGS84/ITRF equivalence. Meaningful for same-frame preparation only: a PREPARED model must be checked with
+     * [PreparedModelReference.placementCompatible], which uses the prepared target frame and epoch (they differ from
+     * the source after cross-frame preparation). */
     public fun placementCompatible(metadata:ModelGeoreferenceMetadata,frameId:String,epochYear:Double?):Boolean =
         metadata.origin.frameId==frameId&&epochYear!=null&&epochYear.isFinite()&&metadata.origin.epochYear==epochYear&&
             metadata.outputAxes=="WEST_UP_NORTH"
