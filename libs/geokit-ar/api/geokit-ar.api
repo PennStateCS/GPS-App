@@ -27,6 +27,13 @@ public final class io/github/pennstatecs/geokit/ar/accuracy/ArPlacementError {
 	public final fun expectedErrorM (DDD)Ljava/lang/Double;
 }
 
+public final class io/github/pennstatecs/geokit/ar/accuracy/LocalizationAccuracy {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/accuracy/LocalizationAccuracy;
+	public final fun isMaterialImprovement (DDDD)Z
+	public final fun isValid (D)Z
+	public final fun meets (DD)Z
+}
+
 public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/frame/ArFrames;
 	public final fun anchorToEnu (FFF)[F
@@ -280,25 +287,6 @@ public final class io/github/pennstatecs/geokit/ar/model/Vec3 {
 	public final fun unaryMinus ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
 }
 
-public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjection {
-	public fun <init> (FFZ)V
-	public final fun component1 ()F
-	public final fun component2 ()F
-	public final fun component3 ()Z
-	public final fun copy (FFZ)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
-	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;FFZILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getOnScreen ()Z
-	public final fun getSx ()F
-	public final fun getSy ()F
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjectionKt {
-	public static final fun projectToScreen ([F[FII)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
-}
-
 public final class io/github/pennstatecs/geokit/ar/projection/ScreenEdgeKt {
 	public static final fun screenEdgePoint (FFIIF)Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;
 }
@@ -316,5 +304,24 @@ public final class io/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint {
 	public final fun getEdgeY ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjection {
+	public fun <init> (FFZ)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()Z
+	public final fun copy (FFZ)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;FFZILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOnScreen ()Z
+	public final fun getSx ()F
+	public final fun getSy ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjectionKt {
+	public static final fun projectToScreen ([F[FII)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
 }
 
