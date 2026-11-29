@@ -133,4 +133,21 @@ class AccuracyEstimatorTest {
         assertEquals(2.5, t.uere(Provider.EXTERNAL_TCP, RtkStatus.SINGLE)!!, tol)
         assertNull(t.uere(Provider.EXTERNAL_TCP, RtkStatus.NONE))
     }
+
+    @Test
+    fun `the estimate says whether it is the receiver's report or a DOP estimate`() {
+
+        val table = UereTable()
+        val base = io.github.pennstatecs.geokit.gnss.model.Fix(
+            provider = io.github.pennstatecs.geokit.gnss.model.Provider.EXTERNAL_TCP, timeUtc = java.time.Instant.EPOCH,
+            timestampSource = io.github.pennstatecs.geokit.gnss.model.TimestampSource.GNSS_PROVIDER,
+            latDeg = 41.0, lonDeg = -76.0, altEllipsoidalM = 100.0, altMslM = null, geoidSeparationM = null,
+            hDop = 1.0, vDop = 1.5, pDop = 1.8, hAccM = 0.02, vAccM = 0.03, stdDevEastM = null, stdDevNorthM = null, stdDevUpM = null,
+            rtkStatus = io.github.pennstatecs.geokit.gnss.model.RtkStatus.FIX, satsUsed = 20, satsVisible = 25, diffAgeS = 1.0,
+            speedMps = null, courseDeg = null,
+        )
+        org.junit.Assert.assertTrue(AccuracyEstimator.estimate(base, table).reported)
+        org.junit.Assert.assertFalse(AccuracyEstimator.estimate(base.copy(hAccM = null, vAccM = null), table).reported)
+
+    }
 }
