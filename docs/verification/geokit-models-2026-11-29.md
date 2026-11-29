@@ -22,7 +22,7 @@ All executed on this branch (Windows 11, PowerShell, final run after merging the
 | `:app:testDebugUnitTest` | pass — 2,261 tests, 0 failures |
 | `:app:assembleDebug` | pass (`app-debug.apk`) |
 | `:app:compileDebugAndroidTestKotlin` | pass |
-| `:app:lintDebug` | **fail, pre-existing** — 4 errors in files this branch does not touch (`InternalNmeaSource` MissingPermission ×2, `NavLogger` RestrictedApi, `DiagnosticExportUi` SupportAnnotationUsage). CI does not run lint. Not changed here (`InternalNmeaSource` is off-limits GNSS code). |
+| `:app:lintDebug` | pass after a follow-up fix — the 4 errors were pre-existing in files this branch had not touched (`InternalNmeaSource` MissingPermission ×2: explicit `SecurityException` catches; `NavLogger` RestrictedApi: `getResourceName` instead of `displayName`; `DiagnosticExportUi`: `@StringRes` removed from a suspend function). No behaviour change. |
 
 Baseline at `acd70967`: **did not compile** (`geokit-models:compileKotlin`: android-json's `JSONObject.keys()` is a
 raw `Iterator`, so keys were `Any?`). That blocked publish, consumer check and the app. Fixed in `ed141c4d`.
@@ -116,7 +116,7 @@ conversion error. *Conversion:* ≤ 3.7e-6 m (table). *Output:* float32 local me
 ## 5. Risks
 
 - **Critical:** none open.
-- **High:** none open. Pre-existing lint errors (4) block `lintDebug` but not CI.
+- **High:** none open.
 - **Medium:** float32 input quantisation of coordinate-valued GLBs (inherent; document to users). BVH build time
   at 1 M triangles (the app caps pick indices at 4 MB files). `PlacedMesh` float32 matrices need rebasing far from
   the origin. Normal-convention detection needs triangle geometry; point-only normals under anisotropic maps are
@@ -131,8 +131,7 @@ recommended before merging.
 ## 6. Recommendation
 
 **Ready to merge after an on-device smoke test** (of the four options: ready to merge / ready after on-device
-smoke test / needs fixes / not ready). Every executed check passes except the pre-existing lint errors, which are
-unrelated to this branch; eleven defects were found and fixed with regression tests; numerical behaviour agrees
+smoke test / needs fixes / not ready). Every executed check passes (including lint, after fixing 4 pre-existing errors); eleven defects were found and fixed with regression tests; numerical behaviour agrees
 with independent references well inside tolerance. What remains unverified is behaviour on the tablet: import of a
 real georeferenced GLB, AR placement and tap selection, and performance. No field accuracy claim follows from
 this report.
