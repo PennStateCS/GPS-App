@@ -36,19 +36,45 @@ internal class ControlPointCorrespondenceManager(
     /** Explicit replacement is required so an accidental repeated selection cannot overwrite a control. */
     fun add(referenceId: String, selection: ModelCorrespondenceGeometry.Selection,
         target: CalibrationPoint, targetFrame: String, role: Role = Role.FIT,
-        weight: Double = 1.0, replace: Boolean = false) {
+        weight: Double = 1.0, replace: Boolean = false,
+        resolveSource: ((MeshPoint) -> CalibrationPoint)? = null) {
         require(targetFrame == surveyFrame) { "Survey frame mismatch" }
         require(referenceId.isNotBlank() && weight.isFinite() && weight > 0.0)
         require(listOf(selection.local.x, selection.local.y, selection.local.z).all { it.isFinite() })
         require(selection.triangleIndex >= 0 && selection.snapDisplacementM.isFinite() &&
             selection.snapDisplacementM >= 0.0)
         require(replace || referenceId !in pairs) { "Reference already paired" }
-        require(pairs.values.none {
-            it.referenceId != referenceId && it.local.x == selection.local.x &&
-                it.local.y == selection.local.y && it.local.z == selection.local.z
-        }) { "Model location already paired" }
+        val source = resolveSource?.invoke(selection.local)
+        for (existing in pairs.values) {
+            if (existing.referenceId == referenceId) continue
+            require(existing.local != selection.local &&
+                (source == null || !near(source, requireNotNull(resolveSource).invoke(existing.local)))) {
+                "Model location already paired or within 1 mm of an existing control"
+            }
+            require(!near(existing.target, target)) {
+                "Survey target already paired or within 1 mm of an existing control"
+            }
+        }
         pairs[referenceId] = Pairing(referenceId, selection.local, target, role, weight,
             selection.snap, selection.triangleIndex, selection.snapDisplacementM)
+    }
+
+    /** Recheck both roles together after a scale change or archive restoration. */
+    fun requireDistinctResolved(resolveSource: (MeshPoint) -> CalibrationPoint) {
+        val resolved = pairs.values.map { resolveSource(it.local) }
+        for (i in resolved.indices) for (j in 0 until i) {
+            require(!near(resolved[i], resolved[j])) {
+                "Model controls are within 1 mm; remove duplicate controls before registration"
+            }
+        }
+    }
+
+    companion object {
+        // Separation guard, not an accuracy claim or GNSS acceptance tolerance.
+        const val MIN_CONTROL_SEPARATION_M = 0.001
+        private fun near(a: CalibrationPoint, b: CalibrationPoint): Boolean =
+            kotlin.math.hypot(kotlin.math.hypot(a.eastM - b.eastM, a.northM - b.northM),
+                a.upM - b.upM) <= MIN_CONTROL_SEPARATION_M
     }
 
     fun changeRole(referenceId: String, role: Role): Boolean {
