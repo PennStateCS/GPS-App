@@ -1091,6 +1091,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.arDisplaySettings.collect { ar ->
                     val mode = AltitudePolicy.normalize(ar.altitudeMode)
+                    if (arModelScale != ar.modelScale || mode != altitudeMode) closeRegistrationPreview()
                     // Test grid follows the same toggle (it used to be terrain-only, so the button
                     // appeared to do nothing when only test pins were on screen).
                     testAnchorController.useTerrain = mode == AltitudePolicy.TERRAIN
@@ -1377,6 +1378,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * Pause AR session and components
      */
     override fun onPause() {
+        closeRegistrationPreview()
         super.onPause()
         runCatching {
             (requireContext().getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
@@ -1422,6 +1424,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * Clean up AR resources when view is destroyed
      */
     override fun onDestroyView() {
+        closeRegistrationPreview()
         surveyReferences = null
         super.onDestroyView()
         // Session-only moves end with the AR screen (saved moves are on the points).
@@ -3403,6 +3406,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     move.eastM,move.northM,move.upM,move.yawDeg),
                 summary("Fit after",fit.fitResiduals),summary("Check after",check)).joinToString("\n")
         }
+        val originalMove = moveSession.sessionMove(id)
+        val originalScale = arModelScale
+        val originalPairs = controller.manager.snapshot()
         val assessment = result.assessment
         val epochWarning = controller.manager.snapshot().any { pair ->
             controller.reference(pair.referenceId)?.let { controller.epochGapDays(it)>0.0 } == true
@@ -3424,7 +3430,111 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setTitle("Registration calculation").setMessage(message)
             .setNeutralButton("Point residuals") { _,_ -> showRegistrationResiduals(controller,result) }
             .setNegativeButton("Close",null)
-            .setPositiveButton("Controls") { _,_ -> showControlPointManagement() }.show()
+            .setPositiveButton("Preview solution") { _,_ ->
+                selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs)
+            }.show()
+    }
+
+    private var registrationPreviewDialog: androidx.appcompat.app.AlertDialog? = null
+    private fun closeRegistrationPreview() { registrationPreviewDialog?.dismiss() }
+
+    private fun selectRegistrationSolution(id: String, controller: SurveyReferenceController,
+        result: RegistrationCalculation.Result, original: ModelPlacement, originalMove: ModelMove,
+        scale: Float, pairs: List<ControlPointCorrespondenceManager.Pairing>) {
+        val ctx = context ?: return
+        val choices = listOfNotNull(
+            result.translation?.let { Triple("Translation only",it,result.assessment.translationCheck) },
+            result.heading?.let { Triple("Translation + heading",it,result.assessment.headingCheck) })
+        if (choices.isEmpty()) { showMoveMessage("No registration solution available"); return }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Preview registration solution")
+            .setItems(choices.map { it.first }.toTypedArray()) { _,index ->
+                val (name,fit,check) = choices[index]
+                val item = moveItem(id) ?: return@setItems
+                if (!currentControlSession(id,controller) || !hasLiveStoredAnchor(id) ||
+                    effectivePlacement(item) != original || moveSession.sessionMove(id) != originalMove ||
+                    arModelScale != scale || controller.manager.snapshot() != pairs) {
+                    showMoveMessage("Registration inputs changed; recalculate"); return@setItems
+                }
+                val candidate = try { precisionMove.coupled(originalMove,RegistrationComposition.delta(original,fit.transform)) }
+                    catch (_: IllegalArgumentException) { null }
+                if (candidate == null) { showMoveMessage("Correction blocked by placement locks or numeric limits"); return@setItems }
+                val proposal = RegistrationPreview(originalMove,candidate,original,basePlacement(item)+candidate,
+                    scale,pairs,fit.fitResiduals,check)
+                showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings)
+            }.setNegativeButton(android.R.string.cancel,null).show()
+    }
+
+    private fun showRegistrationPreview(id: String, controller: SurveyReferenceController, name: String,
+        proposal: RegistrationPreview, warnings: List<String>) {
+        val ctx = context ?: return
+        if (registrationPreviewDialog != null) return
+        var corrected = true
+        var applied = false
+        fun current(): Boolean {
+            val item = moveItem(id) ?: return false
+            return currentControlSession(id,controller) && hasLiveStoredAnchor(id) &&
+                proposal.isCurrent(moveSession.sessionMove(id),effectivePlacement(item),arModelScale,controller.manager) &&
+                precisionMove.constrained(proposal.original,proposal.candidate) == proposal.candidate
+        }
+        fun render(correct: Boolean) {
+            filamentRenderer?.updatePlacement(id,if (correct) proposal.candidatePlacement else proposal.originalPlacement)
+        }
+        if (!current()) { showMoveMessage("Registration inputs changed; recalculate"); return }
+        val warningText = if (warnings.isEmpty()) "" else "\n" + warnings.joinToString("\n")
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle(name)
+            .setMessage("Corrected preview — session and saved placement unchanged.\nApply verifies renderer residuals before committing an undoable session edit." + warningText)
+            .setNegativeButton("Cancel",null)
+            .setNeutralButton("Show original",null)
+            .setPositiveButton("Verify & apply",null).create()
+        registrationPreviewDialog = dialog
+        dialog.setOnDismissListener {
+            if (registrationPreviewDialog === dialog) {
+                registrationPreviewDialog = null
+                if (!applied) moveItem(id)?.let { filamentRenderer?.updatePlacement(id,effectivePlacement(it)) }
+            }
+        }
+        dialog.setOnShowListener {
+            dialog.window?.setGravity(android.view.Gravity.BOTTOM)
+            dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+                if (!current()) { dialog.dismiss(); showMoveMessage("Registration inputs changed; recalculate"); return@setOnClickListener }
+                corrected = !corrected
+                render(corrected)
+                dialog.setMessage((if (corrected) "Corrected preview" else "Original placement") +
+                    " — session and saved placement unchanged." + warningText)
+                dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).text =
+                    if (corrected) "Show original" else "Show corrected"
+                dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).isEnabled = corrected
+            }
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                if (!corrected || !current()) { dialog.dismiss(); showMoveMessage("Registration inputs changed; recalculate"); return@setOnClickListener }
+                val item = moveItem(id) ?: run { dialog.dismiss(); return@setOnClickListener }
+                val path = item.modelFilePath ?: run { dialog.dismiss(); return@setOnClickListener }
+                val verification = try {
+                    val resolution = filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
+                        controller.frameId,proposal.candidatePlacement,proposal.scale,controller.origin,controller.origin)
+                    resolution?.let { proposal.verify(controller.manager,it) }
+                } catch (_: IllegalArgumentException) { dialog.dismiss(); showMoveMessage("Registration verification failed"); return@setOnClickListener }
+                if (verification == null) {
+                    dialog.setMessage("Corrected renderer snapshot unavailable. Retry while tracking is active." + warningText)
+                    return@setOnClickListener
+                }
+                if (!verification.matches) {
+                    dialog.dismiss()
+                    showMoveMessage(String.format(java.util.Locale.US,"Renderer residual mismatch %.4f m; correction not applied",verification.maximumDifferenceM))
+                    return@setOnClickListener
+                }
+                applied = true
+                precisionMove.record(proposal.original,proposal.candidate)
+                applySessionMove(id,proposal.candidate)
+                dialog.dismiss()
+                showMoveMessage(String.format(java.util.Locale.US,"Registration applied (session only); renderer agreement %.4f m",verification.maximumDifferenceM))
+            }
+        }
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.show()
+        render(true)
     }
 
     private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationCalculation.Result) {
@@ -3763,6 +3873,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Hides the panel and drops the gesture state (Move mode already ended in [moveSession]). */
     private fun leaveMoveMode() {
+        closeRegistrationPreview()
         surveyReferences = null
         moveTicker?.cancel(); moveTicker = null
         moveFrame = null; dragStartHit = null; twisting = false
@@ -4213,6 +4324,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private fun setCoordinates(items: List<CoordWithModel>) {
+        closeRegistrationPreview()
         val withModels = items.filter { it.modelFilePath != null }
         val visibleModels = withModels.count { it.coordinate.renderEnabled }
         ArSessionDiagnostics.coordinateCount = maxOf(ArSessionDiagnostics.coordinateCount, items.size)
