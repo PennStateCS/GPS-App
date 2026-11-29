@@ -764,11 +764,18 @@ class CaptureViewModel @Inject constructor(
         val r = st.result
         DiagnosticsLogger.i(DiagTags.CAPTURE, diag.rejectedSummary(r.samples))
         val line = diag.outcomeLine(if (st.requirementsMet) "completed" else "timed out", r.samples,
-            java.time.Duration.between(r.startedAt, r.endedAt).seconds, r.rtkStatus, r.hAccM, r.vAccM)
+            java.time.Duration.between(r.startedAt, r.endedAt).seconds, r.rtkStatus, r.hAccM, r.vAccM) + provenanceSuffix(r)
         if (st.requirementsMet) DiagnosticsLogger.i(DiagTags.CAPTURE, line) else DiagnosticsLogger.w(DiagTags.CAPTURE, line)
         if (st.requirementsMet) completedNotSavedLine = line.replace("Capture completed", "Capture completed, not saved")
         else app.surrealar.util.diagnostics.CaptureLog.append(line)
     }
+
+    private fun provenanceSuffix(result: io.github.pennstatecs.geokit.gnss.capture.CaptureResult): String =
+        result.measurementSummary?.let { s ->
+            " heightNmea=${s.ellipsoidalNmea} heightPlatform=${s.ellipsoidalPlatform} heightOther=${s.ellipsoidalOther}" +
+                " geoidNmea=${s.geoidNmea} geoidPlatform=${s.geoidPlatform} geoidMixed=${s.geoidMixed} geoidOther=${s.geoidOther}" +
+                " lastHAccOrigin=${s.lastHorizontalAccuracy?.name ?: "unreported"} lastVAccOrigin=${s.lastVerticalAccuracy?.name ?: "unreported"}"
+        } ?: ""
 
     private fun captureCancelled() {
         val diag = captureDiag ?: return
@@ -933,7 +940,7 @@ class CaptureViewModel @Inject constructor(
         captureDiag?.let { d ->
             app.surrealar.util.diagnostics.CaptureLog.append(d.outcomeLine("saved", finished.samples,
                 java.time.Duration.between(finished.startedAt, finished.endedAt).seconds, finished.rtkStatus,
-                finished.hAccM, finished.vAccM, pointId = saved.id))
+                finished.hAccM, finished.vAccM, pointId = saved.id) + provenanceSuffix(finished))
         }
         noteSavedPoint(saved.id)
         resetCaptureDiag()
