@@ -57,6 +57,7 @@ import com.google.ar.core.*
 import com.google.ar.core.exceptions.*
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -3394,10 +3395,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         fun clear()=overlay.update(emptyList(),registrationOverlayOptions)
         val controller=surveyReferences
         val id=moveTargetId
+        // Cheap, syscall-free validity first: tracking loss, anchor rebuilds and a vanished pose
+        // must clear a stale overlay IMMEDIATELY, even while projection is throttled.
         if(!registrationOverlayEnabled || controller==null || id==null || snapshot==null ||
             !snapshot.cameraTracking || !snapshot.earthTracking || shouldRebuildAnchors ||
-            !geoAnchorsCreated || surfaceWidth<=0 || surfaceHeight<=0 ||
-            !currentControlSession(id,controller)) {clear();return}
+            !geoAnchorsCreated || surfaceWidth<=0 || surfaceHeight<=0) {clear();return}
         val item=moveItem(id) ?: run {clear();return}
         val path=item.modelFilePath ?: run {clear();return}
         val pose=snapshot.modelPoses.firstOrNull { it.key==id && it.filePath==path &&
@@ -3407,6 +3409,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val now=System.nanoTime()
         if(now-lastRegistrationOverlayNs<33_000_000L)return
         lastRegistrationOverlayNs=now
+        // Deliberately BELOW the throttle: currentControlSession -> registrationRevision stats the
+        // model file (isFile + length + lastModified), which above the throttle meant three
+        // filesystem syscalls per frame on the UI thread for the whole registration session.
+        // A model or reference change therefore clears within one throttle window rather than one
+        // frame, and the preview's own 250 ms watchdog covers the rest.
+        if(!currentControlSession(id,controller)) {clear();return}
         val expected=previewRenderedPlacement ?: effectivePlacement(item)
         val entries=try {
             val resolution=filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
@@ -3760,7 +3768,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         proposal: RegistrationPreview, warnings: List<String>, criteria: RegistrationQuality.Criteria,
         result: RegistrationCalculation.Result) {
         val ctx = context ?: return
-        if (registrationPreviewDialog != null) return
+        if (registrationPreviewDialog != null) { showMoveMessage("A registration preview is already open"); return }
         var corrected = true
         var applied = false
         var applying = false
@@ -3788,7 +3796,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 registrationPreviewDialog = null
                 previewRenderedPlacement = null
                 previewCleanup = null
-                if (!applied) moveItem(id)?.let { filamentRenderer?.updatePlacement(id,effectivePlacement(it)) }
+                // Fall back to the proposal's own snapshot: moveItem returns null once the
+                // coordinate loses its model link, and skipping the restore would leave the
+                // renderer sitting at the candidate placement.
+                if (!applied) filamentRenderer?.updatePlacement(id,
+                    moveItem(id)?.let { effectivePlacement(it) } ?: proposal.originalPlacement)
             }
         }
         previewCleanup = cleanup
@@ -3844,19 +3856,43 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         record.put("sessionMoveBefore",movement(proposal.original))
                             .put("sessionMoveAfter",movement(proposal.candidate))
                         val token=withContext(Dispatchers.IO){RegistrationHistory.append(ctx.applicationContext,id,record)}
-                        if(registrationPreviewDialog!==dialog || !current()){dialog.dismiss();return@launch}
+                        // From here the pending record exists on disk. Every path that refuses the
+                        // application must move it to a terminal rejected status, or it stays
+                        // "pending" forever: indistinguishable from an interrupted apply, and
+                        // consuming one of the MAX_RECORDS slots the user can never free.
+                        suspend fun reject(reason:String) {
+                            runCatching {
+                                withContext(NonCancellable+Dispatchers.IO){
+                                    RegistrationHistory.markRejected(ctx.applicationContext,id,token,reason)
+                                }
+                            }
+                        }
+                        if(registrationPreviewDialog!==dialog || !current()){
+                            reject("Preview invalidated before the correction was applied")
+                            dialog.dismiss();showMoveMessage("Preview invalidated; correction not applied");return@launch
+                        }
                         // Recheck the renderer after I/O, since the previous verification may be stale.
                         val fresh=filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
                             controller.frameId,proposal.candidatePlacement,proposal.scale,controller.origin,controller.origin)
                             ?.let { proposal.verify(controller.manager,it) }
-                        if(fresh?.matches!=true){dialog.dismiss();showMoveMessage("Renderer changed; registration not applied");return@launch}
+                        if(fresh?.matches!=true){
+                            reject("Renderer verification failed after the record was written")
+                            dialog.dismiss();showMoveMessage("Renderer changed; registration not applied");return@launch
+                        }
                         applied=true
                         precisionMove.record(proposal.original,proposal.candidate)
                         applySessionMove(id,proposal.candidate)
                         app.surrealar.util.ArSessionDiagnostics.registrationVerifiedApplied=true
                         dialog.dismiss()
                         try {
-                            withContext(Dispatchers.IO){RegistrationHistory.markApplied(ctx.applicationContext,id,token)}
+                            // NonCancellable: the correction is already applied in-session, so this
+                            // status transition must not be lost if the view is destroyed here --
+                            // that would leave the record pending for a correction that did apply.
+                            // The FINAL verification is recorded, not the pre-persistence one.
+                            withContext(NonCancellable+Dispatchers.IO){
+                                RegistrationHistory.markApplied(ctx.applicationContext,id,token,
+                                    fresh.maximumDifferenceM,fresh.count)
+                            }
                             showMoveMessage("Registration applied (session only); history recorded")
                         }catch(e:kotlinx.coroutines.CancellationException){throw e}
                         catch(_:Exception){showMoveMessage("Registration applied; history finalization failed")}
@@ -4066,6 +4102,13 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val ray=correspondenceRay(x,y)?:run{showMoveMessage("AR tracking unavailable");return}
         val snapshot=arRenderSnapshot?:return
         if(id !in snapshot.visibleKeys){showMoveMessage("Model is not visible");return}
+        // visibleKeys keeps the last tracked frame's set when Earth tracking drops, and nothing is
+        // drawn in that state, so without this the user could tap a blank screen and be shown
+        // model-local coordinates computed from a stale pick matrix. Pairing was already blocked
+        // downstream, but a phantom coordinate must not be displayed or copied either.
+        if(!hasLiveStoredAnchor(id)){
+            showMoveMessage("Model is not currently tracked; point the camera at it and wait for tracking");return
+        }
         val hit=filamentRenderer?.pickCorrespondence(id,ray,snapMode,.25)
             ?:run{showMoveMessage("No exact surface or snap within 25 cm; try again");return}
         val ctx=context?:return
