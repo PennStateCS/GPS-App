@@ -14,6 +14,23 @@ import org.json.JSONObject
 internal object ManagedGlbImport {
     data class Outcome(val renderFile:File,val location:EmbeddedModelLocation?)
     fun prepare(source:File,maxRenderBytes:Long):Outcome {
+        // Explicit declarations are retained, but not converted or assigned an
+        // app WGS84 location until frame/epoch and render-axis support is available.
+        when(val declaration=io.github.pennstatecs.geokit.models.georef.ModelDeclarationReader.read(source,null)){
+            is io.github.pennstatecs.geokit.models.georef.ModelDeclaration.Declared -> {
+                val metadata=declaration.metadata
+                val dir=requireNotNull(source.parentFile)
+                val sidecar=File(dir,"georeference.json")
+                check(!sidecar.exists())
+                sidecar.writeText(io.github.pennstatecs.geokit.models.georef.ModelGeoreferenceCodec.encode(metadata))
+                return Outcome(source,null)
+            }
+            is io.github.pennstatecs.geokit.models.georef.ModelDeclaration.Rejected -> {
+                app.surrealar.util.DiagnosticsLogger.w("MODEL","Explicit model reference inspection failed; automatic reprojection skipped")
+                return Outcome(source,null)
+            }
+            io.github.pennstatecs.geokit.models.georef.ModelDeclaration.Absent -> Unit
+        }
         val recovered=PreparedModelOrigin.read(source)
         if(recovered!=null)return Outcome(source,EmbeddedModelLocation(
             latitude=recovered.latitudeDeg,longitude=recovered.longitudeDeg,

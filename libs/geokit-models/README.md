@@ -193,3 +193,6 @@ asserted too.
 ### Geometry exchange
 
 `ObjMesh` reads/writes the position-only triangular OBJ subset (including relative negative indices), with bounded input lines and geometry budgets. It rejects materials, texture/normal records, polygons and unsupported face syntax. `BinaryStlMesh` reads/writes binary STL, verifies record length, rejects nonzero facet attributes, and checks float32 export precision and triangle orientation. STL vertices are independent per facet; exact welding is opt-in. Neither format establishes axes, units, datum or geographic placement. Verification pending.
+
+
+Explicit source declarations use asset.extras.geokitSourceReference (no enclosing-file hash) or a separately supplied JSON sidecar with the exact source SHA-256. Conflicting or invalid declarations fail closed. SurReal AR currently preserves embedded declarations and suppresses heuristic reprojection; explicit conversion and frame-compatible placement are not enabled.

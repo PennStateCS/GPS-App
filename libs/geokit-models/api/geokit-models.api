@@ -5,6 +5,10 @@ public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreference
 	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
 }
 
+public abstract class io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+	public synthetic fun <init> (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
 public abstract class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
 }
 
@@ -385,6 +389,26 @@ public final class io/github/pennstatecs/geokit/models/georef/ModelCoordinateRef
 	public final fun getUtmZone ()Ljava/lang/Integer;
 	public final fun getVerticalDatum ()Ljava/lang/String;
 	public final fun getVerticalMetresPerUnit ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelDeclaration$Absent : io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelDeclaration$Absent;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelDeclaration$Declared : io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;)V
+	public final fun getMetadata ()Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelDeclaration$Rejected : io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getReason ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelDeclarationReader {
+	public static final field EMBEDDED_KEY Ljava/lang/String;
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelDeclarationReader;
+	public final fun read (Ljava/io/File;Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/ModelDeclaration;
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/ModelEnuOrigin {
