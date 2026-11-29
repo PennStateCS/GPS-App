@@ -137,7 +137,7 @@ class ArFilamentRenderer {
          * must not be re-submitted to [ResourceLoader.asyncBeginLoad].
          */
         var everAddedToScene: Boolean = false,
-        val pickIndex: io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex? = null,
+        val pickIndex: ModelCorrespondenceGeometry? = null,
         var pickMatrix: FloatArray? = null
     )
 
@@ -203,8 +203,18 @@ class ArFilamentRenderer {
         val index = cached.pickIndex ?: return null
         val matrix = cached.pickMatrix ?: return null
         return try {
-            io.github.pennstatecs.geokit.models.spatial.PlacedMesh(index, matrix).firstHit(ray, Double.POSITIVE_INFINITY)?.distance ?: Double.POSITIVE_INFINITY
+            index.distance(matrix,ray)
         } catch (e: IllegalArgumentException) { null }
+    }
+
+    /** Exact correspondence only. No approximate fallback. Main thread, visible asset required. */
+    internal fun pickCorrespondence(key:String,ray:io.github.pennstatecs.geokit.models.spatial.MeshRay,
+        snap:ModelCorrespondenceGeometry.Snap,maxSnapM:Double):ModelCorrespondenceGeometry.Selection? {
+        val cached=anchorAssets[key]?:return null
+        if(!cached.addedToScene||key !in worldBounds)return null
+        val geometry=cached.pickIndex?:return null
+        val matrix=cached.pickMatrix?:return null
+        return try{geometry.select(matrix,ray,snap,maxSnapM)}catch(_:IllegalArgumentException){null}
     }
 
     /** The asset's bounding box corners through [world], as an axis-aligned world box. */
@@ -551,7 +561,7 @@ class ArFilamentRenderer {
                         withContext(Dispatchers.Default) {
                             try {
                                 val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes, 20_000, 30_000)
-                                if (mesh.triangleCount == 0) null else io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex(mesh, 8)
+                                if (mesh.triangleCount == 0) null else ModelCorrespondenceGeometry(mesh)
                             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                             catch (e: Exception) { null }
                         }
