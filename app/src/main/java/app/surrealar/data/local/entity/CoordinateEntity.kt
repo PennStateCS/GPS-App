@@ -116,4 +116,5 @@ data class CoordinateEntity(
     val coordinateEpoch: Double? = null,         // decimal year of the coordinates (≠ timestamp, ≠ frame ref. epoch)
     val orthometricHeightSource: String? = null, // provenance of altitudeMsl/geoidSeparationM
     val orthometricModel: String? = null,        // geoid model of altitudeMsl when known
+    val measurementSummaryJson: String? = null,
 )
