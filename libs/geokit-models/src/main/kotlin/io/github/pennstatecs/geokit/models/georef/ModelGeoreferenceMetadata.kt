@@ -50,7 +50,7 @@ public object ModelGeoreferenceCodec {
         val ref=ModelCoordinateReference(ModelCoordinateKind.valueOf(requireNotNull(string(r,"kind"))),
             requireNotNull(string(r,"frameId")),number(r,"epochYear"),requireNotNull(number(r,"horizontalMetresPerUnit")),
             requireNotNull(number(r,"verticalMetresPerUnit")),ModelHeightReference.valueOf(requireNotNull(string(r,"heightReference"))),
-            string(r,"verticalDatum"),integer(r,"utmZone"),string(r,"utmHemisphere")?.single(),integer(r,"statePlaneEpsg"))
+            string(r,"verticalDatum"),integer(r,"utmZone"),string(r,"utmHemisphere")?.let{require(it.length==1){"utmHemisphere must be one character"};it[0]},integer(r,"statePlaneEpsg"))
         val origin=ModelEnuOrigin(requireNotNull(number(o,"latitudeDeg")),requireNotNull(number(o,"longitudeDeg")),
             requireNotNull(number(o,"ellipsoidalHeightM")),requireNotNull(string(o,"frameId")),number(o,"epochYear"))
         return ModelGeoreferenceMetadata(ref,origin,string(j,"geoidModelId"),string(j,"geoidDataVersion"),
