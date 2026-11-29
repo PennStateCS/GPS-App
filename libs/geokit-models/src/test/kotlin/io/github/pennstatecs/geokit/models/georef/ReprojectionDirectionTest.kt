@@ -69,4 +69,21 @@ class ReprojectionDirectionTest {
         val r=GlbGeoreferenceReprojector.reproject(bytes) as GlbGeoreferenceReprojector.Result.Rejected
         assertEquals(GlbGeoreferenceReprojector.Result.Rejected.Reason.INVALID_DIRECTION,r.reason)
     }
+
+    @Test fun rejectCyclesAndInvalidSceneRoots(){
+        val a=edit(fixture()){it.getJSONArray("nodes").getJSONObject(0).put("children",org.json.JSONArray("[0]"))}
+        val b=edit(fixture()){it.getJSONArray("scenes").getJSONObject(0).put("nodes",org.json.JSONArray("[1]"))}
+        for(bytes in listOf(a,b)){
+            val saved=bytes.copyOf()
+            val r=GlbGeoreferenceReprojector.reproject(bytes) as GlbGeoreferenceReprojector.Result.Rejected
+            assertEquals(GlbGeoreferenceReprojector.Result.Rejected.Reason.UNSUPPORTED_LAYOUT,r.reason)
+            assertArrayEquals(saved,bytes)
+        }
+    }
+    @Test fun rejectActualVertexOutsideDeclaredLocalDomain(){
+        val bytes=fixture();val glb=GlbContainer.parse(bytes)!!
+        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).putFloat(glb.bin!!.contentStart,-70f)
+        val r=GlbGeoreferenceReprojector.reproject(bytes) as GlbGeoreferenceReprojector.Result.Rejected
+        assertEquals(GlbGeoreferenceReprojector.Result.Rejected.Reason.INVALID_POSITION,r.reason)
+    }
 }
