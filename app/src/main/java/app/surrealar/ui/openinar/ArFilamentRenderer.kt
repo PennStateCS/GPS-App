@@ -785,7 +785,8 @@ class ArFilamentRenderer {
                     //   R(180°Y) · S(effScale) · T(-anchorPoint)
                     // R(180°Y) points the model's GLTF +Z toward geodetic North in ARCore's EUS frame.
                     // Column-major: diag(-eff, eff, -eff, 1) with translation (eff·ap.x, -eff·ap.y, eff·ap.z, 1).
-                    val resolved = io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform(bounds, placement, pose.coordScale)
+                    val customOffset = Vec3(placement.originOffsetXM, placement.originOffsetYM, placement.originOffsetZM)
+                    val resolved = io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform(bounds, placement, pose.coordScale, maxHalfExtent)
                     val ap = resolved.anchorPoint
                     val effScale = resolved.effectiveScale
                     val nudge = resolved.nudge

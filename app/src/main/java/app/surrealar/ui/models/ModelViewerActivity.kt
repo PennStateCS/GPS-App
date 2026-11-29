@@ -653,38 +653,15 @@ class ModelViewerActivity : AppCompatActivity(), ReadinessHost {
         r: Float, g: Float, b: Float
     ): Short {
 
-        val verts = arrayOf(
-            floatArrayOf(minX, minY, minZ),
-            floatArrayOf(maxX, minY, minZ),
-            floatArrayOf(maxX, maxY, minZ),
-            floatArrayOf(minX, maxY, minZ),
-            floatArrayOf(minX, minY, maxZ),
-            floatArrayOf(maxX, minY, maxZ),
-            floatArrayOf(maxX, maxY, maxZ),
-            floatArrayOf(minX, maxY, maxZ)
-        )
-
-        for (v in verts) {
-            vertexList.add(v[0])
-            vertexList.add(v[1])
-            vertexList.add(v[2])
-            vertexList.add(r)
-            vertexList.add(g)
-            vertexList.add(b)
+        // Preserve the legacy overlay winding and vertex order for the existing material.
+        val mesh = io.github.pennstatecs.geokit.models.generate.OverlayGeometry.box(
+            minX,maxX,minY,maxY,minZ,maxZ)
+        for (i in 0 until mesh.vertexCount) {
+            val v = mesh.vertex(i)
+            vertexList.add(v.x.toFloat()); vertexList.add(v.y.toFloat()); vertexList.add(v.z.toFloat())
+            vertexList.add(r); vertexList.add(g); vertexList.add(b)
         }
-
-        val inds = shortArrayOf(
-            0, 1, 2,  0, 2, 3,   // front
-            4, 6, 5,  4, 7, 6,   // back
-            0, 4, 5,  0, 5, 1,   // bottom
-            3, 2, 6,  3, 6, 7,   // top
-            0, 3, 7,  0, 7, 4,   // left
-            1, 5, 6,  1, 6, 2    // right
-        )
-
-        for (i in inds) {
-            indexList.add((baseIndex + i).toShort())
-        }
+        for (i in mesh.indices()) indexList.add((baseIndex + i).toShort())
 
         return (baseIndex + 8).toShort()
     }
