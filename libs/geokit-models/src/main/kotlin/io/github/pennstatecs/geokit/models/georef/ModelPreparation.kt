@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.georef
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -67,7 +68,8 @@ public object PreparedModelOrigin {
                     h.firstChunkLength%4!=0||
                     20L+h.firstChunkLength>input.length())return null
                 val data=ByteArray(h.firstChunkLength);input.readFully(data)
-                val extras=JSONObject(String(data,Charsets.UTF_8)).optJSONObject("asset")?.optJSONObject("extras")?:return null
+                val extras=BoundedJson.parseObject(String(data,Charsets.UTF_8),GlbGeoreferenceDetector.MAX_JSON_BYTES)
+                    .optJSONObject("asset")?.optJSONObject("extras")?:return null
                 if(extras.optString(GlbGeoreferenceReprojector.REPROJECTION_MARKER_KEY)!=GlbGeoreferenceReprojector.REPROJECTION_MARKER_VALUE)return null
                 val o=extras.optJSONObject("surrealarReprojectionOrigin")?:return null
                 if(o.opt("referenceAssumed")!=true||o.optString("outputAxes")!="WEST_UP_NORTH")return null

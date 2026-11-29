@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.georef
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
 import org.json.JSONObject
 import java.io.File
@@ -22,7 +23,8 @@ public object PreparedReferenceReader {
         require(h.firstChunkLength in 1..GlbGeoreferenceDetector.MAX_JSON_BYTES&&h.firstChunkLength%4==0&&
             20L+h.firstChunkLength<=input.length())
         val data=ByteArray(h.firstChunkLength);input.readFully(data)
-        val extras=JSONObject(String(data,Charsets.UTF_8)).optJSONObject("asset")?.optJSONObject("extras")
+        val extras=BoundedJson.parseObject(String(data,Charsets.UTF_8),GlbGeoreferenceDetector.MAX_JSON_BYTES)
+            .optJSONObject("asset")?.optJSONObject("extras")
         if(extras==null||!extras.has(ExplicitGlbPreparation.PREPARED_KEY))return null
         require(!extras.has(ModelDeclarationReader.EMBEDDED_KEY)&&!extras.has(GlbGeoreferenceReprojector.REPROJECTION_MARKER_KEY))
         val j=extras.getJSONObject(ExplicitGlbPreparation.PREPARED_KEY)

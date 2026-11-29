@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.gltf
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import org.json.JSONObject
 import java.io.File
 import java.net.URLDecoder
@@ -18,6 +19,9 @@ import java.net.URLDecoder
  */
 public object GltfUris {
 
+    /** Same budget as GltfFactsReader's glTF JSON (64 MiB). */
+    private const val MAX_GLTF_JSON_CHARS = 64 * 1024 * 1024
+
     private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
     private val DRIVE = Regex("^[A-Za-z]:[\\\\/]")
 
@@ -28,7 +32,7 @@ public object GltfUris {
      */
     public fun externalResourceUris(gltfJson: String): Result<List<String>> {
         val root = try {
-            JSONObject(gltfJson)
+            BoundedJson.parseObject(gltfJson, MAX_GLTF_JSON_CHARS)
         } catch (e: Exception) {
             return Result.failure(e)
         }
