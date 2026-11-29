@@ -164,7 +164,7 @@ internal class MapDrawerController(
     fun toggleItem(p: Coordinate, visible: Boolean): CoordinateToggleItem = CoordinateToggleItem(
         id = p.id, name = p.name, checked = visible,
         icon = p.displayIconKey ?: "", modelId = p.linkedModelId, color = p.color,
-        lat = p.latitude, lon = p.longitude,
+        lat = markers.plottedPosition(p.id)?.latitude ?: p.latitude, lon = markers.plottedPosition(p.id)?.longitude ?: p.longitude,
         meta = CoordinateText.rowMeta(p, coordinateSystemService.heightText(p))
     )
 
