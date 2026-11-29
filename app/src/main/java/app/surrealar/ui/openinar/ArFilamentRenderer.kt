@@ -137,9 +137,11 @@ class ArFilamentRenderer {
          * must not be re-submitted to [ResourceLoader.asyncBeginLoad].
          */
         var everAddedToScene: Boolean = false,
-        val pickIndex: ModelCorrespondenceGeometry? = null,
-        val geometryAvailability: ModelGeometryAvailability = ModelGeometryAvailability.NOT_READY,
+        var pickIndex: ModelCorrespondenceGeometry? = null,
+        var geometryAvailability: ModelGeometryAvailability = ModelGeometryAvailability.NOT_READY,
         val indexedSha256: String? = null,
+        var indexBytes: Long = 0,
+        var indexLastUsed: Long = 0,
         var pickMatrix: FloatArray? = null,
         var poseTick: Long = -1L,
         var renderedScale: Float? = null,
@@ -214,6 +216,94 @@ class ArFilamentRenderer {
             return ModelGeometryAvailability.NOT_READY
         return ModelGeometryAvailability.READY
     }
+
+    /** Main thread: a selected model is protected from eager-index eviction. */
+    internal fun protectGeometry(key: String?) {
+        protectedGeometryKey = key
+        key?.let { anchorAssets[it]?.indexLastUsed = ++indexClock }
+    }
+
+    private fun admitGeometry(key: String, bytes: Long, allowEviction: Boolean): Boolean {
+        val entries = anchorAssets.mapNotNull { (id, asset) ->
+            if (id == key || asset.pickIndex == null) null else
+                GeometryIndexBudget.Entry(id, asset.indexBytes, asset.indexLastUsed,
+                    !allowEviction || id == protectedGeometryKey)
+        }
+        val plan = GeometryIndexBudget.evictionPlan(geometryBudget, bytes, entries) ?: return false
+        for (id in plan) {
+            anchorAssets[id]?.apply {
+                pickIndex = null
+                indexBytes = 0
+                geometryAvailability = ModelGeometryAvailability.INDEX_CAPACITY
+            }
+        }
+        return true
+    }
+
+    /** Build exact geometry on demand, verifying bytes against the rendered asset before publishing. */
+    internal fun requestGeometry(key: String, scope: CoroutineScope) {
+        val cached = anchorAssets[key] ?: return
+        if (!initialized || cached.geometryAvailability != ModelGeometryAvailability.INDEX_CAPACITY) return
+        val expectedHash = cached.indexedSha256 ?: return
+        val path = cached.filePath ?: return
+        cached.geometryAvailability = ModelGeometryAvailability.INDEX_BUILDING
+        scope.launch(Dispatchers.Main) {
+            try {
+                geometryBuildSemaphore.withPermit {
+                    if (!initialized || anchorAssets[key] !== cached) return@withPermit
+                    // Reserve a conservative worst-case allowance before reading and building.
+                    val reservation = GeometryIndexBudget.estimate(ModelGeometryAvailability.MAX_VERTICES,
+                        ModelGeometryAvailability.MAX_TRIANGLES)
+                    if (!admitGeometry(key, reservation, allowEviction = true)) {
+                        cached.geometryAvailability = ModelGeometryAvailability.INDEX_CAPACITY
+                        return@withPermit
+                    }
+                    val (geometry, state) = withContext(Dispatchers.Default) {
+                        try {
+                            val bytes = withContext(Dispatchers.IO) {
+                                java.io.FileInputStream(path).use { input ->
+                                    input.readNBytes(ModelGeometryAvailability.MAX_FILE_BYTES + 1)
+                                }
+                            }
+                            if (bytes.size > ModelGeometryAvailability.MAX_FILE_BYTES)
+                                null to ModelGeometryAvailability.FILE_LIMIT
+                            else if (geometryHash(bytes) != expectedHash)
+                                null to ModelGeometryAvailability.MODEL_CHANGED
+                            else buildGeometry(bytes, ModelGeometryAvailability.MAX_VERTICES,
+                                ModelGeometryAvailability.MAX_TRIANGLES)
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: OutOfMemoryError) { null to ModelGeometryAvailability.INDEX_CAPACITY }
+                        catch (e: Exception) { null to ModelGeometryAvailability.UNSUPPORTED_GEOMETRY }
+                    }
+                    if (!initialized || anchorAssets[key] !== cached) return@withPermit
+                    val cost = geometry?.let { GeometryIndexBudget.estimate(it.mesh.vertexCount, it.mesh.triangleCount) } ?: 0L
+                    if (geometry != null && admitGeometry(key, cost, allowEviction = true)) {
+                        cached.pickIndex = geometry
+                        cached.indexBytes = cost
+                        cached.indexLastUsed = ++indexClock
+                        cached.geometryAvailability = ModelGeometryAvailability.READY
+                    } else cached.geometryAvailability = if (geometry == null) state else ModelGeometryAvailability.INDEX_CAPACITY
+                }
+            } finally {
+                if (anchorAssets[key] === cached && cached.geometryAvailability == ModelGeometryAvailability.INDEX_BUILDING)
+                    cached.geometryAvailability = ModelGeometryAvailability.INDEX_CAPACITY
+            }
+        }
+    }
+
+    private fun geometryHash(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+
+    private fun buildGeometry(bytes: ByteArray, vertices: Int, triangles: Int):
+        Pair<ModelCorrespondenceGeometry?, ModelGeometryAvailability> =
+        try {
+            val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes, vertices, triangles)
+            if (mesh.triangleCount == 0) null to ModelGeometryAvailability.EMPTY_GEOMETRY
+            else ModelCorrespondenceGeometry(mesh) to ModelGeometryAvailability.READY
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: OutOfMemoryError) { null to ModelGeometryAvailability.INDEX_CAPACITY }
+        catch (e: Exception) { null to ModelGeometryAvailability.extractionFailure(e) }
 
     /** Null means exact picking unavailable; positive infinity means a confirmed miss. Main thread. */
     fun pickDistance(key: String, ray: io.github.pennstatecs.geokit.models.spatial.MeshRay): Double? {
@@ -344,6 +434,10 @@ class ArFilamentRenderer {
     // at the same path must not reuse another load's bytes, and teardown must not race IO.
     /** Limit concurrent preload work to reduce pressure during large test grids. */
     private val preloadSemaphore = Semaphore(permits = 2)
+    private val geometryBuildSemaphore = Semaphore(permits = 1)
+    private val geometryBudget = GeometryIndexBudget.capacity(Runtime.getRuntime().maxMemory())
+    private var protectedGeometryKey: String? = null
+    private var indexClock = 0L
 
     private var initialized = false
 
@@ -605,23 +699,23 @@ class ArFilamentRenderer {
                                 "(${File(filePath).length()} bytes)", oom)
                         }
                     }
-                    // Small static assets only. Build off main; the load ticket gates publication.
+                    // Eagerly index only small geometry. Larger geometry is built on demand.
                     val preflight = ModelGeometryAvailability.preflight(testKey, fileName, bytes.size)
                     val (pickIndex, availability) = if (preflight == ModelGeometryAvailability.READY) {
-                        withContext(Dispatchers.Default) {
-                            try {
-                                val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes,
-                                    ModelGeometryAvailability.MAX_VERTICES, ModelGeometryAvailability.MAX_TRIANGLES)
-                                if (mesh.triangleCount == 0) null to ModelGeometryAvailability.EMPTY_GEOMETRY
-                                else ModelCorrespondenceGeometry(mesh) to ModelGeometryAvailability.READY
-                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                            catch (e: Exception) { null to ModelGeometryAvailability.extractionFailure(e) }
+                        if (bytes.size > ModelGeometryAvailability.EAGER_FILE_BYTES)
+                            null to ModelGeometryAvailability.INDEX_CAPACITY
+                        else geometryBuildSemaphore.withPermit {
+                            withContext(Dispatchers.Default) {
+                                val (index, state) = buildGeometry(bytes, ModelGeometryAvailability.EAGER_VERTICES,
+                                    ModelGeometryAvailability.EAGER_TRIANGLES)
+                                index to if (state == ModelGeometryAvailability.MESH_LIMIT)
+                                    ModelGeometryAvailability.INDEX_CAPACITY else state
+                            }
                         }
                     } else null to preflight
-                    val indexedSha256 = if(pickIndex!=null) withContext(Dispatchers.Default) {
-                        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-                            .joinToString("") { "%02x".format(it.toInt() and 255) }
-                    } else null
+                    // Hash eligible rendered bytes even when the index is deferred or evicted.
+                    val indexedSha256 = if (preflight == ModelGeometryAvailability.READY)
+                        withContext(Dispatchers.Default) { geometryHash(bytes) } else null
                     DevLog.d(TAG) { "preload($key) IO done — ${bytes.size}B read" }
                     withContext(Dispatchers.Main) {
                         if (!initialized) {
@@ -658,13 +752,15 @@ class ArFilamentRenderer {
                         }
                         loaderFor(key).asyncBeginLoad(asset)
                         asset.releaseSourceData()
-                        val indexAllowed = pickIndex != null && anchorAssets.values.count { it.pickIndex != null } <
-                            ModelGeometryAvailability.MAX_ACTIVE_INDEXES
+                        val indexCost = pickIndex?.let { GeometryIndexBudget.estimate(it.mesh.vertexCount, it.mesh.triangleCount) } ?: 0L
+                        val indexAllowed = pickIndex != null && admitGeometry(key, indexCost, allowEviction = false)
                         anchorAssets[key] = CachedAsset(asset, placement = desiredPlacements[key] ?: placement, filePath = filePath,
                             pickIndex = if (indexAllowed) pickIndex else null,
                             geometryAvailability = if (pickIndex != null && !indexAllowed)
                                 ModelGeometryAvailability.INDEX_CAPACITY else availability,
-                            indexedSha256 = if (indexAllowed) indexedSha256 else null)
+                            indexedSha256 = indexedSha256,
+                            indexBytes = if (indexAllowed) indexCost else 0L,
+                            indexLastUsed = ++indexClock)
                         loadingKeys.remove(key)
                         loadingPaths.remove(key)
                         if (testKey) app.surrealar.util.DevLog.d(TAG) { "preload success key=$key entities=${asset.entities.size}" }
@@ -948,7 +1044,7 @@ class ArFilamentRenderer {
             cached.renderedStoredAnchor = pose.storedHeightAnchor
             if (!isTestKey(pose.key)) {
                 worldBounds[pose.key] = worldAabb(cached.asset, world)
-                if (cached.pickIndex != null) cached.pickMatrix = world.copyOf()
+                cached.pickMatrix = world.copyOf()
             }
         }
         trace?.let { t -> DevLog.d(TAG) { t.toString() } }
@@ -1132,6 +1228,7 @@ class ArFilamentRenderer {
         loadingPaths.clear()
         pendingPreloads.clear()
         desiredPlacements.clear()
+        protectedGeometryKey = null
         worldBounds.clear()
         loadStartMs.clear()
         stuckLogged.clear()
