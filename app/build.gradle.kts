@@ -304,7 +304,23 @@ dokka {
         displayName.set("Android")
         sourceRoots.from(file("src/main/java"), file("src/main/kotlin"))
         includes.from("dokka/module.md")
-        classpath.from(configurations.named("debugCompileClasspath"))
+        // Dokka's JVM analyzer needs class JARs, not the Android AAR containers.
+        val androidClassJars = configurations.named("debugCompileClasspath").map { configuration ->
+            configuration.incoming.artifactView {
+                attributes.attribute(
+                    org.gradle.api.attributes.Attribute.of("artifactType", String::class.java),
+                    "android-classes-jar"
+                )
+            }.files
+        }
+        classpath.from(androidClassJars)
+        classpath.from(androidComponents.sdkComponents.bootClasspath)
+        // Compiled application output supplies generated View Binding, R, BuildConfig
+        // and other generated classes without documenting them as public source roots.
+        // Task outputs preserve the dependency on compilation and avoid AGP-specific paths.
+        classpath.from(tasks.named("compileDebugKotlin"))
+        classpath.from(tasks.named("compileDebugJavaWithJavac"))
+        classpath.from(tasks.named("processDebugResources"))
         sourceLink {
             localDirectory.set(file("src/main/java"))
             remoteUrl.set(URI("https://github.com/PennStateCS/GPS-App/tree/main/app/src/main/java"))
