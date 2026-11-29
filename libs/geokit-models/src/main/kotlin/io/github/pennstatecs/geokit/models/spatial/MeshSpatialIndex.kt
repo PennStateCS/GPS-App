@@ -76,6 +76,30 @@ public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
         }
         root?.let{visit(it)};return best
     }
+    /** Every forward triangle hit, sorted by distance then triangle index. Shared
+     * edges may produce multiple hits; no welding or surface classification is implied.
+     * A caller-supplied hit budget fails closed instead of silently truncating.
+     */
+    public fun allHits(ray:MeshRay,maxDistance:Double,maxHits:Int):List<MeshHit> {
+        require(!maxDistance.isNaN()&&maxDistance>=0&&maxHits>0)
+        val hits=ArrayList<MeshHit>()
+        fun visit(n:Node){
+            if(MeshQueries.boxEntry(ray,n.box,maxDistance)==null)return
+            val l=n.left;val r=n.right
+            if(l==null||r==null){
+                for(i in n.start until n.end){
+                    val id=order[i]
+                    val h=MeshQueries.intersectTriangle(ray,mesh.triangle(id),maxDistance)?:continue
+                    require(hits.size<maxHits){"Ray hit budget exceeded"}
+                    hits.add(MeshHit(id,h))
+                }
+            }else{visit(l);visit(r)}
+        }
+        root?.let{visit(it)}
+        hits.sortWith(compareBy<MeshHit>{it.hit.distance}.thenBy{it.triangleIndex})
+        return java.util.Collections.unmodifiableList(hits)
+    }
+
     /** Closest surface point, including degenerate triangles. */
     public fun nearestPoint(point:MeshPoint,maxDistance:Double):NearestMeshPoint? {
         require(!maxDistance.isNaN()&&maxDistance>=0)
