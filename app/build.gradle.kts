@@ -314,6 +314,12 @@ dokka {
             }.files
         }
         classpath.from(androidClassJars)
+        // Kotlin multiplatform JVM variants can expose ordinary JARs whose
+        // nested types are not fully represented by the Android artifact view.
+        // Retain original JAR artifacts as well; never pass raw AARs to Dokka.
+        classpath.from(configurations.named("debugCompileClasspath").map { configuration ->
+            configuration.filter { it.extension.equals("jar", ignoreCase = true) }
+        })
         classpath.from(androidComponents.sdkComponents.bootClasspath)
         // Compiled application output supplies generated View Binding, R, BuildConfig
         // and other generated classes without documenting them as public source roots.
