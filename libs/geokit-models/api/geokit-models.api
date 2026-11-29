@@ -8,6 +8,10 @@ public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreference
 public abstract class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
 }
 
+public abstract interface class io/github/pennstatecs/geokit/models/georef/ModelUndulation {
+	public abstract fun undulationM (DD)Ljava/lang/Double;
+}
+
 public final class io/github/pennstatecs/geokit/models/analysis/ModelDeviation {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/ModelDeviation;
 	public final fun nearest (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/util/List;D)Lio/github/pennstatecs/geokit/models/analysis/ModelDeviationReport;
@@ -315,6 +319,57 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 	public final fun getMethod ()Ljava/lang/String;
 	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
 	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelCoordinateKind : java/lang/Enum {
+	public static final field ECEF Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static final field GEOGRAPHIC Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static final field STATE_PLANE_83 Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static final field UTM Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelCoordinateMapper {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;Lio/github/pennstatecs/geokit/models/georef/ModelUndulation;)V
+	public final fun enuToGeographic (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getReference ()Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;
+	public final fun reproject (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun toEnu (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelCoordinateReference {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;Ljava/lang/String;Ljava/lang/Double;DDLio/github/pennstatecs/geokit/models/georef/ModelHeightReference;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Character;Ljava/lang/Integer;)V
+	public final fun getEpochYear ()Ljava/lang/Double;
+	public final fun getFrameId ()Ljava/lang/String;
+	public final fun getHeightReference ()Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public final fun getHorizontalMetresPerUnit ()D
+	public final fun getKind ()Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateKind;
+	public final fun getStatePlaneEpsg ()Ljava/lang/Integer;
+	public final fun getUtmHemisphere ()Ljava/lang/Character;
+	public final fun getUtmZone ()Ljava/lang/Integer;
+	public final fun getVerticalDatum ()Ljava/lang/String;
+	public final fun getVerticalMetresPerUnit ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelEnuOrigin {
+	public fun <init> (DDDLjava/lang/String;Ljava/lang/Double;)V
+	public final fun getEllipsoidalHeightM ()D
+	public final fun getEpochYear ()Ljava/lang/Double;
+	public final fun getFrameId ()Ljava/lang/String;
+	public final fun getLatitudeDeg ()D
+	public final fun getLongitudeDeg ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelHeightReference : java/lang/Enum {
+	public static final field ELLIPSOIDAL Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public static final field ORTHOMETRIC Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/PositionSpan {

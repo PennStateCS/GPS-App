@@ -172,3 +172,8 @@ asserted too.
 ### Procedural geometry and GLB export
 
 `MeshGeneration` creates outward-oriented boxes, faceted cylinders with optional caps, independent cylinder routes, strictly convex XY extrusions, and combined indexed meshes with explicit budgets. Routes are visualization envelopes, not joined or hollow pipe solids. `GlbMeshWriter` emits a static position-only indexed GLB in caller-supplied glTF-compatible metre axes. It checks Euclidean float32 rounding error and rejects collapsed or reversed originally nondegenerate triangles; rebase before export if necessary. No materials, textures, normals, geographic metadata or application placement are emitted. Round-trip and analytic tests added; compilation, ABI and independent validation pending.
+
+
+### Explicit model coordinates
+
+`ModelCoordinateMapper` converts declared geographic, fixed-zone WGS84-ellipsoid UTM, supported NAD83(2011) State Plane, and terrestrial ECEF vertices to same-frame ENU metres. Source axes and length units are explicit; unknown heights are rejected and orthometric heights require a caller-supplied matching undulation model. State Plane inverses currently support Lcc2 and Tm only. No frame transformation, epoch propagation, material preservation or edge subdivision is implied. A local-radius budget limits mesh extent. Reference declarations are not evidence of actual source accuracy. Verification pending.
