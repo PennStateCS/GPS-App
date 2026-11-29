@@ -20,7 +20,7 @@ import app.surrealar.domain.model.CaptureMethod
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.CoordinateModelLink
 import app.surrealar.domain.model.linkedModelId
-import app.surrealar.domain.model.withPositionProvenanceUnknown
+import app.surrealar.domain.model.withModelLocationProvenance
 import app.surrealar.domain.model.EmbeddedModelLocation
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.model.ModelLocationConfidence
@@ -227,7 +227,7 @@ class EditCoordinateDialogFragment(
                     || placementChanged
 
                 if (changed) {
-                    val locationMoved = lat != coordinate.latitude || lon != coordinate.longitude
+                    val locationMoved = lat != coordinate.latitude || lon != coordinate.longitude || alt != coordinate.altitude
                     // Recompute the projected UTM snapshot when the position moved (e.g. "Use
                     // Model Location"); otherwise keep the existing values to avoid needless churn.
                     val base = coordinate.copy(
@@ -245,7 +245,7 @@ class EditCoordinateDialogFragment(
                         // Position now comes from the model file, so mark provenance accordingly
                         // (mirrors the Add dialog's "Use Model Location" behavior).
                         // The model position's frame/epoch are unknown: clear the capture provenance.
-                        base.withPositionProvenanceUnknown().copy(
+                        base.withModelLocationProvenance().copy(
                             latitude = lat,
                             longitude = lon,
                             altitude = alt,
