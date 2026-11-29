@@ -3,7 +3,7 @@ package app.surrealar.ui.viewpoints
 /**
  * Suggests the next auto-incremented point name for Settings → Coordinates → "Auto-increment names".
  *
- * Uses one more than the highest number already used with [prefix] ("Point 7" → "Point 8"), so the
+ * Uses one more than the highest number already used with `prefix` ("Point 7" → "Point 8"), so the
  * suggestion never repeats an existing name after deletions and ignores points with other prefixes
  * (the old `count + 1` rule did both).
  */
