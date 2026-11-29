@@ -76,3 +76,11 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 - `ModelTransform` previews ignore AR "move" shifts in the readiness preview.
 - Java: Kotlin objects need `INSTANCE`; functions taking `CoordinateEpoch` (value class) are not callable from Java.
 - No end-to-end field accuracy validation; nothing here is survey-grade certified.
+
+
+### Connection-scoped Emlid association (unreleased)
+
+- TCP fixes now carry their originating reader generation and a monotonic timestamp recorded before publication.
+- Tagged ETC callbacks and synchronous connection notifications prevent delayed fixes and old reader lines from being associated across reconnects.
+- Emlid association, insertion and reset share one lock; both synchronous and suspending paths reject obsolete evidence.
+- Application capture treats invalidated connection evidence conservatively. New public constructor parameters and provenance fields require recompilation of existing binary consumers.

@@ -107,4 +107,49 @@ class EmlidTiltAssociatorTest {
         assertEquals(0.0, EmlidTiltAssociator.timeOfDaySeconds(fix("000000.00", now))!!, 0.0)
         assertEquals(86_399.9, EmlidTiltAssociator.timeOfDaySeconds(fix("235959.90", now))!!, 1e-9)
     }
+
+    private fun tagged(generation: Long, time: String = "170000.00"): Fix {
+        val f = fix(time, now)
+        return f.copy(provenance = f.provenance!!.copy(connectionGeneration = generation))
+    }
+
+    @Test fun `buffered fixes cannot match ETC from a later connection`() = runTest {
+        val a = associator()
+        a.beginConnection(1)
+        val old = tagged(1)
+        a.beginConnection(2)
+        assertFalse(a.onSentence(comp("170000.00"), 1))
+        assertTrue(a.onSentence(comp("170000.00"), 2))
+        assertEquals(TiltMatch.NOT_MATCHED, a.associate(old).match)
+        assertEquals(TiltMatch.NOT_MATCHED, a.associateNow(old).match)
+        assertFalse(a.isCurrent(old))
+        assertEquals(TiltMatch.MATCHED, a.associate(tagged(2)).match)
+        assertFalse(a.isCurrent(fix("170000.00", now)))
+    }
+
+    @Test fun `generation change wakes pending associations and rejects old lines`() = runTest {
+        val a = associator()
+        a.beginConnection(1)
+        a.onSentence(comp("165959.80"), 1)
+        val p = async { a.associate(tagged(1)) }
+        runCurrent()
+        assertFalse(p.isCompleted)
+        a.beginConnection(2)
+        assertFalse(a.onSentence(comp("170000.00"), 1))
+        a.onSentence(comp("170000.00"), 2)
+        runCurrent()
+        assertEquals(TiltMatch.NOT_MATCHED, p.await().match)
+        assertEquals(TiltMatch.MATCHED, a.associateNow(tagged(2)).match)
+    }
+
+    @Test fun `profile reset invalidates already received fixes in the same connection`() = runTest {
+        val a = associator()
+        a.beginConnection(4)
+        val old = tagged(4)
+        a.reset()
+        now++
+        a.onSentence(comp("170000.00"), 4)
+        assertEquals(TiltMatch.NOT_MATCHED, a.associateNow(old).match)
+        assertEquals(TiltMatch.MATCHED, a.associateNow(tagged(4)).match)
+    }
 }

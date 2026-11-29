@@ -6,6 +6,7 @@ import app.surrealar.receiver.tilt.TiltTestNmea.fix
 import app.surrealar.settings.model.CompensatedOutputSetting
 import app.surrealar.settings.model.ExternalReceiverProfile
 import io.github.pennstatecs.geokit.gnss.model.Fix
+import io.github.pennstatecs.geokit.gnss.model.FixProvenance
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.gnss.model.TimestampSource
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltState
@@ -300,5 +301,21 @@ class ReceiverTiltMonitorTest {
         assertEquals(5.0, m.status.value.etcRateHz!!, 0.01)
         m.reset()
         assertNull(m.status.value.etcRateHz)
+    }
+
+    @Test fun bufferedOldConnectionFix_isExcludedEvenWithDisabledTiltOrGenericProfile() = runTest {
+        val m = monitor()
+        m.beginConnection(1)
+        val old = fix(t0).copy(provenance = FixProvenance(arrivalMonotonicMs = now, connectionGeneration = 1))
+        m.beginConnection(2)
+        m.onTaggedLine(etcActive(t0), 1)
+        m.onTaggedLine(etcActive(t0), 2)
+        assertEquals(EpochReference.MAY_BE_COMPENSATED, m.classify(old).reference)
+        assertEquals(EpochReference.MAY_BE_COMPENSATED, m.classify(old,
+            output = CompensatedOutputSetting.DISABLED, waitOnlyWhenNeeded = true).reference)
+        assertEquals(EpochReference.MAY_BE_COMPENSATED, m.classify(old,
+            profile = ExternalReceiverProfile.REACH_RS2_PLUS).reference)
+        val current = old.copy(provenance = old.provenance!!.copy(connectionGeneration = 2))
+        assertEquals(EpochReference.POLE_TIP, m.classify(current).reference)
     }
 }
