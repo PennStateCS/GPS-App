@@ -7,6 +7,9 @@ import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import io.github.pennstatecs.geokit.gnss.model.TimestampSource
 import java.time.Instant
+import io.github.pennstatecs.geokit.gnss.model.FixProvenance
+import io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance
+import io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin
 
 /**
  * Plain snapshot of an `android.location.Location` (keeps the mapping unit-testable without Android).
@@ -88,6 +91,8 @@ internal object PlatformFallback {
         val ell = loc.altEllipsoidalM?.takeIf { it.isFinite() && !invalidVertical }
         val msl = loc.altMslM?.takeIf { it.isFinite() && !invalidVertical }
         val used = (satsUsed ?: loc.satellitesExtra)?.takeIf { it >= 0 }
+        val hAcc = loc.hAccM?.takeIf { it.isFinite() && it > 0.0 }
+        val vAcc = loc.vAccM?.takeIf { io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyValidity.classify(it) == io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus.VALID }
         return Fix(
             provider = Provider.INTERNAL,
             timeUtc = Instant.ofEpochMilli(loc.timeMs),
@@ -101,8 +106,8 @@ internal object PlatformFallback {
             vDop = null,
             pDop = null,
             // Android's accuracy is a 68 % radius — slightly conservative as a 1-sigma value.
-            hAccM = loc.hAccM?.takeIf { it.isFinite() && it > 0.0 },
-            vAccM = loc.vAccM?.takeIf { io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyValidity.classify(it) == io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus.VALID },
+            hAccM = hAcc,
+            vAccM = vAcc,
             stdDevEastM = null,
             stdDevNorthM = null,
             stdDevUpM = null,
@@ -112,6 +117,13 @@ internal object PlatformFallback {
             diffAgeS = null,
             speedMps = loc.speedMps?.takeIf { it.isFinite() && it >= 0.0 },
             courseDeg = loc.bearingDeg?.takeIf { it.isFinite() && it in 0.0..360.0 },
+            provenance = FixProvenance(measurements = MeasurementProvenance(
+                ellipsoidalHeight = ell?.let { MeasurementOrigin.PLATFORM },
+                orthometricHeight = msl?.let { MeasurementOrigin.PLATFORM },
+                geoidSeparation = if (ell != null && msl != null) MeasurementOrigin.PLATFORM else null,
+                horizontalAccuracy = hAcc?.let { MeasurementOrigin.PLATFORM },
+                verticalAccuracy = vAcc?.let { MeasurementOrigin.PLATFORM }
+            )),
         )
     }
 
