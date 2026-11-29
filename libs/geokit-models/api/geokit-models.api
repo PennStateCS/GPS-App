@@ -1,21 +1,3 @@
-public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
-}
-
-public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
-	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
-}
-
-public abstract class io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
-	public synthetic fun <init> (Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-}
-
-public abstract class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
-}
-
-public abstract interface class io/github/pennstatecs/geokit/models/georef/ModelUndulation {
-	public abstract fun undulationM (DD)Ljava/lang/Double;
-}
-
 public final class io/github/pennstatecs/geokit/models/analysis/ModelDeviation {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/ModelDeviation;
 	public final fun nearest (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/util/List;D)Lio/github/pennstatecs/geokit/models/analysis/ModelDeviationReport;
@@ -142,6 +124,9 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDet
 	public final fun detect (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result;
 }
 
+public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$Found : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result {
 	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;Ljava/lang/String;)V
 	public synthetic fun <init> (Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;Lio/github/pennstatecs/geokit/models/georef/PositionSpan;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -263,6 +248,10 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 	public final fun getLonResM ()D
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
+	public fun getPrecision ()Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Precision;
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Failed : io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result {
@@ -399,6 +388,9 @@ public final class io/github/pennstatecs/geokit/models/georef/ModelCoordinateRef
 	public final fun getVerticalMetresPerUnit ()D
 }
 
+public abstract class io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/ModelDeclaration$Absent : io/github/pennstatecs/geokit/models/georef/ModelDeclaration {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelDeclaration$Absent;
 }
@@ -458,6 +450,10 @@ public final class io/github/pennstatecs/geokit/models/georef/ModelPreparation {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelPreparation;
 	public final fun replaceLegacyImport (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result;
 	public final fun reprojectLegacy (Ljava/io/File;Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/models/georef/ModelUndulation {
+	public abstract fun undulationM (DD)Ljava/lang/Double;
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/PositionSpan {
@@ -665,6 +661,9 @@ public final class io/github/pennstatecs/geokit/models/gltf/GltfUris {
 	public final fun isInside (Ljava/io/File;Ljava/io/File;)Z
 	public final fun relativePath (Ljava/lang/String;)Ljava/lang/String;
 	public final fun resolve (Ljava/io/File;Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution;
+}
+
+public abstract class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
 }
 
 public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Embedded : io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution {
