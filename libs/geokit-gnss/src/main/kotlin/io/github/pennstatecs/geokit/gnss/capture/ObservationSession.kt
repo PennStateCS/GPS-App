@@ -220,7 +220,7 @@ public class ObservationSession(
                      * - Differential/RTK correction age is still valid.
                      * - Ellipsoidal height exists so the fix can be converted to ECEF.
                      */
-                    val okMode = fix.rtkStatus.meetsOrExceeds(policy.requiredMinStatus)
+                    val admitted = CaptureAdmission.rejection(fix,policy) == null
                     // Skew-tolerant (see FixFreshnessGate): tablet clock vs GNSS time no longer matters.
                     val freshFix = freshness.isFresh(fix)
                     // A tablet clock step (e.g. network time sync) would make every later fix look
@@ -230,11 +230,7 @@ public class ObservationSession(
                         freshness = FixFreshnessGate(maxAgeMs = policy.maxFixAgeSec * 1_000L)
                         consecutiveStale = 0
                     }
-                    // Only when the capture requires corrections (DGPS/FLOAT/FIX); see AveragingPolicy.
-                    // Fail closed: an epoch with no correction age has not shown its corrections are fresh.
-                    val freshCorr = !policy.requiresFreshCorrections ||
-                        (fix.diffAgeS?.let { it <= policy.maxDiffAgeSec } ?: false)
-                    okMode && freshFix && freshCorr && fix.altEllipsoidalM != null
+                    admitted && freshFix
                 }
                 .filter { fix ->
                     // Last check before the accumulators change: the host commits its admission and the averaging
