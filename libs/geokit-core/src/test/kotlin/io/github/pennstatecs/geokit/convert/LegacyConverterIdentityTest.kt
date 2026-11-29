@@ -44,8 +44,14 @@ class LegacyConverterIdentityTest {
             assertEquals(label, a.exceptionOrNull()!!::class, b.exceptionOrNull()?.let { it::class })
             return
         }
-        val x = a.getOrThrow(); val y = b.getOrThrow()
+        val x = a.getOrThrow(); val full = b.getOrThrow()
+        // 2026-11-28 provenance fields (the h and N GEOID18 used) postdate the reference copy: compare the rest, and
+        // check they are exactly the values the height was computed from.
+        val y = full.copy(geoid18EllipsoidalHeightM = null, geoid18UndulationM = null)
         assertEquals(label, x, y)
+        if (full.heightM != null && sys.vertical == VerticalReference.GEOID18_ORTHOMETRIC) {
+            assertEquals("$label h - N", bits(full.heightM), bits(full.geoid18EllipsoidalHeightM!! - full.geoid18UndulationM!!))
+        }
         assertEquals("$label lat", bits(x.latDeg), bits(y.latDeg))
         assertEquals("$label lon", bits(x.lonDeg), bits(y.lonDeg))
         assertEquals("$label e", bits(x.eastingM), bits(y.eastingM))

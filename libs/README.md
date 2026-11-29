@@ -170,7 +170,14 @@ cd libs
 ..\gradlew.bat :geokit-core:test         # one library
 ```
 
-or, from the repository root, `.\gradlew.bat -p libs test`. This uses the repository's Gradle wrapper and
+or, from the repository root, `.\gradlew.bat -p libs test`. Also:
+
+```
+.\gradlew.bat -p libs checkKotlinAbi     # public API vs the committed dumps (libs/<module>/api/*.api); updateKotlinAbi to accept a change
+.\gradlew.bat -p libs dokkaGenerate      # API reference → libs/build/dokka/html (published under /geokit/ on the developer site)
+```
+
+Release notes: [CHANGELOG.md](CHANGELOG.md); third-party code and datasets: [NOTICE.md](NOTICE.md). This uses the repository's Gradle wrapper and
 never configures the app.
 
 `geokit-jvm-smoke` (`libs/geokit-jvm-smoke`, not published) uses the libraries as a plain desktop JVM

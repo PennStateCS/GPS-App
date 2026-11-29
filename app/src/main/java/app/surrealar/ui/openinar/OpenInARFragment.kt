@@ -1928,12 +1928,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         // Clean up existing anchors (and terrain resolves in flight)
         clearGeoAnchors()
 
-        // Use GNSS ellipsoidal altitude as fallback for coordinates with no recorded altitude.
-        // altEllipsoidalM (WGS84 HAE) is required because ARCore's createAnchor() expects it.
-        // If ellipsoidal alt is unavailable, derive it from MSL + geoid separation.
-        // Never use raw altMslM alone — omitting geoid separation causes ±15–85m errors.
-        // Never 0 m HAE either: with no fix height the point goes on terrain (AltitudePolicy.storedAnchorHeightM).
-        val fallbackAlt = fixEllipsoidalAltM(gnssFix)
+        // A point without a stored height is never anchored at the user's own (antenna) height, and never at 0 m HAE:
+        // it goes on terrain (AltitudePolicy). Stored coordinates are never modified by these fallbacks.
 
         // Record the RTK status at the time of anchor creation for auto re-anchor logic.
         lastAnchorRtkStatus = gnssFix.rtkStatus
@@ -1951,14 +1947,16 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         var failed = 0
         var stored = 0
         var terrain = 0
+        var storedUnavailable = 0
         for (item in items) {
             val c = item.coordWithModel.coordinate
-            val choice = AltitudePolicy.choose(mode, item.alt, c.verticalAccuracyM, c.rtkStatus)
-            // Stored-height anchor: the point's height, else the user's fix height; null → terrain.
-            val storedHeight = if (choice.onTerrain) null else AltitudePolicy.storedAnchorHeightM(item.alt, fallbackAlt)
-            if (!choice.onTerrain && storedHeight == null && noHeightLoggedIds.add(c.id)) {
-                DiagnosticsLogger.w(DIAG, "Anchor height unavailable: no stored height and no fix height, " +
-                    "anchoring on terrain instead coordinateId=${c.id} mode=$mode choice=$choice")
+            val choice = AltitudePolicy.choose(mode, item.alt, c.verticalAccuracyM)
+            // Stored-height anchor: the point's own stored height; null → terrain.
+            val storedHeight = if (choice.onTerrain) null else AltitudePolicy.storedAnchorHeightM(item.alt)
+            if (choice == AltitudePolicy.Choice.TERRAIN_STORED_UNAVAILABLE) {
+                storedUnavailable++
+                if (noHeightLoggedIds.add(c.id)) DiagnosticsLogger.w(DIAG, "Anchor stored height unavailable: " +
+                    "no stored height, anchoring on terrain instead coordinateId=${c.id} mode=$mode")
             }
             try {
                 if (storedHeight == null) {
@@ -1973,9 +1971,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 // Per point (debug builds): which height source it got and why — no absolute heights.
                 DiagnosticsLogger.d(DIAG) { "Anchor height chosen coordinateId=${c.id} mode=$mode " +
                     "choice=$choice hasStoredAlt=${item.alt != null} " +
-                    "vAccM=${c.verticalAccuracyM?.let { "%.2f".format(it) } ?: "unknown"} rtk=${c.rtkStatus ?: "unknown"}" +
-                    (if (!choice.onTerrain && item.alt == null)
-                        (if (storedHeight != null) " heightSource=userFix" else " heightSource=terrainNoHeight") else "") }
+                    "vAccM=${c.verticalAccuracyM?.let { "%.2f".format(it) } ?: "unknown"} rtk=${c.rtkStatus ?: "unknown"}" }
             } catch (e: Exception) {
                 failed++
                 if (item.coordWithModel.modelFilePath != null)
@@ -1999,6 +1995,13 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             "arYawDeg=${arYawAcc.takeIf { it.isFinite() }?.let { "%.1f".format(it) } ?: "unknown"}" +
             (if (terrain > 0) " terrainPending=true" else ""), text = "Anchors created"))
         recordAnchorOutcome(items.size, geoAnchors.size + pendingTerrainAnchors.size, failed)
+        if (storedUnavailable > 0) {
+            val n = storedUnavailable
+            activity?.runOnUiThread {
+                showMoveMessage(if (n == 1) "Stored height unavailable for 1 point: placed on terrain"
+                    else "Stored height unavailable for $n points: placed on terrain")
+            }
+        }
 
         lastPlacedVia = placedVia
         // Done only if no newer coordinate list arrived during the build; otherwise the next frame

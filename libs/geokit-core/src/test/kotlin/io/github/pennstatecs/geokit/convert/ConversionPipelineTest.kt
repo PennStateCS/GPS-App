@@ -38,7 +38,8 @@ class ConversionPipelineTest {
                 val request = ConversionRequest(HorizontalOutput.Legacy(target, datum), HeightOutput.Legacy(vertical), unit)
                 val got = pipeline.convert(source, request)
                 val expected = old.convert(source, OutputSystem(target, datum, unit, vertical))
-                assertEquals(expected, got.legacy)
+                assertEquals(expected.northing, got.northing)
+                assertEquals(expected.outsideZone, got.outsideZone)
                 assertEquals(expected.zoneLabel, got.zoneLabel)
                 assertEquals(expected.verticalDatumName, got.verticalDatumName)
                 assertEquals(expected.latDeg, got.latDeg, 0.0)
@@ -144,13 +145,12 @@ class ConversionPipelineTest {
                 val request = ConversionRequest(horizontal, HeightOutput.Legacy(vertical), allowBeta = true)
                 val out = pipeline.convert(s, request)
                 val base = legacy.convert(s, OutputSystem(vertical = vertical))
-                assertEquals(base, out.legacy)
                 assertEquals(base.heightUnavailableReason, out.heightUnavailableReason)
                 if (vertical == VerticalReference.ELLIPSOIDAL) {
                     assertEquals(out.beta!!.ellipsoidalHeightM, out.heightM)
                 } else {
                     assertEquals(base.heightM, out.heightM)
-                    assertEquals(base.verticalDatumName, out.legacy.verticalDatumName)
+                    assertEquals(base.verticalDatumName, out.verticalDatumName)
                 }
             }
         }

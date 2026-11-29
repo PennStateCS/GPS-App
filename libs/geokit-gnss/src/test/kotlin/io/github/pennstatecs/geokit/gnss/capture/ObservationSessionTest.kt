@@ -192,6 +192,20 @@ class ObservationSessionTest {
     }
 
     @Test
+    fun `onAveraged reports exactly the fixes that were averaged`() = runTest {
+        val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
+        val averaged = mutableListOf<Fix>()
+        val session = ObservationSession(backgroundScope, fixes, policy(minDur = 0, maxDur = 100, minSamples = 2),
+            onAveraged = { averaged += it })
+        session.start(); runCurrent()
+        val float = validFix(rtk = RtkStatus.FLOAT)      // policy requires FIX: rejected
+        val fix1 = validFix(); val fix2 = validFix()
+        fixes.emit(float); fixes.emit(fix1); fixes.emit(fix2); runCurrent()
+        assertEquals(listOf(fix1, fix2), averaged)
+        assertTrue(averaged.none { it === float })
+    }
+
+    @Test
     fun `missing correction age is fine when corrections are not required`() = runTest {
         val fixes = MutableSharedFlow<Fix>(extraBufferCapacity = 16)
         val p = policy(minDur = 0, maxDur = 100, minSamples = 1).copy(requiredMinStatus = RtkStatus.SINGLE)

@@ -223,9 +223,15 @@ class CoordinateSystemService @Inject constructor(
      * [live] fix feeds the zone/height state; stored-point conversions report failures only.
      */
     private fun track(src: SourcePosition, s: CoordinateSystemSettings, live: Boolean = false): ConvertedPosition =
+        trackDetailed(src, s, live).second
+
+    /** [track] plus the conversion the position came from (for its elevation details: one calculation). */
+    private fun trackDetailed(src: SourcePosition, s: CoordinateSystemSettings, live: Boolean = false):
+        Pair<CoordinateConverter.Detailed, ConvertedPosition> =
         try {
+            val d = converter.convertDetailed(src, s)
             // geoidLoaded concerns the background GEOID18 grid only; EGM models load on demand.
-            markGeoid18Loading(converter.convert(src, s), s, geoid18Loading && geoid == null)
+            d to markGeoid18Loading(d.position, s, geoid18Loading && geoid == null)
                 .also { CoordDiagnostics.onResult(it, live, geoidLoaded || s.effectiveVertical.appGeoidModel() != null) }
         } catch (e: Exception) {
             CoordDiagnostics.onFailure(s, e); throw e
@@ -234,7 +240,8 @@ class CoordinateSystemService @Inject constructor(
     /** Height parts (h, H, N, model, reference, epoch, beta) of a stored point, for the Details screen. */
     fun elevationOfCoordinate(c: Coordinate, s: CoordinateSystemSettings): ElevationDetail {
         val src = storedSourcePosition(c, s)
-        return converter.elevation(src, s, track(src, s))
+        val (d, p) = trackDetailed(src, s)
+        return converter.elevation(src, s, d, p)
     }
 
     /** Height parts of a live fix, for the Settings preview. */
@@ -244,7 +251,8 @@ class CoordinateSystemService @Inject constructor(
             ellipsoidalHeightM = fix.altEllipsoidalM, receiverMslM = fix.altMslM,
             isNad83 = false, epochYear = Itrf2014ToNad83.decimalYear(fix.timeUtc.toEpochMilli()),
         )
-        return converter.elevation(src, s, track(src, s, live = true))
+        val (d, p) = trackDetailed(src, s, live = true)
+        return converter.elevation(src, s, d, p)
     }
 
     /** Stored point → current system. */

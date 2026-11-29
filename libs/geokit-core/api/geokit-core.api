@@ -1,0 +1,1739 @@
+public final class io/github/pennstatecs/geokit/accuracy/HorizontalAccuracy {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/HorizontalAccuracy;
+	public static final field R68_PER_SIGMA D
+	public final fun getR68_PER_HORIZONTAL_RMS ()D
+	public final fun r68 (DD)D
+	public final fun r68FromHorizontalRms (D)D
+}
+
+public final class io/github/pennstatecs/geokit/convert/BetaCoordinate {
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLjava/util/List;Lio/github/pennstatecs/geokit/crs/CrsDefinition;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun component10 ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Z
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLjava/util/List;Lio/github/pennstatecs/geokit/crs/CrsDefinition;)Lio/github/pennstatecs/geokit/convert/BetaCoordinate;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLjava/util/List;Lio/github/pennstatecs/geokit/crs/CrsDefinition;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/BetaCoordinate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEastingM ()Ljava/lang/Double;
+	public final fun getEllipsoidalHeightM ()Ljava/lang/Double;
+	public final fun getEpochYear ()D
+	public final fun getFrame ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getLatDeg ()D
+	public final fun getLonDeg ()D
+	public final fun getNorthingM ()Ljava/lang/Double;
+	public final fun getOutsideZone ()Z
+	public final fun getTransformationDatasets ()Ljava/util/List;
+	public final fun getZone ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/BetaTarget {
+}
+
+public final class io/github/pennstatecs/geokit/convert/BetaTarget$Geographic : io/github/pennstatecs/geokit/convert/BetaTarget {
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun copy (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;)Lio/github/pennstatecs/geokit/convert/BetaTarget$Geographic;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/BetaTarget$Geographic;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/BetaTarget$Geographic;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFrame ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/BetaTarget$StatePlane : io/github/pennstatecs/geokit/convert/BetaTarget {
+	public fun <init> (Lio/github/pennstatecs/geokit/crs/CrsDefinition;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public final fun copy (Lio/github/pennstatecs/geokit/crs/CrsDefinition;)Lio/github/pennstatecs/geokit/convert/BetaTarget$StatePlane;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/BetaTarget$StatePlane;Lio/github/pennstatecs/geokit/crs/CrsDefinition;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/BetaTarget$StatePlane;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getZone ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/ConversionPipeline {
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/GeoidLookup;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/convert/GeoidLookup;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun convert (Lio/github/pennstatecs/geokit/convert/SourcePosition;Lio/github/pennstatecs/geokit/convert/ConversionRequest;)Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;
+}
+
+public final class io/github/pennstatecs/geokit/convert/ConversionRequest {
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/HorizontalOutput;Lio/github/pennstatecs/geokit/convert/HeightOutput;Lio/github/pennstatecs/geokit/convert/LengthUnit;Z)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/convert/HorizontalOutput;Lio/github/pennstatecs/geokit/convert/HeightOutput;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/convert/HorizontalOutput;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/convert/HeightOutput;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public final fun component4 ()Z
+	public final fun copy (Lio/github/pennstatecs/geokit/convert/HorizontalOutput;Lio/github/pennstatecs/geokit/convert/HeightOutput;Lio/github/pennstatecs/geokit/convert/LengthUnit;Z)Lio/github/pennstatecs/geokit/convert/ConversionRequest;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/ConversionRequest;Lio/github/pennstatecs/geokit/convert/HorizontalOutput;Lio/github/pennstatecs/geokit/convert/HeightOutput;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/ConversionRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowBeta ()Z
+	public final fun getHeight ()Lio/github/pennstatecs/geokit/convert/HeightOutput;
+	public final fun getHorizontal ()Lio/github/pennstatecs/geokit/convert/HorizontalOutput;
+	public final fun getUnit ()Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/ConvertedCoordinate {
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/OutputSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Character;Lio/github/pennstatecs/geokit/projection/SpcsZone;ZLjava/lang/Double;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/convert/OutputSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Character;Lio/github/pennstatecs/geokit/projection/SpcsZone;ZLjava/lang/Double;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/convert/OutputSystem;
+	public final fun component10 ()Lio/github/pennstatecs/geokit/projection/SpcsZone;
+	public final fun component11 ()Z
+	public final fun component12 ()Ljava/lang/Double;
+	public final fun component13 ()Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public final fun component14 ()Ljava/lang/String;
+	public final fun component15 ()Ljava/lang/Double;
+	public final fun component16 ()Ljava/lang/Double;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/Integer;
+	public final fun component9 ()Ljava/lang/Character;
+	public final fun copy (Lio/github/pennstatecs/geokit/convert/OutputSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Character;Lio/github/pennstatecs/geokit/projection/SpcsZone;ZLjava/lang/Double;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/convert/ConvertedCoordinate;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/ConvertedCoordinate;Lio/github/pennstatecs/geokit/convert/OutputSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Character;Lio/github/pennstatecs/geokit/projection/SpcsZone;ZLjava/lang/Double;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/ConvertedCoordinate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDatum ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun getEasting ()Ljava/lang/Double;
+	public final fun getEastingM ()Ljava/lang/Double;
+	public final fun getGeoid18EllipsoidalHeightM ()Ljava/lang/Double;
+	public final fun getGeoid18UndulationM ()Ljava/lang/Double;
+	public final fun getHeight ()Ljava/lang/Double;
+	public final fun getHeightM ()Ljava/lang/Double;
+	public final fun getHeightUnavailableReason ()Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public final fun getLatDeg ()D
+	public final fun getLonDeg ()D
+	public final fun getNorthing ()Ljava/lang/Double;
+	public final fun getNorthingM ()Ljava/lang/Double;
+	public final fun getOutsideZone ()Z
+	public final fun getSpcsZone ()Lio/github/pennstatecs/geokit/projection/SpcsZone;
+	public final fun getSystem ()Lio/github/pennstatecs/geokit/convert/OutputSystem;
+	public final fun getUnit ()Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public final fun getUtmHemisphere ()Ljava/lang/Character;
+	public final fun getUtmZone ()Ljava/lang/Integer;
+	public final fun getVertical ()Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public final fun getVerticalDatumName ()Ljava/lang/String;
+	public final fun getZoneLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/CoordinateConverter {
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/GeoidLookup;)V
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/GeoidLookup;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;)V
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/Geoid18Grid;)V
+	public final fun convert (Lio/github/pennstatecs/geokit/convert/SourcePosition;Lio/github/pennstatecs/geokit/convert/OutputSystem;)Lio/github/pennstatecs/geokit/convert/ConvertedCoordinate;
+}
+
+public final class io/github/pennstatecs/geokit/convert/DatumTransformsKt {
+	public static final fun transformTo-K0DPsc4 (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public static synthetic fun transformTo-K0DPsc4$default (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
+public final class io/github/pennstatecs/geokit/convert/Epsg {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/Epsg;
+	public static final field ITRF2020_2D I
+	public static final field ITRF2020_3D I
+	public static final field NAD83_2011_2D I
+	public static final field NAD83_2011_3D I
+	public static final field WGS84_2D I
+	public static final field WGS84_3D I
+	public final fun is2d (Ljava/lang/Integer;)Z
+	public final fun isNad83_2011 (Ljava/lang/Integer;)Z
+}
+
+public final class io/github/pennstatecs/geokit/convert/GeodeticDatum : java/lang/Enum {
+	public static final field Companion Lio/github/pennstatecs/geokit/convert/GeodeticDatum$Companion;
+	public static final field ITRF2020 Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public static final field NAD83_2011 Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public static final field WGS84_ITRF2014 Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getEpsg2d ()I
+	public final fun getEpsg3d ()I
+	public final fun getFrame ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public static fun values ()[Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+}
+
+public final class io/github/pennstatecs/geokit/convert/GeodeticDatum$Companion {
+	public final fun fromEpsg (Ljava/lang/Integer;)Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/GeoidLookup {
+	public static final field Companion Lio/github/pennstatecs/geokit/convert/GeoidLookup$Companion;
+	public abstract fun undulationM (DD)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/convert/GeoidLookup$Companion {
+	public final fun getNONE ()Lio/github/pennstatecs/geokit/convert/GeoidLookup;
+	public final fun of (Lio/github/pennstatecs/geokit/geoid/Geoid18Grid;)Lio/github/pennstatecs/geokit/convert/GeoidLookup;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightDetail {
+	public fun <init> (Ljava/lang/Double;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Ljava/lang/Double;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;)V
+	public final fun component1 ()Ljava/lang/Double;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun copy (Ljava/lang/Double;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Ljava/lang/Double;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;)Lio/github/pennstatecs/geokit/convert/HeightDetail;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/HeightDetail;Ljava/lang/Double;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Ljava/lang/Double;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/HeightDetail;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEllipsoidalFrame ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getEllipsoidalHeightM ()Ljava/lang/Double;
+	public final fun getGeoidModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun getUndulationM ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/HeightOutput {
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightOutput$Geoid2022 : io/github/pennstatecs/geokit/convert/HeightOutput {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/HeightOutput$Geoid2022;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightOutput$Global : io/github/pennstatecs/geokit/convert/HeightOutput {
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidModelId;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun copy (Lio/github/pennstatecs/geokit/geoid/GeoidModelId;)Lio/github/pennstatecs/geokit/convert/HeightOutput$Global;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/HeightOutput$Global;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/HeightOutput$Global;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightOutput$Legacy : io/github/pennstatecs/geokit/convert/HeightOutput {
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/VerticalReference;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public final fun copy (Lio/github/pennstatecs/geokit/convert/VerticalReference;)Lio/github/pennstatecs/geokit/convert/HeightOutput$Legacy;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/HeightOutput$Legacy;Lio/github/pennstatecs/geokit/convert/VerticalReference;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/HeightOutput$Legacy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReference ()Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightUnavailableReason : java/lang/Enum {
+	public static final field NO_ELLIPSOIDAL_HEIGHT Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public static final field NO_RECEIVER_MSL Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public static final field OUTSIDE_GEOID18_COVERAGE Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public final fun getDescription ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/HorizontalOutput {
+}
+
+public final class io/github/pennstatecs/geokit/convert/HorizontalOutput$Beta : io/github/pennstatecs/geokit/convert/HorizontalOutput {
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/BetaTarget;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/convert/BetaTarget;
+	public final fun copy (Lio/github/pennstatecs/geokit/convert/BetaTarget;)Lio/github/pennstatecs/geokit/convert/HorizontalOutput$Beta;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/HorizontalOutput$Beta;Lio/github/pennstatecs/geokit/convert/BetaTarget;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/HorizontalOutput$Beta;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTarget ()Lio/github/pennstatecs/geokit/convert/BetaTarget;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HorizontalOutput$Legacy : io/github/pennstatecs/geokit/convert/HorizontalOutput {
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/TargetSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/convert/TargetSystem;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun copy (Lio/github/pennstatecs/geokit/convert/TargetSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;)Lio/github/pennstatecs/geokit/convert/HorizontalOutput$Legacy;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/HorizontalOutput$Legacy;Lio/github/pennstatecs/geokit/convert/TargetSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/HorizontalOutput$Legacy;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDatum ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun getSystem ()Lio/github/pennstatecs/geokit/convert/TargetSystem;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/LengthUnit : java/lang/Enum {
+	public static final field INTERNATIONAL_FOOT Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public static final field METRE Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public static final field US_SURVEY_FOOT Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public final fun fromMetres (D)D
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMetresPerUnit ()D
+	public final fun getSymbol ()Ljava/lang/String;
+	public final fun toMetres (D)D
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public static fun values ()[Lio/github/pennstatecs/geokit/convert/LengthUnit;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/ModelHeight {
+}
+
+public final class io/github/pennstatecs/geokit/convert/ModelHeight$FrameUnavailable : io/github/pennstatecs/geokit/convert/ModelHeight {
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable;
+	public final fun copy (Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable;)Lio/github/pennstatecs/geokit/convert/ModelHeight$FrameUnavailable;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/ModelHeight$FrameUnavailable;Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/ModelHeight$FrameUnavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getResult ()Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/ModelHeight$GeoidUnavailable : io/github/pennstatecs/geokit/convert/ModelHeight {
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;DLio/github/pennstatecs/geokit/geoid/GeoidModelInfo;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;DLio/github/pennstatecs/geokit/geoid/GeoidModelInfo;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;
+	public final fun component2 ()D
+	public final fun component3 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public final fun copy (Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;DLio/github/pennstatecs/geokit/geoid/GeoidModelInfo;)Lio/github/pennstatecs/geokit/convert/ModelHeight$GeoidUnavailable;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/ModelHeight$GeoidUnavailable;Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;DLio/github/pennstatecs/geokit/geoid/GeoidModelInfo;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/ModelHeight$GeoidUnavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEllipsoidalHeightM ()D
+	public final fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public final fun getResult ()Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/ModelHeight$MissingEllipsoidalHeight : io/github/pennstatecs/geokit/convert/ModelHeight {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/ModelHeight$MissingEllipsoidalHeight;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/ModelHeight$MissingModel : io/github/pennstatecs/geokit/convert/ModelHeight {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/ModelHeight$MissingModel;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/ModelHeight$Value : io/github/pennstatecs/geokit/convert/ModelHeight {
+	public fun <init> (DDDLio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;)V
+	public synthetic fun <init> (DDDLio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public final fun copy (DDDLio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;)Lio/github/pennstatecs/geokit/convert/ModelHeight$Value;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/ModelHeight$Value;DDDLio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/ModelHeight$Value;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEllipsoidalHeightM ()D
+	public final fun getHeightM ()D
+	public final fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public final fun getModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun getUndulationM ()D
+	public final fun getVerticalDatum ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/OutputSystem {
+	public fun <init> ()V
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/TargetSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/LengthUnit;Lio/github/pennstatecs/geokit/convert/VerticalReference;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/convert/TargetSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/LengthUnit;Lio/github/pennstatecs/geokit/convert/VerticalReference;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/convert/TargetSystem;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public final fun component4 ()Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public final fun copy (Lio/github/pennstatecs/geokit/convert/TargetSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/LengthUnit;Lio/github/pennstatecs/geokit/convert/VerticalReference;)Lio/github/pennstatecs/geokit/convert/OutputSystem;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/OutputSystem;Lio/github/pennstatecs/geokit/convert/TargetSystem;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/LengthUnit;Lio/github/pennstatecs/geokit/convert/VerticalReference;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/OutputSystem;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDatum ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun getEffectiveDatum ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun getHorizontal ()Lio/github/pennstatecs/geokit/convert/TargetSystem;
+	public final fun getUnit ()Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public final fun getVertical ()Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/PipelineCoordinate {
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun component10 ()Lio/github/pennstatecs/geokit/convert/BetaCoordinate;
+	public final fun component11 ()Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public final fun component12 ()Lio/github/pennstatecs/geokit/convert/ModelHeight;
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Ljava/lang/String;
+	public final fun component15 ()Lio/github/pennstatecs/geokit/convert/HeightDetail;
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public final fun component9 ()Z
+	public final fun copy (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;)Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/LengthUnit;ZLio/github/pennstatecs/geokit/convert/BetaCoordinate;Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;Lio/github/pennstatecs/geokit/convert/ModelHeight;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/convert/HeightDetail;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/PipelineCoordinate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBeta ()Lio/github/pennstatecs/geokit/convert/BetaCoordinate;
+	public final fun getEasting ()Ljava/lang/Double;
+	public final fun getEastingM ()Ljava/lang/Double;
+	public final fun getEpochYear ()D
+	public final fun getFrame ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getHeight ()Ljava/lang/Double;
+	public final fun getHeightDetail ()Lio/github/pennstatecs/geokit/convert/HeightDetail;
+	public final fun getHeightM ()Ljava/lang/Double;
+	public final fun getHeightUnavailableReason ()Lio/github/pennstatecs/geokit/convert/HeightUnavailableReason;
+	public final fun getLatDeg ()D
+	public final fun getLonDeg ()D
+	public final fun getModelHeight ()Lio/github/pennstatecs/geokit/convert/ModelHeight;
+	public final fun getNorthing ()Ljava/lang/Double;
+	public final fun getNorthingM ()Ljava/lang/Double;
+	public final fun getOutsideZone ()Z
+	public final fun getUnit ()Lio/github/pennstatecs/geokit/convert/LengthUnit;
+	public final fun getVerticalDatumName ()Ljava/lang/String;
+	public final fun getZoneLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/SourcePosition {
+	public fun <init> (DDLjava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;D)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun component6 ()D
+	public final fun copy (DDLjava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;D)Lio/github/pennstatecs/geokit/convert/SourcePosition;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/SourcePosition;DDLjava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/SourcePosition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDatum ()Lio/github/pennstatecs/geokit/convert/GeodeticDatum;
+	public final fun getEllipsoidalHeightM ()Ljava/lang/Double;
+	public final fun getEpochYear ()D
+	public final fun getLatDeg ()D
+	public final fun getLonDeg ()D
+	public final fun getReceiverMslHeightM ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/convert/TargetSystem {
+}
+
+public final class io/github/pennstatecs/geokit/convert/TargetSystem$Geographic : io/github/pennstatecs/geokit/convert/TargetSystem {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/TargetSystem$Geographic;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/TargetSystem$StatePlane : io/github/pennstatecs/geokit/convert/TargetSystem {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lio/github/pennstatecs/geokit/convert/TargetSystem$StatePlane;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/convert/TargetSystem$StatePlane;IILjava/lang/Object;)Lio/github/pennstatecs/geokit/convert/TargetSystem$StatePlane;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getZone ()Lio/github/pennstatecs/geokit/projection/SpcsZone;
+	public final fun getZoneEpsg ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/TargetSystem$UtmAuto : io/github/pennstatecs/geokit/convert/TargetSystem {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/TargetSystem$UtmAuto;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/VerticalReference : java/lang/Enum {
+	public static final field ELLIPSOIDAL Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public static final field GEOID18_ORTHOMETRIC Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public static final field RECEIVER_MSL Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/convert/VerticalReference;
+	public static fun values ()[Lio/github/pennstatecs/geokit/convert/VerticalReference;
+}
+
+public final class io/github/pennstatecs/geokit/crs/AreaOfUse {
+	public static final field Companion Lio/github/pennstatecs/geokit/crs/AreaOfUse$Companion;
+	public fun <init> (DDDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun contains (DD)Z
+	public final fun copy (DDDD)Lio/github/pennstatecs/geokit/crs/AreaOfUse;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/crs/AreaOfUse;DDDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/crs/AreaOfUse;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEast ()D
+	public final fun getNorth ()D
+	public final fun getSouth ()D
+	public final fun getWest ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/crs/AreaOfUse$Companion {
+	public final fun getWORLD ()Lio/github/pennstatecs/geokit/crs/AreaOfUse;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsCatalog {
+	public final fun getDataset ()Ljava/lang/String;
+	public final fun getEntries ()Ljava/util/List;
+	public final fun getExplanation ()Ljava/lang/String;
+	public final fun getId ()Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public final fun getOperational ()Ljava/util/List;
+	public final fun getProblems ()Ljava/util/List;
+	public final fun getStatus ()Lio/github/pennstatecs/geokit/crs/CrsCatalogStatus;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsCatalogCsv {
+	public static final field HEADER Ljava/lang/String;
+	public static final field HEADER_V2 Ljava/lang/String;
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/crs/CrsCatalogCsv;
+	public final fun fromClasspath (Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsCatalogId;)Lio/github/pennstatecs/geokit/crs/CrsCatalogLoadResult;
+	public final fun getPENDING_FRAME_IDS ()Ljava/util/Set;
+	public final fun parse (Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsCatalogId;)Lio/github/pennstatecs/geokit/crs/CrsCatalogLoadResult;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsCatalogId : java/lang/Enum {
+	public static final field GEOGRAPHIC Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public static final field SPCS2022 Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public static final field SPCS83 Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public static final field UTM Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public static fun values ()[Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsCatalogLoadResult {
+	public fun <init> (Ljava/util/List;Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/util/List;)Lio/github/pennstatecs/geokit/crs/CrsCatalogLoadResult;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/crs/CrsCatalogLoadResult;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/crs/CrsCatalogLoadResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEntries ()Ljava/util/List;
+	public final fun getProblems ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsCatalogStatus : java/lang/Enum {
+	public static final field SUPPORTED Lio/github/pennstatecs/geokit/crs/CrsCatalogStatus;
+	public static final field UNSUPPORTED Lio/github/pennstatecs/geokit/crs/CrsCatalogStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/crs/CrsCatalogStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/crs/CrsCatalogStatus;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsDefinition {
+	public final fun forward (DD)Lkotlin/Pair;
+	public final fun getAliases ()Ljava/util/List;
+	public final fun getAreaOfUse ()Lio/github/pennstatecs/geokit/crs/AreaOfUse;
+	public final fun getCatalog ()Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public final fun getDataset ()Ljava/lang/String;
+	public final fun getDeclaredStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getEpsg ()Ljava/lang/Integer;
+	public final fun getFrame ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getFrameId ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getKind ()Lio/github/pennstatecs/geokit/crs/CrsKind;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOperational ()Z
+	public final fun getParameters ()Ljava/util/Map;
+	public final fun getProjection ()Lio/github/pennstatecs/geokit/projection/SpcsProjection;
+	public final fun getSpcsZone ()Lio/github/pennstatecs/geokit/projection/SpcsZone;
+	public final fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getStatusNote ()Ljava/lang/String;
+	public final fun getUnit ()Lio/github/pennstatecs/geokit/crs/CrsUnit;
+	public final fun getZoneCode ()Ljava/lang/String;
+	public final fun inverse (DD)Lkotlin/Pair;
+	public final fun isBeta ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsKind : java/lang/Enum {
+	public static final field GEOGRAPHIC Lio/github/pennstatecs/geokit/crs/CrsKind;
+	public static final field PROJECTED Lio/github/pennstatecs/geokit/crs/CrsKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/crs/CrsKind;
+	public static fun values ()[Lio/github/pennstatecs/geokit/crs/CrsKind;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsLocationBasis : java/lang/Enum {
+	public static final field AREA_OF_USE_BOX Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
+	public static final field NONE Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
+	public static final field ZONE_POLYGON Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
+	public static fun values ()[Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/crs/CrsLookup {
+	public fun getDefinitionOrNull ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public abstract fun getQuery ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsLookup$DefaultImpls {
+	public static fun getDefinitionOrNull (Lio/github/pennstatecs/geokit/crs/CrsLookup;)Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsLookup$Found : io/github/pennstatecs/geokit/crs/CrsLookup {
+	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsDefinition;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public final fun copy (Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsDefinition;)Lio/github/pennstatecs/geokit/crs/CrsLookup$Found;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/crs/CrsLookup$Found;Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsDefinition;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/crs/CrsLookup$Found;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDefinition ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public fun getDefinitionOrNull ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public fun getQuery ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsLookup$NotFound : io/github/pennstatecs/geokit/crs/CrsLookup {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/github/pennstatecs/geokit/crs/CrsLookup$NotFound;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/crs/CrsLookup$NotFound;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/crs/CrsLookup$NotFound;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getDefinitionOrNull ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public fun getQuery ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsLookup$Unsupported : io/github/pennstatecs/geokit/crs/CrsLookup {
+	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsCatalogId;Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsDefinition;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public final fun copy (Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsCatalogId;Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsDefinition;)Lio/github/pennstatecs/geokit/crs/CrsLookup$Unsupported;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/crs/CrsLookup$Unsupported;Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsCatalogId;Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsDefinition;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/crs/CrsLookup$Unsupported;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCatalog ()Lio/github/pennstatecs/geokit/crs/CrsCatalogId;
+	public final fun getDefinition ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public fun getDefinitionOrNull ()Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public final fun getExplanation ()Ljava/lang/String;
+	public fun getQuery ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsRegistry {
+	public static final field Companion Lio/github/pennstatecs/geokit/crs/CrsRegistry$Companion;
+	public static final field EPSG_DATASET Ljava/lang/String;
+	public static final field SPCS2022_BOUNDARY_RESOURCE Ljava/lang/String;
+	public static final field SPCS2022_DATASET Ljava/lang/String;
+	public static final field SPCS2022_RESOURCE Ljava/lang/String;
+	public static final field SPCS2022_UNSUPPORTED Ljava/lang/String;
+	public static final field ZONE_BOUNDARY_MARGIN_M D
+	public fun <init> ()V
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;Lkotlin/jvm/functions/Function0;Lio/github/pennstatecs/geokit/projection/SpcsZoneLocator;Ljava/lang/String;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;Lkotlin/jvm/functions/Function0;Lio/github/pennstatecs/geokit/projection/SpcsZoneLocator;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun atPosition (DDLio/github/pennstatecs/geokit/crs/CrsCatalogId;Z)Ljava/util/List;
+	public static synthetic fun atPosition$default (Lio/github/pennstatecs/geokit/crs/CrsRegistry;DDLio/github/pennstatecs/geokit/crs/CrsCatalogId;ZILjava/lang/Object;)Ljava/util/List;
+	public final fun byEpsg (I)Lio/github/pennstatecs/geokit/crs/CrsLookup;
+	public final fun byId (Ljava/lang/String;)Lio/github/pennstatecs/geokit/crs/CrsLookup;
+	public final fun catalog (Lio/github/pennstatecs/geokit/crs/CrsCatalogId;)Lio/github/pennstatecs/geokit/crs/CrsCatalog;
+	public final fun geographic (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;)Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+	public final fun getCatalogs ()Ljava/util/List;
+	public final fun getFrameRegistry ()Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;
+	public final fun locateSpcs2022 (DDZZ)Lio/github/pennstatecs/geokit/crs/CrsZoneLocation;
+	public static synthetic fun locateSpcs2022$default (Lio/github/pennstatecs/geokit/crs/CrsRegistry;DDZZILjava/lang/Object;)Lio/github/pennstatecs/geokit/crs/CrsZoneLocation;
+	public final fun search (Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsCatalogId;ZIZ)Ljava/util/List;
+	public static synthetic fun search$default (Lio/github/pennstatecs/geokit/crs/CrsRegistry;Ljava/lang/String;Lio/github/pennstatecs/geokit/crs/CrsCatalogId;ZIZILjava/lang/Object;)Ljava/util/List;
+	public final fun utm (IC)Lio/github/pennstatecs/geokit/crs/CrsDefinition;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsRegistry$Companion {
+	public final fun getDEFAULT ()Lio/github/pennstatecs/geokit/crs/CrsRegistry;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsUnit : java/lang/Enum {
+	public static final field DEGREE Lio/github/pennstatecs/geokit/crs/CrsUnit;
+	public static final field METRE Lio/github/pennstatecs/geokit/crs/CrsUnit;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getToken ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/crs/CrsUnit;
+	public static fun values ()[Lio/github/pennstatecs/geokit/crs/CrsUnit;
+}
+
+public final class io/github/pennstatecs/geokit/crs/CrsZoneLocation {
+	public fun <init> (Ljava/util/List;Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;Z)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/util/List;Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;Z)Lio/github/pennstatecs/geokit/crs/CrsZoneLocation;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/crs/CrsZoneLocation;Ljava/util/List;Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/crs/CrsZoneLocation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBasis ()Lio/github/pennstatecs/geokit/crs/CrsLocationBasis;
+	public final fun getCandidates ()Ljava/util/List;
+	public final fun getNearBoundary ()Z
+	public fun hashCode ()I
+	public final fun isAmbiguous ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/datum/CoordinateEpoch {
+	public static final field Companion Lio/github/pennstatecs/geokit/datum/CoordinateEpoch$Companion;
+	public static final synthetic fun box-impl (D)Lio/github/pennstatecs/geokit/datum/CoordinateEpoch;
+	public static fun constructor-impl (D)D
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (DLjava/lang/Object;)Z
+	public static final fun equals-impl0 (DD)Z
+	public final fun getDecimalYear ()D
+	public fun hashCode ()I
+	public static fun hashCode-impl (D)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (D)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()D
+}
+
+public final class io/github/pennstatecs/geokit/datum/CoordinateEpoch$Companion {
+	public final fun fromEpochMillis-Nf3J9qs (J)D
+}
+
+public final class io/github/pennstatecs/geokit/datum/EulerPoleParameters {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/datum/EulerPoleParameters;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/datum/EulerPoleParameters;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/datum/EulerPoleParameters;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOmegaXMasPerYr ()D
+	public final fun getOmegaYMasPerYr ()D
+	public final fun getOmegaZMasPerYr ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/datum/EulerPoleRotation {
+	public static final field Companion Lio/github/pennstatecs/geokit/datum/EulerPoleRotation$Companion;
+	public static final field MAS_TO_RAD D
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/EulerPoleParameters;D)V
+	public final fun forward (Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;
+	public final fun forward (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun getEpp ()Lio/github/pennstatecs/geokit/datum/EulerPoleParameters;
+	public final fun getReferenceEpoch ()D
+	public final fun inverse (Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;
+	public final fun inverse (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/datum/EulerPoleRotation$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/datum/FrameEdge {
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Lio/github/pennstatecs/geokit/status/ProductStatus;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
+	public fun <init> (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;)V
+	public final fun forward (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun getAccuracyM ()Ljava/lang/Double;
+	public final fun getDatasetVersion ()Ljava/lang/String;
+	public final fun getFrom ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getTo ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getVerification ()Ljava/lang/String;
+	public final fun reverse (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/datum/FrameKind : java/lang/Enum {
+	public static final field GLOBAL Lio/github/pennstatecs/geokit/datum/FrameKind;
+	public static final field PLATE_FIXED Lio/github/pennstatecs/geokit/datum/FrameKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/datum/FrameKind;
+	public static fun values ()[Lio/github/pennstatecs/geokit/datum/FrameKind;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/datum/FrameTransformation {
+	public fun getDatasetVersions ()Ljava/util/List;
+	public abstract fun getDescription ()Ljava/lang/String;
+	public abstract fun getSource ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public abstract fun getSteps ()Ljava/util/List;
+	public abstract fun getTarget ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public abstract fun transform-wd80S88 (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
+public final class io/github/pennstatecs/geokit/datum/FrameTransformation$DefaultImpls {
+	public static fun getDatasetVersions (Lio/github/pennstatecs/geokit/datum/FrameTransformation;)Ljava/util/List;
+	public static fun getStatus (Lio/github/pennstatecs/geokit/datum/FrameTransformation;)Lio/github/pennstatecs/geokit/status/ProductStatus;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/datum/FrameTransformationLookup {
+	public abstract fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+}
+
+public final class io/github/pennstatecs/geokit/datum/FrameTransformationLookup$Available : io/github/pennstatecs/geokit/datum/FrameTransformationLookup {
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/datum/FrameTransformation;DLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun apply (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun component1 ()Lio/github/pennstatecs/geokit/datum/FrameTransformation;
+	public final fun component2-ERrtkQE ()D
+	public final fun copy-wd80S88 (Lio/github/pennstatecs/geokit/datum/FrameTransformation;D)Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Available;
+	public static synthetic fun copy-wd80S88$default (Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Available;Lio/github/pennstatecs/geokit/datum/FrameTransformation;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Available;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEpoch-ERrtkQE ()D
+	public fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getTransformation ()Lio/github/pennstatecs/geokit/datum/FrameTransformation;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable : io/github/pennstatecs/geokit/datum/FrameTransformationLookup {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;Ljava/lang/String;)Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExplanation ()Ljava/lang/String;
+	public final fun getReason ()Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;
+	public final fun getSource ()Ljava/lang/String;
+	public fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getTarget ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/datum/FrameTransformationRegistry {
+	public static final field Companion Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry$Companion;
+	public fun <init> (Ljava/util/List;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun find-v_MKtSc (Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;D)Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup;
+	public final fun find-v_MKtSc (Ljava/lang/String;Ljava/lang/String;D)Lio/github/pennstatecs/geokit/datum/FrameTransformationLookup;
+	public final fun getRegisteredEdges ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/datum/FrameTransformationRegistry$Companion {
+	public final fun getDEFAULT ()Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;
+	public final fun getDEFAULT_UNAVAILABLE ()Ljava/util/Map;
+	public final fun getITRF2014_TO_ITRF2020 ()Lio/github/pennstatecs/geokit/datum/FrameEdge;
+	public final fun getITRF2014_TO_NAD83_2011 ()Lio/github/pennstatecs/geokit/datum/FrameEdge;
+	public final fun getITRF2020_TO_CATRF2022 ()Lio/github/pennstatecs/geokit/datum/FrameEdge;
+	public final fun getITRF2020_TO_MATRF2022 ()Lio/github/pennstatecs/geokit/datum/FrameEdge;
+	public final fun getITRF2020_TO_NATRF2022 ()Lio/github/pennstatecs/geokit/datum/FrameEdge;
+	public final fun getITRF2020_TO_PATRF2022 ()Lio/github/pennstatecs/geokit/datum/FrameEdge;
+	public final fun getNSRS2022_BETA ()Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;
+	public final fun getNSRS2022_BETA_EDGES ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/datum/FrameUnavailableReason : java/lang/Enum {
+	public static final field NOT_DEFINED Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;
+	public static final field NOT_VERIFIED Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;
+	public static final field UNKNOWN_FRAME Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/datum/FrameUnavailableReason;
+}
+
+public final class io/github/pennstatecs/geokit/datum/Itrf2014ToItrf2020 {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/datum/Itrf2014ToItrf2020;
+	public final fun forward (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun inverse (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
+public final class io/github/pennstatecs/geokit/datum/Itrf2014ToNad83 {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/datum/Itrf2014ToNad83;
+	public final fun decimalYear (J)D
+	public final fun forward (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun inverse (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;D)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
+public final class io/github/pennstatecs/geokit/datum/PlateFrame2022 : java/lang/Enum {
+	public static final field CATRF2022 Lio/github/pennstatecs/geokit/datum/PlateFrame2022;
+	public static final field Companion Lio/github/pennstatecs/geokit/datum/PlateFrame2022$Companion;
+	public static final field DATASET_VERSION Ljava/lang/String;
+	public static final field MATRF2022 Lio/github/pennstatecs/geokit/datum/PlateFrame2022;
+	public static final field NATRF2022 Lio/github/pennstatecs/geokit/datum/PlateFrame2022;
+	public static final field PATRF2022 Lio/github/pennstatecs/geokit/datum/PlateFrame2022;
+	public static final field REFERENCE_EPOCH D
+	public static final field UNAVAILABLE_REASON Ljava/lang/String;
+	public static final field VERIFICATION Ljava/lang/String;
+	public final fun getDisplayName ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getEpp ()Lio/github/pennstatecs/geokit/datum/EulerPoleParameters;
+	public final fun getEpsg3d ()Ljava/lang/Integer;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPlate ()Lio/github/pennstatecs/geokit/datum/TectonicPlate;
+	public final fun getReferenceEpoch ()D
+	public final fun getReferenceFrame ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getRotation ()Lio/github/pennstatecs/geokit/datum/EulerPoleRotation;
+	public final fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getUnavailableReason ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/datum/PlateFrame2022;
+	public static fun values ()[Lio/github/pennstatecs/geokit/datum/PlateFrame2022;
+}
+
+public final class io/github/pennstatecs/geokit/datum/PlateFrame2022$Companion {
+	public final fun forPlate (Lio/github/pennstatecs/geokit/datum/TectonicPlate;)Lio/github/pennstatecs/geokit/datum/PlateFrame2022;
+	public final fun fromId (Ljava/lang/String;)Lio/github/pennstatecs/geokit/datum/PlateFrame2022;
+}
+
+public final class io/github/pennstatecs/geokit/datum/ReferenceFrame : java/lang/Enum {
+	public static final field CATRF2022 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field Companion Lio/github/pennstatecs/geokit/datum/ReferenceFrame$Companion;
+	public static final field ITRF2014 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field ITRF2020 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field MATRF2022 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field NAD83_2011 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field NATRF2022 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field PATRF2022 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field WGS84 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field WGS84_AS_ITRF2014 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field WGS84_G1762 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field WGS84_G2139 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static final field WGS84_G2296 Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getCoordinatesFrame ()Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public final fun getDisplayName ()Ljava/lang/String;
+	public final fun getEllipsoid ()Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getEpsg2d ()Ljava/lang/Integer;
+	public final fun getEpsg3d ()Ljava/lang/Integer;
+	public final fun getEpsgGeocentric ()Ljava/lang/Integer;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getKind ()Lio/github/pennstatecs/geokit/datum/FrameKind;
+	public final fun getPlate ()Lio/github/pennstatecs/geokit/datum/TectonicPlate;
+	public final fun getReferenceEpoch ()Ljava/lang/Double;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+	public static fun values ()[Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+}
+
+public final class io/github/pennstatecs/geokit/datum/ReferenceFrame$Companion {
+	public final fun fromId (Ljava/lang/String;)Lio/github/pennstatecs/geokit/datum/ReferenceFrame;
+}
+
+public final class io/github/pennstatecs/geokit/datum/TectonicPlate : java/lang/Enum {
+	public static final field CARIBBEAN Lio/github/pennstatecs/geokit/datum/TectonicPlate;
+	public static final field MARIANA Lio/github/pennstatecs/geokit/datum/TectonicPlate;
+	public static final field NORTH_AMERICA Lio/github/pennstatecs/geokit/datum/TectonicPlate;
+	public static final field PACIFIC Lio/github/pennstatecs/geokit/datum/TectonicPlate;
+	public final fun getAreaNote ()Ljava/lang/String;
+	public final fun getDisplayName ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/datum/TectonicPlate;
+	public static fun values ()[Lio/github/pennstatecs/geokit/datum/TectonicPlate;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/EcefPosition {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getXM ()D
+	public final fun getYM ()D
+	public final fun getZM ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/Ellipsoid {
+	public static final field Companion Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid$Companion;
+	public fun <init> (Ljava/lang/String;DD)V
+	public final fun fromEcef (DDD)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun fromEcef (Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun getEccentricitySquared ()D
+	public final fun getFlattening ()D
+	public final fun getInverseFlattening ()D
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSemiMajorAxisM ()D
+	public final fun getSemiMinorAxisM ()D
+	public final fun getThirdFlattening ()D
+	public final fun meridianRadiusM (D)D
+	public final fun metersPerDegLat (D)D
+	public final fun metersPerDegLon (D)D
+	public final fun primeVerticalRadiusM (D)D
+	public final fun toEcef (DDD)Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;
+	public final fun toEcef (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;)Lio/github/pennstatecs/geokit/ellipsoid/EcefPosition;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/Ellipsoid$Companion {
+	public final fun getGRS80 ()Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;
+	public final fun getWGS84 ()Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/Geodesic {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ellipsoid/Geodesic;
+	public final fun distanceM (DDDD)D
+	public final fun initialBearingDeg (DDDD)D
+	public final fun northEastDeltaM (DDDD)Lio/github/pennstatecs/geokit/ellipsoid/Geodesic$NorthEast;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/Geodesic$NorthEast {
+	public fun <init> (DD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lio/github/pennstatecs/geokit/ellipsoid/Geodesic$NorthEast;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ellipsoid/Geodesic$NorthEast;DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/Geodesic$NorthEast;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEastM ()D
+	public final fun getNorthM ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/GeodeticPosition {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeightM ()D
+	public final fun getLatDeg ()D
+	public final fun getLonDeg ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/CompositeGeoidTileSource : io/github/pennstatecs/geokit/geoid/GeoidTileSource {
+	public fun <init> (Ljava/util/List;)V
+	public fun contains (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)Z
+	public fun getSpec ()Lio/github/pennstatecs/geokit/geoid/GeoidGridSpec;
+	public fun getTileCount ()I
+	public fun loadTile (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)[I
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid18Grid {
+	public static final field ASSET_PATH Ljava/lang/String;
+	public static final field Companion Lio/github/pennstatecs/geokit/geoid/Geoid18Grid$Companion;
+	public static final field RESOURCE_PATH Ljava/lang/String;
+	public fun <init> ([B)V
+	public final fun undulation (DD)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid18Grid$Companion {
+	public final fun fromClasspath ()Lio/github/pennstatecs/geokit/geoid/Geoid18Grid;
+	public final fun fromInputStream (Ljava/io/InputStream;)Lio/github/pennstatecs/geokit/geoid/Geoid18Grid;
+	public final fun verticalDatumName (DD)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid18Model : io/github/pennstatecs/geokit/geoid/GeoidModel {
+	public static final field Companion Lio/github/pennstatecs/geokit/geoid/Geoid18Model$Companion;
+	public static final field RESOURCE_SHA256 Ljava/lang/String;
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/Geoid18Grid;)V
+	public fun <init> (Lkotlin/jvm/functions/Function0;)V
+	public fun covers (DD)Z
+	public fun getAvailability ()Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public fun undulation (DD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+	public fun verticalDatumName (DD)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid18Model$Companion {
+	public final fun getINFO ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid2022Model : io/github/pennstatecs/geokit/geoid/GeoidModel {
+	public static final field BUNDLED_REGIONS Ljava/lang/String;
+	public static final field Companion Lio/github/pennstatecs/geokit/geoid/Geoid2022Model$Companion;
+	public static final field HORIZONTAL_FRAME_ID Ljava/lang/String;
+	public static final field NGS_VERSION Ljava/lang/String;
+	public static final field REFERENCE_MJD I
+	public static final field VERTICAL_DATUM Ljava/lang/String;
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun cacheStats ()Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheStats;
+	public final fun clearCache ()V
+	public fun covers (DD)Z
+	public fun getAvailability ()Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public fun undulation (DD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+	public final fun undulationAt (DDIII)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+	public final fun velocity (DD)Lio/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult;
+	public fun verticalDatumName (DD)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid2022Model$Companion {
+	public final fun bundled (Ljava/util/List;Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;)Lio/github/pennstatecs/geokit/geoid/Geoid2022Model;
+	public static synthetic fun bundled$default (Lio/github/pennstatecs/geokit/geoid/Geoid2022Model$Companion;Ljava/util/List;Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/Geoid2022Model;
+	public final fun getBUNDLED_PACKS ()Ljava/util/Map;
+	public final fun getINFO ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public final fun getSOURCE_SHA256 ()Ljava/util/Map;
+	public final fun modifiedJulianDay (III)I
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid2022TimeDependent : io/github/pennstatecs/geokit/geoid/TimeDependentGeoid {
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/Geoid2022Model;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/geoid/Geoid2022Model;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public fun undulationAt (DDD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult {
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Unavailable : io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult {
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;Ljava/lang/String;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Unavailable;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Unavailable;Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public final fun getReason ()Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Value : io/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult {
+	public fun <init> (D)V
+	public final fun component1 ()D
+	public final fun copy (D)Lio/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Value;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Value;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/Geoid2022VelocityResult$Value;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMetresPerYear ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidAvailability : java/lang/Enum {
+	public static final field AVAILABLE Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public static final field FAILED Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public static final field NOT_LOADED Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public static final field PARTIAL Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public static fun values ()[Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidGridSpec {
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidModelId;II)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun copy (Lio/github/pennstatecs/geokit/geoid/GeoidModelId;II)Lio/github/pennstatecs/geokit/geoid/GeoidGridSpec;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/GeoidGridSpec;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;IIILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidGridSpec;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun getNodesPerDegree ()I
+	public final fun getTileCols ()I
+	public final fun getTileDegrees ()I
+	public final fun getTileRows ()I
+	public final fun getTileSize ()I
+	public fun hashCode ()I
+	public final fun tileOf (DD)Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidInterpolation : java/lang/Enum {
+	public static final field BICUBIC Lio/github/pennstatecs/geokit/geoid/GeoidInterpolation;
+	public static final field BILINEAR Lio/github/pennstatecs/geokit/geoid/GeoidInterpolation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidInterpolation;
+	public static fun values ()[Lio/github/pennstatecs/geokit/geoid/GeoidInterpolation;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidModel {
+	public abstract fun covers (DD)Z
+	public abstract fun getAvailability ()Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public abstract fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public abstract fun undulation (DD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+	public abstract fun verticalDatumName (DD)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidModelId : java/lang/Enum {
+	public static final field Companion Lio/github/pennstatecs/geokit/geoid/GeoidModelId$Companion;
+	public static final field EGM2008 Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public static final field EGM96 Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public static final field GEOID18 Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public static final field GEOID2022 Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getToken ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public static fun values ()[Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidModelId$Companion {
+	public final fun fromToken (Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidModelInfo {
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;DLio/github/pennstatecs/geokit/geoid/GeoidInterpolation;Ljava/lang/String;Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;ZLio/github/pennstatecs/geokit/status/ProductStatus;Ljava/lang/String;Ljava/lang/Double;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;DLio/github/pennstatecs/geokit/geoid/GeoidInterpolation;Ljava/lang/String;Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;ZLio/github/pennstatecs/geokit/status/ProductStatus;Ljava/lang/String;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun component10 ()Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;
+	public final fun component11 ()Z
+	public final fun component12 ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Ljava/lang/Double;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Integer;
+	public final fun component7 ()D
+	public final fun component8 ()Lio/github/pennstatecs/geokit/geoid/GeoidInterpolation;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;DLio/github/pennstatecs/geokit/geoid/GeoidInterpolation;Ljava/lang/String;Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;ZLio/github/pennstatecs/geokit/status/ProductStatus;Ljava/lang/String;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;DLio/github/pennstatecs/geokit/geoid/GeoidInterpolation;Ljava/lang/String;Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;ZLio/github/pennstatecs/geokit/status/ProductStatus;Ljava/lang/String;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoverage ()Ljava/lang/String;
+	public final fun getDataVersion ()Ljava/lang/String;
+	public final fun getHorizontalFrame ()Ljava/lang/String;
+	public final fun getHorizontalFrameId ()Ljava/lang/String;
+	public final fun getId ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun getInterpolation ()Lio/github/pennstatecs/geokit/geoid/GeoidInterpolation;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getProvenance ()Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;
+	public final fun getReferenceEpoch ()Ljava/lang/Double;
+	public final fun getResolutionArcMinutes ()D
+	public final fun getStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getVerticalCrsEpsg ()Ljava/lang/Integer;
+	public final fun getVerticalDatum ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isFallback ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidProvenance {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/util/Map;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidProvenance;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBundledSha256 ()Ljava/util/Map;
+	public final fun getLicence ()Ljava/lang/String;
+	public final fun getSourceFile ()Ljava/lang/String;
+	public final fun getSourceSha256 ()Ljava/lang/String;
+	public final fun getSourceUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidResult {
+	public abstract fun getModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable : io/github/pennstatecs/geokit/geoid/GeoidResult {
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidResult$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/lang/String;
+	public fun getModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun getReason ()Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidResult$Value : io/github/pennstatecs/geokit/geoid/GeoidResult {
+	public fun <init> (DLio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;)V
+	public final fun component1 ()D
+	public final fun component2 ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (DLio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidResult$Value;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/GeoidResult$Value;DLio/github/pennstatecs/geokit/geoid/GeoidModelId;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidResult$Value;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getModel ()Lio/github/pennstatecs/geokit/geoid/GeoidModelId;
+	public final fun getUndulationM ()D
+	public final fun getVerticalDatum ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun orthometricHeightM (D)D
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits {
+	public fun <init> ()V
+	public fun <init> (IJ)V
+	public synthetic fun <init> (IJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()J
+	public final fun copy (IJ)Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;IJILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMaxBytes ()J
+	public final fun getMaxTiles ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidTileCacheStats {
+	public fun <init> (IJJJJ)V
+	public final fun component1 ()I
+	public final fun component2 ()J
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()J
+	public final fun copy (IJJJJ)Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheStats;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheStats;IJJJJILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheStats;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()J
+	public final fun getEvictions ()J
+	public final fun getHits ()J
+	public final fun getMisses ()J
+	public final fun getTiles ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidTileKey {
+	public fun <init> (II)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun copy (II)Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;IIILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCol ()I
+	public final fun getRow ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidTilePack : io/github/pennstatecs/geokit/geoid/GeoidTileSource, java/io/Closeable {
+	public static final field Companion Lio/github/pennstatecs/geokit/geoid/GeoidTilePack$Companion;
+	public fun close ()V
+	public fun contains (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)Z
+	public final fun getFormatVersion ()I
+	public final fun getGridRegion ()Ljava/lang/String;
+	public final fun getKeys ()Ljava/util/Set;
+	public final fun getQuantity ()Ljava/lang/String;
+	public final fun getSourceFile ()Ljava/lang/String;
+	public final fun getSourceSha256 ()Ljava/lang/String;
+	public fun getSpec ()Lio/github/pennstatecs/geokit/geoid/GeoidGridSpec;
+	public fun getTileCount ()I
+	public final fun getUnitsPerValue ()I
+	public fun loadTile (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)[I
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidTilePack$Companion {
+	public final fun fromBytes ([BLjava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidTilePack;
+	public static synthetic fun fromBytes$default (Lio/github/pennstatecs/geokit/geoid/GeoidTilePack$Companion;[BLjava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/GeoidTilePack;
+	public final fun fromFile (Ljava/io/File;Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidTilePack;
+	public final fun fromManifest (Ljava/io/File;Ljava/lang/String;)Ljava/util/List;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/geoid/GeoidTileSource {
+	public abstract fun contains (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)Z
+	public abstract fun getSpec ()Lio/github/pennstatecs/geokit/geoid/GeoidGridSpec;
+	public abstract fun getTileCount ()I
+	public abstract fun loadTile (Lio/github/pennstatecs/geokit/geoid/GeoidTileKey;)[I
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GeoidUnavailableReason : java/lang/Enum {
+	public static final field DATA_LOADING Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public static final field INVALID_POSITION Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public static final field LOAD_FAILED Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public static final field OUTSIDE_COVERAGE Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public static final field TILE_NOT_AVAILABLE Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/geoid/GeoidUnavailableReason;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/GlobalGeoidModels {
+	public static final field EGM2008_BUNDLED_REGIONS Ljava/lang/String;
+	public static final field EGM96_RESOURCE Ljava/lang/String;
+	public static final field EGM96_SHA256 Ljava/lang/String;
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/geoid/GlobalGeoidModels;
+	public final fun egm2008 (Ljava/util/List;Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;)Lio/github/pennstatecs/geokit/geoid/TiledGeoidModel;
+	public static synthetic fun egm2008$default (Lio/github/pennstatecs/geokit/geoid/GlobalGeoidModels;Ljava/util/List;Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/TiledGeoidModel;
+	public final fun egm96 (Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;)Lio/github/pennstatecs/geokit/geoid/TiledGeoidModel;
+	public static synthetic fun egm96$default (Lio/github/pennstatecs/geokit/geoid/GlobalGeoidModels;Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/geoid/TiledGeoidModel;
+	public final fun geoid18 ()Lio/github/pennstatecs/geokit/geoid/Geoid18Model;
+	public final fun getEGM2008_BUNDLED_PACKS ()Ljava/util/Map;
+	public final fun getEGM2008_INFO ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public final fun getEGM96_INFO ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/TiledGeoidModel : io/github/pennstatecs/geokit/geoid/GeoidModel {
+	public fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheLimits;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun cacheStats ()Lio/github/pennstatecs/geokit/geoid/GeoidTileCacheStats;
+	public final fun clearCache ()V
+	public fun covers (DD)Z
+	public fun getAvailability ()Lio/github/pennstatecs/geokit/geoid/GeoidAvailability;
+	public fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public final fun isTileAvailable (DD)Z
+	public fun undulation (DD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+	public fun verticalDatumName (DD)Ljava/lang/String;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/geoid/TimeDependentGeoid {
+	public static final field Companion Lio/github/pennstatecs/geokit/geoid/TimeDependentGeoid$Companion;
+	public abstract fun getInfo ()Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;
+	public abstract fun undulationAt (DDD)Lio/github/pennstatecs/geokit/geoid/GeoidResult;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/TimeDependentGeoid$Companion {
+	public final fun of (Lio/github/pennstatecs/geokit/geoid/GeoidModelInfo;Lkotlin/jvm/functions/Function3;)Lio/github/pennstatecs/geokit/geoid/TimeDependentGeoid;
+}
+
+public final class io/github/pennstatecs/geokit/geoid/TimeDependentGeoidKt {
+	public static final fun geoid2022EpochDay (D)J
+}
+
+public final class io/github/pennstatecs/geokit/heading/Compass {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/heading/Compass;
+	public final fun point8 (D)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/heading/HeadingMath {
+	public static final field AXIS_MINUS_X I
+	public static final field AXIS_MINUS_Y I
+	public static final field AXIS_MINUS_Z I
+	public static final field AXIS_X I
+	public static final field AXIS_Y I
+	public static final field AXIS_Z I
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/heading/HeadingMath;
+	public static final field ROTATION_0 I
+	public static final field ROTATION_180 I
+	public static final field ROTATION_270 I
+	public static final field ROTATION_90 I
+	public final fun altitudeForDeclination (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)D
+	public final fun isUpright (DZ)Z
+	public final fun needsDeclinationUpdate (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;DDJDJ)Z
+	public static synthetic fun needsDeclinationUpdate$default (Lio/github/pennstatecs/geokit/heading/HeadingMath;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;DDJDJILjava/lang/Object;)Z
+	public final fun normalize360 (D)D
+	public final fun remapAxes (IZ)Lkotlin/Pair;
+	public final fun trueHeading (DD)D
+}
+
+public final class io/github/pennstatecs/geokit/local/LocalEnu {
+	public fun <init> (DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)V
+	public synthetic fun <init> (DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun enuFromEcefDelta (DDD)[D
+	public final fun getEllipsoid ()Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;
+	public final fun getOriginHeightM ()D
+	public final fun getOriginLatDeg ()D
+	public final fun getOriginLonDeg ()D
+	public final fun toEnu (DDD)[D
+	public final fun toGeodetic (DDD)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public static synthetic fun toGeodetic$default (Lio/github/pennstatecs/geokit/local/LocalEnu;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
+public final class io/github/pennstatecs/geokit/projection/HomA : io/github/pennstatecs/geokit/projection/SpcsProjection {
+	public fun <init> (DDDDDDD)V
+	public fun forward (DD)Lkotlin/Pair;
+	public fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public fun getParameters ()Ljava/util/Map;
+}
+
+public final class io/github/pennstatecs/geokit/projection/Lcc2 : io/github/pennstatecs/geokit/projection/SpcsProjection {
+	public fun <init> (DDDDDD)V
+	public fun forward (DD)Lkotlin/Pair;
+	public fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public fun getParameters ()Ljava/util/Map;
+	public final fun inverse (DD)Lkotlin/Pair;
+}
+
+public final class io/github/pennstatecs/geokit/projection/ProjectionMethod : java/lang/Enum {
+	public static final field Companion Lio/github/pennstatecs/geokit/projection/ProjectionMethod$Companion;
+	public static final field HOTINE_OBLIQUE_MERCATOR_A Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public static final field HOTINE_OBLIQUE_MERCATOR_B Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public static final field LAMBERT_CONIC_CONFORMAL_1SP Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public static final field LAMBERT_CONIC_CONFORMAL_2SP Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public static final field TRANSVERSE_MERCATOR Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public final fun create (Ljava/util/Map;Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)Lio/github/pennstatecs/geokit/projection/SpcsProjection;
+	public static synthetic fun create$default (Lio/github/pennstatecs/geokit/projection/ProjectionMethod;Ljava/util/Map;Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/projection/SpcsProjection;
+	public final fun getDisplayName ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getEpsgCode ()I
+	public final fun getParameterNames ()Ljava/util/List;
+	public final fun getToken ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public static fun values ()[Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+}
+
+public final class io/github/pennstatecs/geokit/projection/ProjectionMethod$Companion {
+	public final fun fromToken (Ljava/lang/String;)Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public final fun inverse (Lio/github/pennstatecs/geokit/projection/SpcsProjection;DD)Lkotlin/Pair;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/projection/SpcsProjection {
+	public abstract fun forward (DD)Lkotlin/Pair;
+	public abstract fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public abstract fun getParameters ()Ljava/util/Map;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZone {
+	public static final field Companion Lio/github/pennstatecs/geokit/projection/SpcsZone$Companion;
+	public fun <init> (IILjava/lang/String;Lio/github/pennstatecs/geokit/projection/SpcsProjection;[D)V
+	public final fun contains (DD)Z
+	public final fun getAreaOfUse ()Ljava/util/List;
+	public final fun getEpsg ()I
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNgsZone ()I
+	public final fun getProjection ()Lio/github/pennstatecs/geokit/projection/SpcsProjection;
+	public final fun getZoneCode ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZone$Companion {
+	public final fun suggestFor (DD)Lio/github/pennstatecs/geokit/projection/SpcsZone;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZoneBasis : java/lang/Enum {
+	public static final field AREA_OF_USE_BOX Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+	public static final field COUNTY_BOUNDARY Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+	public static final field NONE Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+	public static fun values ()[Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZoneCheck {
+	public fun <init> (Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+	public final fun copy (Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;)Lio/github/pennstatecs/geokit/projection/SpcsZoneCheck;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/projection/SpcsZoneCheck;Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/projection/SpcsZoneCheck;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBasis ()Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+	public final fun getFit ()Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZoneFit : java/lang/Enum {
+	public static final field INSIDE Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;
+	public static final field OUTSIDE Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;
+	public static final field UNCERTAIN Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;
+	public static fun values ()[Lio/github/pennstatecs/geokit/projection/SpcsZoneFit;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZoneLocator {
+	public static final field BOUNDARY_MARGIN_M D
+	public static final field Companion Lio/github/pennstatecs/geokit/projection/SpcsZoneLocator$Companion;
+	public fun <init> ()V
+	public fun <init> (Lio/github/pennstatecs/geokit/projection/SpcsZoneSet;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/projection/SpcsZoneSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun check (Lio/github/pennstatecs/geokit/projection/SpcsZone;DD)Lio/github/pennstatecs/geokit/projection/SpcsZoneCheck;
+	public final fun getZoneSet ()Lio/github/pennstatecs/geokit/projection/SpcsZoneSet;
+	public final fun locate (DD)Lio/github/pennstatecs/geokit/projection/SpcsZoneSuggestion;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZoneLocator$Companion {
+	public final fun getSPCS83 ()Lio/github/pennstatecs/geokit/projection/SpcsZoneLocator;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZoneSet {
+	public static final field Companion Lio/github/pennstatecs/geokit/projection/SpcsZoneSet$Companion;
+	public static final field SPCS83_BOUNDARY_RESOURCE Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getZones ()Ljava/util/List;
+	public final fun hasBoundary (Lio/github/pennstatecs/geokit/projection/SpcsZone;)Z
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZoneSet$Companion {
+	public final fun getSPCS83 ()Lio/github/pennstatecs/geokit/projection/SpcsZoneSet;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZoneSuggestion {
+	public fun <init> (Lio/github/pennstatecs/geokit/projection/SpcsZone;Ljava/util/List;Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;Z)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/projection/SpcsZone;Ljava/util/List;Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/projection/SpcsZone;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+	public final fun component4 ()Z
+	public final fun copy (Lio/github/pennstatecs/geokit/projection/SpcsZone;Ljava/util/List;Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;Z)Lio/github/pennstatecs/geokit/projection/SpcsZoneSuggestion;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/projection/SpcsZoneSuggestion;Lio/github/pennstatecs/geokit/projection/SpcsZone;Ljava/util/List;Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/projection/SpcsZoneSuggestion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBasis ()Lio/github/pennstatecs/geokit/projection/SpcsZoneBasis;
+	public final fun getCandidates ()Ljava/util/List;
+	public final fun getNearBoundary ()Z
+	public final fun getSuggested ()Lio/github/pennstatecs/geokit/projection/SpcsZone;
+	public fun hashCode ()I
+	public final fun isAmbiguous ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/projection/SpcsZones {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/projection/SpcsZones;
+	public final fun byEpsg (I)Lio/github/pennstatecs/geokit/projection/SpcsZone;
+	public final fun getAll ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/projection/Tm : io/github/pennstatecs/geokit/projection/SpcsProjection {
+	public fun <init> (DDDDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)V
+	public synthetic fun <init> (DDDDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun forward (DD)Lkotlin/Pair;
+	public fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
+	public fun getParameters ()Ljava/util/Map;
+	public final fun inverse (DD)Lkotlin/Pair;
+}
+
+public final class io/github/pennstatecs/geokit/projection/Utm {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/projection/Utm;
+	public final fun bandLetter (D)C
+	public final fun centralMeridianDeg (I)D
+	public final fun forward (DD)Lio/github/pennstatecs/geokit/projection/Utm$UtmPosition;
+	public final fun forward (DDI)Lio/github/pennstatecs/geokit/projection/Utm$UtmPosition;
+	public final fun inverse (DDIC)Lkotlin/Pair;
+	public final fun zoneFor (D)I
+}
+
+public final class io/github/pennstatecs/geokit/projection/Utm$UtmPosition {
+	public fun <init> (DDICC)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()I
+	public final fun component4 ()C
+	public final fun component5 ()C
+	public final fun copy (DDICC)Lio/github/pennstatecs/geokit/projection/Utm$UtmPosition;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/projection/Utm$UtmPosition;DDICCILjava/lang/Object;)Lio/github/pennstatecs/geokit/projection/Utm$UtmPosition;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBandLetter ()C
+	public final fun getEastingM ()D
+	public final fun getHemisphere ()C
+	public final fun getNorthingM ()D
+	public final fun getZone ()I
+	public final fun getZoneLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/stakeout/HeadingSource : java/lang/Enum {
+	public static final field COMPASS Lio/github/pennstatecs/geokit/stakeout/HeadingSource;
+	public static final field COURSE_OVER_GROUND Lio/github/pennstatecs/geokit/stakeout/HeadingSource;
+	public static final field NORTH_UP Lio/github/pennstatecs/geokit/stakeout/HeadingSource;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/stakeout/HeadingSource;
+	public static fun values ()[Lio/github/pennstatecs/geokit/stakeout/HeadingSource;
+}
+
+public final class io/github/pennstatecs/geokit/stakeout/StakeoutFeedback : java/lang/Enum {
+	public static final field ENTERED_TOLERANCE Lio/github/pennstatecs/geokit/stakeout/StakeoutFeedback;
+	public static final field NAVIGATING_PULSE Lio/github/pennstatecs/geokit/stakeout/StakeoutFeedback;
+	public static final field NONE Lio/github/pennstatecs/geokit/stakeout/StakeoutFeedback;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/stakeout/StakeoutFeedback;
+	public static fun values ()[Lio/github/pennstatecs/geokit/stakeout/StakeoutFeedback;
+}
+
+public final class io/github/pennstatecs/geokit/stakeout/StakeoutFeedbackGate {
+	public fun <init> ()V
+	public fun <init> (J)V
+	public synthetic fun <init> (JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun onUpdate (Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;J)Lio/github/pennstatecs/geokit/stakeout/StakeoutFeedback;
+	public final fun reset ()V
+}
+
+public final class io/github/pennstatecs/geokit/stakeout/StakeoutGuidance {
+	public static final field AT_TARGET_TOLERANCE_FRACTION D
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/stakeout/StakeoutGuidance;
+	public final fun directionWord (D)Ljava/lang/String;
+	public final fun isLowAccuracy (Ljava/lang/Double;D)Z
+	public final fun isPositionStale (Ljava/lang/Long;JJ)Z
+	public final fun normalize180 (D)D
+	public final fun normalize360 (D)D
+	public final fun relativeBearing (DLjava/lang/Double;)Ljava/lang/Double;
+	public final fun resolveHeading (ZLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;D)Lkotlin/Pair;
+	public static synthetic fun resolveHeading$default (Lio/github/pennstatecs/geokit/stakeout/StakeoutGuidance;ZLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;DILjava/lang/Object;)Lkotlin/Pair;
+	public final fun status (ZZLjava/lang/Double;D)Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+}
+
+public final class io/github/pennstatecs/geokit/stakeout/StakeoutGuidanceState {
+	public fun <init> ()V
+	public fun <init> (ZLjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/stakeout/HeadingSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLio/github/pennstatecs/geokit/stakeout/StakeoutStatus;)V
+	public synthetic fun <init> (ZLjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/stakeout/HeadingSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLio/github/pennstatecs/geokit/stakeout/StakeoutStatus;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component10 ()Ljava/lang/Double;
+	public final fun component11 ()Z
+	public final fun component12 ()Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Lio/github/pennstatecs/geokit/stakeout/HeadingSource;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (ZLjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/stakeout/HeadingSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLio/github/pennstatecs/geokit/stakeout/StakeoutStatus;)Lio/github/pennstatecs/geokit/stakeout/StakeoutGuidanceState;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/stakeout/StakeoutGuidanceState;ZLjava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/stakeout/HeadingSource;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ZLio/github/pennstatecs/geokit/stakeout/StakeoutStatus;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/stakeout/StakeoutGuidanceState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBearingToTargetDeg ()Ljava/lang/Double;
+	public final fun getDeltaEastM ()Ljava/lang/Double;
+	public final fun getDeltaNorthM ()Ljava/lang/Double;
+	public final fun getDistanceM ()Ljava/lang/Double;
+	public final fun getHeadingDeg ()Ljava/lang/Double;
+	public final fun getHeadingSource ()Lio/github/pennstatecs/geokit/stakeout/HeadingSource;
+	public final fun getHorizontalAccuracyM ()Ljava/lang/Double;
+	public final fun getLowAccuracy ()Z
+	public final fun getRelativeBearingDeg ()Ljava/lang/Double;
+	public final fun getStatus ()Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+	public final fun getTargetName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isActive ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/stakeout/StakeoutStatus : java/lang/Enum {
+	public static final field AT_TARGET Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+	public static final field NAVIGATING Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+	public static final field NO_TARGET Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+	public static final field WAITING_FOR_POSITION Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+	public static final field WITHIN_TOLERANCE Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+}
+
+public final class io/github/pennstatecs/geokit/stats/RunningStats {
+	public fun <init> ()V
+	public final fun getN ()J
+	public final fun mean ()D
+	public final fun push (D)V
+	public final fun stddev ()D
+	public final fun variance ()D
+}
+
+public final class io/github/pennstatecs/geokit/status/ProductStatus : java/lang/Enum {
+	public static final field UNAVAILABLE Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public static final field VERIFIED_BETA Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public static final field VERIFIED_LEGACY Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/status/ProductStatus;
+}
+
+public final class io/github/pennstatecs/geokit/validation/LatLonValidation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/validation/LatLonValidation;
+	public static final field NULL_ISLAND_EPSILON_DEG D
+	public final fun isNullIsland (DD)Z
+	public final fun isValidLatLon (DD)Z
+	public final fun isValidLatitude (D)Z
+	public final fun isValidLongitude (D)Z
+}
+

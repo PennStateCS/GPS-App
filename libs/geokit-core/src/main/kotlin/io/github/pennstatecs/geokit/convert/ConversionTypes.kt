@@ -121,7 +121,20 @@ public data class SourcePosition(
     val receiverMslHeightM: Double?,
     val datum: GeodeticDatum,
     val epochYear: Double,
-)
+) {
+    /*
+     * Invalid input is a caller error (IllegalArgumentException), never converted into a plausible-looking result:
+     * latitude / longitude must be finite and in range, the epoch finite, and an unknown height is null — never NaN
+     * or infinite (0.0 is a real height).
+     */
+    init {
+        require(io.github.pennstatecs.geokit.validation.LatLonValidation.isValidLatitude(latDeg)) { "Invalid latitude: $latDeg" }
+        require(io.github.pennstatecs.geokit.validation.LatLonValidation.isValidLongitude(lonDeg)) { "Invalid longitude: $lonDeg" }
+        require(epochYear.isFinite()) { "Coordinate epoch must be finite, was $epochYear" }
+        require(ellipsoidalHeightM?.isFinite() != false) { "Ellipsoidal height must be finite or null (unknown), was $ellipsoidalHeightM" }
+        require(receiverMslHeightM?.isFinite() != false) { "Receiver MSL height must be finite or null (unknown), was $receiverMslHeightM" }
+    }
+}
 
 /** How the horizontal position is expressed. */
 public sealed interface TargetSystem {
@@ -213,6 +226,10 @@ public data class OutputSystem(
  * @property verticalDatumName for [VerticalReference.GEOID18_ORTHOMETRIC], the orthometric datum
  *   GEOID18 yields at the position ("NAVD88", "PRVD02" or "VIVD09"), named even when the height is
  *   unavailable; null for the other vertical references.
+ * @property geoid18EllipsoidalHeightM for [VerticalReference.GEOID18_ORTHOMETRIC] with an ellipsoidal height: the
+ *   NAD83(2011) ellipsoidal height h the GEOID18 height was computed from (metres); null otherwise.
+ * @property geoid18UndulationM for [VerticalReference.GEOID18_ORTHOMETRIC]: the GEOID18 undulation N used (metres,
+ *   H = h − N); null otherwise or where GEOID18 has no value.
  */
 public data class ConvertedCoordinate(
     val system: OutputSystem,
@@ -229,6 +246,8 @@ public data class ConvertedCoordinate(
     val heightM: Double?,
     val heightUnavailableReason: HeightUnavailableReason?,
     val verticalDatumName: String?,
+    val geoid18EllipsoidalHeightM: Double? = null,
+    val geoid18UndulationM: Double? = null,
 ) {
     /** Unit of [easting], [northing] and [height] (the requested [OutputSystem.unit]). */
     public val unit: LengthUnit get() = system.unit

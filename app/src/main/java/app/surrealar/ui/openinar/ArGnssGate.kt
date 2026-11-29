@@ -25,7 +25,7 @@ internal object ArGnssGate {
         status != RtkStatus.NONE && status != RtkStatus.DEAD_RECKONING && status != RtkStatus.INVALID
 
     /** Horizontal accuracy (68 % radius, m) the gate judges, or null when it can't be known. */
-    fun accuracyM(fix: Fix): Double? = AccuracyEstimator.estimate1SigmaMeters(fix, uere).horizontalMeters
+    fun accuracyM(fix: Fix): Double? = AccuracyEstimator.estimate(fix, uere).horizontalM
 
     /** True when [fix] may place anchors: it has a solution and isn't known to be worse than [maxM]. */
     fun allows(fix: Fix, maxM: Double = MAX_ACCURACY_M): Boolean =

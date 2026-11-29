@@ -24,7 +24,7 @@ Package root `io.github.pennstatecs.geokit`:
 | `.stats` | `RunningStats` (Welford mean / variance) |
 | `.stakeout` | `StakeoutGuidance` (status within tolerance, relative arrow angle, heading source, direction word; takes distance and bearing from `Geodesic`), `StakeoutGuidanceState`, `StakeoutFeedbackGate` (arrival fires once, navigation pulses throttled; clock injected) |
 | `.validation` | `LatLonValidation.isValidLatLon` (finite, in range, not the 0,0 "null island" placeholder), and its parts `isValidLatitude`, `isValidLongitude`, `isNullIsland` for per-field messages |
-| `.convert` | `ConversionPipeline` (legacy and beta horizontal systems and model heights), `CoordinateConverter` (legacy API), `BetaCoordinateConverter`, `ModelHeightConverter`, `GeodeticDatum.transformTo` (the one datum step), `SourcePosition`, `OutputSystem`, `GeodeticDatum`, `LengthUnit`, `GeoidLookup`, `Epsg` |
+| `.convert` | `ConversionPipeline` (legacy and beta horizontal systems and model heights), `CoordinateConverter` (legacy engine), `HeightDetail`, `GeodeticDatum.transformTo` (the one datum step), `SourcePosition`, `OutputSystem`, `GeodeticDatum`, `LengthUnit`, `GeoidLookup`, `Epsg` |
 
 Conventions: angles in degrees, lengths in metres, `Double` everywhere, units in parameter names
 (`latDeg`, `heightM`, `epochYear`), `null` means unknown. No `java.time` types in the public API
@@ -140,8 +140,9 @@ pipeline.convert(src, ConversionRequest(HorizontalOutput.Beta(BetaTarget.Geograp
 
 Final values are on the result itself: `latDeg`/`lonDeg`, `eastingM`/`northingM`, `heightM`, `unit`, `zoneLabel`,
 `verticalDatumName`, `outsideZone`, `frame`, and `epochYear` (the source's coordinate epoch, carried unchanged).
-`legacy` is the legacy-engine intermediate (WGS84 geographic for beta output; the ellipsoidal height for model
-heights; its unit is the requested one, which SPCS2022 may replace) — do not read final values from it.
+`heightDetail` gives the ellipsoidal height used, its frame (which can differ from the horizontal frame), the
+undulation N and the geoid model — from the same calculation, so position and elevation details always agree.
+Intermediate engine results are not exposed.
 
 Results never substitute: `heightM == null` comes with `heightUnavailableReason` (legacy heights) or a typed
 `modelHeight` (`MissingEllipsoidalHeight`, `MissingModel`, `GeoidUnavailable`, `FrameUnavailable`). A

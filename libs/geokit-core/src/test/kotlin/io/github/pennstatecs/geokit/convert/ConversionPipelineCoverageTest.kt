@@ -302,14 +302,12 @@ class ConversionPipelineCoverageTest {
 
     @Test fun `UTM zone boundaries, hemispheres and the antimeridian`() {
         fun utm(lat: Double, lon: Double) = pipeline.convert(wgs.copy(latDeg = lat, lonDeg = lon),
-            legacy(TargetSystem.UtmAuto, GeodeticDatum.WGS84_ITRF2014)).legacy
-        assertEquals(18, utm(41.0, -78.0).utmZone)
-        assertEquals(17, utm(41.0, -78.000001).utmZone)
-        val south = utm(-33.9, 151.2)
-        assertEquals(56, south.utmZone)
-        assertEquals('S', south.utmHemisphere)
-        assertEquals(60, utm(10.0, 180.0).utmZone)
-        assertEquals(1, utm(10.0, -180.0).utmZone)
+            legacy(TargetSystem.UtmAuto, GeodeticDatum.WGS84_ITRF2014)).zoneLabel
+        assertEquals("UTM 18N", utm(41.0, -78.0))
+        assertEquals("UTM 17N", utm(41.0, -78.000001))
+        assertEquals("UTM 56S", utm(-33.9, 151.2))
+        assertEquals("UTM 60N", utm(10.0, 180.0))
+        assertEquals("UTM 1N", utm(10.0, -180.0))
         assertTrue(runCatching { utm(91.0, 0.0) }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { utm(0.0, 180.5) }.exceptionOrNull() is IllegalArgumentException)
     }

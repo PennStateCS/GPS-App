@@ -32,7 +32,7 @@ import kotlin.math.tan
  * @param kc scale factor on the initial line. @param fe easting at the projection centre.
  * @param fn northing at the projection centre.
  */
-public class HomB(
+internal class HomB(
     latCentre: Double,
     lonCentre: Double,
     azimuthDeg: Double,

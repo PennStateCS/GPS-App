@@ -47,8 +47,11 @@ class CaptureReferenceGateTest {
     @Test fun antennaAndUncertainAntenna_areOneGroup() {
         val g = CaptureReferenceGate()
         g.decide(antenna, 0, 0)
-        assertEquals(Decision.Accept, g.decide(c(EpochReference.ANTENNA_UNCERTAIN, TiltMatch.NOT_MATCHED, Reason.OUTPUT_SETTING_UNKNOWN), 3, 100))
-        assertTrue(g.uncertainAdmitted)
+        val uncertain = c(EpochReference.ANTENNA_UNCERTAIN, TiltMatch.NOT_MATCHED, Reason.OUTPUT_SETTING_UNKNOWN)
+        assertEquals(Decision.Accept, g.decide(uncertain, 3, 100))
+        assertEquals("accepted by the gate, not averaged yet", false, g.uncertainAveraged)
+        g.commit(uncertain)
+        assertTrue("averaged: the result is uncertain", g.uncertainAveraged)
     }
 
     @Test fun poleTipWarning_isExcluded_notStopped() {

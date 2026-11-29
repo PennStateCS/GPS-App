@@ -15,12 +15,12 @@ import io.github.pennstatecs.geokit.gnss.receiver.AccuracyClass
 public object AccuracyEstimator {
 
     /**
-     * Horizontal accuracy (68 % radius) and vertical accuracy (1σ) in metres; either is null when it
-     * could not be estimated. (Name kept for compatibility — the horizontal is not a plain 1σ.)
+     * An accuracy estimate in metres: [horizontalM] is a 68 % horizontal radius, [verticalM] is 1σ; either is null when
+     * it could not be estimated (never 0 for unknown).
      */
-    public data class Accuracy1Sigma(
-        val horizontalMeters: Double?,
-        val verticalMeters: Double?
+    public data class AccuracyEstimate(
+        val horizontalM: Double?,
+        val verticalM: Double?,
     )
 
     /**
@@ -30,13 +30,13 @@ public object AccuracyEstimator {
      * The result may contain null values when the receiver did not report GST
      * accuracy and the fix does not include enough DOP data for a fallback estimate.
      */
-    public fun estimate1SigmaMeters(fix: Fix, uereTable: UereTable): Accuracy1Sigma {
+    public fun estimate(fix: Fix, uereTable: UereTable): AccuracyEstimate {
         /*
          * GST is the best available source because it reflects the receiver's own
          * solution statistics. Preserve partial GST data if only one axis is present.
          */
         if (fix.hAccM != null || fix.vAccM != null) {
-            return Accuracy1Sigma(fix.hAccM, fix.vAccM)
+            return AccuracyEstimate(fix.hAccM, fix.vAccM)
         }
 
         /*
@@ -47,13 +47,13 @@ public object AccuracyEstimator {
         // The receiver's accuracy class, stamped on the fix by its source from the active profile;
         // unstamped fixes use the class their provider always used.
         val accuracyClass = fix.accuracyClass ?: AccuracyClass.defaultFor(fix.provider)
-        val uere = uereTable.uere(accuracyClass, fix.rtkStatus) ?: return Accuracy1Sigma(null, null)
+        val uere = uereTable.uere(accuracyClass, fix.rtkStatus) ?: return AccuracyEstimate(null, null)
         // HDOP × UERE is already a horizontal RMS (≈ 1.41σ per axis), so only the RMS → 68 %-radius
         // step applies (×1.515/√2 ≈ 1.071) to agree with GST, $..ACCURACY and Location.accuracy.
         // VDOP × UERE stays a 1σ vertical, like every other vertical source.
         val horizontalMeters = fix.hDop?.let { io.github.pennstatecs.geokit.accuracy.HorizontalAccuracy.r68FromHorizontalRms(it * uere) }
         val verticalMeters = fix.vDop?.times(uere)
 
-        return Accuracy1Sigma(horizontalMeters, verticalMeters)
+        return AccuracyEstimate(horizontalM = horizontalMeters, verticalM = verticalMeters)
     }
 }

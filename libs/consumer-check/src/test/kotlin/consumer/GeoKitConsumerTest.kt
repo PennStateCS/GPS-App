@@ -106,6 +106,10 @@ class GeoKitConsumerTest {
             HorizontalOutput.Legacy(TargetSystem.Geographic, GeodeticDatum.NAD83_2011), HeightOutput.Legacy(VerticalReference.GEOID18_ORTHOMETRIC)))
         assertEquals("NAVD88", navd88.verticalDatumName)
         assertNotNull(navd88.heightM)
+        // The h (NAD83(2011)) and N behind the height, from the same calculation — no intermediate object needed.
+        val d = navd88.heightDetail!!
+        assertEquals(GeoidModelId.GEOID18, d.geoidModel)
+        assertEquals(navd88.heightM!!, d.ellipsoidalHeightM!! - d.undulationM!!, 0.0)
         val egm = pipeline.convert(source, ConversionRequest(
             HorizontalOutput.Legacy(TargetSystem.Geographic, GeodeticDatum.WGS84_ITRF2014), HeightOutput.Global(GeoidModelId.EGM2008)))
         val h = egm.modelHeight as ModelHeight.Value
@@ -146,8 +150,8 @@ class GeoKitConsumerTest {
     /** 6. Receiver-independent quality: reported vs estimated accuracy, invalid heights, correction age. */
     @Test fun `receiver-independent quality assessment`() {
         val fix = recordedFixes("reach_nmea_capture.txt").first { it.rtkStatus == RtkStatus.FIX }
-        val estimate = AccuracyEstimator.estimate1SigmaMeters(fix.copy(hAccM = null, vAccM = null), UereTable())
-        assertNotNull("DOP x UERE estimate", estimate.horizontalMeters)
+        val estimate = AccuracyEstimator.estimate(fix.copy(hAccM = null, vAccM = null), UereTable())
+        assertNotNull("DOP x UERE estimate", estimate.horizontalM)
         assertEquals(VerticalAccuracyStatus.INVALID, VerticalAccuracyValidity.classify(999.0, null))
         val monitor = CorrectionAgeMonitor(agingS = 10.0, staleS = 15.0, marginS = 2.0, holdMs = 3_000)
         assertEquals(CorrectionAgeState.STALE, monitor.update(true, 20.0, RtkStatus.FIX, 0))

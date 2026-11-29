@@ -1,0 +1,301 @@
+public final class io/github/pennstatecs/geokit/ar/accuracy/ArGnssOffset {
+	public static final field Companion Lio/github/pennstatecs/geokit/ar/accuracy/ArGnssOffset$Companion;
+	public fun <init> (DDDDLjava/lang/Double;)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun copy (DDDDLjava/lang/Double;)Lio/github/pennstatecs/geokit/ar/accuracy/ArGnssOffset;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/accuracy/ArGnssOffset;DDDDLjava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/accuracy/ArGnssOffset;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBearingDeg ()D
+	public final fun getEastM ()D
+	public final fun getHorizontalM ()D
+	public final fun getNorthM ()D
+	public final fun getVerticalM ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/accuracy/ArGnssOffset$Companion {
+	public final fun compute (DDLjava/lang/Double;DDLjava/lang/Double;D)Lio/github/pennstatecs/geokit/ar/accuracy/ArGnssOffset;
+}
+
+public final class io/github/pennstatecs/geokit/ar/accuracy/ArPlacementError {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/accuracy/ArPlacementError;
+	public final fun expectedErrorM (DDD)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/frame/ArFrames;
+	public final fun anchorToEnu (FFF)[F
+	public final fun enuToAnchor (FFF)[F
+	public final fun identity ()[F
+	public final fun multiplyMM ([F[F)[F
+	public final fun multiplyMV ([F[F)[F
+	public final fun ndcToScreenX (FI)F
+	public final fun ndcToScreenY (FI)F
+	public final fun screenToNdcX (FI)F
+	public final fun screenToNdcY (FI)F
+	public final fun transformPoint ([FFFF)[F
+	public final fun worldDeltaToEnu ([FFFF)[F
+	public final fun worldDirToAnchor ([FFFF)[F
+}
+
+public final class io/github/pennstatecs/geokit/ar/gesture/ArMoveMath {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/gesture/ArMoveMath;
+	public final fun distance (Lio/github/pennstatecs/geokit/ar/gesture/ArMoveMath$CameraState;FFF)F
+	public final fun hitHorizontalPlane (Lio/github/pennstatecs/geokit/ar/gesture/ArMoveMath$CameraState;FFF)[F
+	public final fun pointerAngleDeg (FFFF)F
+	public final fun twistToYawDeg (FF)F
+	public final fun verticalDragToUpM (Lio/github/pennstatecs/geokit/ar/gesture/ArMoveMath$CameraState;FF)F
+	public final fun viewNudgeToEnu (Lio/github/pennstatecs/geokit/ar/gesture/ArMoveMath$CameraState;[FFF)[F
+	public final fun worldDeltaToEnu ([FFFF)[F
+}
+
+public final class io/github/pennstatecs/geokit/ar/gesture/ArMoveMath$CameraState {
+	public fun <init> (FFFFFFFFFFFII)V
+	public final fun component1 ()F
+	public final fun component10 ()F
+	public final fun component11 ()F
+	public final fun component12 ()I
+	public final fun component13 ()I
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun component5 ()F
+	public final fun component6 ()F
+	public final fun component7 ()F
+	public final fun component8 ()F
+	public final fun component9 ()F
+	public final fun copy (FFFFFFFFFFFII)Lio/github/pennstatecs/geokit/ar/gesture/ArMoveMath$CameraState;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/gesture/ArMoveMath$CameraState;FFFFFFFFFFFIIILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/gesture/ArMoveMath$CameraState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHeightPx ()I
+	public final fun getP0 ()F
+	public final fun getP5 ()F
+	public final fun getP8 ()F
+	public final fun getP9 ()F
+	public final fun getPx ()F
+	public final fun getPy ()F
+	public final fun getPz ()F
+	public final fun getQw ()F
+	public final fun getQx ()F
+	public final fun getQy ()F
+	public final fun getQz ()F
+	public final fun getWidthPx ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/ground/GroundHeightHysteresis {
+	public fun <init> (FI)V
+	public final fun getValue ()Ljava/lang/Float;
+	public final fun reset ()V
+	public final fun update (Ljava/lang/Float;)Ljava/lang/Float;
+}
+
+public final class io/github/pennstatecs/geokit/ar/ground/GroundSurface {
+	public fun <init> (FF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun copy (FF)Lio/github/pennstatecs/geokit/ar/ground/GroundSurface;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/ground/GroundSurface;FFILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/ground/GroundSurface;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArea ()F
+	public final fun getY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/ground/MainFloor {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/ground/MainFloor;
+	public static final field MIN_FLOOR_AREA_M2 F
+	public final fun choose (Ljava/util/List;)Ljava/lang/Float;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelBounds {
+	public static final field Companion Lio/github/pennstatecs/geokit/ar/model/ModelBounds$Companion;
+	public static final field FAR_FROM_ORIGIN_M F
+	public fun <init> (Lio/github/pennstatecs/geokit/ar/model/Vec3;Lio/github/pennstatecs/geokit/ar/model/Vec3;)V
+	public final fun anchorPoint (Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;Lio/github/pennstatecs/geokit/ar/model/Vec3;)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public static synthetic fun anchorPoint$default (Lio/github/pennstatecs/geokit/ar/model/ModelBounds;Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;Lio/github/pennstatecs/geokit/ar/model/Vec3;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun component1 ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun copy (Lio/github/pennstatecs/geokit/ar/model/Vec3;Lio/github/pennstatecs/geokit/ar/model/Vec3;)Lio/github/pennstatecs/geokit/ar/model/ModelBounds;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/model/ModelBounds;Lio/github/pennstatecs/geokit/ar/model/Vec3;Lio/github/pennstatecs/geokit/ar/model/Vec3;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/model/ModelBounds;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBottomCenter ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun getCenter ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun getMax ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun getMin ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun getOriginToBottomCenterM ()F
+	public final fun getOriginToCenterM ()F
+	public final fun getSize ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public fun hashCode ()I
+	public final fun resolveOffsets (Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;Lio/github/pennstatecs/geokit/ar/model/Vec3;F)Lio/github/pennstatecs/geokit/ar/model/PlacementOffsets;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelBounds$Companion {
+	public final fun fromCenterHalfExtent (FFFFFF)Lio/github/pennstatecs/geokit/ar/model/ModelBounds;
+	public final fun fromMinMax (FFFFFF)Lio/github/pennstatecs/geokit/ar/model/ModelBounds;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelCorrectionMatrix {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/model/ModelCorrectionMatrix;
+	public final fun base (FFFF)[F
+	public final fun transformPoint ([FFFF)[F
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelMove {
+	public fun <init> ()V
+	public fun <init> (FFFF)V
+	public synthetic fun <init> (FFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun copy (FFFF)Lio/github/pennstatecs/geokit/ar/model/ModelMove;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/model/ModelMove;FFFFILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/model/ModelMove;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEastM ()F
+	public final fun getNorthM ()F
+	public final fun getUpM ()F
+	public final fun getYawDeg ()F
+	public fun hashCode ()I
+	public final fun isZero ()Z
+	public final fun plus (Lio/github/pennstatecs/geokit/ar/model/ModelMove;)Lio/github/pennstatecs/geokit/ar/model/ModelMove;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelPlacement {
+	public static final field Companion Lio/github/pennstatecs/geokit/ar/model/ModelPlacement$Companion;
+	public fun <init> ()V
+	public fun <init> (FFFFFFFFLio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;FFF)V
+	public synthetic fun <init> (FFFFFFFFLio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;FFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component10 ()F
+	public final fun component11 ()F
+	public final fun component12 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun component4 ()F
+	public final fun component5 ()F
+	public final fun component6 ()F
+	public final fun component7 ()F
+	public final fun component8 ()F
+	public final fun component9 ()Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+	public final fun copy (FFFFFFFFLio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;FFF)Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;FFFFFFFFLio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;FFFILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMoveEastM ()F
+	public final fun getMoveNorthM ()F
+	public final fun getMoveUpM ()F
+	public final fun getOriginOffsetXM ()F
+	public final fun getOriginOffsetYM ()F
+	public final fun getOriginOffsetZM ()F
+	public final fun getPitchDeg ()F
+	public final fun getPlacementOrigin ()Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+	public final fun getRollDeg ()F
+	public final fun getScale ()F
+	public final fun getVerticalOffsetM ()F
+	public final fun getYawDeg ()F
+	public fun hashCode ()I
+	public final fun isIdentity ()Z
+	public final fun plus (Lio/github/pennstatecs/geokit/ar/model/ModelMove;)Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelPlacement$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin : java/lang/Enum {
+	public static final field BOTTOM_CENTER Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+	public static final field CENTER Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+	public static final field CUSTOM Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+	public static final field Companion Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin$Companion;
+	public static final field ORIGIN Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+	public static fun values ()[Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin$Companion {
+	public final fun from (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/model/ModelPlacementOrigin;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelTransform {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/model/ModelTransform;
+	public static final field NORMALIZE_HALF_EXTENT_M F
+	public final fun compose ([FFFFFFF)[F
+	public final fun normalizationScale (D)D
+	public final fun normalizationScale (F)F
+	public final fun nudge (Lio/github/pennstatecs/geokit/ar/model/PlacementOffsets;Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun toLocal (Lio/github/pennstatecs/geokit/ar/model/Vec3;Lio/github/pennstatecs/geokit/ar/model/Vec3;Lio/github/pennstatecs/geokit/ar/model/Vec3;FFFF)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun verticalExtent (Lio/github/pennstatecs/geokit/ar/model/ModelBounds;Lio/github/pennstatecs/geokit/ar/model/Vec3;DDD)Lio/github/pennstatecs/geokit/ar/model/ModelTransform$VerticalExtent;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/ModelTransform$VerticalExtent {
+	public fun <init> (DD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun copy (DD)Lio/github/pennstatecs/geokit/ar/model/ModelTransform$VerticalExtent;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/model/ModelTransform$VerticalExtent;DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/model/ModelTransform$VerticalExtent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBottomM ()D
+	public final fun getTopM ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/PlacementOffsets {
+	public fun <init> (Lio/github/pennstatecs/geokit/ar/model/Vec3;Lio/github/pennstatecs/geokit/ar/model/Vec3;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun copy (Lio/github/pennstatecs/geokit/ar/model/Vec3;Lio/github/pennstatecs/geokit/ar/model/Vec3;)Lio/github/pennstatecs/geokit/ar/model/PlacementOffsets;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/model/PlacementOffsets;Lio/github/pennstatecs/geokit/ar/model/Vec3;Lio/github/pennstatecs/geokit/ar/model/Vec3;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/model/PlacementOffsets;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnchorPoint ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public final fun getNudge ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/model/Vec3 {
+	public fun <init> (FFF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun copy (FFF)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/model/Vec3;FFFILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/model/Vec3;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLength ()F
+	public final fun getX ()F
+	public final fun getY ()F
+	public final fun getZ ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+	public final fun unaryMinus ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjection {
+	public fun <init> (FFZ)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()Z
+	public final fun copy (FFZ)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;FFZILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOnScreen ()Z
+	public final fun getSx ()F
+	public final fun getSy ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjectionKt {
+	public static final fun projectToScreen ([F[FII)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
+}
+

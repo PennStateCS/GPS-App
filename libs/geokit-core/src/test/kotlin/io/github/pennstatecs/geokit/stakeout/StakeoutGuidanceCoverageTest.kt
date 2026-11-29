@@ -18,14 +18,14 @@ class StakeoutGuidanceCoverageTest {
         val s = StakeoutGuidanceState()
         assertFalse(s.isActive)
         assertNull(s.targetName)
-        assertNull(s.distanceMeters)
+        assertNull(s.distanceM)
         assertNull(s.bearingToTargetDeg)
         assertNull(s.relativeBearingDeg)
         assertNull(s.headingDeg)
         assertEquals(HeadingSource.NORTH_UP, s.headingSource)
-        assertNull(s.horizontalAccuracyMeters)
-        assertNull(s.deltaNorthMeters)
-        assertNull(s.deltaEastMeters)
+        assertNull(s.horizontalAccuracyM)
+        assertNull(s.deltaNorthM)
+        assertNull(s.deltaEastM)
         assertFalse(s.lowAccuracy)
         assertEquals(StakeoutStatus.NO_TARGET, s.status)
     }
@@ -35,14 +35,14 @@ class StakeoutGuidanceCoverageTest {
         val a = StakeoutGuidanceState(
             isActive = true,
             targetName = "CP1",
-            distanceMeters = 3.0,
+            distanceM = 3.0,
             bearingToTargetDeg = 45.0,
             relativeBearingDeg = 15.0,
             headingDeg = 30.0,
             headingSource = HeadingSource.COMPASS,
-            horizontalAccuracyMeters = 0.02,
-            deltaNorthMeters = 2.1213,
-            deltaEastMeters = 2.1213,
+            horizontalAccuracyM = 0.02,
+            deltaNorthM = 2.1213,
+            deltaEastM = 2.1213,
             lowAccuracy = false,
             status = StakeoutStatus.NAVIGATING,
         )

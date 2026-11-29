@@ -45,7 +45,7 @@ public sealed interface ModelHeight {
  * Computes model-based heights without choosing data sources, fallback models, or display text.
  * [frames] must explicitly include beta transformations when those are required.
  */
-public class ModelHeightConverter(private val frames: FrameTransformationRegistry = FrameTransformationRegistry.DEFAULT) {
+internal class ModelHeightConverter(private val frames: FrameTransformationRegistry = FrameTransformationRegistry.DEFAULT) {
     private val converter: CoordinateConverter = CoordinateConverter(GeoidLookup.NONE, frames)
 
     /**

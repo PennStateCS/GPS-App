@@ -106,6 +106,32 @@ Behaviour is pinned by golden and reference tests; a change that alters them nee
   real height); the GEOID18 lookup is at the NAD83(2011) position; stored enum tokens
   (`ModelPlacementOrigin`) and the reprojection marker `wgs84-enu-north+z-v2` keep their spelling.
 
+## Error handling and input validation (conventions)
+
+| Situation | GeoKit does | Examples |
+|---|---|---|
+| Invalid caller argument (a programming error) | throws `IllegalArgumentException` (`require`) | `SourcePosition` with out-of-range / non-finite lat-lon, NaN epoch or NaN height; UTM zone outside 1..60; non-EGM model in `HeightOutput.Global`; beta request without `allowBeta` |
+| Unsupported system / unknown identifier passed as a literal | throws `IllegalArgumentException` | unknown SPCS83 EPSG in `TargetSystem.StatePlane` |
+| Unsupported or unverified transformation in a configured registry | typed result where the caller can act (`FrameTransformationLookup.Unavailable`, `ModelHeight.FrameUnavailable`); `IllegalStateException` from `transformTo` / beta horizontal output, whose callers chose the registry | NATRF2022 without the beta registry |
+| Missing measurement data | `null` plus a reason (never 0) | `heightM == null` + `HeightUnavailableReason.NO_ELLIPSOIDAL_HEIGHT`; `AccuracyEstimate(null, null)` |
+| Unavailable dataset (not loaded, outside coverage, missing pack) | typed result, never a substitute model | `GeoidResult.Unavailable` (`DATA_LOADING`, `OUTSIDE_COVERAGE`, `TILE_NOT_AVAILABLE`, `LOAD_FAILED`); `ModelHeight.MissingModel` |
+| Malformed external data (NMEA, glTF/GLB, receiver JSON) | rejected and counted, never thrown into the stream | `NmeaRegistry.parse` → null + statistics; `NmeaFraming.check` → `MALFORMED`; `GltfFacts.parseError`; `GlbContainer.parse` → null |
+| Network failure / receiver unreachable | logged through `GnssLog` / `LinkLog`, retried by the owner; status flows show "unknown" | `TcpNmeaSource`, `ReconnectingNmeaAdapter`, `EmlidReachDevice` |
+| Resource initialisation failure | typed `LOAD_FAILED` (geoid) or a documented exception at construction | `Geoid18Grid.fromClasspath()` throws if the bundled grid is missing (tests fail, never skip) |
+| Cancellation | `CancellationException` is always rethrown | every coroutine loop in geokit-gnss / emlid |
+| Internal invariant violation | `check` / `IllegalStateException` (a bug, not a result) | geoid model id mismatch in `ModelHeight` |
+
+Accuracy values: horizontal = 68 % radius, vertical = 1σ; a value ≤ 0, NaN, infinite or an invalid marker (≥ 500 m)
+is invalid (`VerticalAccuracyValidity`), and missing is `null` (unverified), never treated as passing a check.
+
+## GNSS source management (decision 2026-11-28)
+
+`FixSwitchboard` (source switching, generation-checked publishing, staleness) stays in SurReal AR. It is tied to app
+types (`SourceSettings` / `ProviderChoice`, `PermissionRetryable`, diagnostics) and its policy (which source when) is
+the app's; the reusable per-source mechanism already lives in geokit-gnss (`TcpNmeaSource` + `ReconnectingNmeaAdapter`,
+`NmeaFuser`, `ReplayAdapter`). A second, generic source-management abstraction would compete with those without a
+standalone consumer that needs it. Revisit if another app needs multi-source switching.
+
 ## Testing
 
 - Libraries alone (no Android SDK): `./gradlew -p libs test` — includes `geokit-jvm-smoke`, which runs on

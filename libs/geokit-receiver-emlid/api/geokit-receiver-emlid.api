@@ -1,0 +1,537 @@
+public final class io/github/pennstatecs/geokit/receiver/emlid/BatteryStatus {
+	public fun <init> (ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ZLjava/lang/Boolean;Ljava/lang/Double;Ljava/lang/Double;)V
+	public synthetic fun <init> (ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ZLjava/lang/Boolean;Ljava/lang/Double;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Z
+	public final fun component7 ()Ljava/lang/Boolean;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ZLjava/lang/Boolean;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/receiver/emlid/BatteryStatus;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/BatteryStatus;ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ZLjava/lang/Boolean;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/BatteryStatus;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChargerStatus ()Ljava/lang/String;
+	public final fun getCurrentA ()Ljava/lang/Double;
+	public final fun getOtg ()Ljava/lang/Boolean;
+	public final fun getPercent ()I
+	public final fun getTemperatureC ()Ljava/lang/Double;
+	public final fun getUsbChargerCurrentA ()Ljava/lang/Double;
+	public final fun getUsbChargerVoltageV ()Ljava/lang/Double;
+	public final fun getVoltageV ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public final fun isCharging ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/EmlidMapping {
+	public static final field GNSS_RECEIVER_FW Ljava/lang/String;
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/EmlidMapping;
+	public static final field OTG_POWER Ljava/lang/String;
+	public static final field RAW_RESPONSE Ljava/lang/String;
+	public static final field SELF_TESTS Ljava/lang/String;
+	public static final field USB_CHARGER_CURRENT Ljava/lang/String;
+	public static final field USB_CHARGER_VOLTAGE Ljava/lang/String;
+	public final fun battery (Lio/github/pennstatecs/geokit/receiver/emlid/BatteryStatus;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverBattery;
+	public final fun corrections (Lio/github/pennstatecs/geokit/receiver/emlid/ReachCorrectionsInfo;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCorrections;
+	public final fun deviceInfo (Ljava/lang/String;Lio/github/pennstatecs/geokit/receiver/emlid/ReachDeviceInfoDto;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverDeviceInfo;
+	public final fun selfTestSummary (Ljava/util/Map;)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice : io/github/pennstatecs/geokit/gnss/receiver/ReceiverDevice {
+	public fun <init> ()V
+	public fun <init> (Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getBattery ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getCapabilities ()Lio/github/pennstatecs/geokit/gnss/receiver/ReceiverCapabilities;
+	public fun getCorrections ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getDeviceInfo ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun isRunning ()Z
+	public fun start (Ljava/lang/String;)V
+	public fun stop ()V
+}
+
+public abstract interface class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi {
+	public abstract fun batteryReader (Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
+	public abstract fun corrections (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink;
+	public abstract fun deviceReader (Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink {
+	public abstract fun connect ()V
+	public abstract fun disconnect ()V
+	public fun expireIfStale ()V
+	public abstract fun getInfo ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink$DefaultImpls {
+	public static fun expireIfStale (Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink;)V
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$Http : io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$Http;
+	public fun batteryReader (Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
+	public fun corrections (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink;
+	public fun deviceReader (Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel : java/lang/Enum {
+	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel$Companion;
+	public static final field RS2 Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;
+	public static final field RS2_PLUS Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;
+	public static final field RS4 Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;
+	public static final field RS4_PRO Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getHasImu ()Z
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getPhaseCenterOffsetM ()Ljava/lang/Double;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;
+	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel$Companion {
+	public final fun fromReportedModel (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/Ipv4Subnet {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/Ipv4Subnet;
+	public final fun littleEndianIntToString (I)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/ReachCorrectionsInfo {
+	public fun <init> (ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/Integer;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/ReachCorrectionsInfo;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/ReachCorrectionsInfo;ZLjava/lang/String;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/ReachCorrectionsInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgeSeconds ()Ljava/lang/Double;
+	public final fun getBaseAltM ()Ljava/lang/Double;
+	public final fun getBaseLatDeg ()Ljava/lang/Double;
+	public final fun getBaseLonDeg ()Ljava/lang/Double;
+	public final fun getBaselineM ()Ljava/lang/Double;
+	public final fun getChannel ()Ljava/lang/String;
+	public final fun getSatellitesInView ()Ljava/lang/Integer;
+	public final fun getSolution ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isReceiving ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/ReachDevice {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/ReachDevice;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/ReachDevice;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/ReachDevice;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDiscoveryMethod ()Ljava/lang/String;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getIp ()Ljava/lang/String;
+	public final fun getPort5000Open ()Z
+	public final fun getPort9001Open ()Z
+	public final fun getWifiSsid ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun toDiscoveredReceiver (Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/receiver/DiscoveredReceiver;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/ReachDeviceInfoDto {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Ljava/lang/Long;
+	public final fun component13 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/Long;
+	public final fun component9 ()Ljava/lang/Long;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/util/Map;)Lio/github/pennstatecs/geokit/receiver/emlid/ReachDeviceInfoDto;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/ReachDeviceInfoDto;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/util/Map;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/ReachDeviceInfoDto;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFirmware ()Ljava/lang/String;
+	public final fun getGnssReceiverFirmware ()Ljava/lang/String;
+	public final fun getHostname ()Ljava/lang/String;
+	public final fun getModel ()Ljava/lang/String;
+	public final fun getModemImei ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getRawResponse ()Ljava/lang/String;
+	public final fun getSelfTests ()Ljava/util/Map;
+	public final fun getSerial ()Ljava/lang/String;
+	public final fun getStorageFreeMb ()Ljava/lang/Long;
+	public final fun getStorageTotalMb ()Ljava/lang/Long;
+	public final fun getUptime ()Ljava/lang/String;
+	public final fun getUptimeSec ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/ReachDeviceSet {
+	public fun <init> ()V
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/link/LinkLog;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun add (Lio/github/pennstatecs/geokit/receiver/emlid/ReachDevice;)Lio/github/pennstatecs/geokit/receiver/emlid/ReachDevice;
+	public final fun all ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/ReachHttpClient {
+	public fun <init> (Ljava/lang/String;II)V
+	public synthetic fun <init> (Ljava/lang/String;IIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/ReachNetworkScan : io/github/pennstatecs/geokit/gnss/receiver/ReceiverDiscovery {
+	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/ReachNetworkScan$Companion;
+	public static final field METHOD_HTTP_SWEEP Ljava/lang/String;
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/link/LinkLog;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/link/LinkLog;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun discover (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun probeBothPorts (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun sweep (Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/receiver/emlid/ReachDeviceSet;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun sweep$default (Lio/github/pennstatecs/geokit/receiver/emlid/ReachNetworkScan;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/receiver/emlid/ReachDeviceSet;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun validateHttpService (Ljava/lang/String;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/ReachNetworkScan$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EBP : io/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Double;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EBP;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EBP;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EBP;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBaseAltM ()Ljava/lang/Double;
+	public final fun getBaseLat ()Ljava/lang/Double;
+	public final fun getBaseLon ()Ljava/lang/Double;
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/ETC : io/github/pennstatecs/geokit/gnss/nmea/sentence/FlaggedNmeaSentence {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDataFields ()Ljava/util/List;
+	public final fun getDecoded ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcFields;
+	public fun getDiagnosticFlags ()Ljava/util/Set;
+	public final fun getHasOrientationData ()Z
+	public fun getTag ()Ljava/lang/String;
+	public fun getTalker ()Ljava/lang/String;
+	public final fun getTimeRaw ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EbpParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
+	public fun <init> ()V
+	public fun getTag ()Ljava/lang/String;
+	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
+	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EBP;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmea {
+	public static final field FLAG_ORIENTATION Ljava/lang/String;
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmea;
+	public static final field TAG_EBP Ljava/lang/String;
+	public static final field TAG_ETC Ljava/lang/String;
+	public final fun getParsers ()Ljava/util/Map;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmeaDiagnostics {
+	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmeaDiagnostics$Companion;
+	public fun <init> (IIZLio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()Z
+	public final fun component4 ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;
+	public final fun copy (IIZLio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmeaDiagnostics;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmeaDiagnostics;IIZLio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmeaDiagnostics;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEbpCount ()I
+	public final fun getEbpSeen ()Z
+	public final fun getEtcCount ()I
+	public final fun getEtcSeen ()Z
+	public final fun getImuOrientationSeen ()Z
+	public final fun getLatestEtc ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmeaDiagnostics$Companion {
+	public final fun from (Lio/github/pennstatecs/geokit/gnss/bus/adapters/NmeaFuser$ExtraSentenceStats;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EmlidNmeaDiagnostics;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EtcFields {
+	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcFields$Companion;
+	public static final field DATA_FIELD_COUNT I
+	public fun <init> (Ljava/lang/Double;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;Ljava/lang/String;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/Double;
+	public final fun component10 ()Ljava/lang/Double;
+	public final fun component11 ()Ljava/lang/Double;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Ljava/lang/Double;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;Ljava/lang/String;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcFields;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcFields;Ljava/lang/Double;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;Ljava/lang/String;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcFields;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAccuracyCoefficientE ()Ljava/lang/Double;
+	public final fun getAccuracyCoefficientN ()Ljava/lang/Double;
+	public final fun getAccuracyCoefficientU ()Ljava/lang/Double;
+	public final fun getHeadingDeg ()Ljava/lang/Double;
+	public final fun getMalformedReason ()Ljava/lang/String;
+	public final fun getNotification ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public final fun getNotificationRaw ()Ljava/lang/String;
+	public final fun getState ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public final fun getStateRaw ()Ljava/lang/String;
+	public final fun getTiltDeg ()Ljava/lang/Double;
+	public final fun getTiltDirectionDeg ()Ljava/lang/Double;
+	public final fun getTimeOfFixSecondsOfDay ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public final fun isWellFormed ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EtcFields$Companion {
+	public final fun decode (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcFields;
+	public final fun parseTimeOfDay (Ljava/lang/String;)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification : java/lang/Enum {
+	public static final field BAD_GNSS Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public static final field FAST_MOTION Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public static final field FILTER_FAULT Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public static final field NONE Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public static final field TILT_OFF Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public static final field UNRECOGNIZED Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public final fun getCode ()Ljava/lang/Integer;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EtcParser : io/github/pennstatecs/geokit/gnss/nmea/parse/SentenceParser {
+	public fun <init> ()V
+	public fun getTag ()Ljava/lang/String;
+	public synthetic fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;
+	public fun parse (Ljava/lang/String;Ljava/util/List;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode : java/lang/Enum {
+	public static final field ALIGNMENT Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public static final field COMPENSATING Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public static final field FATAL_ERROR Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public static final field OFF Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public static final field SETUP Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public static final field UNRECOGNIZED Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public final fun getCode ()Ljava/lang/Integer;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput : java/lang/Enum {
+	public static final field DISABLED Lio/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput;
+	public static final field ENABLED Lio/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput;
+	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidEpochReference {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidEpochReference;
+	public final fun evidence (Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Result;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;)Lio/github/pennstatecs/geokit/gnss/capture/ReferenceEvidence;
+	public final fun of (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Result;)Lio/github/pennstatecs/geokit/gnss/capture/EpochReference;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference;
+	public final fun classify (Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput;Ljava/lang/String;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;Z)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Result;
+	public static synthetic fun classify$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference;Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachModel;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput;Ljava/lang/String;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Result;
+	public final fun firmwareAtLeast (Ljava/lang/String;Lkotlin/Pair;)Z
+	public final fun getMIN_COMPENSATED_FIRMWARE ()Lkotlin/Pair;
+	public final fun parseFirmware (Ljava/lang/String;)Lkotlin/Pair;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason : java/lang/Enum {
+	public static final field COMPENSATED_OUTPUT_DISABLED Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static final field ETC_ON_NO_IMU_MODEL Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static final field FIRMWARE_UNKNOWN_OR_TOO_OLD Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static final field NO_IMU_MODEL Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static final field OUTPUT_SETTING_UNKNOWN Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static final field RECEIVER_COMPENSATING Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static final field TILT_NOT_COMPENSATING Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static final field TILT_OFF Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static final field TILT_STATE_UNKNOWN Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Result {
+	public fun <init> (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;ZZZ)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun copy (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;ZZZ)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Result;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Result;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;ZZZILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Result;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAntennaMayBeTilted ()Z
+	public final fun getHasWarning ()Z
+	public final fun getMayBeCompensated ()Z
+	public final fun getReason ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidPositionReference$Reason;
+	public final fun getReference ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation {
+	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;
+	public final fun component3 ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public final fun copy (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMatch ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public final fun getReading ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;
+	public final fun getState ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading {
+	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/Double;
+	public final fun component5 ()Ljava/lang/Double;
+	public final fun component6 ()Ljava/lang/Double;
+	public final fun component7 ()Ljava/lang/Double;
+	public final fun component8 ()Ljava/lang/Double;
+	public final fun component9 ()Ljava/lang/Double;
+	public final fun copy (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAccuracyCoefficientE ()Ljava/lang/Double;
+	public final fun getAccuracyCoefficientN ()Ljava/lang/Double;
+	public final fun getAccuracyCoefficientU ()Ljava/lang/Double;
+	public final fun getHasWarning ()Z
+	public final fun getHeadingDeg ()Ljava/lang/Double;
+	public final fun getMalformedReason ()Ljava/lang/String;
+	public final fun getNotification ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public final fun getState ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public final fun getTiltDeg ()Ljava/lang/Double;
+	public final fun getTiltDirectionDeg ()Ljava/lang/Double;
+	public final fun getTimeOfFixSecondsOfDay ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading$Companion {
+	public final fun from (Lio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState : java/lang/Enum {
+	public static final field ACTIVE Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public static final field ALIGNING Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public static final field INITIALIZING Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public static final field OFF Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public static final field UNAVAILABLE Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltState;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltTracker {
+	public static final field Companion Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltTracker$Companion;
+	public static final field DEFAULT_CAPACITY I
+	public static final field DEFAULT_MAX_RECEIPT_SKEW_MS J
+	public static final field DEFAULT_STREAM_TIMEOUT_MS J
+	public static final field DEFAULT_TIME_TOLERANCE_S D
+	public fun <init> ()V
+	public fun <init> (DJJI)V
+	public synthetic fun <init> (DJJIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun associate (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/GGA;J)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;
+	public final fun associate (Ljava/lang/Double;J)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltAssociation;
+	public final fun isEtcStreamLive (J)Z
+	public final fun lastEtcReceivedAtMs ()Ljava/lang/Long;
+	public final fun latestReading ()Lio/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltReading;
+	public final fun onEtc (Lio/github/pennstatecs/geokit/receiver/emlid/nmea/ETC;J)V
+	public final fun onSentence (Lio/github/pennstatecs/geokit/gnss/nmea/sentence/NmeaSentence;J)Z
+	public final fun reset ()V
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/EmlidTiltTracker$Companion {
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference : java/lang/Enum {
+	public static final field ANTENNA Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;
+	public static final field RECEIVER_COMPENSATED_POLE_TIP Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;
+	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/tilt/PositionReference;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch : java/lang/Enum {
+	public static final field AMBIGUOUS Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public static final field ETC_STREAM_STALE Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public static final field MALFORMED Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public static final field MATCHED Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public static final field NOT_MATCHED Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public static final field NO_ETC_SEEN Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public static final field NO_FIX_TIME Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/tilt/TiltMatch;
+}
+
