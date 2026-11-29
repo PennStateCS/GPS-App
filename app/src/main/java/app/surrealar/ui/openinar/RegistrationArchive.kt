@@ -81,6 +81,37 @@ internal object RegistrationArchive {
         put("sourceGeometry",geometry(result.sourceGeometry));put("targetGeometry",geometry(result.targetGeometry))
         put("minimumHeadingRadiusM",result.minimumHeadingRadiusM)
         put("warnings",JSONArray(result.assessment.warnings))
+        val q=result.quality
+        val criteria=q.criteria
+        put("quality",JSONObject().apply {
+            put("criteria",JSONObject().put("maxFitRmsM",criteria.maxFitRmsM)
+                .put("maxCheckRmsM",criteria.maxCheckRmsM).put("maxCheckPointM",criteria.maxCheckPointM)
+                .put("minChecks",criteria.minChecks).put("maxHeadingSigmaDeg",criteria.maxHeadingSigmaDeg)
+                .put("maxParameterSigmaM",criteria.maxParameterSigmaM).put("robustCutoffM",criteria.robustCutoffM)
+                .put("enforce",criteria.enforce))
+            put("assumptions","Relative weights; exact source features; independent isotropic target errors; excludes systematic error and AR drift")
+            fun sigma(s:RegistrationQuality.Sigma)=point(s.east,s.north,s.up)
+            fun details(s:RegistrationQuality.Solution?):Any=s?.let {
+                JSONObject().put("failures",JSONArray(it.failures))
+                    .put("heldOut",JSONArray().apply { for(h in it.heldOut)put(JSONObject()
+                        .put("id",h.id).put("residualM",h.residualM ?: JSONObject.NULL)
+                        .put("reason",h.reason ?: JSONObject.NULL)) })
+                    .put("uncertainty",it.uncertainty?.let { u -> JSONObject()
+                        .put("anchorSigmaEnu",sigma(u.anchor)).put("centroidSigmaEnu",sigma(u.centroid))
+                        .put("headingSigmaDeg",u.headingDeg ?: JSONObject.NULL)
+                        .put("centredCovariance",JSONArray(u.covariance.centredParameterCovariance().toList()))
+                        .put("samples",JSONArray().apply { for(sample in u.samples)
+                            put(JSONObject().put("id",sample.id).put("sigmaEnu",sigma(sample.sigma))) })
+                    } ?: JSONObject.NULL)
+            } ?: JSONObject.NULL
+            put("translation",details(q.translation));put("heading",details(q.heading))
+            put("robustUnavailable",q.robustUnavailable ?: JSONObject.NULL)
+            put("robust",q.robust?.let { robust -> JSONObject()
+                .put("solution",solution(robust.fit,robust.check,p))
+                .put("converged",robust.converged).put("iterations",robust.iterations)
+                .put("multipliers",JSONObject(robust.multipliers))
+                .put("failures",JSONArray(robust.failures)) } ?: JSONObject.NULL)
+        })
     }
     /** Validate every reference before publishing a new session. Recompute targets, never trust archived ENU. */
     fun restore(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String,revision:String,
@@ -133,5 +164,7 @@ internal object RegistrationArchive {
         }
         rows("before_fit",record.optJSONObject("fitBefore"));rows("before_check",record.optJSONObject("checkBefore"))
         for(s in listOf("translation","heading")){val r=record.optJSONObject(s);rows(s+"_fit",r?.optJSONObject("fit"));rows(s+"_check",r?.optJSONObject("check"))}
+        val robust=record.optJSONObject("quality")?.optJSONObject("robust")?.optJSONObject("solution")
+        rows("robust_fit",robust?.optJSONObject("fit"));rows("robust_check",robust?.optJSONObject("check"))
     }
 }
