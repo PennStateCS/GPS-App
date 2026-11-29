@@ -64,6 +64,10 @@ internal object RegistrationQuality {
                     (fit+check).map { Sample(it.id,sigma(u.propagated(it.source))) },u)
             }
         } catch (_:IllegalArgumentException) { null }
+        // WeightedLeastSquares.estimatedParameterCovariance signals a non-representable
+        // covariance with checkNotNull/check, i.e. IllegalStateException. Treat it as
+        // "no conditional uncertainty" rather than letting it reach the AR fragment.
+        catch (_:IllegalStateException) { null }
         // Apply the same geometry floor to held-out fits; cap quadratic work.
         fun heldOut(isHeading:Boolean):List<HeldOut> {
             if(fit.size<2)return fit.map { HeldOut(it.id,null,"No remaining controls") }
@@ -86,7 +90,11 @@ internal object RegistrationQuality {
             val r=CalibrationDiagnostics.robustHeading(fit,criteria.robustCutoffM)
             val weights=r.weightMultipliers()
             val effective=fit.mapIndexed { i,p -> ControlPoint(p.id,p.source,p.target,p.weight*weights[i]) }
-            ControlPointCalibration.fitHeading(effective,minRadius)
+            // Guard only, result intentionally discarded: reject a reweighted geometry that no
+            // longer meets the app's heading-radius floor. Throws InsufficientControlGeometryException
+            // (an IllegalArgumentException), caught below as "robust unavailable". Do not delete.
+            @Suppress("UNUSED_VARIABLE") val robustGeometryGuard =
+                ControlPointCalibration.fitHeading(effective,minRadius)
             val checks=evaluate(r.fit.transform)
             // Ordinary least-squares covariance is not valid for a robust M-estimator.
             Robust(r.fit,checks,fit.mapIndexed { i,p -> p.id to weights[i] }.toMap(),

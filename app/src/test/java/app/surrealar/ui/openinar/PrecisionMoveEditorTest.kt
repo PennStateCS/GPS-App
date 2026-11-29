@@ -17,4 +17,20 @@ class PrecisionMoveEditorTest {
         e.record(b,c);assertFalse(e.canRedo)
         e.start();assertFalse(e.canUndo)
     }
+
+    /**
+     * A locked heading must REFUSE a turn, not silently drop it. Dropping it returned a move equal
+     * to the base (so the caller's null-check never fired, nothing was recorded, and the turn
+     * button looked dead) or applied the raise while discarding the rotation.
+     */
+    @Test fun lockedYawRefusesTurnInsteadOfDroppingIt() {
+        val e=PrecisionMoveEditor()
+        e.lockYaw=true
+        assertNull(e.turned(ModelMove(),5f))
+        assertNull(e.turned(ModelMove(),5f,up=0.2f))
+        // A pure raise with no rotation requested is still allowed.
+        assertEquals(ModelMove(upM=0.2f),e.turned(ModelMove(),0f,up=0.2f))
+        e.lockYaw=false
+        assertEquals(ModelMove(yawDeg=5f),e.turned(ModelMove(),5f))
+    }
 }

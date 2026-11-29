@@ -102,13 +102,20 @@ internal class SurveyReferenceController(
         private fun validAccuracy(value: Double?): Boolean =
             value != null && value.isFinite() && value > 0 && value < 999
 
+        /** The one alias policy for reference frames accepted for registration. */
+        internal val ACCEPTED_SOURCE_FRAMES =
+            setOf(FrameTokens.WGS84_AS_ITRF2014, FrameTokens.ITRF2014)
+
         private fun basicIssue(point: CoordinateEntity): String? = when {
             point.id.isBlank() -> "Missing reference ID"
             !point.latitude.isFinite() || point.latitude !in -90.0..90.0 ||
                 !point.longitude.isFinite() || point.longitude !in -180.0..180.0 -> "Invalid geographic coordinates"
             !point.altitude.isFinite() -> "Missing ellipsoidal height"
+            // wgs84-as-itrf2014 and itrf2014 are the same realization under two tokens, and the
+            // geometry library treats them as aliases (PreparedReferenceReader's coordinatesFrame
+            // rule). Anything else, including a bare "wgs84" or any other datum, still fails.
             point.crsEpsg !in setOf(4326,4979) ||
-                point.sourceFrame != FrameTokens.WGS84_AS_ITRF2014 -> "Unsupported or unknown coordinate frame"
+                point.sourceFrame !in ACCEPTED_SOURCE_FRAMES -> "Unsupported or unknown coordinate frame"
             validCoordinateEpochOrNull(point.coordinateEpoch) == null -> "Unknown coordinate epoch"
             else -> null
         }
