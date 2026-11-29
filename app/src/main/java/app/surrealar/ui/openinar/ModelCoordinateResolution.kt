@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.frame.ArFrames
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import io.github.pennstatecs.geokit.ar.calibration.ControlPoint
 import io.github.pennstatecs.geokit.local.LocalEnu
@@ -39,11 +40,8 @@ internal class ModelCoordinateResolution(
 
     fun resolve(local: MeshPoint): CalibrationPoint {
         require(listOf(local.x, local.y, local.z).all { it.isFinite() })
-        fun axis(i: Int): Double = matrix[i]*local.x + matrix[i+4]*local.y +
-            matrix[i+8]*local.z + matrix[i+12]
-        val east = axis(0)
-        val north = -axis(2)
-        val up = axis(1)
+        val (x,y,z) = ArFrames.transformPoint(matrix,local.x,local.y,local.z)
+        val (east,north,up) = ArFrames.anchorToEnu(x,y,z)
         val relative = CalibrationPoint(east, north, up)
         if (anchor.originLatDeg == survey.originLatDeg &&
             anchor.originLonDeg == survey.originLonDeg &&
