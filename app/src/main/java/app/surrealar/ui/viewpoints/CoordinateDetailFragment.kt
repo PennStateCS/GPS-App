@@ -538,7 +538,7 @@ class CoordinateDetailFragment : Fragment() {
      * Some intermediate layout attempts left a static "Geographic position" block in the
      * Location card outside of [R.id.location_sections]. That caused duplicate geographic rows when
      * this fragment also rendered the new projected-position rows. Normalize the card body here by
-     * keeping only the Lat/Lng/Alt tile row, one dynamic [location_sections] container, and the copy
+     * keeping only the Lat/Lng/Alt tile row, one dynamic `location_sections` container, and the copy
      * button row. Anything between the tile row and copy row that is not the dynamic container is
      * removed before binding. This makes the Kotlin drop-in safe even when XML variants are stale.
      */
@@ -1215,7 +1215,7 @@ class CoordinateDetailFragment : Fragment() {
         rowBadges?.visibility = if (badges.anyVisible) View.VISIBLE else View.GONE
     }
 
-    /** Renders a single badge: applies [state] to [tv], or hides it when [state] is null. */
+    /** Renders a single badge: applies [state] to `tv`, or hides it when [state] is null. */
     private fun applyBadge(chip: com.google.android.material.chip.Chip?, state: BadgeUi?) {
         chip ?: return
         if (state == null) { chip.visibility = View.GONE; return }
