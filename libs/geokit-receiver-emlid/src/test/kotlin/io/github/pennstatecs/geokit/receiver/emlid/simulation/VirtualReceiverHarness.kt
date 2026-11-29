@@ -46,6 +46,10 @@ class VirtualReceiverHarness(
     etcWaitMs: Long = 300,
 ) {
     val clock: () -> Long = { scope.testScheduler.currentTime }
+    /** Virtual time at creation: [play] schedules trace events relative to it (several harnesses may share a scheduler). */
+    val startMs: Long = clock()
+    /** Virtual time each generation connected. */
+    val connectedAt: MutableMap<Long, Long> = LinkedHashMap()
     private val registry = DefaultNmeaRegistry.create(verifyChecksum = true, requireChecksum = true, extraParsers = EmlidNmea.parsers)
     val associator = EmlidTiltAssociator(clock, etcWaitMs)
 
@@ -65,6 +69,7 @@ class VirtualReceiverHarness(
         onGsv = {}, clock = clock)
 
     fun connect(generation: Long) {
+        connectedAt[generation] = clock()
         fuser.reset(); currentGeneration = generation; associator.beginConnection(generation)
     }
 
@@ -92,7 +97,7 @@ class VirtualReceiverHarness(
     /** Replays [scenario], advancing virtual time to each event (the 100 ms GST hold ticker runs meanwhile). */
     fun play(scenario: ReceiverScenario) {
         for (e in scenario.events) {
-            advanceTo(e.elapsedMs)
+            advanceTo(startMs + e.elapsedMs)
             when (e.kind) {
                 ReceiverEventKind.CONNECT -> connect(e.generation)
                 ReceiverEventKind.DISCONNECT -> disconnect(e.generation)
