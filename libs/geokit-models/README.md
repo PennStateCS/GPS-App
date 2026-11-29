@@ -144,3 +144,8 @@ Documented, not changed (changing them would change how existing or new imports 
 (also in the app's test resources). Golden inputs are built in code by `GoldenGlbs`, kept byte-identical
 with the app copy (`app/src/test/java/app/surrealar/util/GlbGeoreferenceGoldenTest.kt`); their SHA-256 is
 asserted too.
+
+
+## Mesh geometry (development branch)
+
+`TriangleMesh` owns packed double XYZ coordinates and indexed triangles; `MeshMeasurements` reports surface area, surface centroid, indexed-edge topology and conditional algebraic signed shell volume. `MeshQueries` supplies two-sided ray/triangle and ray/box queries, linear first-hit and nearest-point searches. All units and axes follow the caller's frame. No implicit georeferencing, welding or solid validity certification; self-intersection and nested shells are not checked. Static geometry only. GLB extraction and accelerated spatial indices are separate follow-up work. Physical validation against independent control points remains outstanding.
