@@ -617,6 +617,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             // preload() is called — even before ARCore anchors start tracking or the
             // Filament TextureView surface has been fully created.
             filamentRenderer?.tickAndApplyLoads(currentPoses, currentVisibleKeys, snapshot?.liveTestKeys ?: emptySet())
+            updateRegistrationOverlay(snapshot)
             filamentRenderer?.updateOcclusion(snapshot?.occlusion)
             filamentRenderer?.updateLighting(snapshot?.light)
             // Keep rendering while any model is visible — a visible model whose anchor briefly stopped
@@ -1379,6 +1380,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     override fun onPause() {
         closeRegistrationPreview()
+        _binding?.registrationOverlay?.update(emptyList())
         super.onPause()
         runCatching {
             (requireContext().getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
@@ -3291,7 +3293,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3312,6 +3314,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     17 -> correspondenceMode=null
                     18 -> showControlPointManagement()
                     19 -> showRegistrationCalculation()
+                    20 -> showRegistrationOverlayOptions()
                 }
                 updateMovePanel()
             }.show()
@@ -3350,6 +3353,73 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     private var correspondenceMode:ModelCorrespondenceGeometry.Snap?=null
     private var surveyReferences: SurveyReferenceController? = null
+    private var registrationOverlayEnabled = true
+    private var registrationOverlayOptions = RegistrationOverlay.Options()
+    private var registrationWarningM = RegistrationOverlayGeometry.DEFAULT_WARNING_M
+    private var previewRenderedPlacement: ModelPlacement? = null
+
+    private fun showRegistrationOverlayOptions() {
+        val ctx=context ?: return
+        val o=registrationOverlayOptions
+        val values=booleanArrayOf(registrationOverlayEnabled,o.models,o.targets,o.vectors,o.labels,o.problemsOnly)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Registration overlay")
+            .setMultiChoiceItems(arrayOf("Show overlay","Model feature circles","Survey target crosses",
+                "Residual vectors","Names and 3D residuals","Problematic points only"),values) { _,i,checked -> values[i]=checked }
+            .setMessage(null)
+            .setNegativeButton(android.R.string.cancel,null)
+            .setNeutralButton("Warning limit") { _,_ ->
+                val id=moveTargetId ?: return@setNeutralButton
+                showAlignmentNumbers(id,"Residual warning limit","Highlight points whose calculated 3D residual exceeds this value. Not a survey accuracy standard.",
+                    listOf("Warning limit (m)"),listOf(registrationWarningM)) { v ->
+                    if(v[0]<=0.0){showMoveMessage("Enter a positive limit");false}
+                    else {registrationWarningM=v[0];true}
+                }
+            }
+            .setPositiveButton(android.R.string.ok) { _,_ ->
+                registrationOverlayEnabled=values[0]
+                registrationOverlayOptions=RegistrationOverlay.Options(values[1],values[2],values[3],values[4],values[5])
+            }.show()
+    }
+
+    /** Project current renderer-derived positions using the same GL snapshot as this Filament frame.
+     * Overlay is diagnostic only: both endpoints share the AR anchor's tracking error. */
+    private fun updateRegistrationOverlay(snapshot: ArRenderSnapshot?) {
+        val overlay=_binding?.registrationOverlay ?: return
+        fun clear()=overlay.update(emptyList(),registrationOverlayOptions)
+        val controller=surveyReferences
+        val id=moveTargetId
+        if(!registrationOverlayEnabled || controller==null || id==null || snapshot==null ||
+            !snapshot.cameraTracking || !snapshot.earthTracking || shouldRebuildAnchors ||
+            !geoAnchorsCreated || surfaceWidth<=0 || surfaceHeight<=0 ||
+            !currentControlSession(id,controller)) {clear();return}
+        val item=moveItem(id) ?: run {clear();return}
+        val path=item.modelFilePath ?: run {clear();return}
+        val pose=snapshot.modelPoses.firstOrNull { it.key==id && it.filePath==path &&
+            it.storedHeightAnchor && it.coordScale==arModelScale } ?: run {clear();return}
+        val expected=previewRenderedPlacement ?: effectivePlacement(item)
+        val entries=try {
+            val resolution=filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
+                controller.frameId,expected,arModelScale,controller.origin,controller.origin)
+                ?: run {clear();return}
+            val vp=FloatArray(16)
+            Matrix.multiplyMM(vp,0,snapshot.projMatrix,0,snapshot.viewMatrix,0)
+            fun project(p:io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint):RegistrationOverlay.ScreenPoint? {
+                val screen=projectToScreen(RegistrationOverlayGeometry.world(p,pose.worldMatrix),vp,surfaceWidth,surfaceHeight)
+                    ?: return null
+                if(!screen.onScreen || !screen.sx.isFinite() || !screen.sy.isFinite())return null
+                return RegistrationOverlay.ScreenPoint(screen.sx*overlay.width/surfaceWidth,screen.sy*overlay.height/surfaceHeight)
+            }
+            RegistrationOverlayGeometry.markers(controller.manager,resolution,registrationWarningM).mapNotNull { marker ->
+                val source=project(marker.source);val target=project(marker.target)
+                if(source==null && target==null)null else RegistrationOverlay.Entry(
+                    controller.reference(marker.id)?.name ?: marker.id,
+                    marker.role==ControlPointCorrespondenceManager.Role.CHECK,source,target,marker.residualM,marker.problematic)
+            }
+        } catch (_:IllegalArgumentException) {emptyList()}
+        overlay.update(entries,registrationOverlayOptions)
+    }
+
 
     private fun hasLiveStoredAnchor(id: String): Boolean {
         val snap = arRenderSnapshot ?: return false
@@ -3478,7 +3548,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 precisionMove.constrained(proposal.original,proposal.candidate) == proposal.candidate
         }
         fun render(correct: Boolean) {
-            filamentRenderer?.updatePlacement(id,if (correct) proposal.candidatePlacement else proposal.originalPlacement)
+            previewRenderedPlacement = if (correct) proposal.candidatePlacement else proposal.originalPlacement
+            filamentRenderer?.updatePlacement(id,requireNotNull(previewRenderedPlacement))
         }
         if (!current()) { showMoveMessage("Registration inputs changed; recalculate"); return }
         val warningText = if (warnings.isEmpty()) "" else "\n" + warnings.joinToString("\n")
@@ -3492,6 +3563,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         dialog.setOnDismissListener {
             if (registrationPreviewDialog === dialog) {
                 registrationPreviewDialog = null
+                previewRenderedPlacement = null
                 if (!applied) moveItem(id)?.let { filamentRenderer?.updatePlacement(id,effectivePlacement(it)) }
             }
         }
@@ -3875,6 +3947,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private fun leaveMoveMode() {
         closeRegistrationPreview()
         surveyReferences = null
+        _binding?.registrationOverlay?.update(emptyList())
         moveTicker?.cancel(); moveTicker = null
         moveFrame = null; dragStartHit = null; twisting = false
         correspondenceMode=null
