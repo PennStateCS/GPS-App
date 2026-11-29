@@ -86,9 +86,10 @@ object ModelReadinessEvaluator : ReadinessRules {
 
     private class Geo(b: Bounds) {
         val mb: ModelBounds = b
-        val sx = (b.max.x - b.min.x).toDouble()
-        val sy = (b.max.y - b.min.y).toDouble()
-        val sz = (b.max.z - b.min.z).toDouble()
+        private val size = b.size
+        val sx = size.x.toDouble()
+        val sy = size.y.toDouble()
+        val sz = size.z.toDouble()
         val maxHalfExtent = maxOf(sx, sy, sz) / 2.0
         /** AR's unit normalization factor `ns`. */
         val ns = ModelTransform.normalizationScale(maxHalfExtent)
