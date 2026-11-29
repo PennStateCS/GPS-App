@@ -13,6 +13,16 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Full 3-D rigid calibration uncertainty (2026-11-29)
+- `RigidCalibrationDiagnostics.uncertainty` → `RigidCalibrationUncertainty`: 6×6 covariance of translation and a
+  left-multiplicative target-frame rotation vector, centred at the weighted source centroid (origin form via
+  dt = ds + [R̂c]×δθ), absolute or residual-scaled, degrees of freedom, translation / rotation / cross slices,
+  parameter-only and independent-point prediction (`CartesianCovariance`).
+- `RotationObservability` (fit: target frame; `rotationObservability(points)`: source frame): rotational information
+  eigenvalues, strongest / weakest axis (null when repeated), weakest lever arm, conditioning, rank deficiency.
+- References `tools/calibration/gen_rigid_uncertainty_vectors.py` (25 cases + 4 Monte Carlo designs × 10 000 refits);
+  Kotlin and Java consumer tests.
+
 ### Calibration validation (2026-11-29)
 - Independent NumPy / SciPy references for geokit-ar `.calibration` (`tools/calibration/gen_calibration_vectors.py`,
   105 byte-reproducible cases): exact rational translations, SVD Procrustes headings, weighted Kabsch (det +1), QR
@@ -162,11 +172,6 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ### Synthetic GNSS (unreleased)
 - Added deterministic stationary/moving test trajectories and GGA/RMC sentence generation with configurable noise and correction/quality transitions.
-
-
-### Rigid calibration uncertainty (unreleased)
-- Add centred six-parameter rigid covariance, origin conversion, independent-point prediction and rotational observability diagnostics. Analytical tests added; independent validation pending.
-
 
 ### Extended GNSS simulation (unreleased)
 - Timed waypoint trajectories, temporally correlated noise, deterministic drift, GST generation and virtual-time NMEA fault scheduling.

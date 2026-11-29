@@ -138,8 +138,27 @@ below one mark candidates for investigation, not proven outliers.
 collinear networks keep their minor spread), minor/major ratio. Descriptive only: no universal threshold, and not the
 observability of every model (two separated controls determine a heading).
 
-**Not implemented:** scale, tilt or datum fitting; covariance for full 3-D rigid fits (design:
-[docs/rigid-calibration-covariance.md](docs/rigid-calibration-covariance.md)); live AR integration.
+**Full 3-D rigid uncertainty** (`RigidCalibrationDiagnostics.uncertainty(points, absoluteWeights)` →
+`RigidCalibrationUncertainty`; Java: static `RigidCalibrationDiagnostics.uncertainty`, getters):
+- six parameters: translation and a **rotation vector δθ (radians) with a left-multiplicative, target-frame
+  perturbation** R = exp([δθ]×) R̂ — the convention of the fit's Gauss–Newton polish, the covariance and prediction;
+- centred at the weighted source `centroid` c: bᵢ = R(aᵢ − c) + s, Jacobian [I | −[R̂(aᵢ − c)]×];
+  `centredParameterCovariance()` = 6×6 of (s, δθ); `parameterCovariance()` = 6×6 of (t at the source origin, δθ) via
+  dt = ds + [R̂c]× δθ, cross terms kept. Units: m² (translation), rad² (rotation), m·rad (cross);
+- slices: `centroidTranslationCovariance()`, `rotationCovarianceRad2()`, `rotationSigmaRad()`,
+  `translationRotationCovariance()`; `degreesOfFreedom` = 3n − 6;
+- `propagated(point)` (centred Jacobian, stable at UTM / ECEF magnitudes) and `propagatedWithIndependentPoint`
+  (adds R̂ S R̂ᵀ; never for the fit's own controls), returning `CartesianCovariance` for the confidence ellipse /
+  ellipsoid APIs;
+- `observability` (target frame) and `RigidCalibrationDiagnostics.rotationObservability(points)` (source frame, no fit):
+  eigenvalues of the weighted rotational information tensor T = Σ wᵢ(|qᵢ|²I − qᵢqᵢᵀ)/Σwᵢ (m², mean squared lever arm),
+  strongest / weakest axis (null when the eigenvalue is repeated within 1e-9 of the largest), weakest lever arm,
+  λmin/λmax and a numerical `rankDeficient` flag (λmin ≤ 1e-12 λmax). No surveying threshold is implied.
+- Same assumptions and limits as the heading uncertainty (exact source controls, independent isotropic target errors,
+  first order); a design whose rotation is unobservable throws `InsufficientControlGeometryException`.
+
+**Not implemented:** scale, tilt or datum fitting; live AR integration (nothing applies a calibration to models or
+persisted data).
 
 ### Verified numerical accuracy
 
@@ -159,9 +178,8 @@ Independent NumPy 2.5.5 / SciPy 1.18.1 references (`tools/calibration/gen_calibr
 | Geometry (incl. nearly collinear) | NumPy eigh; 60-digit decimal | minor spread 3.6e-15 m | 256 ulp(M) |
 | Robust heading | SciPy BFGS + Nelder–Mead on Σ wᵢ ρ(|rᵢ|) | objective 1.3e-13 relative; heading 6.3e-9° | optimiser tolerance |
 | Linearised covariance vs Monte Carlo (20 000 refits; good / unequal-noise geometry) | empirical | variances within 2 %, coverage 0.950 | 5 sampling standard errors |
+| Rigid 6-parameter covariance (centred), 12 designs incl. 180°, planar, nearly collinear, UTM / ECEF, negligible weight | Kabsch fit + SciPy QR on a Jacobian differentiated through `scipy.spatial.transform.Rotation` | 5.3e-13 of √(CᵢᵢCⱼⱼ) | 1e-15·κ² + 1e-10 |
+| Rigid prediction covariance | J C Jᵀ (+ R S Rᵀ) | 1.1e-13 (1.0e-7 nearly collinear: R̂ vs Kabsch ×spread / weak lever arm) | as left + R̂ sensitivity |
+| Rotational information eigenvalues / axes | numpy eigh | 2.8e-15 of λmax; axes up to sign, Rayleigh check when nearly repeated | 1e-12 λmax |
+| Rigid Monte Carlo (10 000 Kabsch refits: 3-D, planar unequal noise, UTM offset) | empirical | variances within 2.5 %, correlations within 5 SE, 6-D and point coverage 0.951–0.952 | 5 sampling standard errors |
 
-
-
-### Six-parameter rigid uncertainty (verification pending)
-
-`RigidCalibrationDiagnostics.uncertainty(points, absoluteWeights)` fits a proper rigid transform and returns `RigidCalibrationUncertainty`. The local rotation vector uses left multiplication in target axes; translation is centred at the weighted source centroid. Covariance is row-major with parameter order E,N,U, rotation X,Y,Z (metres/radians). Use `centredParameterCovariance()` or `propagated(point)` for large coordinates; `parameterCovariance()` transforms the first-order covariance to origin translation. `geometry` reports normalized rotational inertia RMS lever arms and a weakest unsigned target-frame direction if unique. Absolute weights are inverse variances; relative weights use the nonlinear fit residual variance with 3n−6 degrees of freedom. Exact source controls and independent isotropic target errors are assumed. Independent source covariance can be added only for an independent prediction point. Analytical regression tests added; independent Kabsch/QR and Monte Carlo validation pending. No live AR integration or field accuracy claim.

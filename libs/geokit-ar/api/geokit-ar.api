@@ -132,7 +132,8 @@ public final class io/github/pennstatecs/geokit/ar/calibration/RigidCalibration 
 
 public final class io/github/pennstatecs/geokit/ar/calibration/RigidCalibrationDiagnostics {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/RigidCalibrationDiagnostics;
-	public final fun uncertainty (Ljava/util/List;Z)Lio/github/pennstatecs/geokit/ar/calibration/RigidCalibrationUncertainty;
+	public static final fun rotationObservability (Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/RotationObservability;
+	public static final fun uncertainty (Ljava/util/List;Z)Lio/github/pennstatecs/geokit/ar/calibration/RigidCalibrationUncertainty;
 }
 
 public final class io/github/pennstatecs/geokit/ar/calibration/RigidCalibrationFit {
@@ -142,22 +143,17 @@ public final class io/github/pennstatecs/geokit/ar/calibration/RigidCalibrationF
 
 public final class io/github/pennstatecs/geokit/ar/calibration/RigidCalibrationUncertainty {
 	public final fun centredParameterCovariance ()[D
+	public final fun centroidTranslationCovariance ()Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 	public final fun getCentroid ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
 	public final fun getDegreesOfFreedom ()I
-	public final fun getGeometry ()Lio/github/pennstatecs/geokit/ar/calibration/RigidRotationGeometry;
+	public final fun getObservability ()Lio/github/pennstatecs/geokit/ar/calibration/RotationObservability;
 	public final fun getTransform ()Lio/github/pennstatecs/geokit/ar/calibration/RigidTransform3D;
-	public final fun getWeakestRotationLeverArmM ()D
 	public final fun parameterCovariance ()[D
 	public final fun propagated (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 	public final fun propagatedWithIndependentPoint (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
-}
-
-public final class io/github/pennstatecs/geokit/ar/calibration/RigidRotationGeometry {
-	public final fun getLeverArmRatio ()D
-	public final fun getStrongestRotationLeverArmM ()D
-	public final fun getWeakestRotationLeverArmM ()D
-	public final fun principalLeverArmsM ()[D
-	public final fun weakestRotationAxis ()[D
+	public final fun rotationCovarianceRad2 ()[D
+	public final fun rotationSigmaRad ()[D
+	public final fun translationRotationCovariance ()[D
 }
 
 public final class io/github/pennstatecs/geokit/ar/calibration/RigidTransform3D {
@@ -173,6 +169,15 @@ public final class io/github/pennstatecs/geokit/ar/calibration/RobustCalibration
 	public final fun getFit ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
 	public final fun getIterations ()I
 	public final fun weightMultipliers ()[D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RotationObservability {
+	public final fun getRankDeficient ()Z
+	public final fun getRelativeConditioning ()Ljava/lang/Double;
+	public final fun getWeakestLeverArmM ()D
+	public final fun informationEigenvaluesM2 ()[D
+	public final fun strongestAxis ()[D
+	public final fun weakestAxis ()[D
 }
 
 public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
