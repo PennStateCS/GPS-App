@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
  * [OpenInARFragment]'s [OpenInARViewModel] (so toggles apply to the live AR view). Keeps the camera
  * visible (reduced scrim) and supports collapsed / half-expanded / expanded states.
  *
- * All visibility state is AR-only and persisted via the ViewModel → [ArVisibilitySettingsRepository];
+ * All visibility state is AR-only and persisted via the ViewModel → `ArVisibilitySettingsRepository`;
  * this sheet never rebuilds anchors — it only flips the per-model selection the render gate reads.
  */
 @AndroidEntryPoint
