@@ -17,7 +17,7 @@ object MainThreadWatchdog {
     const val LONG_STALL_MS = 30_000L
     private const val TICK_MS = 1_000L
 
-    /** Pure stall bookkeeping (tested): what to report at time [now] given the last main-thread ack. */
+    /** Pure stall bookkeeping (tested): what to report at time `now` given the last main-thread ack. */
     class Detector(private val stallMs: Long = STALL_MS, private val longStallMs: Long = LONG_STALL_MS) {
         sealed interface Event {
             data class Stalled(val forMs: Long, val long: Boolean) : Event
