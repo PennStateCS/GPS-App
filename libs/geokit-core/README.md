@@ -475,3 +475,8 @@ convention, datum transformation or AR placement is changed.
 ### Traditional surveying
 
 `survey.TraverseSurvey` computes plane traverse linear and angular closure, equal-weight interior-angle correction, and Bowditch (length-proportional) or transit (absolute component-proportional) adjustment for loop or link traverses. Supply horizontal distances and grid bearings in a common metre frame; no automatic slope, convergence or scale reduction. `DifferentialLeveling` computes backsight-minus-foresight rise, benchmark closure, distance- or section-proportional correction and caller-defined mm/sqrt(km) tolerance checks. These are traditional closure methods, not rigorous network adjustments or field accuracy certification.
+
+
+### Point data exchange
+
+`exchange.SurveyPointCsv` reads and writes the fixed `id,x,y,z,description` schema (UTF-8 text, quoted CSV, optional z). `PointWkt` reads/writes explicit 2D and Z POINT geometry. `GeoJsonPoints.encodeWgs84` exports RFC 7946 point features; caller must supply WGS84 longitude/latitude and optional ellipsoidal height. CSV and WKT carry no CRS metadata: retain CRS, units, epoch and vertical reference separately. No format guessing, datum conversion, generic geometry parser, or vendor CSV compatibility is implied. CSV is raw interchange text, not spreadsheet-safe sanitization; treat untrusted text as text when importing into spreadsheets.

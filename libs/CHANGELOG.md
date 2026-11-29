@@ -104,3 +104,7 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 - Tagged ETC callbacks and synchronous connection notifications prevent delayed fixes and old reader lines from being associated across reconnects.
 - Emlid association, insertion and reset share one lock; both synchronous and suspending paths reject obsolete evidence.
 - Application capture treats invalidated connection evidence conservatively. New public constructor parameters and provenance fields require recompilation of existing binary consumers.
+
+
+### Point exchange (unreleased)
+- Fixed-schema survey point CSV round-trip, POINT/POINT Z WKT round-trip and WGS84 GeoJSON point export; no new dependencies or app changes.
