@@ -22,10 +22,11 @@ class CaptureReferenceGateTest {
     private val poleTip = c(EpochReference.POLE_TIP)
     private val antenna = c(EpochReference.ANTENNA, reason = Reason.TILT_OFF)
 
-    @Test fun notApplicable_isAlwaysAccepted_andNeverBinds() {
+    /** 2026-11-28: NOT_APPLICABLE epochs use the antenna reduction, so they bind the antenna group. */
+    @Test fun notApplicable_isAccepted_andBindsTheAntennaGroup() {
         val g = CaptureReferenceGate()
         repeat(3) { assertEquals(Decision.Accept, g.decide(EpochClassification(EpochReference.NOT_APPLICABLE, null, null), it, 0)) }
-        assertEquals(null, g.bound)
+        assertEquals(EpochReference.ANTENNA, g.bound)
     }
 
     @Test fun poleTipOccupation_bindsAndAccepts() {
@@ -50,7 +51,7 @@ class CaptureReferenceGateTest {
         val uncertain = c(EpochReference.ANTENNA_UNCERTAIN, TiltMatch.NOT_MATCHED, Reason.OUTPUT_SETTING_UNKNOWN)
         assertEquals(Decision.Accept, g.decide(uncertain, 3, 100))
         assertEquals("accepted by the gate, not averaged yet", false, g.uncertainAveraged)
-        g.commit(uncertain)
+        g.commit(g.lastAdmission!!)
         assertTrue("averaged: the result is uncertain", g.uncertainAveraged)
     }
 
