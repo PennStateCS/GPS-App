@@ -292,20 +292,24 @@ tasks.matching { it.name == "validateSigningDebug" }.configureEach {
 // excluded by default). Output: app/build/dokka/html. Run with `:app:dokkaGenerate`.
 dokka {
     moduleName.set("SurReal AR Developer API")
+    dokkaPublications.html {
+        outputDirectory.set(layout.buildDirectory.dir("dokka/html"))
+    }
+    // AGP's built-in Kotlin integration can leave Dokka without discoverable Android source sets.
+    // Define one explicit production source set; suppress any automatically discovered variants.
     dokkaSourceSets.configureEach {
-        // Module/package overview shown on the docs landing page.
+        suppress.set(name != "surrealMain")
+    }
+    dokkaSourceSets.register("surrealMain") {
+        displayName.set("Android")
+        sourceRoots.from(file("src/main/java"), file("src/main/kotlin"))
         includes.from("dokka/module.md")
-        // "(source)" links on each declaration point back to GitHub main.
+        classpath.from(configurations.named("debugCompileClasspath"))
         sourceLink {
             localDirectory.set(file("src/main/java"))
             remoteUrl.set(URI("https://github.com/PennStateCS/GPS-App/tree/main/app/src/main/java"))
             remoteLineSuffix.set("#L")
         }
-    }
-    // Android exposes one source set per build variant, all pointing at src/main — which Dokka
-    // rejects as duplicate source roots (Kotlin/dokka#3701). Document the debug variant only.
-    dokkaSourceSets.matching { it.name == "release" }.configureEach {
-        suppress.set(true)
     }
     // Footer on every generated page. Provided by the built-in HTML output (dokka-base) — no extra
     // plugin required.
