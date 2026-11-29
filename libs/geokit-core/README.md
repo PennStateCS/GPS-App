@@ -373,6 +373,20 @@ support, and where they stop:
   `knownVarianceCovariance` treats weights as absolute inverse variances; `estimatedParameterCovariance` scales by
   σ̂₀² = Σwᵢrᵢ² / (m − n) and is null without redundancy. Covariances are computed on request: an unrepresentable
   covariance (e.g. design columns ~1e-160) throws `IllegalStateException` from the accessor and never fails the fit.
+- **Propagation (`SurveyUncertainty`).** Input covariances are local ENU at the input position; outputs are ENU at the
+  transformed point (`datum`), grid E/N + ellipsoidal h (`projected`, including scale and convergence) or E/N +
+  orthometric H in the model's vertical datum (`orthometric`). No datum is converted implicitly. Derivatives are central
+  differences over ±`stepM` (default 0.5 m), accurate to ~1e-8 at that step (roundoff ~2–4e-9 m / step); a step across a
+  discontinuity (zone, hemisphere, antimeridian handled as a jump, tile or model boundary) is rejected, never
+  differentiated. Use a fixed projection (`Utm.projection(zone, hemisphere)`, an `SpcsZone`). Transformation and geoid
+  model uncertainty are required inputs (`modelCovarianceEnu`, `modelSigmaM`), never assumed zero; agreement of a geoid
+  interpolation with reference values is not the model's uncertainty. Missing geoid data, a perturbation outside the
+  model or a change of model / vertical datum returns null.
+- **Pole and stakeout.** `PoleUncertainty` is a first-order straight-pole model with caller-supplied 1σ length, tilt and
+  azimuth errors (degrees in, converted once); no receiver tilt accuracy is assumed, and at zero tilt the azimuth term
+  vanishes (use `verticalPole` for two-axis upright errors). `StakeoutErrorPropagation.local` is planar ENU: coincident
+  points give null bearing and sigmas, non-finite sigmas are null, and `linearizationReliable` compares distance with the
+  largest 1σ axis.
 
 ## Verified accuracy
 
@@ -396,6 +410,8 @@ row live in `libs/geokit-core/src/test` unless noted.
 | 3-D covariance propagation | ECEF ⇄ ENU, J C Jᵀ, marginals, round trips 1e-13–1e-12 (relative to the largest variance) vs numpy with a geometrically built ENU basis; correlated A − B; invalid joint matrices rejected | `accuracy/CartesianCovarianceReferenceTest` (`stats/cartesian_covariance.txt`) |
 | 3-D confidence ellipsoids | χ²(3) quantile 1e-10 vs SciPy (p = 1e-6 … 1 − 1e-12); eigenvalues within 1e-13·λmax of numpy; orthonormality, residuals and reconstruction 1e-13; repeated eigenspaces compared as projectors | `accuracy/ConfidenceEllipsoidReferenceTest` (`stats/confidence_ellipsoid.txt`) |
 | Running / weighted statistics | online vs batch 1e-12 relative at ECEF offsets (~5e6 m, 1 cm spread); weighted values vs exact rational arithmetic 1e-12; weight scale invariance over 1e±150 | `stats/RunningStatisticsReferenceTest` (`stats/running_statistics.txt`) |
+| Covariance propagation | projection Jacobians vs PROJ (UTM N/S, zone edges, 83.5° N / 79.5° S, both sides of 180°; SPCS LCC, TM, HOM incl. Alaska 10 across 180°) within 3e-9/step; grid scale 1e-8 and convergence 1e-6° vs `Proj.get_factors`; ITRF2014 → NAD83(2011) / ITRF2020 ENU Jacobians at epochs 2010 / 2026.5 / 2035 within 1e-8 at 0.5 m; hemisphere / zone / antimeridian jumps rejected; geoid propagation vs an analytic gradient | `accuracy/SurveyUncertaintyReferenceTest` (`stats/projection_jacobians.txt`, `stats/datum_jacobians.txt`) |
+| Pole and stakeout uncertainty | covariances vs numerical derivatives of the pole geometry and of distance / bearing (all octants, correlated errors, 0–90° tilt, 0–10 km poles) within 1e-7 | `accuracy/FieldUncertaintyReferenceTest` |
 | Weighted least squares | parameters, residuals, RMS and both covariances vs numpy `lstsq` / SciPy QR within 1e-14·κ + 1e-13 (κ up to 1.9e7 tested); rank deficiency rejected | `stats/WeightedLeastSquaresReferenceTest` (`stats/weighted_least_squares.txt`) |
 
 ## Using it from another Gradle project

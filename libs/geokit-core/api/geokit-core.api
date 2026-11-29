@@ -71,8 +71,8 @@ public final class io/github/pennstatecs/geokit/accuracy/StakeoutUncertainty {
 
 public final class io/github/pennstatecs/geokit/accuracy/SurveyUncertainty {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/SurveyUncertainty;
-	public final fun datum (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;D)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
-	public static synthetic fun datum$default (Lio/github/pennstatecs/geokit/accuracy/SurveyUncertainty;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public final fun datum (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;D)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public static synthetic fun datum$default (Lio/github/pennstatecs/geokit/accuracy/SurveyUncertainty;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 	public final fun difference (Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;[D)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 	public final fun independentSum (Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 	public final fun jacobian (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;DLkotlin/jvm/functions/Function1;)[D
@@ -2035,6 +2035,7 @@ public final class io/github/pennstatecs/geokit/projection/Utm {
 	public final fun forward (DD)Lio/github/pennstatecs/geokit/projection/Utm$UtmPosition;
 	public final fun forward (DDI)Lio/github/pennstatecs/geokit/projection/Utm$UtmPosition;
 	public final fun inverse (DDIC)Lkotlin/Pair;
+	public final fun projection (IC)Lio/github/pennstatecs/geokit/projection/Tm;
 	public final fun zoneFor (D)I
 }
 

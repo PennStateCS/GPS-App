@@ -10,6 +10,16 @@
 | `running_statistics.txt` | `numpy.cov` (batch); weighted cases in exact `fractions.Fraction` arithmetic, cross-checked against `numpy.cov(aweights)` where that does not cancel | `stats/RunningStatisticsReferenceTest` |
 | `weighted_least_squares.txt` | `numpy.linalg.lstsq`, SciPy QR + `solve_triangular` for (AᵀWA)⁻¹, `numpy.linalg.matrix_rank` | `stats/WeightedLeastSquaresReferenceTest` |
 
+`gen_propagation_vectors.py` (needs pyproj 3.8.0 / PROJ 9.8.1) writes `projection_jacobians.txt` (UTM / SPCS grid
+derivatives per local ENU metre from PROJ forward transformations, cross-checked against `Proj.get_factors`) and
+`datum_jacobians.txt` (ENU Jacobians of PROJ's time-dependent ITRF2014 → NAD83(2011) / ITRF2020 transformations), checked
+by `accuracy/SurveyUncertaintyReferenceTest`:
+
+```
+.venv/Scripts/python -m pip install pyproj==3.8.0
+.venv/Scripts/python -I -W error libs/geokit-core/tools/stats/gen_propagation_vectors.py libs/geokit-core/src/test/resources/stats
+```
+
 Inputs come from `numpy.random.default_rng([20261128, case])`; the output is byte-for-byte deterministic for a given
 NumPy / SciPy version (recorded in each file header). Used: Python 3.15.2, NumPy 2.5.5, SciPy 1.18.1.
 
