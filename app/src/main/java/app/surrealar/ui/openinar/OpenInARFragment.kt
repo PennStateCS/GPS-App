@@ -4901,7 +4901,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     val f = File(p); val e = f.exists(); e to (if (e) f.length() else -1L)
                 }
             }
-            items.forEach { item ->
+            items.forEach { requested ->
+                // File stat ran off-main. Re-read current metadata before dispatching: an older
+                // emission must not relink a deleted/replaced model or overwrite its preview.
+                val item = moveItem(requested.coordinate.id) ?: return@forEach
+                if (item.modelFilePath != requested.modelFilePath || item.modelId != requested.modelId)
+                    return@forEach
                 val coord = item.coordinate
                 val path  = item.modelFilePath ?: return@forEach   // no linked model — pin/label only
                 // Per-model context so the export can pinpoint why a model did or did not render
@@ -4931,7 +4936,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         // all makes toggling a model on instant (no reload) with no anchor rebuild.
                         ArSessionDiagnostics.recordModel(coord.id, coord.name, item.modelId, basename,
                             exists, sizeBytes, ArSessionDiagnostics.ModelStatus.QUEUED)
-                        filamentRenderer?.preload(coord.id, path, scope, effectivePlacement(item))
+                        filamentRenderer?.preload(coord.id, path, scope,
+                            if (coord.id == moveTargetId) previewRenderedPlacement ?: effectivePlacement(item)
+                            else effectivePlacement(item))
                     }
                 }
             }
