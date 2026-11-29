@@ -36,10 +36,10 @@ Arrows point at what a module depends on. Rules:
 
 | Module | Owns | Does not own |
 |---|---|---|
-| `geokit-core` | Ellipsoids/ECEF, datum transformations (ITRF2014 ⇄ NAD83(2011) ⇄ ITRF2020, opt-in NSRS 2022 beta frames) and the one datum step `GeodeticDatum.transformTo`, projections (TM/LCC/HOM, UTM, State Plane, SPCS2022 beta zones), geoid models (GEOID18, EGM96, EGM2008, time-dependent GEOID2022), the coordinate-conversion engine and unified `ConversionPipeline` (`convert`: legacy, global-model and beta outputs, unit rules incl. SPCS2022 international feet), local ENU, geodesics, accuracy conventions, statistics, heading, stakeout guidance, lat/lon validation (whole-position gate and per-field parts) | Settings, display formatting and labels, model loading/threading policy, fallbacks, persistence |
-| `geokit-gnss` | NMEA framing/checksum (`NmeaFraming`), parsing and its extension point for vendor sentences, epoch fusion, fix and satellite models, accuracy estimation and validity (`VerticalAccuracyValidity`, `CorrectionAgeMonitor`), averaged capture and its receiver-neutral admission mechanisms (`HeightAdmission`, `EpochReference` + `OccupationReferenceGate`), the TCP source and reconnect loop, replay, receiver-neutral contracts (`ReceiverDevice`, profiles' accuracy classes), antenna geometry, fix datum normalisation | Anything vendor-specific; thresholds, warning precedence and wording |
-| `geokit-receiver-emlid` | Emlid Reach: HTTP/socket.io status, discovery, device models (incl. `hasImu`) and antenna offsets, Emlid NMEA sentences (EBP/ETC) and their diagnostics view, tilt-state association (`EmlidTiltTracker`), position-reference rules (`EmlidPositionReference`, conservative for an unknown output setting) and their mapping to the neutral gate (`EmlidEpochReference`) | Generic NMEA, UI, compensation settings and confirmation workflow |
-| `geokit-ar` | AR ⇄ geodetic frame conventions, rigid transforms and model placement matrices (`ModelTransform`: compose, inverse, vertical extent — the one placement implementation the renderer, readiness and preview share), AR movement maths, screen projection, AR-vs-GNSS offsets and a rough placement error estimate, floor selection and ground-height stabilisation (`GroundHeightHysteresis`); future calibration maths | ARCore sessions/anchors, camera, Filament, lifecycle, quality *policies* |
+| `geokit-core` | Projected survey grids (`grid.ProjectedGrid`, one CRS per grid, `GridSpacing`), capability discovery (`capability.CoordinateCapabilities`, `FrameTransformationRegistry.reachability`, `GeoidModelCapability`), Java epoch facade (`convert.Epochs`), Ellipsoids/ECEF, datum transformations (ITRF2014 ⇄ NAD83(2011) ⇄ ITRF2020, opt-in NSRS 2022 beta frames) and the one datum step `GeodeticDatum.transformTo`, projections (TM/LCC/HOM, UTM, State Plane, SPCS2022 beta zones), geoid models (GEOID18, EGM96, EGM2008, time-dependent GEOID2022), the coordinate-conversion engine and unified `ConversionPipeline` (`convert`: legacy, global-model and beta outputs, unit rules incl. SPCS2022 international feet), local ENU, geodesics, accuracy conventions, statistics, heading, stakeout guidance, lat/lon validation (whole-position gate and per-field parts) | Settings, display formatting and labels, model loading/threading policy, fallbacks, persistence |
+| `geokit-gnss` | Observation provenance (`FixProvenance`: datum normalisation and arrival travel with the fix; `FixDatumNormalizer.normalize`), TCP/NMEA receiver probe (`link.probe.NmeaTcpProbe`), host-clock offset (`time.HostClockOffset`), NMEA framing/checksum (`NmeaFraming`), parsing and its extension point for vendor sentences, epoch fusion, fix and satellite models, accuracy estimation and validity (`VerticalAccuracyValidity`, `CorrectionAgeMonitor`), averaged capture and its receiver-neutral admission mechanisms (`HeightAdmission`, `EpochReference` + `OccupationReferenceGate`), the TCP source and reconnect loop, replay, receiver-neutral contracts (`ReceiverDevice`, profiles' accuracy classes), antenna geometry, fix datum normalisation | Anything vendor-specific; thresholds, warning precedence and wording |
+| `geokit-receiver-emlid` | Emlid Reach: HTTP/socket.io status, discovery, device models (incl. `hasImu`) and antenna offsets, Emlid NMEA sentences (EBP/ETC) and their diagnostics view, tilt-state association (`EmlidTiltTracker`, asynchronous `EmlidTiltAssociator`), position-reference rules (`EmlidPositionReference`, conservative for an unknown output setting) and their mapping to the neutral gate (`EmlidEpochReference`) | Generic NMEA, UI, compensation settings and confirmation workflow |
+| `geokit-ar` | screen-edge projection (`screenEdgePoint`), localization accuracy validity / material improvement (`LocalizationAccuracy`), AR ⇄ geodetic frame conventions, rigid transforms and model placement matrices (`ModelTransform`: compose, inverse, vertical extent — the one placement implementation the renderer, readiness and preview share), AR movement maths, screen projection, AR-vs-GNSS offsets and a rough placement error estimate, floor selection and ground-height stabilisation (`GroundHeightHysteresis`); future calibration maths | ARCore sessions/anchors, camera, Filament, lifecycle, quality *policies* |
 | `geokit-models` | GLB/glTF container parsing and validation, resource URIs and sidecar files, model facts and bounds, georeference detection and reprojection | Filament, import UI, readiness *policy* |
 | app | Android lifecycle and permissions, UI/navigation, ARCore sessions and anchors, Filament rendering and native resource ownership, Room and migrations, DataStore settings, app policies (AR gates, quality levels, altitude policy, visibility, save rules), model-readiness decisions tied to Filament, diagnostics/logging, persistence of points and model adjustments | Reusable maths or protocols |
 
@@ -123,6 +123,33 @@ Behaviour is pinned by golden and reference tests; a change that alters them nee
 
 Accuracy values: horizontal = 68 % radius, vertical = 1σ; a value ≤ 0, NaN, infinite or an invalid marker (≥ 500 m)
 is invalid (`VerticalAccuracyValidity`), and missing is `null` (unverified), never treated as passing a check.
+
+## Thread safety and resource ownership
+
+| Class | Thread-safety | Lifecycle / ownership |
+|---|---|---|
+| `TcpNmeaSource` | `start` / `stop` synchronised; one connection per start; reader on `Dispatchers.IO` | caller's scope; owns its socket; `stop` closes it, bumps a generation and clears replay caches |
+| `ReconnectingNmeaAdapter` | `start` / `stop` / `reconnectNow` from the caller's thread; loop in the caller's scope | owns the `TcpNmeaSource` it drives; stop is idempotent |
+| `NmeaFuser` | `accept` from one reader thread in stream order; internal state locked | none (pure state); `reset` / `flush` from the owner |
+| `ReplayAdapter` | `start` / `stop` from one caller (the switchboard serialises them) | caller's scope; owns its playback jobs |
+| `NmeaTcpProbe` | one probe per call; safe to run concurrently | owns a short-lived socket, closed on every path and on cancellation |
+| `ObservationSession` | not thread-safe: `start` / `cancel` from one thread, single-threaded scope | caller's scope; `cancel` ends collection |
+| `OccupationReferenceGate`, `HeightAdmission`, `CorrectionAgeMonitor`, `GroundHeightHysteresis` | single-threaded state machines (callers serialise) | no resources; a `Stop` is terminal for the gate; others reset via `reset` / a new instance |
+| `EmlidTiltTracker`, `EmlidTiltAssociator` | thread-safe (ETC on the reader thread, association in coroutines) | no resources; `reset` starts a new generation |
+| `EmlidReachDevice` | `start(host)` / `stop` from one coroutine | owns its HTTP / socket.io loops and scope; `stop` cancels them and closes the socket |
+| Geoid models / `GeoidTileCache` | thread-safe; tiles decoded outside the lock | own decoded tiles (bounded LRU); data loads on first use on the caller's thread |
+| Registries (`CrsRegistry`, `FrameTransformationRegistry`), projections, `ModelTransform` | immutable, thread-safe | none |
+
+## Nullable results (review 2026-11-28)
+
+`null` stays where it has one meaning: absent optional data (`Fix` fields, `receiverLabel`), unknown measurement
+(`AccuracyEstimate` axes, heights — never 0), or a missing definition looked up by a literal key (`SpcsZones.byEpsg`,
+`EmlidReachModel.fromReported`). Structured results already cover CRS lookup (`CrsLookup`), transformations
+(`FrameTransformationLookup`), geoid availability (`GeoidResult`), model heights (`ModelHeight`), georeferencing
+(sealed results), probes (`NmeaProbeResult`) and grids (`GridResult`). Added: `AccuracyEstimate.reported`. Left as is:
+`NmeaRegistry.parse` returns null for both "no parser" and "parser rejected the fields" (the parser registry is
+off-limits); the probe documents both as unrecognised NMEA. Model assessment (`GltfFacts` already exposes every portable
+measurement) was not extracted further: the readiness evaluator's remaining logic is Filament / app policy.
 
 ## GNSS source management (decision 2026-11-28)
 
