@@ -78,7 +78,8 @@ data class CoordWithModel(
     val modelId: String?,
     val modelFilePath: String?,
     /** Resolved AR placement (per-coordinate override → model default → identity). */
-    val placement: ModelPlacement = ModelPlacement()
+    val placement: ModelPlacement = ModelPlacement(),
+    val plottedPosition: io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition = app.surrealar.coords.StoredDatum.plot(coordinate)
 )
 
 /**
@@ -287,7 +288,7 @@ class OpenInARViewModel @Inject constructor(
     ) { coords, pos, range, mode, visibleIds ->
         coords.filter { it.modelFilePath != null }.map { cwm ->
             val c = cwm.coordinate
-            val dist = if (pos != null) Geodesic.distanceM(pos[0], pos[1], c.latitude, c.longitude) else null
+            val dist = if (pos != null) Geodesic.distanceM(pos[0], pos[1], cwm.plottedPosition.latDeg, cwm.plottedPosition.lonDeg) else null
             val inRange = ArVisibilityLogic.inRange(mode, dist, range)
             val selected = c.id in visibleIds
             val renderable = ArVisibilityLogic.renderable(mode, inRange, selected)
