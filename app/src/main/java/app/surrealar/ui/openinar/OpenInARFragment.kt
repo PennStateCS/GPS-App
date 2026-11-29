@@ -4862,10 +4862,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             val c = item.coordinate
             // Only treat altitude as absent when it is NaN or infinite.
             // DO NOT exclude 0.0 — coordinates at sea level have a legitimate 0m ellipsoidal altitude.
-            val altitude = if (c.altitude.isNaN() || !c.altitude.isFinite()) null else c.altitude
+            val altitude = item.plottedPosition.heightM.takeIf { it.isFinite() }
             GeoItem(
-                lat = c.latitude,
-                lng = c.longitude,
+                lat = item.plottedPosition.latDeg,
+                lng = item.plottedPosition.lonDeg,
                 alt = altitude,
                 rgba = argbIntToRgba(c.color),
                 modelFilePath = item.modelFilePath,
