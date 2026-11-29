@@ -20,10 +20,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -32,12 +32,41 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Generate Dokka HTML
-        run: ./gradlew :app:dokkaGeneratePublicationHtml
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:dokkaGeneratePublicationHtml --console=plain --no-build-cache --rerun-tasks 2>&1 | tee dokka-app.log
 
       # GeoKit library reference (independent of the app), published under /geokit/ on the same site.
       - name: Generate GeoKit library docs
         run: |
-          ./gradlew -p libs :dokkaGeneratePublicationHtml
+          set -o pipefail
+          ./gradlew -p libs :dokkaGeneratePublicationHtml --console=plain 2>&1 | tee dokka-geokit.log
+
+      - name: Summarize documentation warnings
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### Dokka warning counts'
+            echo '| Publication | Dokka warnings | Unresolved symbols | Broken links |'
+            echo '| --- | ---: | ---: | ---: |'
+            for publication in app geokit; do
+              log="dokka-$publication.log"
+              if [[ ! -f "$log" ]]; then
+                echo "| $publication | unavailable | unavailable | unavailable |"
+                continue
+              fi
+              warnings=$(grep -Ec 'w: .*dokkaGenerate(Publication|Module)Html' "$log" || true)
+              unresolved=$(grep -Ec ' is unresolved' "$log" || true)
+              links=$(grep -Ec "Couldn't resolve link:" "$log" || true)
+              echo "| $publication | $warnings | $unresolved | $links |"
+            done
+            echo ''
+            echo 'Previous app baseline: 1,048 Dokka warnings; 908 unresolved symbol occurrences (run 46308783501).'
+            echo 'Counts include repeated occurrences; warnings remain visible and are not suppressed.'
+            echo 'A cached or up-to-date task may emit no analysis warnings.'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stage and validate Pages site
         shell: bash
