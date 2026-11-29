@@ -87,6 +87,13 @@ public final class io/github/pennstatecs/geokit/models/generate/OverlayGeometry 
 	public final fun quad (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
 }
 
+public final class io/github/pennstatecs/geokit/models/georef/ExplicitGlbPreparation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ExplicitGlbPreparation;
+	public static final field PREPARED_KEY Ljava/lang/String;
+	public final fun placementCompatible (Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;Ljava/lang/String;Ljava/lang/Double;)Z
+	public final fun prepare ([BLio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;Lio/github/pennstatecs/geokit/models/georef/ModelUndulation;DD)[B
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence : java/lang/Enum {
 	public static final field HIGH Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;
 	public static final field LOW Lio/github/pennstatecs/geokit/models/georef/GeoreferenceConfidence;

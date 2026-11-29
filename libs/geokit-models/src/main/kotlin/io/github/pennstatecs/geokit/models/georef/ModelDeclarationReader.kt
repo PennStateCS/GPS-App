@@ -30,6 +30,7 @@ public object ModelDeclarationReader {
                     20L+h.firstChunkLength<=input.length())
                 val data=ByteArray(h.firstChunkLength);input.readFully(data)
                 val extras=JSONObject(String(data,Charsets.UTF_8)).optJSONObject("asset")?.optJSONObject("extras")
+                if(extras?.has(ExplicitGlbPreparation.PREPARED_KEY)==true)throw IllegalArgumentException("Already explicitly prepared")
                 if(extras?.has(EMBEDDED_KEY)==true){
                     require(!extras.has(GlbGeoreferenceReprojector.REPROJECTION_MARKER_KEY)){"Conflicting prepared marker"}
                     ModelGeoreferenceCodec.decode(extras.getJSONObject(EMBEDDED_KEY).toString()).also{

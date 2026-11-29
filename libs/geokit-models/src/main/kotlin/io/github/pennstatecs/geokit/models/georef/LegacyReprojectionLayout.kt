@@ -219,7 +219,7 @@ internal object LegacyReprojectionLayout {
             output(cp*cl,cp*sl,sp),
             output(sp*cl*northScale,sp*sl*northScale,-cp*northScale))
     }
-    fun transformDirections(records:List<Directions>,src:ByteBuffer,binStart:Long,enu:LocalEnu,dst:ByteBuffer,outBinStart:Long){
+    fun transformDirections(records:List<Directions>,src:ByteBuffer,binStart:Long,enu:LocalEnu,dst:ByteBuffer,outBinStart:Long, differential:((MeshPoint)->Array<MeshPoint>)?=null){
         fun write(offset:Long,x:Double,y:Double,z:Double){
             val at=(outBinStart+offset).toInt();dst.putFloat(at,x.toFloat());dst.putFloat(at+4,y.toFloat());dst.putFloat(at+8,z.toFloat())
         }
@@ -236,8 +236,8 @@ internal object LegacyReprojectionLayout {
             for(i in 0 until r.position.count){
                 val p=read(r.position,i);val normal=read(n,i)
                 require(abs(normal.norm()-1)<0.01)
-                val (a,b,c)=jacobian(enu,p.x,p.y,p.z)
-                val det=a.dot(b.cross(c));require(det.isFinite()&&abs(det)>1e-12)
+                val (a,b,c)=differential?.invoke(p)?:jacobian(enu,p.x,p.y,p.z)
+                val det=a.dot(b.cross(c));require(det.isFinite()&&det>1e-12)
                 val q=(b.cross(c)*normal.x+c.cross(a)*normal.y+a.cross(b)*normal.z)*(1/det)
                 val unit=q.unit()
                 if(writeNormal)write(offset(n,i),unit.x,unit.y,unit.z)

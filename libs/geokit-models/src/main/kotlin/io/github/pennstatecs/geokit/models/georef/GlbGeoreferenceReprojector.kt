@@ -142,7 +142,7 @@ public object GlbGeoreferenceReprojector {
 
         require(jsonChunk.length<=GlbGeoreferenceDetector.MAX_JSON_BYTES) { "JSON exceeds budget" }
         val root = JSONObject(glb.text(jsonChunk))
-        if (root.optJSONObject("asset")?.optJSONObject("extras")?.has(REPROJECTION_MARKER_KEY) == true) {
+        if (root.optJSONObject("asset")?.optJSONObject("extras")?.let { it.has(REPROJECTION_MARKER_KEY) || it.has(ExplicitGlbPreparation.PREPARED_KEY) || it.has(ModelDeclarationReader.EMBEDDED_KEY) } == true) {
             return Result.NotGeoreferenced(Result.NotGeoreferenced.Reason.ALREADY_REPROJECTED)
         }
         fun not(r: Result.NotGeoreferenced.Reason) = Result.NotGeoreferenced(r)
