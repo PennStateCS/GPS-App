@@ -4209,7 +4209,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val renderer=filamentRenderer?:run{showMoveMessage("Model renderer unavailable");return}
         val availability=renderer.geometryAvailability(id)
         if(availability!=ModelGeometryAvailability.READY){
-            showMoveMessage(availability.explanation);return
+            if(availability==ModelGeometryAvailability.INDEX_CAPACITY){
+                renderer.requestGeometry(id,viewLifecycleOwner.lifecycleScope)
+                showMoveMessage(renderer.geometryAvailability(id).explanation)
+            }else showMoveMessage(availability.explanation)
+            return
         }
         val distance=renderer.pickDistance(id,ray)
             ?:run{showMoveMessage(ModelGeometryAvailability.INVALID_TRANSFORM.explanation);return}
@@ -4343,6 +4347,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val item = moveItem(coordId) ?: run { showMoveMessage("This point's model isn't in AR right now"); return }
         if (moveTargetId != null) endModelMove(restore = false, reason = "switched")
         moveSession.start(coordId)
+        filamentRenderer?.protectGeometry(coordId)
         registrationCriteria = try { RegistrationCriteriaStore.load(requireContext(),coordId) }
             catch (_:Exception) { RegistrationQuality.Criteria(enforce=true).also { showMoveMessage("Saved criteria invalid; review quality criteria") } }
         precisionMove.start()
@@ -4392,6 +4397,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     /** Hides the panel and drops the gesture state (Move mode already ended in [moveSession]). */
     private fun leaveMoveMode() {
         closeRegistrationPreview()
+        filamentRenderer?.protectGeometry(null)
         surveyReferences = null
         _binding?.registrationOverlay?.update(emptyList())
         moveTicker?.cancel(); moveTicker = null
