@@ -267,3 +267,11 @@ GPL-3.0, like the rest of the repository (see the repository `LICENSE`). Runtime
 ### Synthetic GNSS test streams
 
 `NmeaWriter` frames arbitrary printable sentence bodies and generates GGA/RMC with explicit UTC, quality, heights and optional fields. `SyntheticGnss.epochs` generates deterministic lazy stationary or constant-velocity local ENU scenarios with seeded independent Gaussian noise and caller-defined quality/correction age transitions. `SyntheticEpoch.nmea` requires explicit synthetic geoid separation for MSL height; missing separation leaves height unknown. All output is synthetic test data; no live provider is activated. Consumers can feed lines to their existing replay or parser tests.
+
+
+### Extended synthetic scenarios
+
+`WaypointGnss` interpolates timed ENU waypoints and holds the final position, with deterministic stationary Gauss–Markov noise and independent linear drift per axis. Noise persists during no-fix epochs. `NmeaWriter.gst` generates explicit reported accuracy fields, without inferring them from scenario noise. `NmeaFaultSchedule.apply` schedules finite virtual-time line deliveries with drop, delay, duplication and checksum corruption; use the resulting timestamps to drive test clocks, not live sockets. No simulator is registered as a production source. These additions are source-implemented; full validation pending.
+
+
+`WaypointGnss.epochsWithErrors` additionally accepts cumulative bias steps (including during outages) and an optional full ENU stationary noise covariance. `ReceiverScenario` models tagged connect, disconnect and line events, including intentionally stale deliveries; the versioned text codec serializes the resulting trace, not arbitrary scenario callbacks. `ReceiverScenarios` provides small reconnect and clock-discontinuity traces; callers supply the wire sentences. This is offline test infrastructure only.

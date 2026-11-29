@@ -165,7 +165,7 @@ class TcpNmeaSourceLifecycleTest {
         val src = TcpNmeaSource(
             scope, endpoint = { "127.0.0.1" to server.localPort },
             registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = log,
-            onConnectionGeneration = { if (++calls > 1) throw IllegalStateException("callback failed on stop") },
+            onConnectionGeneration = { if (++calls > 1) throw kotlinx.coroutines.CancellationException("callback failed on stop") },
         )
         src.start()
         assertTrue(waitUntil(5_000) { src.parsedFixes().replayCache.isNotEmpty() })
@@ -261,5 +261,29 @@ class TcpNmeaSourceLifecycleTest {
             assertTrue(old.provenance!!.connectionGeneration != fresh.provenance!!.connectionGeneration)
             assertEquals(generations.last(), lineGenerations.last())
         } finally { src.stop() }
+    }
+
+    @Test fun `bounded reader discards oversized records and resumes at next line`() {
+        val reader = BoundedNmeaLines(java.io.StringReader("123456789\r\nOK\nEND"),4)
+        assertEquals("",reader.readLine())
+        assertEquals("OK",reader.readLine())
+        assertEquals("END",reader.readLine())
+        assertEquals(null,reader.readLine())
+    }
+
+    @Test fun `bounded reader preserves partial sentence across timeout`() {
+        val reader = object: java.io.Reader() {
+            var i=0
+            override fun read(cbuf:CharArray,off:Int,len:Int):Int {
+                if(i==2){i++;throw java.net.SocketTimeoutException()}
+                val text="AB?CD\n"
+                if(i>=text.length)return -1
+                cbuf[off]=text[i++];return 1
+            }
+            override fun close() {}
+        }
+        val lines=BoundedNmeaLines(reader,8)
+        assertTrue(runCatching{lines.readLine()}.exceptionOrNull() is java.net.SocketTimeoutException)
+        assertEquals("ABCD",lines.readLine())
     }
 }
