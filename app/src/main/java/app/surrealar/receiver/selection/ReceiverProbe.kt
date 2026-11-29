@@ -1,21 +1,11 @@
 package app.surrealar.receiver.selection
 
+import app.surrealar.gnss.external.LiveNmeaRegistry
 import app.surrealar.receiver.ReceiverHttpProbe
 import app.surrealar.util.DevLog
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.InetSocketAddress
-import java.net.Socket
-import java.nio.charset.StandardCharsets
+import io.github.pennstatecs.geokit.gnss.link.probe.NmeaProbeConfig
+import io.github.pennstatecs.geokit.gnss.link.probe.NmeaProbeResult
+import io.github.pennstatecs.geokit.gnss.link.probe.NmeaTcpProbe
 
 /**
  * The connection test behind test-before-switch. [tcp] opens its own short-lived socket to the NMEA port (the live
@@ -27,73 +17,36 @@ interface ReceiverProbe {
     suspend fun http(host: String): Boolean
 }
 
-/** The real probes (moved unchanged from ReceiverSettingsController.connectAndReadTcpNmea / probeHttpReachable). */
+/**
+ * The real probes: the TCP sniff is geokit's [NmeaTcpProbe] (own socket, bounded reads, cancellation closes the
+ * socket) with the live stream's registry ([LiveNmeaRegistry]: checksum required, every profile's vendor parsers),
+ * so the test accepts exactly what the live source accepts. The app supplies the timings and maps the verdict to its
+ * [TcpProbeResult]; the Emlid HTTP check stays app-side.
+ */
 object SocketReceiverProbe : ReceiverProbe {
     private const val TAG = "ReceiverProbe"
 
+    /** Connect 4 s, read for up to 5 s, at most 3 s per blocking read (the field-tested values). */
+    val CONFIG = NmeaProbeConfig(connectTimeoutMs = 4_000, observationWindowMs = 5_000L, readTimeoutMs = 3_000)
+
     /**
-     * Connects (4 s) and reads lines for up to 5 s, classified by [NmeaProbeClassifier]: it ends early on a valid
-     * sentence with a position, or on a valid GGA/RMC that reports no position; otherwise the window decides (valid
-     * NMEA without a position, `$` text that is not valid NMEA, RTCM/binary, or nothing). Cancellable: cancelling
-     * the caller closes the socket at once, which ends a blocking connect or read (a receiver that accepts and never
-     * answers is not held for the full window).
+     * Ends early on a valid sentence with a position, or on a valid GGA/RMC that reports no position; otherwise the
+     * window (or the end of the stream) decides. Cancelling the caller closes the socket at once.
      */
-    override suspend fun tcp(host: String, port: Int): TcpProbeResult = coroutineScope {
-        val socket = Socket()
-        // Closes the socket when this probe is cancelled (blocking socket calls ignore coroutine cancellation).
-        val closer = launch(start = CoroutineStart.UNDISPATCHED) {
-            try { awaitCancellation() } finally { runCatching { socket.close() } }
-        }
-        try {
-            withContext(Dispatchers.IO) { sniff(socket, host, port) }
-        } finally {
-            closer.cancel()
-            runCatching { socket.close() }
-        }
+    override suspend fun tcp(host: String, port: Int): TcpProbeResult {
+        val result = NmeaTcpProbe(LiveNmeaRegistry.create(), CONFIG).probe(host, port)
+        DevLog.d(TAG) { describe(port, result) }
+        return TcpProbeResult.from(result.verdict)
     }
 
-    private suspend fun sniff(socket: Socket, host: String, port: Int): TcpProbeResult = coroutineScope {
-        var reader: BufferedReader? = null
-        try {
-            socket.tcpNoDelay = true
-            socket.keepAlive = true
-            try {
-                socket.connect(InetSocketAddress(host, port), 4000)
-            } catch (e: Exception) {
-                ensureActive()
-                // Expected when the receiver is off / unreachable; the caller logs the probe outcome.
-                DevLog.d(TAG) { "TCP probe connect failed port=$port: ${e.javaClass.simpleName}" }
-                return@coroutineScope TcpProbeResult.CONNECT_FAILED
-            }
-
-            runCatching { socket.soTimeout = 3000 }
-            reader = BufferedReader(InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII))
-            val deadline = System.currentTimeMillis() + 5000L
-            val classifier = NmeaProbeClassifier()
-            while (System.currentTimeMillis() < deadline) {
-                ensureActive()
-                val read = withTimeoutOrNull(1000L) { runCatching { reader.readLine() } } ?: continue
-                // A read timeout (no line for soTimeout) keeps waiting until the window ends; end of stream (the peer
-                // closed) or another read error decides from what arrived.
-                if (read.exceptionOrNull() is java.net.SocketTimeoutException) continue
-                val line = read.getOrNull() ?: break
-                classifier.offer(line)?.let { return@coroutineScope it }
-            }
-            classifier.verdict().also {
-                DevLog.d(TAG) {
-                    "TCP probe window ended port=$port result=$it valid=${classifier.validSentences} " +
-                        "invalidDollar=${classifier.invalidDollarLines} other=${classifier.otherLines}"
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            ensureActive()
-            DevLog.d(TAG) { "TCP probe error port=$port: ${e.javaClass.simpleName}" }
-            TcpProbeResult.CONNECT_FAILED
-        } finally {
-            runCatching { reader?.close() }
-        }
+    /** One debug line: verdict, why reading stopped, counters, and the failure type (never its message or data). */
+    internal fun describe(port: Int, r: NmeaProbeResult): String {
+        val c = r.counters
+        return "TCP probe port=$port verdict=${r.verdict} end=${r.end} ms=${r.elapsedMs} bytes=${c.bytes} " +
+            "lines=${c.lines} valid=${c.validSentences} position=${c.positionSentences} " +
+            "unrecognised=${c.unrecognisedSentences} badChecksum=${c.badChecksumLines} malformed=${c.malformedLines} " +
+            "other=${c.nonNmeaLines} overlong=${c.overlongLines}" +
+            (r.failure?.let { " failure=${it.javaClass.simpleName}" } ?: "")
     }
 
     /** Emlid only: a 200-range answer on `/info` or `/status` means a Reach is at [host]. */

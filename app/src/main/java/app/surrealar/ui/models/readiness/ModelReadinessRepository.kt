@@ -167,6 +167,8 @@ class ModelReadinessRepository internal constructor(
             originOffsetYM = modelOriginOffsetYM ?: model?.originOffsetYM,
             originOffsetZM = modelOriginOffsetZM ?: model?.originOffsetZM,
             moveUpM = modelMoveUpM,
+            moveEastM = modelMoveEastM,
+            moveNorthM = modelMoveNorthM,
         )
     }
 }

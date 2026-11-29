@@ -3,6 +3,7 @@ package io.github.pennstatecs.geokit.gnss.datum
 import io.github.pennstatecs.geokit.datum.Itrf2014ToNad83
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
 import io.github.pennstatecs.geokit.gnss.model.Fix
+import io.github.pennstatecs.geokit.gnss.model.FixProvenance
 
 /**
  * Datum a receiver's position output is expressed in.
@@ -34,17 +35,42 @@ public enum class FixDatum {
  */
 public object FixDatumNormalizer {
 
+    /** Identity recorded for the NAD83(2011) → WGS84 step ([FixProvenance.transformation]). */
+    public const val NAD83_TO_WGS84: String = "ITRF2014 to NAD83(2011) (1), inverse (14-parameter Helmert)"
+
     /**
-     * Returns [fix] expressed in WGS84 (ITRF2014): the same instance when [datum] is
-     * [FixDatum.ITRF2014], otherwise [nad83ToWgs84].
+     * Normalises [fix] (output in [sourceDatum]) to WGS84 (ITRF2014) exactly like [toWgs84], and records the provenance
+     * on the result: source and output datum, the coordinate epoch and the transformation used. Normalising twice is a
+     * caller error: a fix that already carries a normalisation throws [IllegalArgumentException] (it would otherwise be
+     * shifted again). Other provenance (arrival time) is kept.
      */
-    public fun toWgs84(fix: Fix, datum: FixDatum): Fix = when (datum) {
-        FixDatum.ITRF2014 -> fix
-        FixDatum.NAD83_2011 -> nad83ToWgs84(fix)
+    public fun normalize(fix: Fix, sourceDatum: FixDatum): Fix {
+        require(fix.provenance?.normalized != true) {
+            "Fix already normalised from ${fix.provenance?.sourceDatum} to ${fix.provenance?.outputDatum}"
+        }
+        val out = when (sourceDatum) {
+            FixDatum.ITRF2014 -> fix
+            FixDatum.NAD83_2011 -> transformNad83(fix)
+        }
+        val transformed = sourceDatum == FixDatum.NAD83_2011
+        return out.copy(provenance = (fix.provenance ?: FixProvenance()).copy(
+            sourceDatum = sourceDatum,
+            outputDatum = FixDatum.ITRF2014,
+            coordinateEpochYear = if (transformed) Itrf2014ToNad83.decimalYear(fix.timeUtc.toEpochMilli()) else null,
+            transformation = if (transformed) NAD83_TO_WGS84 else null,
+        ))
     }
 
+    /**
+     * Returns [fix] expressed in WGS84 (ITRF2014), with normalization provenance.
+     * Delegates to [normalize] and refuses already-normalized fixes.
+     */
+    public fun toWgs84(fix: Fix, datum: FixDatum): Fix = normalize(fix, datum)
+
     /** Converts a NAD83(2011) [fix] to WGS84 (ITRF2014) at the fix's epoch. */
-    public fun nad83ToWgs84(fix: Fix): Fix {
+    public fun nad83ToWgs84(fix: Fix): Fix = normalize(fix, FixDatum.NAD83_2011)
+
+    private fun transformNad83(fix: Fix): Fix {
         val epoch = Itrf2014ToNad83.decimalYear(fix.timeUtc.toEpochMilli())
         // Height barely affects the horizontal result (< 0.1 mm per 400 m), so 0 is fine when absent.
         val src = GeodeticPosition(fix.latDeg, fix.lonDeg, fix.altEllipsoidalM ?: 0.0)

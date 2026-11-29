@@ -93,10 +93,9 @@ object ModelReadinessEvaluator : ReadinessRules {
         val ns = ModelTransform.normalizationScale(maxHalfExtent)
     }
 
-    private fun scaleOf(facts: ModelFacts, link: LinkFacts?): Double {
-        val s = link?.scale ?: facts.defaultScale ?: 1.0
-        return if (s.isFinite() && s > 0) s else 1.0
-    }
+    /** The renderer's scale rule (PlacementResolution: invalid stored values → 1). */
+    private fun scaleOf(facts: ModelFacts, link: LinkFacts?): Double =
+        app.surrealar.ui.openinar.PlacementResolution.scale(link?.scale, facts.defaultScale)
 
     private fun effScale(facts: ModelFacts, geo: Geo, link: LinkFacts?) = geo.ns * scaleOf(facts, link)
 
@@ -181,16 +180,16 @@ object ModelReadinessEvaluator : ReadinessRules {
      * the outer nudge, which carries the vertical offset and the saved "move up" shift (ModelTransform.compose).
      */
     private fun place(facts: ModelFacts, geo: Geo, link: LinkFacts?): Placed {
+        // Values as the renderer resolves them (PlacementResolution: invalid stored values sanitised the same way).
+        val f = app.surrealar.ui.openinar.PlacementResolution::finite
         val origin = ModelPlacementOrigin.from(link?.placementOrigin)
-        val custom = Vec3(
-            (link?.originOffsetXM ?: 0.0).toFloat(), (link?.originOffsetYM ?: 0.0).toFloat(), (link?.originOffsetZM ?: 0.0).toFloat(),
-        )
-        val vo = link?.verticalOffsetM ?: 0.0
+        val custom = Vec3(f(link?.originOffsetXM, null).toFloat(), f(link?.originOffsetYM, null).toFloat(), f(link?.originOffsetZM, null).toFloat())
+        val vo = f(link?.verticalOffsetM, null)
         val offsets = geo.mb.resolveOffsets(origin, custom, vo.toFloat())
         // The renderer's placement (geokit-ar ModelTransform), shared rather than re-derived here.
         val ext = ModelTransform.verticalExtent(geo.mb, offsets.anchorPoint, effScale(facts, geo, link),
-            link?.pitchDeg ?: 0.0, link?.rollDeg ?: 0.0)
-        val n = offsets.nudge.y.toDouble() + (link?.moveUpM ?: 0.0)
+            f(link?.pitchDeg, null), f(link?.rollDeg, null))
+        val n = offsets.nudge.y.toDouble() + f(link?.moveUpM, null)
         return Placed(ext.bottomM + n, ext.topM + n, vo)
     }
 

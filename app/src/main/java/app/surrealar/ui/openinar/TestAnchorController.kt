@@ -9,6 +9,7 @@ import com.google.ar.core.Earth
 import com.google.ar.core.TrackingState
 import io.github.pennstatecs.geokit.ar.projection.ScreenProjection
 import io.github.pennstatecs.geokit.ar.projection.projectToScreen
+import io.github.pennstatecs.geokit.ar.projection.screenEdgePoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -261,13 +262,12 @@ class TestAnchorController(private val context: Context) {
             if (proj.onScreen) {
                 labelEntries += CoordinateLabelOverlay.LabelEntry(te.label, proj.sx, proj.sy)
             } else {
-                val arrow: Pair<android.graphics.PointF, Float> =
-                    computeEdgeArrow(proj.sx, proj.sy, surfaceWidth, surfaceHeight, edgeMargin)
+                val arrow = screenEdgePoint(proj.sx, proj.sy, surfaceWidth, surfaceHeight, edgeMargin)
                     ?: continue
                 arrowEntries += OffScreenPinIndicatorOverlay.ArrowEntry(
-                    edgeX    = arrow.first.x,
-                    edgeY    = arrow.first.y,
-                    angleDeg = arrow.second,
+                    edgeX    = arrow.edgeX,
+                    edgeY    = arrow.edgeY,
+                    angleDeg = arrow.angleDeg,
                     name     = te.label,
                     distStr  = "",
                     isModel  = te.modelKey != null

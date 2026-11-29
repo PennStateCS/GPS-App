@@ -6,6 +6,7 @@ import app.surrealar.settings.model.ExternalReceiverProfile
 import app.surrealar.settings.model.ProfileOrigin
 import app.surrealar.settings.model.RecentReceiver
 import io.github.pennstatecs.geokit.gnss.link.ReconnectingNmeaAdapter
+import io.github.pennstatecs.geokit.gnss.link.probe.NmeaProbeVerdict
 import io.github.pennstatecs.geokit.receiver.emlid.EmlidReachModel
 
 /** A receiver endpoint: where the NMEA TCP stream is served. */
@@ -44,7 +45,10 @@ enum class ConnectStart {
     NOTHING_SAVED,
 }
 
-/** What the TCP NMEA sniff found on the port (see [NmeaProbeClassifier] for what counts as valid NMEA). */
+/**
+ * What the TCP NMEA sniff found on the port: the app's grouping of geokit's [NmeaProbeVerdict] (see
+ * `NmeaProbeClassifier` in geokit-gnss for what counts as valid NMEA).
+ */
 enum class TcpProbeResult {
     CONNECT_FAILED,
     CONNECTED_NO_DATA,
@@ -61,6 +65,22 @@ enum class TcpProbeResult {
 
     /** The port streams NMEA the live pipeline can read (with or without a position). */
     val reachable: Boolean get() = this == RECEIVING_NMEA || this == RECEIVING_NMEA_NO_POSITION
+
+    companion object {
+        /**
+         * Unrecognised sentences, bad checksums and malformed `$` lines are all [INVALID_NMEA]; non-NMEA data keeps
+         * the "RTCM or binary" label (geokit does not claim RTCM); a read failure before any data is
+         * [CONNECTED_NO_DATA] (the connection was made, nothing usable arrived).
+         */
+        fun from(verdict: NmeaProbeVerdict): TcpProbeResult = when (verdict) {
+            NmeaProbeVerdict.CONNECTION_FAILED -> CONNECT_FAILED
+            NmeaProbeVerdict.CONNECTED_NO_DATA, NmeaProbeVerdict.READ_FAILED -> CONNECTED_NO_DATA
+            NmeaProbeVerdict.NMEA_WITH_POSITION -> RECEIVING_NMEA
+            NmeaProbeVerdict.NMEA_WITHOUT_POSITION -> RECEIVING_NMEA_NO_POSITION
+            NmeaProbeVerdict.UNRECOGNISED_NMEA, NmeaProbeVerdict.BAD_CHECKSUM, NmeaProbeVerdict.MALFORMED_NMEA -> INVALID_NMEA
+            NmeaProbeVerdict.NON_NMEA_DATA -> RECEIVING_RTCM_OR_BIN
+        }
+    }
 }
 
 /** Why a connection test failed. Nothing was saved and the active source was not changed. */

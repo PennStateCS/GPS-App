@@ -102,6 +102,9 @@ data class LinkFacts(
      * (ModelTransform.compose), so the rendered model sits this much higher than the placement alone puts it.
      */
     val moveUpM: Double? = null,
+    /** Saved AR "move model" shifts east / north (metres, null = none), applied in the anchor frame like [moveUpM]. */
+    val moveEastM: Double? = null,
+    val moveNorthM: Double? = null,
 )
 
 data class ModelFacts(

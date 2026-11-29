@@ -152,7 +152,7 @@ class CaptureViewModel @Inject constructor(
      * before ObservationSession's own gates in the same flow chain, so the fix the session averages (onAveraged) is
      * always this one; only then is its reference committed to the provenance.
      */
-    private var lastReferenceAdmitted: Pair<io.github.pennstatecs.geokit.gnss.model.Fix, app.surrealar.receiver.tilt.EpochClassification>? = null
+    private var lastReferenceAdmitted: Pair<io.github.pennstatecs.geokit.gnss.model.Fix, io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Admission>? = null
     /** Watches settings that change how an external occupation is interpreted (profile, host, port, compensated output). */
     private var setupWatchJob: Job? = null
     /** Correction base station id the current external occupation is bound to (null: none reported yet). */
@@ -577,10 +577,12 @@ class CaptureViewModel @Inject constructor(
         val c = monitor.classify(fix, profile, output, firmware = occupationFirmware ?: monitor.currentFirmware(),
             profileKnown = profileKnown, waitOnlyWhenNeeded = true)
         if (owner == null || owner !== session) return false
-        if (profileKnown && !tiltProfile && c.reference == app.surrealar.receiver.tilt.EpochReference.NOT_APPLICABLE) return true
+        // NOT_APPLICABLE epochs (a profile without tilt, no ETC) go through the gate too: they bind the antenna group, so
+        // a later pole-tip epoch can never be averaged with them.
         // Unreadable profile, or a profile without tilt: an ETC in the stream shows an IMU receiver, so the reference
         // is genuinely uncertain.
-        if (profileKnown && !tiltProfile && !unknownProfileEtcSeen) {
+        if (profileKnown && !tiltProfile && !unknownProfileEtcSeen &&
+            c.reference != app.surrealar.receiver.tilt.EpochReference.NOT_APPLICABLE) {
             unknownProfileEtcSeen = true
             _referenceWarning.value = PROFILE_MISMATCH_WARNING
             DiagnosticsLogger.w(DiagTags.CAPTURE, "Capture position reference unconfirmed: profile=${profile?.prefKey} has no tilt but ETC seen")
@@ -598,8 +600,9 @@ class CaptureViewModel @Inject constructor(
         val averaged = (st as? ObservationSession.State.Capturing)?.samples ?: 0
         return when (val d = gate.decide(c, averaged, System.nanoTime() / 1_000_000L)) {
             is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Accept -> {
-                lastReferenceAdmitted = fix to c   // committed to the provenance only if the session averages it
-                if (_positionReference.value != gate.bound) {
+                lastReferenceAdmitted = gate.lastAdmission?.let { fix to it }   // committed only if the session averages it
+                // RS2+ / generic (NOT_APPLICABLE) captures keep showing no tilt reference, as before.
+                if (c.reference != app.surrealar.receiver.tilt.EpochReference.NOT_APPLICABLE && _positionReference.value != gate.bound) {
                     _positionReference.value = gate.bound
                     DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture position reference bound reference=${gate.bound} " +
                         "epoch=${c.reference} reason=${c.result?.reason} profile=${profile?.prefKey} output=${output.prefKey}")

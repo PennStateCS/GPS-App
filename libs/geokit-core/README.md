@@ -18,6 +18,8 @@ Package root `io.github.pennstatecs.geokit`:
 | `.projection` | `Tm` (Krüger series, forward + inverse), `Lcc2`, `HomA`, `Utm`, `SpcsZone` / `SpcsZones` (all 118 SPCS83 zones on NAD83(2011)), `SpcsZoneLocator` / `SpcsZoneSet` / `SpcsZoneSuggestion` (zone suggestion from county-defined zone extents) |
 | `.crs` | `CrsRegistry` (catalogs `GEOGRAPHIC`, `UTM`, `SPCS83`, `SPCS2022`; `byId` / `byEpsg` → `Found` / `Unsupported` / `NotFound`, `search`, `atPosition`), `CrsDefinition` (id, EPSG, name, zone code, frame, `ProjectionMethod` + parameters, unit, `AreaOfUse`, dataset, `operational`), `CrsCatalogCsv` (catalog file format for SPCS2022) |
 | `.geoid` | `Geoid18Grid` (`fromClasspath()` loads the GEOID18 grid bundled in this jar; or from a `ByteArray` / `InputStream` of a packed SRGT grid); the geoid-model layer `GeoidModel` / `GeoidResult` / `GeoidModelInfo` / `GeoidModelId` with `Geoid18Model`, `GlobalGeoidModels` (`egm2008()`, `egm96()`, `geoid18()`), `Geoid2022Model` (beta), `TiledGeoidModel`, `GeoidTileSource` / `GeoidTilePack` / `CompositeGeoidTileSource`, `GeoidTileCacheLimits` (see [Geoid models](#geoid-models)) |
+| `.capability` | `CoordinateCapabilities.discover` → `CoordinateCapabilityReport` (frame reachability, CRS catalogs, supplied geoid models, optional location); built on `FrameTransformationRegistry.reachability`, `CrsCatalog` counts/status and `GeoidModelCapability` (see [Capability discovery](#capability-discovery-capability)) |
+| `.grid` | `ProjectedGrid.generate(GridRequest)` → `GridResult.Grid` (constant-easting / constant-northing lines of one projected CRS as lat/lon polylines) or `GridResult.Unsupported(GridUnsupportedReason)`; `GridSpacing` (nice metric spacings 0.5 m … 5 km and their selection) (see [Survey grid](#survey-grid-grid)) |
 | `.local` | `LocalEnu` (east/north/up about an origin, for short-range local work: `toEnu`, and its exact inverse `toGeodetic`) |
 | `.accuracy` | `HorizontalAccuracy` (horizontal accuracy is a **68 % radius**; vertical is **1σ**) |
 | `.heading` | `HeadingMath` (true heading, display-rotation remap, upright detection), `Compass.point8` |
@@ -252,6 +254,90 @@ be represented (column count, unknown frame, malformed numbers, duplicate id, an
 SPCS83) are skipped and listed in `CrsCatalog.problems`; loading never throws. How to add the real catalog:
 `docs/geodesy/reference-frames-roadmap.md` §3.4.
 
+## Survey grid (`.grid`)
+
+`ProjectedGrid.generate` computes map grid lines — constant easting and constant northing on exact multiples
+of a spacing — for a geographic viewport, all in **one** projected CRS:
+
+```kotlin
+val r = ProjectedGrid.generate(GridRequest(
+    GeoViewport(southDeg = 40.79, westDeg = -77.87, northDeg = 40.80, eastDeg = -77.85),
+    spacingM = 100.0,
+    crs = GridCrs.ViewportCentreUtm,      // default; or GridCrs.UtmZone(18, 'N'), GridCrs.Projected(definition)
+    maxLinesPerAxis = 80, coarsenToFit = true,
+))
+when (r) {
+    is GridResult.Grid -> r.eastingLines.forEach { line -> draw(line.vertices) }   // + r.northingLines; r.crs, r.spacingM
+    is GridResult.Unsupported -> log(r.reason, r.detail)
+}
+```
+
+- One CRS for every line and vertex. `ViewportCentreUtm` fixes the zone *and* hemisphere of the viewport
+  centre, so a viewport across a zone boundary or the equator stays in one grid (negative northings south of
+  the equator in a northern zone). `Utm.forward(lat, lon, zone)` is not enough for that: it still picks the
+  hemisphere from each latitude.
+- Projected bounds come from sampling all four viewport edges (`edgeSamplesPerSide`, default 17), because
+  the edges of a lat/lon box are curves in the projection. Between samples the bounds can fall short by
+  the curve's sagitta (sub-millimetre at survey extents, ~2 m for a 2°-wide viewport).
+- Each line has `segmentsPerLine + 1` vertices (default 8 segments): projected straight lines are curved in
+  lat/lon; a renderer drawing straight segments is off by each segment's chord error.
+- Spacing is in grid metres (scale factor included, as for any projected coordinate).
+- Unsupported cases return `GridUnsupportedReason`, never a wrong or truncated grid: `INVALID_COORDINATES`,
+  `DEGENERATE_BOUNDS`, `ANTIMERIDIAN_CROSSING` (west > east; split the viewport), `INVALID_SPACING`,
+  `UNSUPPORTED_CRS` (geographic, non-operational, or Hotine variant A without an inverse),
+  `OUTSIDE_PROJECTION_DOMAIN` (more than `domainMarginDeg`, default 1°, outside the CRS area of use, or the
+  forward → inverse check fails), `EXTENT_TOO_LARGE` (default 200 km), `TOO_MANY_LINES` (more than
+  `maxLinesPerAxis`; with `coarsenToFit` the next coarser `GridSpacing` value that fits is used and
+  reported as `spacingM`).
+- Invalid configuration (`maxLinesPerAxis < 1`, `segmentsPerLine` outside 1..256, …) throws
+  `IllegalArgumentException`.
+
+`GridSpacing` holds the nice-number sequence (0.5, 1, 2, 5 … 5000 m), `nearest(desiredM)` (closest in
+ratio, clamped), `step(spacingM, steps)` and `nextCoarser`. SurReal AR keeps its grid modes (Auto = nearest
+to 110 dp, Fine = one step finer, Coarse = two steps coarser), labels, colours and drawing. Tests:
+`grid/ProjectedGridTest` (zone boundary, equator, southern hemisphere, antimeridian, limits, edge sampling,
+PROJ UTM vectors from `utm_vectors.csv` through the grid CRS) and `grid/GridSpacingTest`.
+
+## Capability discovery (`.capability`)
+
+What a configuration can do, read only from the registries' and models' own metadata — no second registry,
+no duplicated version strings or zone counts:
+
+```kotlin
+val crs = CrsRegistry(frameRegistry = FrameTransformationRegistry.NSRS2022_BETA)   // or CrsRegistry.DEFAULT
+val report = CoordinateCapabilities.discover(
+    crs,                                            // frames default to crs.frameRegistry
+    geoidModels = listOf(GlobalGeoidModels.geoid18(), egm2008),   // models the caller actually supplies
+    knownGeoids = listOf(Geoid2022Model.INFO),      // known by metadata only: never reported as installed
+    latDeg = 40.79, lonDeg = -77.86,                // optional location
+)
+report.frames            // FrameReachability per frame: isReachable, status, requiresBetaOptIn, steps, datasetVersions, explanation
+report.crsCatalogs       // CrsCatalogCapability: catalog.definedCount / operationalCount / productStatus / operationalFrames, atLocation
+report.geoidModels       // GeoidModelCapability: info (dataVersion, coverage, provenance), dataSupplied, availability, coversLocation, usable
+report.hasBetaProducts
+```
+
+The same answers are available from the existing types directly:
+`FrameTransformationRegistry.reachability(source, targets, epoch)` / `reachabilityByIds(...)` (one `find` per
+target), `CrsCatalog.definedCount`, `operationalCount`, `productStatus` (weakest status of the operational
+definitions, `UNAVAILABLE` when none), `requiresBetaOptIn`, `operationalFrames`, and
+`GeoidModelCapability.of(model, lat, lon)` / `known(info)`.
+
+The distinctions it keeps:
+
+| Question | Where |
+|---|---|
+| Known | listed at all (`catalog.entries`, every `ReferenceFrame`, `knownGeoids`) |
+| Verified implementation | status ≠ `UNAVAILABLE` (`FrameReachability.status`, `CrsCatalog.productStatus`, `GeoidModelCapability.isVerified`) |
+| Data supplied | `GeoidModelCapability.dataSupplied` (true only for a model instance the caller passed) and its `availability` (`NOT_LOADED` / `AVAILABLE` / `PARTIAL` / `FAILED`; reading it never loads) |
+| Available at a location | `CrsCatalogCapability.atLocation` (`CrsRegistry.atPosition`, beta included), `GeoidModelCapability.coversLocation` (area of definition; a covered point can still lack a tile) |
+| Requires beta opt-in | `requiresBetaOptIn` on each (status `VERIFIED_BETA`) |
+
+Beta opt-in is unchanged: the default registries report the NSRS 2022 frames and SPCS2022 as unavailable with
+the registries' own explanations; only a registry built on `NSRS2022_BETA` makes them reachable (beta).
+SurReal AR maps the report to its Settings wording (`Nsrs2022Capabilities`: UI states, labels, selectability,
+instructions); tests: `capability/CoordinateCapabilitiesTest`.
+
 ## Verified accuracy
 
 Reference: PROJ 9.8.1 (pyproj 3.8.0), NGS NCAT and the NGS geoid service. The tests that check each
@@ -350,3 +436,50 @@ data is validated as untrusted. No network code lives here. Bundled resources ar
 
 - GeographicLib-Java 2.0 (MIT), for geodesics.
 - GPL-3.0, like the rest of the repository (see the repository `LICENSE`).
+
+
+### Horizontal covariance and confidence ellipses
+
+`HorizontalCovariance(eastVarianceM2, northVarianceM2, eastNorthCovarianceM2)`
+represents a symmetric covariance in a fixed local east/north frame, in square metres.
+`confidenceEllipse(0.95)` returns Gaussian confidence semi-axes in metres and the
+major-axis bearing clockwise from north (modulo 180°, null for a circle).
+`radialRmsM()` is DRMS, not a confidence radius.
+
+```kotlin
+val covariance = HorizontalCovariance(0.0004, 0.0009, 0.00012)
+val ellipse = covariance.confidenceEllipse(0.95)
+val samples = RunningHorizontalCovariance()
+samples.push(0.01, 0.03)
+samples.push(0.02, 0.01)
+val spread = samples.sampleCovariance()
+```
+
+The running accumulator requires offsets in a common frame; sample covariance is
+unavailable before two samples. It describes repeatability, not absolute positioning
+accuracy or the uncertainty of an average of correlated GNSS epochs. The ellipse
+assumes a bivariate Gaussian model. No existing capture weighting, horizontal r68
+convention, datum transformation or AR placement is changed.
+
+
+### Cartesian covariance and weighted linear fitting
+
+`CartesianCovariance(xx, yy, zz, xy, xz, yz)` stores square-metre Cartesian covariance. `ecefToEnu(latDeg, lonDeg)` and `enuToEcef` rotate it at a known origin. `transform` accepts a row-major Jacobian. No datum/model uncertainty is inferred. `WeightedLeastSquares.solve(design, observations, weights)` uses scaled Householder QR for full-rank linear models with positive relative weights; rank-deficient systems are rejected. Residuals are observed minus fitted; RMS is descriptive, not parameter uncertainty.
+
+
+### Advanced statistics
+
+`RunningCartesianCovariance` estimates sample spread online in a fixed metre frame. `CartesianCovariance.confidenceEllipsoid(p)` returns Gaussian principal semi-axes and corresponding row-major direction vectors (probability 1e-6 through 1-1e-12). `LeastSquaresFit.knownVarianceCovariance()` uses absolute inverse-variance weights; `estimatedParameterCovariance()` uses residual-scaled relative weights and returns null without redundancy. Neither models systematic errors or correlated observations.
+
+
+### Traditional surveying
+
+`survey.TraverseSurvey` computes plane traverse linear and angular closure, equal-weight interior-angle correction, and Bowditch (length-proportional) or transit (absolute component-proportional) adjustment for loop or link traverses. Supply horizontal distances and grid bearings in a common metre frame; no automatic slope, convergence or scale reduction. `DifferentialLeveling` computes backsight-minus-foresight rise, benchmark closure, distance- or section-proportional correction and caller-defined mm/sqrt(km) tolerance checks. These are traditional closure methods, not rigorous network adjustments or field accuracy certification.
+
+
+### Point data exchange
+
+`exchange.SurveyPointCsv` reads and writes the fixed `id,x,y,z,description` schema (UTF-8 text, quoted CSV, optional z). `PointWkt` reads/writes explicit 2D and Z POINT geometry. `GeoJsonPoints.encodeWgs84` exports RFC 7946 point features; caller must supply WGS84 longitude/latitude and optional ellipsoidal height. CSV and WKT carry no CRS metadata: retain CRS, units, epoch and vertical reference separately. No format guessing, datum conversion, generic geometry parser, or vendor CSV compatibility is implied. CSV is raw interchange text, not spreadsheet-safe sanitization; treat untrusted text as text when importing into spreadsheets.
+
+
+`SurveyGeometry` adds planar forward/inverse grid calculations, clockwise/counterclockwise interior-angle bearing reconstruction, simple polygon signed area and perimeter, and slope reduction from elevation angle, zenith angle or signed rise. Use the existing `Geodesic` API for ellipsoidal distance and azimuth. Polygon topology is a caller precondition; no grid-to-ground or atmospheric correction is applied.

@@ -43,7 +43,7 @@ class EmlidOccupationIntegrityTest {
                 tiltOnBeforeEpoch = tracker.latestReading()?.state?.let { it != EmlidTiltState.OFF } == true)
             val ref = EmlidEpochReference.of(result)
             val d = gate.decide(EmlidEpochReference.evidence(ref, result, tilt), averaged, at)
-            if (d == Decision.Accept) { averaged++; gate.commit(EmlidEpochReference.evidence(ref, result, tilt)) }
+            if (d == Decision.Accept) { averaged++; check(gate.commit(gate.lastAdmission!!)) }
             out += Epoch(ref, d)
         }
         lines.map { it.trimEnd('\r') }.filter { it.startsWith("$") }.forEach { line ->
