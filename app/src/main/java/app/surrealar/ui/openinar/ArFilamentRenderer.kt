@@ -140,6 +140,7 @@ class ArFilamentRenderer {
          */
         var everAddedToScene: Boolean = false,
         val pickIndex: ModelCorrespondenceGeometry? = null,
+        val indexedSha256: String? = null,
         var pickMatrix: FloatArray? = null,
         var renderedScale: Float? = null,
         var renderedStoredAnchor: Boolean = false
@@ -227,6 +228,10 @@ class ArFilamentRenderer {
      * terrain/ground-snapped anchors must not be passed to this adapter.
      * The returned resolver is a snapshot, not a live placement handle.
      */
+    /** Fingerprint of the exact bytes that produced the current mesh index, not a later file read. */
+    internal fun indexedModelFingerprint(key:String,path:String):String? =
+        anchorAssets[key]?.takeIf { it.filePath==path && it.pickIndex!=null }?.indexedSha256
+
     internal fun correspondenceResolution(key: String, expectedFilePath: String,
         modelRevision: String, surveyFrame: String,
         expectedPlacement: ModelPlacement, expectedScale: Float,
@@ -590,6 +595,10 @@ class ArFilamentRenderer {
                             catch (e: Exception) { null }
                         }
                     } else null
+                    val indexedSha256 = if(pickIndex!=null) withContext(Dispatchers.Default) {
+                        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                            .joinToString("") { "%02x".format(it.toInt() and 255) }
+                    } else null
                     DevLog.d(TAG) { "preload($key) IO done — ${bytes.size}B read" }
                     withContext(Dispatchers.Main) {
                         if (!initialized) {
@@ -627,7 +636,7 @@ class ArFilamentRenderer {
                         }
                         loaderFor(key).asyncBeginLoad(asset)
                         asset.releaseSourceData()
-                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath, pickIndex = if (anchorAssets.values.count { it.pickIndex != null } < 4) pickIndex else null)
+                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath, pickIndex = if (anchorAssets.values.count { it.pickIndex != null } < 4) pickIndex else null, indexedSha256 = indexedSha256)
                         loadingKeys.remove(key)
                         loadingPaths.remove(key)
                         // The GLB is now parsed and its GPU upload is queued — the raw file bytes are no
