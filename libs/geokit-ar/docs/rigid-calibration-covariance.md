@@ -1,8 +1,6 @@
-# Full 3-D rigid calibration covariance — design (not implemented)
+# Full 3-D rigid calibration covariance — implementation and verification design
 
-Status 2026-11-29: `RigidCalibration.fit` returns a proper rotation and translation with residuals but **no
-covariance**. This note is the agreed design for adding it later as a separate, reviewed change after the validated
-translation / heading foundations (see the geokit-ar README).
+Status: implemented in RigidCalibrationDiagnostics and RigidCalibrationUncertainty on the feature branch; independent validation pending. The existing fit API is unchanged.
 
 ## Model and parameterisation
 
@@ -11,7 +9,7 @@ Observation model for control i (source aᵢ exact, target bᵢ with independent
     bᵢ = R aᵢ + t + εᵢ,   Cov(εᵢ) = σ² / wᵢ · I₃  (absolute weights: σ² = 1)
 
 Quaternions and Euler angles are poor perturbation coordinates (q ≡ −q, unit-norm constraint; gimbal lock). Use a
-**local rotation vector** δθ about the fitted rotation R̂ (right perturbation in the target frame):
+**local rotation vector** δθ about the fitted rotation R̂ (left-multiplicative perturbation in the target frame):
 
     R(δθ) = exp([δθ]×) R̂,   δθ ∈ ℝ³, nonsingular at δθ = 0 for every R̂ (including 180°)
 

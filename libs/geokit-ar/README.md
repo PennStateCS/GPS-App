@@ -160,3 +160,8 @@ Independent NumPy 2.5.5 / SciPy 1.18.1 references (`tools/calibration/gen_calibr
 | Robust heading | SciPy BFGS + Nelder–Mead on Σ wᵢ ρ(|rᵢ|) | objective 1.3e-13 relative; heading 6.3e-9° | optimiser tolerance |
 | Linearised covariance vs Monte Carlo (20 000 refits; good / unequal-noise geometry) | empirical | variances within 2 %, coverage 0.950 | 5 sampling standard errors |
 
+
+
+### Six-parameter rigid uncertainty (verification pending)
+
+`RigidCalibrationDiagnostics.uncertainty(points, absoluteWeights)` fits a proper rigid transform and returns `RigidCalibrationUncertainty`. The local rotation vector uses left multiplication in target axes; translation is centred at the weighted source centroid. Covariance is row-major with parameter order E,N,U, rotation X,Y,Z (metres/radians). Use `centredParameterCovariance()` or `propagated(point)` for large coordinates; `parameterCovariance()` transforms the first-order covariance to origin translation. `geometry` reports normalized rotational inertia RMS lever arms and a weakest unsigned target-frame direction if unique. Absolute weights are inverse variances; relative weights use the nonlinear fit residual variance with 3n−6 degrees of freedom. Exact source controls and independent isotropic target errors are assumed. Independent source covariance can be added only for an independent prediction point. Analytical regression tests added; independent Kabsch/QR and Monte Carlo validation pending. No live AR integration or field accuracy claim.
