@@ -25,6 +25,15 @@ class HeadingMathTest {
         assertEquals(0.0, HeadingMath.normalize360(Double.NaN), 0.0)
     }
 
+    @Test fun `angular distance handles wraparound and unnormalized headings`() {
+        assertEquals(2.0, HeadingMath.angularDistanceDeg(359.0, 1.0), 0.0)
+        assertEquals(2.0, HeadingMath.angularDistanceDeg(1.0, 359.0), 0.0)
+        assertEquals(180.0, HeadingMath.angularDistanceDeg(-90.0, 90.0), 0.0)
+        assertEquals(0.0, HeadingMath.angularDistanceDeg(720.0, -360.0), 0.0)
+        assertTrue(HeadingMath.angularDistanceDeg(Double.NaN, 0.0).isNaN())
+        assertTrue(HeadingMath.angularDistanceDeg(0.0, Double.POSITIVE_INFINITY).isNaN())
+    }
+
     @Test fun `remap axes - flat for every display rotation`() {
         assertEquals(AXIS_X to AXIS_Y, HeadingMath.remapAxes(HeadingMath.ROTATION_0, upright = false))
         assertEquals(AXIS_Y to AXIS_MINUS_X, HeadingMath.remapAxes(HeadingMath.ROTATION_90, upright = false))
