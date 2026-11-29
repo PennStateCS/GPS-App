@@ -188,3 +188,8 @@ asserted too.
 
 
 `EllipsoidGeometry` generates closed faceted visualization meshes from explicit positive principal semi-axes and orthogonal directions; it does not estimate statistical confidence. `GlbMeshWriter.writeColored` accepts a uniform linear RGBA material. Verification pending.
+
+
+### Geometry exchange
+
+`ObjMesh` reads/writes the position-only triangular OBJ subset (including relative negative indices), with bounded input lines and geometry budgets. It rejects materials, texture/normal records, polygons and unsupported face syntax. `BinaryStlMesh` reads/writes binary STL, verifies record length, rejects nonzero facet attributes, and checks float32 export precision and triangle orientation. STL vertices are independent per facet; exact welding is opt-in. Neither format establishes axes, units, datum or geographic placement. Verification pending.

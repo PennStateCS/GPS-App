@@ -46,6 +46,18 @@ public final class io/github/pennstatecs/geokit/models/analysis/SurveyCheckPoint
 	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 }
 
+public final class io/github/pennstatecs/geokit/models/exchange/BinaryStlMesh {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/exchange/BinaryStlMesh;
+	public final fun read ([BI)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun write (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DI)[B
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/ObjMesh {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/exchange/ObjMesh;
+	public final fun read (Ljava/io/Reader;II)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun write (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Ljava/io/Writer;)V
+}
+
 public final class io/github/pennstatecs/geokit/models/generate/EllipsoidGeometry {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/EllipsoidGeometry;
 	public final fun generate (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;[DII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
