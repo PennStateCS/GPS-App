@@ -140,7 +140,9 @@ class ArFilamentRenderer {
          */
         var everAddedToScene: Boolean = false,
         val pickIndex: ModelCorrespondenceGeometry? = null,
-        var pickMatrix: FloatArray? = null
+        var pickMatrix: FloatArray? = null,
+        var renderedScale: Float? = null,
+        var renderedStoredAnchor: Boolean = false
     )
 
     private lateinit var engine: Engine
@@ -227,12 +229,14 @@ class ArFilamentRenderer {
      */
     internal fun correspondenceResolution(key: String, expectedFilePath: String,
         modelRevision: String, surveyFrame: String,
+        expectedPlacement: ModelPlacement, expectedScale: Float,
         anchor: io.github.pennstatecs.geokit.local.LocalEnu,
         survey: io.github.pennstatecs.geokit.local.LocalEnu): ModelCoordinateResolution? {
         val cached = anchorAssets[key] ?: return null
         if (!cached.addedToScene || key !in worldBounds ||
             cached.filePath != expectedFilePath || cached.pickIndex == null ||
-            cached.pickMatrix == null) return null
+            cached.pickMatrix == null || cached.placement != expectedPlacement ||
+            cached.renderedScale != expectedScale || !cached.renderedStoredAnchor) return null
         val correction = cached.correctionMatrix ?: return null
         return ModelCoordinateResolution(modelRevision, surveyFrame, correction, anchor, survey)
     }
@@ -784,6 +788,10 @@ class ArFilamentRenderer {
                 trace?.append("  | ${pose.key} not cached")
                 continue
             }
+            if (cached.addedToScene && cached.renderedScale != pose.coordScale) {
+                scene.removeEntities(cached.asset.entities)
+                cached.addedToScene = false
+            }
             if (!cached.addedToScene) {
                 cached.ticksSinceLoad++
                 val readyByProgress = if (pose.key.startsWith(TEST_GRID_KEY_PREFIX)) allTestLoaded else allLoaded
@@ -897,6 +905,8 @@ class ArFilamentRenderer {
                 pose.worldMatrix
             }
             tm.setTransform(ti, world)
+            cached.renderedScale = pose.coordScale
+            cached.renderedStoredAnchor = pose.storedHeightAnchor
             if (!isTestKey(pose.key)) {
                 worldBounds[pose.key] = worldAabb(cached.asset, world)
                 if (cached.pickIndex != null) cached.pickMatrix = world.copyOf()
