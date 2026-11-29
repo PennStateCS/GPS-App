@@ -1974,10 +1974,6 @@ public abstract interface class io/github/pennstatecs/geokit/gnss/time/HostClock
 	public abstract fun getSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
 }
 
-public abstract interface class io/github/pennstatecs/geokit/gnss/time/HostClockObservation {
-	public abstract fun getSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
-}
-
 public final class io/github/pennstatecs/geokit/gnss/time/HostClockObservation$Measured : io/github/pennstatecs/geokit/gnss/time/HostClockObservation {
 	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;J)V
 	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;

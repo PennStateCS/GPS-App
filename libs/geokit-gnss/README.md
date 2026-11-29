@@ -297,7 +297,44 @@ GPL-3.0, like the rest of the repository (see the repository `LICENSE`). Runtime
 
 ### Extended synthetic scenarios
 
-`WaypointGnss` interpolates timed ENU waypoints and holds the final position, with deterministic stationary Gauss–Markov noise and independent linear drift per axis. Noise persists during no-fix epochs. `NmeaWriter.gst` generates explicit reported accuracy fields, without inferring them from scenario noise. `NmeaFaultSchedule.apply` schedules finite virtual-time line deliveries with drop, delay, duplication and checksum corruption; use the resulting timestamps to drive test clocks, not live sockets. No simulator is registered as a production source. These additions are source-implemented; full validation pending.
+`WaypointGnss` interpolates timed ENU waypoints and holds the final position, with deterministic stationary Gauss–Markov noise and independent linear drift per axis. Noise persists during no-fix epochs. `NmeaWriter.gst` generates explicit reported accuracy fields, without inferring them from scenario noise. `NmeaFaultSchedule.apply` schedules finite virtual-time line deliveries with drop, delay, duplication and checksum corruption; use the resulting timestamps to drive test clocks, not live sockets. No simulator is registered as a production source. Verified 2026-11-29 (see below).
 
 
 `WaypointGnss.epochsWithErrors` additionally accepts cumulative bias steps (including during outages) and an optional full ENU stationary noise covariance. `ReceiverScenario` models tagged connect, disconnect and line events, including intentionally stale deliveries; the versioned text codec serializes the resulting trace, not arbitrary scenario callbacks. `ReceiverScenarios` provides small reconnect and clock-discontinuity traces; callers supply the wire sentences. This is offline test infrastructure only.
+
+
+### Simulation: verified behaviour and limits (2026-11-29)
+
+Independently checked against NumPy / SciPy references (`tools/simulation/gen_simulation_vectors.py`, byte-reproducible
+fixtures in `src/test/resources/simulation/`) and analytic examples. Synthetic test data only: no field accuracy.
+
+- **Frames.** Trajectories are local ENU (metres) about the scenario origin, converted with geokit-core `LocalEnu`;
+  heights are ellipsoidal (≈7.8 cm drift from height+up at 1 km from the origin). Speed and course always describe
+  the truth velocity (noise, drift, steps and outliers never change them); course is measured from the **origin's**
+  north, so it differs from the local geodetic bearing by the meridian convergence and stays within RMC's 0.005°
+  resolution up to ≈550 m / tan φ from the origin (≈556 m at 45°, ≈98 m at 80°). After the final waypoint the
+  position holds and velocity is zero.
+- **Noise.** First-order Gauss–Markov per epoch, e[k] = α e[k−1] + √(1−α²) L z[k], α = exp(−Δt/τ) (τ = 0: white),
+  stationary from the first epoch, innovation computed as √(−expm1(−2Δt/τ)) (no cancellation for long τ). Optional
+  full ENU covariance via a diagonally pivoted Cholesky in correlation space: singular and near-singular PSD matrices
+  are accepted (a residual ≤ 1e-12 is treated as zero — variance is never added), indefinite ones rejected.
+  Validated over 14 experiments × 20 000 independent realisations (504 checks, Bonferroni z = 5.2): means, variances,
+  cross-covariances and autocorrelation at several lags agree with exp(−kΔt/τ) and Σ; factor reconstruction ≤ 9.5e-13.
+  Seeds: `java.util.Random` seeds that differ by small amounts give correlated first draws — use well-mixed seeds for
+  independent realisations.
+- **Deterministic errors.** Drift (linear per axis), persistent bias steps (cumulative, from their time on, including
+  outages), opt-in transient outliers (exactly one epoch) and noise are measurement errors distinct from truth motion;
+  noise and drift evolve during no-fix epochs; caller collections are copied. `epochList` gives Java-friendly lists.
+- **NMEA writer.** Checksums, hemispheres, minute rounding, midnight, knots, RMC year limits and locale independence
+  verified with parser round trips; positive values that would round to zero (HDOP, GST σ) are rejected rather than
+  written as 0; every line is ≤ `MAX_LINE_LENGTH` = 4096 (the `BoundedNmeaLines` limit; a 7-decimal GGA is ≈86
+  characters, above NMEA 0183's 82). `gstFromCovariance` writes a 1σ GST ellipse consistent with a horizontal
+  covariance; `gst` still allows deliberately misleading reported accuracy.
+- **Faults.** `NmeaFaultSchedule` acts on sentences (drop, delay, duplicate, checksum corruption that always changes a
+  valid checksum and never the body); output is a stable sort by delivery time. `applyToScenario` applies faults to
+  LINE events only, keeps each copy's original connection generation and never touches CONNECT / DISCONNECT.
+- **Traces.** `GEOKIT-NMEA-TRACE-1`: ASCII, LF line ends (CRLF accepted), canonical decimals, deterministic bytes;
+  `decode` has configurable limits (default 16 Mi characters, 1 000 000 events) for untrusted input. Intentionally
+  malformed NMEA payloads are preserved. It is an event trace, not an executable scenario; a replay harness lives in
+  geokit-receiver-emlid tests.
+

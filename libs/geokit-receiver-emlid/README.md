@@ -197,4 +197,10 @@ geokit-gnss.
 
 ### Offline tilt simulation
 
-`EmlidEtcWriter` generates documented ETC fields and valid checksums from `SyntheticEtc`. `SyntheticPole` supplies explicit local ENU antenna/tip geometry; compensated output is a caller decision, not inferred from ETC state. `EmlidSimulationScenarios.tiltLossAndRecovery` creates a virtual GGA/ETC trace of setup, active tilt, alignment loss and recovery. Use centisecond-aligned GGA epochs and independently chosen reported accuracy. No physical receiver or firmware behavior is certified; physical validation against independent control points remains outstanding.
+`EmlidEtcWriter` generates documented ETC fields and valid checksums from `SyntheticEtc`. `SyntheticPole` supplies explicit local ENU antenna/tip geometry; compensated output is a caller decision, not inferred from ETC state. `EmlidSimulationScenarios.tiltLossAndRecovery` creates a virtual GGA/ETC trace of setup, active tilt, alignment loss and recovery. GGA and ETC epochs must be centisecond-aligned: `EmlidEtcWriter.etc` rejects other times (a truncated ETC time
+can fall outside the tracker's 5 ms match window). Values are written in plain decimal notation. All documented
+states and notifications were verified to round-trip through the strict registry; accuracy coefficients remain
+unitless coefficients, not metres. Emlid's ETC **PDF** examples carry misprinted checksums (only `*5A` is correct);
+the web-page examples are correct and pinned byte for byte. `SyntheticPole` follows geokit-core `PoleUncertainty`'s
+conventions (tilt from vertical, direction clockwise from north; checked by derivatives in consumer-check).
+Choose reported accuracy independently. No physical receiver or firmware behavior is certified; physical validation against independent control points remains outstanding.
