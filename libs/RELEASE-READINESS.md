@@ -13,7 +13,7 @@ is not, and what each release milestone still needs. It makes no API-stability p
 | Measurement integrity | Good. Fail-closed correction age, invalid-height admission, one position reference per occupation, conservative Emlid unknown-output rule, reported vs estimated accuracy carried on capture results. |
 | Dependency management | Good. `api`/`implementation` scopes checked by an outside consumer build; org.json runtime-only; Java 17 API enforced. |
 | Standalone usability | Good. Builds and tests with no Android SDK; local Maven publishing; `consumer-check` uses only published artifacts. |
-| Thread safety / resources | Fair. Contracts documented per class (single-threaded mechanisms; `TcpNmeaSource` lifecycle now synchronised). No systematic concurrency test suite beyond the TCP and switchboard regressions. |
+| Thread safety / resources | Good. A per-class contract table (ARCHITECTURE.md) covers threading, scope and resource ownership; deterministic lifecycle tests for the TCP source, switchboard, receiver probe (cancellation, socket closure, bounded reads) and tilt association (reset generations). |
 | Documentation | Good. Module READMEs, architecture and conventions, getting started, CHANGELOG, NOTICE, and a generated Dokka reference for the five libraries published under `/geokit/` on the developer site. |
 | Automated testing | Good. 1,235 library tests (+ smoke, guards, consumer); line coverage 95.9–99.4 %, branch 79.5–93.1 % per module. |
 | Dataset distribution | Documented (NOTICE.md: source, version, coverage, size, checksum, terms per dataset); ~12 MB of data in the 16.6 MB `geokit-core` JAR, kept for offline use. GEOID2022 / SPCS2022 are NGS beta products; redistribution of beta data is an open question. |
@@ -33,6 +33,15 @@ new `verticalExtent` ⇄ `compose` parity. These prove "unchanged", not "correct
 
 Not verified at all: end-to-end field accuracy of captures or AR placement. Nothing here certifies survey-grade
 results; RTK Fixed is never treated as verified accuracy by the libraries.
+
+## External-release blockers (unchanged, not engineering work)
+
+1. Final library licence decision (GPL-3.0 kept until then).
+2. Copyright ownership and contributor permissions for any licence change.
+3. GEOID2022 (beta_v0a) redistribution terms from NGS.
+4. SPCS2022 beta definitions redistribution terms from NGS.
+5. Any further institutional / legal requirements. Public availability of a dataset is not assumed to grant
+   unrestricted redistribution.
 
 ## Milestones
 

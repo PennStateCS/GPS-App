@@ -13,6 +13,29 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Final integrity and extraction pass (2026-11-28)
+- **Occupation integrity:** NOT_APPLICABLE epochs bind the antenna group (a pole tip can no longer join an
+  average of NOT_APPLICABLE epochs — confirmed defect); `commit(evidence)` replaced by single-use `Admission`
+  tokens (`lastAdmission`, `commit(token): Boolean`); a `Stop` is terminal (`stoppedBy`).
+- **Observation provenance:** `Fix.provenance` (`FixProvenance`: source/output datum, coordinate epoch,
+  transformation, host-monotonic arrival); `Fix.withArrival`; `FixDatumNormalizer.normalize` records provenance and
+  refuses double normalisation. SurReal AR's identity-keyed datum and arrival maps are gone.
+- **Emlid:** `EmlidTiltAssociator` — asynchronous ETC↔fix association with an arrival-based deadline and reset
+  generations; `EmlidTiltAssociator.timeOfDaySeconds`.
+- **geokit-gnss:** `link.probe` (`NmeaTcpProbe`, `NmeaProbeConfig`, `NmeaProbeResult`, verdicts / counters,
+  `NmeaProbeClassifier`): bounded, cancellable TCP/NMEA receiver probe; `time.HostClockOffset`;
+  `AccuracyEstimate.reported`.
+- **geokit-core:** `grid` (`ProjectedGrid`, `GridRequest`, `GridResult`, `GridSpacing`) — survey grids in one CRS
+  (fixes SurReal AR mixing UTM zones / hemispheres across a viewport); capability discovery
+  (`CoordinateCapabilities`, `FrameTransformationRegistry.reachability`, `CrsCatalog` counts / status,
+  `GeoidModelCapability`); `Epochs` (Java-friendly epochs).
+- **geokit-ar:** `screenEdgePoint` (off-screen arrow maths; returns null instead of crashing on oversized margins);
+  `LocalizationAccuracy` (negative / non-finite accuracies never localize or count as an improvement — confirmed
+  defects in SurReal AR's gates fixed); `ArPlacementError` rejects negative accuracy.
+- **Placement (SurReal AR):** one `PlacementResolution` for renderer, readiness and preview; the preview includes
+  saved moves.
+- **Golden tests:** NMEA fusion goldens keep their values; fix text is serialised as before provenance existed.
+
 ### Surveying integrity
 - `OccupationReferenceGate`: averaging is suspended while reference evidence is insufficient and the occupation stops
   after a configurable `referenceLossMs` (`REFERENCE_UNCERTAIN`, `RECEIVER_WARNING`); NOT_APPLICABLE evidence after a
