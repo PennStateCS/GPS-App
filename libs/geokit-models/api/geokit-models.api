@@ -329,6 +329,8 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 	public static final field BAD_BUFFER_VIEW Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field BAD_STRIDE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field EXTERNAL_BUFFER Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field INVALID_DIRECTION Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field INVALID_POSITION Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field NORMALIZED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field NOT_FLOAT Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field NOT_VEC3 Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
@@ -336,6 +338,7 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 	public static final field OUT_OF_BOUNDS Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field OVERLAPPING Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static final field SPARSE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
+	public static final field UNSUPPORTED_LAYOUT Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;
 	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$Rejected$Reason;

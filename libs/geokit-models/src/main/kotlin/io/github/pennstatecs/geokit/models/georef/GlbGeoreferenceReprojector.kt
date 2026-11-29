@@ -83,6 +83,12 @@ public object GlbGeoreferenceReprojector {
                 BAD_STRIDE,
                 /** Two POSITION accessors partly share vertex bytes (would be transformed twice). */
                 OVERLAPPING,
+                /** Unsupported scene transform or geometry semantics; no bytes rewritten. */
+                UNSUPPORTED_LAYOUT,
+                /** Invalid or incompatible normal/tangent basis. */
+                INVALID_DIRECTION,
+                /** Nonfinite or geographically out-of-domain vertex. */
+                INVALID_POSITION,
             }
         }
 
@@ -110,6 +116,7 @@ public object GlbGeoreferenceReprojector {
     public fun reproject(glb: ByteArray): Result {
         var precision: Precision? = null
         return try {
+            require(glb.size <= MAX_FILE_BYTES) { "GLB exceeds reprojection budget" }
             reprojectInternal(glb) { precision = it }
         } catch (e: Exception) {
             Result.Failed(e, precision)
@@ -251,6 +258,13 @@ public object GlbGeoreferenceReprojector {
             return rejected(Result.Rejected.Reason.OVERLAPPING)
         }
 
+        // Scene-space geographic coordinates cannot be interpreted through arbitrary
+        // node transforms. Validate before rewriting any bytes.
+        val directions = try {
+            LegacyReprojectionLayout.inspect(root, posAccessorIdx, binLength)
+        } catch (e: IllegalArgumentException) {
+            return rejected(Result.Rejected.Reason.UNSUPPORTED_LAYOUT)
+        }
         // ── Phase 2: transform into separately owned arrays, then build a new GLB. ──
         // WGS84 local ENU about the origin (ellipsoidal, Double). Convert to float only when writing.
         val enu = LocalEnu(lat0, lon0, alt0)
@@ -268,6 +282,10 @@ public object GlbGeoreferenceReprojector {
                     // Degrees → local ENU metres about the origin (lat = −Z, lon = X, h = Y), written in
                     // the renderer's model convention (+Z = north). Both horizontal axes flip relative to
                     // east→+X / north→−Z: a rotation, not a mirror.
+                    if (x !in -180.0..180.0 || -z !in -90.0..90.0 || !y.isFinite() ||
+                        kotlin.math.abs(y) > 100_000.0 || kotlin.math.abs(x-lon0)>0.1 || kotlin.math.abs(-z-lat0)>0.1) {
+                        return rejected(Result.Rejected.Reason.INVALID_POSITION)
+                    }
                     val p = enu.toEnu(-z, x, y)
                     v[i * 3] = (-p[0]).toFloat()       // east  → −X
                     v[i * 3 + 1] = p[2].toFloat()      // up    → +Y
@@ -289,6 +307,14 @@ public object GlbGeoreferenceReprojector {
             layout.accessor.put("max", JSONArray(listOf(nMaxX, nMaxY, nMaxZ)))
         }
 
+        // Transform normals with J^-T and tangents with J, using the exact
+        // geodetic differential at each source vertex. Reorthogonalize tangent
+        // against the output normal. Direction records were checked for aliases.
+        val patches = try {
+            LegacyReprojectionLayout.transformDirections(directions, src, binStart, enu)
+        } catch (e: IllegalArgumentException) {
+            return rejected(Result.Rejected.Reason.INVALID_DIRECTION)
+        }
         // Mark the file so a later version can tell which convention it was rewritten with. Files
         // reprojected before this marker existed used east→+X / north→−Z (render turned 180°).
         val asset = root.optJSONObject("asset") ?: JSONObject().also { root.put("asset", it) }
@@ -316,6 +342,10 @@ public object GlbGeoreferenceReprojector {
             }
         }
 
+        for (patch in patches) {
+            val offset = (outBin.contentStart.toLong() + patch.offset).toInt()
+            for (i in patch.values.indices) dst.putFloat(offset + 4*i, patch.values[i])
+        }
         return Result.Reprojected(
             bytes = outBytes,
             origin = GeoreferencedOrigin(latitudeDeg = lat0, longitudeDeg = lon0, heightM = alt0),
