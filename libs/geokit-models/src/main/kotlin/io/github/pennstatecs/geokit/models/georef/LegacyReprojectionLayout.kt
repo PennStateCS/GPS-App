@@ -23,10 +23,13 @@ internal object LegacyReprojectionLayout {
         fun empty(key:String)=!root.has(key)||root.getJSONArray(key).length()==0
         require(empty("animations")&&empty("skins")&&empty("cameras")&&empty("extensionsRequired"))
         require(!root.has("extensions"))
-        // Allow only known material-only extensions. Unknown geometry semantics fail closed.
+        // Allow only known material extensions whose meaning survives a change of model units and axes: unitless
+        // factors, UV-space transforms and tangent-space directions (tangents are transformed with the geometry).
+        // KHR_materials_volume is excluded: thicknessFactor / attenuationDistance are model-space distances that
+        // reprojection would silently change (degrees or feet become metres). Unknown semantics fail closed.
         val allowed=setOf("KHR_materials_unlit","KHR_materials_clearcoat","KHR_materials_transmission",
             "KHR_materials_ior","KHR_materials_specular","KHR_materials_sheen","KHR_materials_emissive_strength",
-            "KHR_materials_volume","KHR_texture_transform","KHR_materials_anisotropy")
+            "KHR_texture_transform","KHR_materials_anisotropy")
         root.optJSONArray("extensionsUsed")?.let{a->for(i in 0 until a.length())require(a.getString(i) in allowed)}
         root.optJSONArray("nodes")?.let{nodes->
             for(i in 0 until nodes.length()){
