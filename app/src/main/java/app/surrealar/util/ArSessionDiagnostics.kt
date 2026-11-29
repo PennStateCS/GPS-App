@@ -76,12 +76,24 @@ object ArSessionDiagnostics {
     /** "anchor-driven" once real anchors are committed; distinguishes stable anchoring from user-relative. */
     @Volatile var modelTransformSource: String? = null
 
+    // Registration diagnostics deliberately exclude names, IDs, hashes, coordinates and residual vectors.
+    @Volatile var registrationCalculated = false
+    @Volatile var registrationFitCount = 0
+    @Volatile var registrationCheckCount = 0
+    @Volatile var registrationVerifiedApplied = false
+    @Volatile var registrationArchiveSaved = false
+    @Volatile var registrationArchiveRestored = false
+    @Volatile var registrationRestoreRejected = false
+
     // key = coordinateId
     private val models = ConcurrentHashMap<String, ModelEntry>()
 
     @Synchronized
     fun startSession() {
         models.clear()
+        registrationCalculated = false; registrationFitCount = 0; registrationCheckCount = 0
+        registrationVerifiedApplied = false; registrationArchiveSaved = false
+        registrationArchiveRestored = false; registrationRestoreRejected = false
         sessionId = app.surrealar.util.diagnostics.DiagIds.next(app.surrealar.util.diagnostics.DiagIds.AR)
         openedAtMs = System.currentTimeMillis(); closedAtMs = 0L
         coordinateCount = 0; linkedModelCount = 0; coordinatesVisible = 0; labelsShown = 0
@@ -230,6 +242,15 @@ object ArSessionDiagnostics {
         appendLine("anchorsCreatedViaTimeout   : $anchorsViaTimeout")
         appendLine("anchorsRebuiltAfterInitial : $anchorsRebuiltAfterInitial")
         appendLine("modelTransformSource       : ${modelTransformSource ?: "unknown"}")
+        appendLine()
+        appendLine("--- Registration (privacy-safe session summary) ---")
+        appendLine("calculatedEver: $registrationCalculated")
+        appendLine("lastFitCount: $registrationFitCount")
+        appendLine("lastCheckCount: $registrationCheckCount")
+        appendLine("verifiedAppliedEver: $registrationVerifiedApplied")
+        appendLine("archiveSavedEver: $registrationArchiveSaved")
+        appendLine("archiveRestoredEver: $registrationArchiveRestored")
+        appendLine("restoreRejectedEver: $registrationRestoreRejected")
         appendLine()
         appendLine("--- per-model (last AR session) ---")
         if (models.isEmpty()) {
