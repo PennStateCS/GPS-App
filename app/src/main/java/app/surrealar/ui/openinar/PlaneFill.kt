@@ -95,17 +95,8 @@ object PlaneFill {
     }
 
     /** Writes fan indices (0, i, i+1 … 0, n, 1) into [out]; returns the count. */
-    fun buildFanIndices(pointCount: Int, out: ShortArray): Int {
-        val n = pointCount
-        if (n < 3) return 0
-        var k = 0
-        for (i in 1..n) {
-            out[k++] = 0
-            out[k++] = i.toShort()
-            out[k++] = (if (i == n) 1 else i + 1).toShort()
-        }
-        return k
-    }
+    fun buildFanIndices(pointCount: Int, out: ShortArray): Int =
+        io.github.pennstatecs.geokit.models.generate.ConvexFan.buildFanIndices(pointCount, out)
 
     private fun putVertex(out: FloatArray, index: Int, lx: Float, lz: Float, edge: Float, m: FloatArray) {
         val o = index * FLOATS_PER_VERTEX
@@ -122,23 +113,8 @@ object PlaneFill {
      * the plane when the camera is over the polygon, otherwise the distance to the nearest edge. (Using
      * only the corners would fade out a big floor you are standing on.)
      */
-    fun closestDistance(polygon: FloatArray, pointCount: Int, pose: FloatArray, camX: Float, camY: Float, camZ: Float): Float {
-        val n = pointCount
-        if (n < 1) return Float.MAX_VALUE
-        // World → plane-local for a rigid pose: R^T (p − t).
-        val dx = camX - pose[12]; val dy = camY - pose[13]; val dz = camZ - pose[14]
-        val lx = pose[0] * dx + pose[1] * dy + pose[2] * dz
-        val ly = pose[4] * dx + pose[5] * dy + pose[6] * dz
-        val lz = pose[8] * dx + pose[9] * dy + pose[10] * dz
-        if (n >= 3 && insideConvex(polygon, n, lx, lz)) return abs(ly)
-        var best = Float.MAX_VALUE
-        for (i in 0 until n) {
-            val j = (i + 1) % n
-            val d = segmentDistance(lx, lz, polygon[2 * i], polygon[2 * i + 1], polygon[2 * j], polygon[2 * j + 1])
-            if (d < best) best = d
-        }
-        return sqrt(best * best + ly * ly)
-    }
+    fun closestDistance(polygon: FloatArray, pointCount: Int, pose: FloatArray, camX: Float, camY: Float, camZ: Float): Float =
+        io.github.pennstatecs.geokit.ar.model.PlaneGeometry.closestDistance(polygon, pointCount, pose, camX, camY, camZ)
 
     /** Distance from the camera to the plane's centre (used to sort far to near). */
     fun centerDistance(pose: FloatArray, camX: Float, camY: Float, camZ: Float): Float {
@@ -160,25 +136,4 @@ object PlaneFill {
         }
     }
 
-    private fun insideConvex(p: FloatArray, n: Int, x: Float, z: Float): Boolean {
-        var sign = 0
-        for (i in 0 until n) {
-            val j = (i + 1) % n
-            val ax = p[2 * i]; val az = p[2 * i + 1]; val bx = p[2 * j]; val bz = p[2 * j + 1]
-            val cross = (bx - ax) * (z - az) - (bz - az) * (x - ax)
-            if (cross != 0f) {
-                val s = if (cross > 0f) 1 else -1
-                if (sign == 0) sign = s else if (s != sign) return false
-            }
-        }
-        return true
-    }
-
-    private fun segmentDistance(px: Float, pz: Float, ax: Float, az: Float, bx: Float, bz: Float): Float {
-        val vx = bx - ax; val vz = bz - az
-        val len2 = vx * vx + vz * vz
-        val t = if (len2 == 0f) 0f else (((px - ax) * vx + (pz - az) * vz) / len2).coerceIn(0f, 1f)
-        val qx = ax + t * vx - px; val qz = az + t * vz - pz
-        return sqrt(qx * qx + qz * qz)
-    }
 }
