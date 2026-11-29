@@ -246,6 +246,8 @@ stabilization pass.
 | 15 | Low | B | A locked heading **silently dropped** a requested turn instead of refusing it, so the caller's null check never fired, nothing was recorded, and the turn button appeared dead. Now refuses. | `lockedYawRefusesTurnInsteadOfDroppingIt` |
 | 16 | Low | B | A second preview request was dropped with no feedback. | — |
 | 17 | Low | B | Three hardcoded button strings (lint `HardcodedText`); literal `\n` inside a KDoc block. | — |
+| 18 | High (perf) | B | **The registration solve ran on the UI thread** from a dialog tap — roughly `3n + 50` closed-form fits (leave-one-out twice, two covariance solves, up to 50 IRLS iterations), plus the archive build. `RegistrationCalculation` is now split into `snapshot(manager, resolution)`, which must run on the main thread because it reads the mutable correspondence manager and the renderer's cached placement, and a **pure** `calculate(inputs)` that is safe on any thread. The fragment snapshots on Main, solves on `Dispatchers.Default`, then revalidates the live session against the snapshot (model path and id, placement, global scale, criteria, pair set, control session, live stored anchor) before publishing, so a result whose inputs went stale while it was running is discarded rather than offered. | `snapshotIsolatesTheComputationFromLaterManagerMutation`, `snapshotThenCalculateMatchesTheOneStepForm`, `snapshotListsAreUnmodifiable` |
+| 19 | High (perf) | B | **The overlay re-resolved every marker's metric geometry at 30 Hz** although it is camera-independent, re-reading the mutable manager twice per tick. Metric markers and their display names are now cached behind an explicit invalidation token covering model revision, survey frame, placement, global scale, anchor id, the control pair set (which carries membership and fit/check roles) and the warning threshold; the preview state is covered because the previewed placement is the placement in the token. Screen projection still runs every tick, since the camera moves. The view-projection matrix and the world-point buffer are reused instead of allocated per tick, and `RegistrationOverlayGeometry.worldInto` gives the draw feed a non-allocating transform. The cache is cleared on entering and leaving Move mode and whenever a resolution cannot be obtained. | `worldIntoMatchesWorldAndReusesTheBuffer`, `worldIntoRejectsAnUndersizedBufferAndANonFiniteAnchor` |
 
 **One intentional contract change [S].** Unifying the backup import on `BoundedJson` means its
 rejections are `IllegalArgumentException` rather than `org.json`'s `JSONException`. Two pre-existing
@@ -343,8 +345,8 @@ Found and verified in this pass, **not corrected** — each with why it was left
 
 | Sev | Origin | Defect |
 |---|---|---|
-| High | B | **Expensive registration computation still runs on the UI thread.** `RegistrationCalculation.calculate` (≈`3n + 50` `O(n)` solves: leave-one-out twice, two covariance solves, 50-iteration IRLS) runs on a dialog click; the archive JSON build and `restore` (up to 10,000 JSON serializations) also run on Main. Fixing this properly requires resolving the controls to an immutable `List<ControlPoint>` on Main, moving the math to `Dispatchers.Default`, and revalidating inputs before publishing — a shape change to the adapter and three fragment call sites. |
-| High | B | **Overlay metric geometry is recomputed at 30 Hz** although it is camera-independent, with ~8 allocations per marker per tick, per-marker `String.format` + `measureText` + two `ContextCompat.getColor` lookups inside `onDraw`, and boxed-`Double` churn in the finite checks. The sibling `CoordinateLabelOverlay` pre-builds its Paints in `init`; this overlay regressed from that in-repo pattern. Agent E produced a complete invalidation-token design (model identity, placement, global scale, anchor identity, survey frame, control membership, fit/check roles, warning threshold, preview state) that was not implemented. |
+| Medium | B | `RegistrationArchive.capture` and `restore` still run on the main thread (`restore` is up to 10,000 JSON serializations for a 10,000-pair archive). Both read the mutable `SurveyReferenceController`, so moving them off-thread needs its own snapshot rather than passing the live controller — the same discipline defect 18 applied to the solver. The solve itself is now off-thread (§7 defect 18). |
+| Low | B | Remaining overlay allocation after §7 defect 19: `projectToScreen` returns a `ScreenProjection`, and each visible endpoint still allocates a `RegistrationOverlay.ScreenPoint`, so a marker costs 2–4 short-lived objects per tick rather than ~8. `CalibrationPoint`'s and `resolve`'s finite checks still build 3-element boxed `List<Double>`, which is library code (`geokit-ar`) and needs the geometry owner. Label overlap with 20+ controls is still unaddressed. |
 | Medium | B | **History can retain up to ~800 MiB** in principle: `list()` returns the full parsed `JSONObject` of every record (100 × 8 MiB caps) and the dialog lambda captures them. Should return summaries and load one record by token on demand. |
 | Medium | B | **Deleting a survey point leaves its precise control coordinates on disk**, unreachable by any UI (Agent C, privacy). |
 | Medium | B | **Temporary survey exports linger in the cache** for at least 24 h, cleaned only lazily. |
@@ -403,8 +405,8 @@ would pass for either yaw handedness.
 | No partial database modification on backup import | **Verified (pre-existing)** | single post-confirmation write; replace is one transaction |
 | Diagnostic privacy (no survey data in ordinary logs) | **Implemented and verified** (source) | 7 boolean/count fields only, all reset on session start; archives in `noBackupFilesDir`, exports in `cacheDir`, so excluded from cloud backup |
 | Per-frame filesystem I/O removed from the frame path | **Implemented, not measured** | §7 defect 8; §9 names the measurement |
-| Expensive calculation off the UI thread | **Not implemented** | §10; still on Main |
-| Overlay caching and allocation reduction | **Not implemented** | §10; design produced, not applied |
+| Expensive calculation off the UI thread | **Implemented and verified** | §7 defect 18; snapshot isolation tested, stale results discarded |
+| Overlay caching and allocation reduction | **Implemented, not measured** | §7 defect 19; invalidation token applied, per-tick allocations reduced; §9 names the measurement |
 | Occlusion-aware correspondence capture | **Not implemented** | §10 |
 | Meaningful explanation when exact picking is unavailable | **Partially implemented** | capture now refuses untracked models; the six silent causes still surface one misleading message |
 | Weighted controls | **Not implemented** (declared in UI) | §10 |
@@ -491,7 +493,7 @@ lists the task as well as the module.
 
 | Module / task | Tests | Failures | Skipped |
 |---|---|---|---|
-| app `testDebugUnitTest` | **2,337** | **0** | 2 |
+| app `testDebugUnitTest` | **2,342** | **0** | 2 |
 | geokit-core `test` | 547 | 0 | 0 |
 | geokit-gnss `test` | 552 | 0 | 3 |
 | geokit-ar `test` | 156 | 0 | 0 |
@@ -501,10 +503,11 @@ lists the task as well as the module.
 | **libraries total** | **1,797** | **0** | 5 |
 | consumer-check `test` | 29 | 0 | 0 |
 
-App tests went from 2,305 to **2,337: +32 new tests, 0 failures**. New files:
+App tests went from 2,305 to **2,342: +37 new tests, 0 failures**. New files:
 `RegistrationHistoryTest` (10), `RegistrationCriteriaStoreTest` (8),
 `CoordinateBackupBoundedJsonTest` (11); extended: `RegistrationCompositionTest` (1 → 3),
-`PrecisionMoveEditorTest` (2 → 3).
+`PrecisionMoveEditorTest` (2 → 3), `RegistrationCalculationTest` (5 → 8),
+`RegistrationOverlayGeometryTest` (2 → 4).
 
 The 7 skipped tests are all pre-existing and unrelated: opt-in performance baselines, two
 placeholders, an `@Ignore`d GSV merge test, and `ModelOrphanSweeperTest`'s symbolic-link case (needs
@@ -542,8 +545,8 @@ a Windows privilege this account lacks; runs on Linux CI).
 | Renderer composition verified | **Done** — §5, four convention links plus hand-derived ground truth |
 | Persistence and history failures addressed | **Done** — §7 defects 1, 2, 10, 11 |
 | Preview lifecycle and stale-state handling stabilized | **Partly** — purity and stale-completion rejection verified correct and left intact; defects 14 and 16 fixed; the stale-`preload` repaint and the undo history event remain open (§10) |
-| Expensive computation moved off the UI thread | **Partly** — the per-frame syscalls and `O(R·P)` revalidation are out of the frame path; the solver, archive build and `restore` still run on Main (§10) |
-| Overlay performance reviewed and improved | **Partly** — reviewed in full with an analytic cost model; colour lookups and label formatting removed from `onDraw`; the metric-geometry cache is designed but not implemented (§10) |
+| Expensive computation moved off the UI thread | **Done for the solver** — snapshot on Main, solve on `Dispatchers.Default`, revalidate before publishing (§7 defect 18). The archive build and `restore` remain on Main (§10). |
+| Overlay performance reviewed and improved | **Done** — per-frame syscalls removed from the gate, colour lookups and label formatting out of `onDraw`, and the metric-geometry cache implemented behind an explicit invalidation token (§7 defects 8, 19). Not measured (§9). |
 | Deferred coordinate backup JSON vulnerability addressed | **Done** — §8, reproduced before fixing |
 | Parallel workstreams integrated and reviewed | **Done** — every applied change reviewed by the lead; two findings corrected, one rejected (§4) |
 | Remaining physical-device requirements documented | **Done** — §12 |
@@ -576,9 +579,11 @@ What keeps it from merge-ready, in order:
 2. **Acceptance criteria default to advisory.** A solution failing every quality criterion can be
    applied. That is an owner decision, not something a stabilization pass should flip silently, but
    it should be decided before field use.
-3. **Expensive computation is still on the UI thread**, and the overlay still recomputes
-   camera-independent geometry at 30 Hz with per-marker allocation. Neither is a correctness risk;
-   both are visible-jank risks with larger control networks, and neither has been measured.
+3. **None of the performance work has been measured.** The solve is now off the UI thread and the
+   overlay caches its metric geometry, but no timing, frame-time or allocation figure was taken, so
+   the benefit is unquantified. The protocol in §9 should be run once on the tablet — it is also the
+   cheapest way to catch a regression in the new revalidation path, since a token that compares
+   unequal every tick would silently restore the old cost.
 4. **Weighted control handling is declared in the UI but not wired.** Either expose it or remove
    the disclaimers, so the UI does not describe a capability that does not exist.
 5. **Model-side frame and epoch provenance is not checked at all** (§4, §10), by a deliberate
