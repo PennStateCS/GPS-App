@@ -267,6 +267,8 @@ class ArFilamentRenderer {
     private val pendingPreloads = HashMap<String, Triple<String, ModelPlacement, CoroutineScope>>()
     /** Wanted file + generation per real-model key: discards loads that finish after a delete/relink (main thread). */
     private val loadTracker = ModelLoadTracker()
+    // Main-thread placement authority, including edits while an asset is still loading.
+    private val desiredPlacements = HashMap<String, ModelPlacement>()
 
     /**
      * Applies a new per-coordinate placement (scale / yaw / pitch / roll / origin / offsets) to an
@@ -275,6 +277,11 @@ class ArFilamentRenderer {
      * same one hide/unhide uses) recomputes it from the new placement on the next frame. Main thread.
      */
     fun updatePlacement(key: String, placement: ModelPlacement) {
+        if (!initialized) return
+        desiredPlacements[key] = placement
+        pendingPreloads[key]?.let { (path, _, scope) ->
+            pendingPreloads[key] = Triple(path, placement, scope)
+        }
         val cached = anchorAssets[key] ?: return
         if (cached.placement == placement) return
         cached.placement = placement
@@ -297,6 +304,7 @@ class ArFilamentRenderer {
     fun forgetModel(key: String) {
         if (isTestKey(key)) return
         pendingPreloads.remove(key)
+        desiredPlacements.remove(key)
         loadTracker.forget(key)   // a load still in flight for it is discarded when it finishes
         val cached = anchorAssets.remove(key) ?: return
         worldBounds.remove(key)
@@ -321,6 +329,7 @@ class ArFilamentRenderer {
     fun retainModels(keys: Set<String>) {
         anchorAssets.keys.filter { !isTestKey(it) && it !in keys }.forEach(::forgetModel)
         pendingPreloads.keys.retainAll(keys)
+        desiredPlacements.keys.removeAll { !isTestKey(it) && it !in keys }
         loadTracker.retain(keys)   // also covers keys whose first load is still in flight (not cached yet)
     }
 
@@ -538,6 +547,7 @@ class ArFilamentRenderer {
             }
             return
         }
+        desiredPlacements[key] = placement
         anchorAssets[key]?.let { cached ->
             when (if (isTestKey(key)) CachedModelAction.NONE
                   else cachedModelAction(cached.filePath, cached.placement, filePath, placement)) {
@@ -551,6 +561,7 @@ class ArFilamentRenderer {
                 }
             }
         }
+        desiredPlacements[key] = placement // forgetModel on relink clears the old intent.
         // Real models: the tracker allows one load per key and remembers the wanted file + generation
         // (loadingKeys mirrors it for the diagnostics). Test-grid pins keep the plain loadingKeys guard.
         val ticket = if (isTestKey(key)) null
@@ -646,7 +657,7 @@ class ArFilamentRenderer {
                         asset.releaseSourceData()
                         val indexAllowed = pickIndex != null && anchorAssets.values.count { it.pickIndex != null } <
                             ModelGeometryAvailability.MAX_ACTIVE_INDEXES
-                        anchorAssets[key] = CachedAsset(asset, placement = placement, filePath = filePath,
+                        anchorAssets[key] = CachedAsset(asset, placement = desiredPlacements[key] ?: placement, filePath = filePath,
                             pickIndex = if (indexAllowed) pickIndex else null,
                             geometryAvailability = if (pickIndex != null && !indexAllowed)
                                 ModelGeometryAvailability.INDEX_CAPACITY else availability,
@@ -1115,6 +1126,7 @@ class ArFilamentRenderer {
         loadingKeys.clear()
         loadingPaths.clear()
         pendingPreloads.clear()
+        desiredPlacements.clear()
         worldBounds.clear()
         loadStartMs.clear()
         stuckLogged.clear()
