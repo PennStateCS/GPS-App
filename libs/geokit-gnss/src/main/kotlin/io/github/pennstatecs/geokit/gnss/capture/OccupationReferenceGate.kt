@@ -43,10 +43,9 @@ public data class ReferenceEvidence(
  * stops. Composes in front of [ObservationSession] like [HeightAdmission].
  *
  * Per epoch:
- * - NOT_APPLICABLE: admitted, no binding — except in an occupation already bound to the pole tip with epochs
- *   averaged: a receiver / profile change to one without tilt would mix antenna-reduced epochs into a pole-tip average,
- *   so it stops ([StopReason.REFERENCE_CHANGED]). (NOT_APPLICABLE epochs use the antenna reduction, so they are
- *   compatible with an antenna occupation.)
+ * - NOT_APPLICABLE: the receiver cannot compensate, so the epoch uses the antenna reduction: it belongs to the
+ *   **antenna** group (binds it, and is compatible with antenna epochs). After epochs were averaged, a change between
+ *   NOT_APPLICABLE / antenna and the pole tip, in either direction, stops ([StopReason.REFERENCE_CHANGED]).
  * - Antenna / pole tip before anything was averaged: (re)binds to that group and is admitted (a pole-tip epoch with a
  *   receiver warning is excluded: degraded compensation is never averaged).
  * - The *other* group once epochs were averaged: [Decision.Stop] ([StopReason.REFERENCE_CHANGED]).
@@ -64,8 +63,12 @@ public data class ReferenceEvidence(
  *   admitted epoch of the bound group resets the timer.
  *
  * Accept vs averaged: [decide] answers for the reference rules only; other filters (height, freshness, correction
- * age, solution type) may still reject the epoch. Call [commit] for each epoch the session actually averaged — the
- * provenance ([uncertainAveraged]) comes only from those. [bound] can only change before anything was averaged.
+ * age, solution type) may still reject the epoch. Each accepted epoch gets an [Admission] token ([lastAdmission]);
+ * when the session actually averages that epoch, call [commit] with its token — the provenance ([uncertainAveraged],
+ * [averagedByReference]) comes only from committed epochs. A token commits at most once, only until the next
+ * [decide], and never after a stop. [bound] can only change before anything was averaged.
+ *
+ * A [Decision.Stop] is terminal: every later [decide] returns the same stop ([stoppedBy]) and nothing commits.
  *
  * Time is the caller's monotonic clock (ms).
  *
@@ -88,6 +91,12 @@ public class OccupationReferenceGate(
         REFERENCE_UNCERTAIN("reference_uncertain"),
         /** The receiver kept reporting a compensation warning for [referenceLossMs]. */
         RECEIVER_WARNING("receiver_warning_persistent"),
+    }
+
+    /** Proof that [decide] accepted one epoch; commit it once if the session averages that epoch. */
+    public class Admission internal constructor(internal val evidence: ReferenceEvidence) {
+        /** The evidence the epoch was accepted with. */
+        public val reference: EpochReference get() = evidence.reference
     }
 
     public sealed interface Decision {
@@ -115,10 +124,26 @@ public class OccupationReferenceGate(
     private var firstUnadmittedMs: Long? = null
     private var suspendedSinceMs: Long? = null
 
-    /** Records that the session averaged an epoch whose evidence was [e] (after [decide] accepted it). */
-    public fun commit(e: ReferenceEvidence) {
-        averagedCounts[e.reference] = (averagedCounts[e.reference] ?: 0) + 1
-        if (e.reference == EpochReference.ANTENNA_UNCERTAIN) uncertainAveraged = true
+    /** The token of the epoch [decide] accepted last, until the next [decide] or its [commit]; null otherwise. */
+    public var lastAdmission: Admission? = null
+        private set
+
+    /** The terminal stop, once [decide] returned one; null while the occupation may continue. */
+    public var stoppedBy: Decision.Stop? = null
+        private set
+
+    /**
+     * Records that the session averaged the epoch [admission] was issued for. Returns false (and records nothing) for a
+     * token that is not the current one — already committed, superseded by a later [decide], from another gate — or
+     * after a stop.
+     */
+    public fun commit(admission: Admission): Boolean {
+        if (stoppedBy != null || admission !== lastAdmission) return false
+        lastAdmission = null
+        val r = admission.evidence.reference
+        averagedCounts[r] = (averagedCounts[r] ?: 0) + 1
+        if (r == EpochReference.ANTENNA_UNCERTAIN) uncertainAveraged = true
+        return true
     }
 
     /**
@@ -126,18 +151,35 @@ public class OccupationReferenceGate(
      * @param nowMs monotonic time (ms), for the no-valid-epochs timeout.
      */
     public fun decide(e: ReferenceEvidence, averaged: Int, nowMs: Long): Decision {
+        stoppedBy?.let { return it }
+        lastAdmission = null
+        val d = evaluate(e, averaged, nowMs)
+        when (d) {
+            Decision.Accept -> lastAdmission = Admission(e)
+            is Decision.Stop -> stoppedBy = d
+            is Decision.Exclude -> Unit
+        }
+        return d
+    }
+
+    private fun evaluate(e: ReferenceEvidence, averaged: Int, nowMs: Long): Decision {
         val occupied = averaged > 0
         val group = when (e.reference) {
-            EpochReference.NOT_APPLICABLE -> return if (occupied && bound == EpochReference.POLE_TIP)
-                Decision.Stop(StopReason.REFERENCE_CHANGED, "pole tip → not applicable (no tilt reference)")
-            else Decision.Accept
-            EpochReference.ANTENNA, EpochReference.ANTENNA_UNCERTAIN -> EpochReference.ANTENNA
+            EpochReference.NOT_APPLICABLE, EpochReference.ANTENNA, EpochReference.ANTENNA_UNCERTAIN -> EpochReference.ANTENNA
             EpochReference.POLE_TIP -> EpochReference.POLE_TIP
             EpochReference.MAY_BE_COMPENSATED -> null
         }
         if (group == null) return mayBeCompensated(e, occupied, nowMs)
         if (occupied && bound != null && bound != group) {
-            return Decision.Stop(StopReason.REFERENCE_CHANGED, "${label(bound)} → ${label(group)}")
+            val from = label(bound)
+            val to = if (e.reference == EpochReference.NOT_APPLICABLE) "not applicable (no tilt reference)" else label(group)
+            return Decision.Stop(StopReason.REFERENCE_CHANGED, "$from → $to")
+        }
+        // An epoch averaged before any binding existed can only have been antenna-group (NOT_APPLICABLE is antenna now),
+        // but a caller may pass averaged > 0 with no binding (e.g. a gate created mid-occupation): never bind the pole
+        // tip onto epochs of unknown reference.
+        if (occupied && bound == null && group == EpochReference.POLE_TIP) {
+            return Decision.Stop(StopReason.REFERENCE_CHANGED, "unbound averaged epochs → pole tip")
         }
         bound = group
         if (group == EpochReference.POLE_TIP && e.receiverWarning) {

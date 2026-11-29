@@ -97,8 +97,8 @@ public object ModelTransform {
     /**
      * Inverse of [compose] ∘ [ModelCorrectionMatrix.base] for a point: maps an anchor-frame point back
      * into model-local coordinates, given the same anchor point, nudge, angles and effective scale.
-     * A zero [effScale] is treated as 1. Callers choose the nudge; the readiness preview passes the
-     * placement nudge without the move shift (known gap: it previews the saved placement, not moves).
+     * A zero [effScale] is treated as 1. Pass the same nudge the renderer uses ([nudge]: placement offset plus the saved
+     * "move model" shift) to map what AR actually draws.
      */
     public fun toLocal(
         world: Vec3,

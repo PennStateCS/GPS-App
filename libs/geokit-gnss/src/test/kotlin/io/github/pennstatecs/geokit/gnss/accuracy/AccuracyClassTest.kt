@@ -67,6 +67,6 @@ class AccuracyClassTest {
 
     @Test fun `receiver-reported accuracy is used whatever the class`() {
         val f = fix(Provider.EXTERNAL_TCP, RtkStatus.FIX, AccuracyClass.SINGLE_FREQUENCY).copy(hAccM = 0.014, vAccM = 0.02)
-        assertEquals(AccuracyEstimator.AccuracyEstimate(0.014, 0.02), AccuracyEstimator.estimate(f, table))
+        assertEquals(AccuracyEstimator.AccuracyEstimate(0.014, 0.02, reported = true), AccuracyEstimator.estimate(f, table))
     }
 }

@@ -123,4 +123,31 @@ class GeoAnchorGateTest {
         assertEquals(GeoAnchorGate.Decision.WAIT,
             GeoAnchorGate.decide(10.0, 7.0, 2_000, GeoAnchorGate.Profile.RTK, vpsAvailable = false))
     }
+
+    // ── invalid accuracies (regression: negative values used to pass every gate) ──────────────
+
+    private val invalid = listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, -1.0)
+
+    @Test fun `invalid accuracy never counts as localized`() {
+        for (bad in invalid) {
+            assertEquals("h=$bad", Decision.WAIT, GeoAnchorGate.decide(bad, 3.0, 1_000))
+            assertEquals("yaw=$bad", Decision.WAIT, GeoAnchorGate.decide(1.0, bad, 1_000))
+            assertEquals("rtk yaw=$bad", Decision.WAIT, GeoAnchorGate.decide(1.0, bad, 1_000, GeoAnchorGate.Profile.RTK))
+            // Without VPS, an invalid heading must not count as "heading good" before the cap.
+            assertEquals("noVps yaw=$bad", Decision.WAIT, GeoAnchorGate.decide(10.0, bad, 2_000, vpsAvailable = false))
+        }
+        // The timeout fallback is unchanged (it never claims localization).
+        assertEquals(Decision.PLACE_TIMEOUT, GeoAnchorGate.decide(-1.0, -1.0, GeoAnchorGate.LOCALIZE_TIMEOUT_MS))
+    }
+
+    @Test fun `invalid accuracy never triggers a re-anchor`() {
+        for (bad in invalid) {
+            assertNull("cur h=$bad", GeoAnchorGate.reanchorReason(3.0, bad, cooldownElapsed = true))
+            assertNull("created h=$bad", GeoAnchorGate.reanchorReason(bad, 0.5, cooldownElapsed = true))
+            assertNull("cur yaw=$bad", GeoAnchorGate.reanchorReason(3.0, 3.0, true, yawAtCreationDeg = 20.0, currentYawDeg = bad))
+            assertNull("created yaw=$bad", GeoAnchorGate.reanchorReason(3.0, 3.0, true, yawAtCreationDeg = bad, currentYawDeg = 2.0))
+        }
+        assertNull(GeoAnchorGate.reanchorReason(-2.0, -5.0, cooldownElapsed = true))
+        assertNull(GeoAnchorGate.reanchorReason(3.0, 3.0, true, yawAtCreationDeg = -2.0, currentYawDeg = -10.0))
+    }
 }

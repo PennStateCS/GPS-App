@@ -164,3 +164,14 @@ From the repository root: `.\gradlew.bat :libs:geokit-receiver-emlid:test`.
 
 GPL-3.0, like the rest of the repository (see the repository `LICENSE`). Runtime dependencies are
 `:geokit-gnss`, kotlinx-coroutines, socket.io-client (MIT) and, on a plain JVM, org.json (public domain, 20231013 and later).
+
+
+### Connection-scoped tilt association
+
+For live TCP streams, pass the same reader generation to `EmlidTiltAssociator.beginConnection` and
+`onSentence(sentence, generation)` via the TCP source's generation and tagged-line hooks. TCP fixes
+carry that generation and a monotonic arrival timestamp in `FixProvenance`. Supply the same clock
+to both components. A tagged association refuses old or untagged fixes; use `associateNow` for the
+non-suspending path. Reset clears evidence and invalidates previously received fixes in the active
+generation. Untagged association remains available for legacy standalone callers that do not select
+a connection generation. The host must serialize generation notifications from the same source.

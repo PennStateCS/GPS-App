@@ -8,6 +8,7 @@ import io.github.pennstatecs.geokit.gnss.link.LinkLog.Companion.TAG_RECEIVER
 import io.github.pennstatecs.geokit.gnss.log.GnssLog
 import io.github.pennstatecs.geokit.gnss.log.NmeaDebugSampler
 import io.github.pennstatecs.geokit.gnss.model.Fix
+import io.github.pennstatecs.geokit.gnss.model.FixProvenance
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaRegistry
 import kotlinx.coroutines.asContextElement
@@ -47,6 +48,9 @@ import kotlin.coroutines.coroutineContext
  * @param onLine called with every NMEA sentence (trimmed, starting with `$`) before it is parsed,
  *   e.g. for the host's rate/diagnostics counters. An exception from it drops only that sentence.
  * @param linkLog where connection lines go; share one instance with the [ReconnectingNmeaAdapter].
+ * @param monotonicNowMs host monotonic clock for fixes, before publication.
+ * @param onConnectionGeneration synchronous, non-blocking notification before new data, at start and stop.
+ * @param onTaggedLine raw line and original reader generation, for connection-scoped associations.
  * @param readTimeoutMs socket read timeout; [DEAD_LINK_TIMEOUTS] in a row with no data ends the
  *   connection. Tests shorten it.
  */
@@ -58,6 +62,9 @@ public class TcpNmeaSource(
     private val onLine: ((String) -> Unit)? = null,
     private val linkLog: LinkLog = GnssLinkLog(),
     private val readTimeoutMs: Int = SOCKET_TIMEOUT_MS,
+    private val monotonicNowMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val onConnectionGeneration: ((Long) -> Unit)? = null,
+    private val onTaggedLine: ((String, Long) -> Unit)? = null,
 ) : NmeaSource {
 
     public companion object {
@@ -99,7 +106,11 @@ public class TcpNmeaSource(
         // tryEmit (never fails: DROP_OLDEST buffers) keeps fixes in receive order. A coroutine per
         // fix on the multi-threaded app scope could deliver an older fix after a newer one.
         // Dropped if the connection that parsed it has been stopped (see [generation]).
-        onFix    = { fix -> if (readerGeneration.get() == generation) _fixes.tryEmit(fix) },
+        onFix    = { fix ->
+            val gen = readerGeneration.get()
+            if (gen != null && gen == generation) _fixes.tryEmit(fix.copy(provenance =
+                (fix.provenance ?: FixProvenance()).copy(arrivalMonotonicMs = monotonicNowMs(), connectionGeneration = gen)))
+        },
         onGsv    = { gsv -> if (readerGeneration.get() == generation) _gsv.tryEmit(gsv) }
     )
 
@@ -140,6 +151,8 @@ public class TcpNmeaSource(
         // (before `started` is set inside the coroutine) must not launch a second connection.
         if (started || connectionJob?.isActive == true) return
         GnssLog.d(TAG) { "Starting TCP NMEA source (single-connect)" }
+        val myGeneration = ++generation
+        hostCallback("generation") { onConnectionGeneration?.invoke(myGeneration) }
         connectionJob = scope.launch(Dispatchers.IO) {
             try {
                 val target = endpoint()
@@ -151,11 +164,14 @@ public class TcpNmeaSource(
                 }
                 val (host, port) = target
 
-                started = true
-                firstDataLogged = false
+                synchronized(lifecycleLock) {
+                    if (myGeneration != generation) return@launch
+                    started = true
+                    firstDataLogged = false
+                }
                 // Once per target per outage; the adapter's throttled summary covers the retries.
                 linkLog.logOnChange(TAG_RECEIVER, RETRY + "connecting", "$host:$port") { "External receiver connecting host=$host port=$port" }
-                connectAndRead(host, port)
+                connectAndRead(host, port, myGeneration)
 
             } catch (ce: CancellationException) {
                 throw ce
@@ -168,8 +184,21 @@ public class TcpNmeaSource(
                     "External receiver TCP connect failed (will retry)"
                 }
                 if (!logged) GnssLog.d(TAG) { "TCP connect failed again: ${e.javaClass.simpleName}: ${e.message}" }
-                started = false
+                synchronized(lifecycleLock) { if (myGeneration == generation) started = false }
                 // Let the adapter's reconnect loop handle the retry
+            }
+        }
+    }
+
+    /** Runs a host callback; an exception is logged (throttled) and swallowed so the source's own work continues. */
+    private inline fun hostCallback(kind: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            linkLog.every(TAG_NMEA, "tcp.callback.$kind", 60_000L, LinkLogLevel.ERROR, throwable = e) {
+                "External receiver host callback ($kind) failed; repeats suppressed for 60 s"
             }
         }
     }
@@ -178,11 +207,12 @@ public class TcpNmeaSource(
         GnssLog.d(TAG) { "Stopping TCP NMEA source" }
         synchronized(lifecycleLock) {
             generation++            // first: an in-flight sentence from the old reader is now discarded
+            // Isolated: a throwing host callback must not skip the socket close / fuser reset / cache clear below.
+            hostCallback("generation") { onConnectionGeneration?.invoke(generation) }
             started = false
             firstDataLogged = false
             connectionJob?.cancel()
             connectionJob = null
-        }
         // Closing the socket unblocks readLine() now, so the old reader can't keep feeding the
         // fuser (or hold a receiver client slot) for up to SOCKET_TIMEOUT_MS after a stop/reconnect.
         activeSocket?.let { runCatching { it.close() } }
@@ -195,16 +225,19 @@ public class TcpNmeaSource(
          * re-deliver the last fix from the previous session to a fresh collector.
          */
         _fixes.resetReplayCache()
+        }
     }
 
-    private suspend fun connectAndRead(host: String, port: Int) {
+    private suspend fun connectAndRead(host: String, port: Int, myGeneration: Long) {
         var socket: Socket? = null
         var reader: BufferedReader? = null
-        val myGeneration = generation
         readerGeneration.set(myGeneration)
         var socketConnected = false   // only for the "disconnected" log line
         try {
-            socket = Socket().also { activeSocket = it }.apply {
+            socket = synchronized(lifecycleLock) {
+                if (myGeneration != generation) return
+                Socket().also { activeSocket = it }
+            }.apply {
                 soTimeout = readTimeoutMs
                 keepAlive = true   // OS-level probe for a peer that vanished without closing
                 connect(java.net.InetSocketAddress(host, port), SOCKET_TIMEOUT_MS)
@@ -219,7 +252,7 @@ public class TcpNmeaSource(
             val holdTicker = scope.launch(Dispatchers.IO + readerGeneration.asContextElement(myGeneration)) {
                 while (isActive && myGeneration == generation) {
                     kotlinx.coroutines.delay(HOLD_TICK_MS)
-                    if (myGeneration == generation) fuser.flushIfStale()
+                    synchronized(lifecycleLock) { if (myGeneration == generation) fuser.flushIfStale() }
                 }
             }
             var silentTimeouts = 0
@@ -245,10 +278,16 @@ public class TcpNmeaSource(
                         // listeners) used to end the connection and force a reconnect. Drop just
                         // that sentence and log it (throttled, never the sentence text).
                         try {
-                            onLine?.invoke(clean)
-                            _rawNmea.tryEmit(Unit)
-                            fuser.accept(clean)
-                            debugSampler.accept(clean) { "$host:$port" }
+                            synchronized(lifecycleLock) {
+                                if (myGeneration == generation) {
+                                    // Isolated: a failing host callback never keeps the sentence from the fuser.
+                                    hostCallback("line") { onLine?.invoke(clean) }
+                                    hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
+                                    _rawNmea.tryEmit(Unit)
+                                    fuser.accept(clean)
+                                    debugSampler.accept(clean) { "$host:$port" }
+                                }
+                            }
                         } catch (ce: CancellationException) {
                             throw ce
                         } catch (e: Exception) {
@@ -275,13 +314,16 @@ public class TcpNmeaSource(
             // Stream ended (EOF / error): emit a fix still held for its GST so the last position
             // before a disconnect isn't lost. On the reader thread, so the generation guard applies:
             // after an explicit stop() it is dropped, as before.
-            if (myGeneration == generation) runCatching { fuser.flush() }
+            synchronized(lifecycleLock) { if (myGeneration == generation) runCatching { fuser.flush() } }
             // Close directly (already on Dispatchers.IO). The previous withContext(...) threw
             // immediately in a cancelled coroutine without running its block, leaking the socket
             // on every stop/reconnect.
             runCatching { reader?.close() }
             runCatching { socket?.close() }
-            if (activeSocket === socket) activeSocket = null
+            synchronized(lifecycleLock) {
+                if (activeSocket === socket) activeSocket = null
+                if (myGeneration == generation) started = false
+            }
             readerGeneration.remove()
             // Only after a socket that actually connected; once per outage.
             if (socketConnected) {

@@ -2,6 +2,7 @@ package app.surrealar.ui.openinar
 
 import io.github.pennstatecs.geokit.ar.accuracy.ArGnssOffset
 import io.github.pennstatecs.geokit.ar.accuracy.ArPlacementError
+import io.github.pennstatecs.geokit.ar.accuracy.LocalizationAccuracy
 
 /**
  * How far ARCore's idea of where the camera is (Earth `cameraGeospatialPose`) is from the GNSS feed's
@@ -50,8 +51,8 @@ data class ArVsGnss(
             // WGS84 geodesic offset + camera-height difference (geokit-ar); null for non-finite positions.
             val o = ArGnssOffset.compute(arLat, arLon, arAlt, gnssLat, gnssLon, gnssEllipsoidalM, antennaAboveCameraM)
                 ?: return null
-            val hAcc = arHAccM?.takeIf { it.isFinite() }
-            val yaw = arYawAccDeg?.takeIf { it.isFinite() }
+            val hAcc = arHAccM?.takeIf { LocalizationAccuracy.isValid(it) }
+            val yaw = arYawAccDeg?.takeIf { LocalizationAccuracy.isValid(it) }
             val err = if (hAcc != null && yaw != null && farthestModelM != null)
                 ArPlacementError.expectedErrorM(hAcc, yaw, farthestModelM) else null
             return ArVsGnss(o.horizontalM, o.bearingDeg, o.verticalM, hAcc, yaw, farthestModelM, err, speedMps)

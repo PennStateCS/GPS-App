@@ -151,9 +151,10 @@ class RawNmeaTapsTest {
 
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            // Before: a raw throwing hook (what an unguarded diagnostics/tilt hook did) → nothing is fused.
+            // A raw throwing hook used to drop every sentence before the fuser; since 2026-11-28 TcpNmeaSource
+            // isolates host callbacks itself, so even an unguarded hook no longer costs position data.
             val rawFixes = fixesWith({ throw IllegalStateException("SYNTHETIC") }, scope)
-            assertEquals("unguarded throwing hook: TcpNmeaSource drops every sentence", 0, rawFixes)
+            assertTrue("unguarded throwing hook: sentences still reach the fuser, fixes=$rawFixes", rawFixes >= 5)
 
             // After: all three hooks throw inside RawNmeaTaps; the fuser still gets every sentence.
             val idleRecorder = RawNmeaRecorder(

@@ -22,13 +22,15 @@ import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.Polyline
 import com.google.android.gms.maps.model.PolylineOptions
-import io.github.pennstatecs.geokit.projection.Utm
+import io.github.pennstatecs.geokit.grid.GridResult
+import io.github.pennstatecs.geokit.grid.GridUnsupportedReason
+import io.github.pennstatecs.geokit.grid.ProjectedGrid
 import kotlin.math.cos
 import kotlin.math.pow
 
 /**
  * The map's drawn overlays besides the coordinate glyphs: the survey meter grid (Off → Auto → Fine →
- * Coarse, math in [MapGrid]), the point-label marker layer (Off → Name → Elevation → Distance, text in
+ * Coarse, spacing policy in [MapGrid], geometry from GeoKit [ProjectedGrid]), the point-label marker layer (Off → Name → Elevation → Distance, text in
  * [PointLabel]) with their Map Tools rows, and the (currently unused) boundary lines.
  *
  * Reads the coordinates and their visibility from [markers] and the live position from [liveLatLng];
@@ -61,6 +63,8 @@ internal class MapOverlayController(
     private var mapGridRow: View? = null
     private var txtMapGrid: TextView? = null
     private val gridLines = mutableListOf<Polyline>()
+    /** Last reason GeoKit gave for not drawing the grid (logged once per change), null while drawn. */
+    private var lastGridRefusal: GridUnsupportedReason? = null
 
     // Point labels (separate marker layer; glyph markers/clicks untouched). Session-only via MapUiState.
     var pointLabelMode = PointLabelMode.OFF
@@ -164,8 +168,7 @@ internal class MapOverlayController(
         }
         val auto = MapGrid.autoSpacingMeters(metersPerDp())
         val spacing = MapGrid.spacingForMode(gridMode, auto)
-        currentGridSpacingM = spacing
-        if (spacing != null) drawMeterGrid(spacing)
+        currentGridSpacingM = spacing?.let { drawMeterGrid(it) }
         updateGridButton()
         // Update the diagnostic snapshot summary (no per-redraw log — camera-idle is frequent).
         val zoom = map()?.cameraPosition?.zoom ?: 0f
@@ -176,49 +179,38 @@ internal class MapOverlayController(
     }
 
     /**
-     * Draws a UTM-aligned metre grid: vertical lines on round easting multiples, horizontal lines on
-     * round northing multiples of [spacingMeters], using geokit-core's [Utm] (forward +
-     * inverse). Lines are capped per axis for performance/readability. Straight polylines between the
-     * converted endpoints are an acceptable approximation at survey zoom levels (single UTM zone).
+     * Draws the metre grid GeoKit computes for the visible bounds ([ProjectedGrid]: one UTM zone/hemisphere
+     * for the whole viewport, lines on round easting/northing multiples, curved lines as several vertices).
+     * When GeoKit refuses the viewport (antimeridian, too large, ...) no grid is drawn and the reason is
+     * logged once per change. Returns the spacing actually drawn (coarser than [spacingMeters] when the line
+     * cap needed it), or [spacingMeters] when nothing was drawn.
      */
-    private fun drawMeterGrid(spacingMeters: Double) {
-        val map = map() ?: return
+    private fun drawMeterGrid(spacingMeters: Double): Double {
+        val map = map() ?: return spacingMeters
         try {
-            val bounds = map.projection.visibleRegion.latLngBounds
-            val sw = Utm.forward(bounds.southwest.latitude, bounds.southwest.longitude)
-            val ne = Utm.forward(bounds.northeast.latitude, bounds.northeast.longitude)
-            // Use the centre zone/hemisphere so all lines convert consistently within one zone.
-            val centre = Utm.forward(
-                (bounds.southwest.latitude + bounds.northeast.latitude) / 2.0,
-                (bounds.southwest.longitude + bounds.northeast.longitude) / 2.0,
-            )
-            val minE = minOf(sw.eastingM, ne.eastingM); val maxE = maxOf(sw.eastingM, ne.eastingM)
-            val minN = minOf(sw.northingM, ne.northingM); val maxN = maxOf(sw.northingM, ne.northingM)
-
-            val color = ContextCompat.getColor(requireContext(), R.color.map_grid_line)
-            fun line(a: LatLng, b: LatLng) {
-                try { gridLines.add(map.addPolyline(PolylineOptions().add(a, b).color(color).width(1.5f).zIndex(0f))) } catch (_: Exception) {}
-            }
-
-            // Vertical lines (constant easting).
-            var e = Math.ceil(minE / spacingMeters) * spacingMeters
-            var n = 0
-            while (e <= maxE && n < MapGrid.MAX_LINES_PER_AXIS) {
-                val (lat1, lon1) = Utm.inverse(e, minN, centre.zone, centre.hemisphere)
-                val (lat2, lon2) = Utm.inverse(e, maxN, centre.zone, centre.hemisphere)
-                line(LatLng(lat1, lon1), LatLng(lat2, lon2))
-                e += spacingMeters; n++
-            }
-            // Horizontal lines (constant northing).
-            var north = Math.ceil(minN / spacingMeters) * spacingMeters
-            n = 0
-            while (north <= maxN && n < MapGrid.MAX_LINES_PER_AXIS) {
-                val (lat1, lon1) = Utm.inverse(minE, north, centre.zone, centre.hemisphere)
-                val (lat2, lon2) = Utm.inverse(maxE, north, centre.zone, centre.hemisphere)
-                line(LatLng(lat1, lon1), LatLng(lat2, lon2))
-                north += spacingMeters; n++
+            val b = map.projection.visibleRegion.latLngBounds
+            val request = MapGrid.request(b.southwest.latitude, b.southwest.longitude, b.northeast.latitude, b.northeast.longitude, spacingMeters)
+            when (val result = ProjectedGrid.generate(request)) {
+                is GridResult.Unsupported -> {
+                    if (result.reason != lastGridRefusal) {
+                        lastGridRefusal = result.reason
+                        logMapEvent("MAP", "Map grid not drawn reason=${result.reason} ${result.detail}")
+                    }
+                    return spacingMeters
+                }
+                is GridResult.Grid -> {
+                    lastGridRefusal = null
+                    val color = ContextCompat.getColor(requireContext(), R.color.map_grid_line)
+                    for (line in result.eastingLines + result.northingLines) {
+                        val options = PolylineOptions().color(color).width(1.5f).zIndex(0f)
+                        line.vertices.forEach { options.add(LatLng(it.latDeg, it.lonDeg)) }
+                        try { gridLines.add(map.addPolyline(options)) } catch (_: Exception) {}
+                    }
+                    return result.spacingM
+                }
             }
         } catch (e: Exception) { logFail("drawMeterGrid", e) }
+        return spacingMeters
     }
 
     /** Updates the Grid toolbar row label (e.g. "Auto 10 m"), active state, and content description. */

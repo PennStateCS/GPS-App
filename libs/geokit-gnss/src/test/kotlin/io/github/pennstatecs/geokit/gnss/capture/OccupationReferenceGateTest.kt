@@ -14,10 +14,11 @@ class OccupationReferenceGateTest {
         ReferenceEvidence(r, tiltMatched = matched, tiltStreamStale = stale, firmwareUnconfirmed = fw, receiverWarning = warn)
     private fun gate() = OccupationReferenceGate(noValidEpochsMs = 10_000)
 
-    @Test fun `not applicable epochs are admitted without binding`() {
+    @Test fun `not applicable epochs are admitted and bind the antenna group`() {
         val g = gate()
         assertEquals(Decision.Accept, g.decide(ev(EpochReference.NOT_APPLICABLE), 5, 0))
-        assertNull(g.bound)
+        assertEquals(EpochReference.ANTENNA, g.bound)
+        assertNull(gate().bound)
     }
 
     @Test fun `antenna and pole tip are never averaged together`() {
@@ -114,8 +115,10 @@ class OccupationReferenceGateTest {
     }
 
     @Test fun `not applicable evidence after a pole-tip binding stops, after an antenna binding is compatible`() {
+        val before = lossGate().also { it.decide(ev(EpochReference.POLE_TIP, matched = true), 0, 0) }
+        assertEquals("before averaging: rebinds to antenna", Decision.Accept, before.decide(ev(EpochReference.NOT_APPLICABLE), 0, 1))
+        assertEquals(EpochReference.ANTENNA, before.bound)
         val pole = lossGate().also { it.decide(ev(EpochReference.POLE_TIP, matched = true), 0, 0) }
-        assertEquals("before averaging: harmless", Decision.Accept, pole.decide(ev(EpochReference.NOT_APPLICABLE), 0, 1))
         assertEquals(StopReason.REFERENCE_CHANGED, (pole.decide(ev(EpochReference.NOT_APPLICABLE), 3, 2) as Decision.Stop).reason)
         val ant = lossGate().also { it.decide(ev(EpochReference.ANTENNA), 0, 0) }
         assertEquals(Decision.Accept, ant.decide(ev(EpochReference.NOT_APPLICABLE), 3, 1))
@@ -127,10 +130,91 @@ class OccupationReferenceGateTest {
         assertEquals(Decision.Accept, g.decide(uncertain, 0, 0))
         assertEquals("accepted by the gate but rejected later: not uncertain", false, g.uncertainAveraged)
         val confirmed = ev(EpochReference.ANTENNA, matched = true)
-        g.decide(confirmed, 0, 1); g.commit(confirmed)
+        g.decide(confirmed, 0, 1); assertTrue(g.commit(g.lastAdmission!!))
         assertEquals(false, g.uncertainAveraged)
         assertEquals(mapOf(EpochReference.ANTENNA to 1), g.averagedByReference)
-        g.decide(uncertain, 1, 2); g.commit(uncertain)
+        g.decide(uncertain, 1, 2); assertTrue(g.commit(g.lastAdmission!!))
         assertEquals(true, g.uncertainAveraged)
+    }
+
+    // ── Final integrity pass (2026-11-28) ──────────────────────────────────────────────────────────
+
+    private val na = ev(EpochReference.NOT_APPLICABLE)
+    private val pole = ev(EpochReference.POLE_TIP, matched = true)
+    private val antenna = ev(EpochReference.ANTENNA, matched = true)
+
+    @Test fun `NOT_APPLICABLE binds the antenna group, so a pole tip after averaging stops`() {
+        val g = lossGate()
+        assertEquals(Decision.Accept, g.decide(na, 0, 0))
+        assertEquals(EpochReference.ANTENNA, g.bound)
+        val stop = g.decide(pole, 2, 1) as Decision.Stop
+        assertEquals(StopReason.REFERENCE_CHANGED, stop.reason)
+    }
+
+    @Test fun `pole tip to NOT_APPLICABLE after averaging stops, antenna and NOT_APPLICABLE mix freely`() {
+        val g = lossGate().also { it.decide(pole, 0, 0) }
+        assertEquals(StopReason.REFERENCE_CHANGED, (g.decide(na, 2, 1) as Decision.Stop).reason)
+        val h = lossGate().also { it.decide(antenna, 0, 0) }
+        assertEquals(Decision.Accept, h.decide(na, 2, 1))
+        assertEquals(Decision.Accept, h.decide(antenna, 3, 2))
+        val k = lossGate().also { it.decide(na, 0, 0) }
+        assertEquals(Decision.Accept, k.decide(antenna, 2, 1))
+    }
+
+    @Test fun `reference changes before averaging rebind, after averaging stop`() {
+        val g = lossGate()
+        g.decide(na, 0, 0)
+        assertEquals(Decision.Accept, g.decide(pole, 0, 1))
+        assertEquals(EpochReference.POLE_TIP, g.bound)
+        assertTrue(g.decide(antenna, 1, 2) is Decision.Stop)
+    }
+
+    @Test fun `unbound averaged epochs never accept a pole tip`() {
+        val g = lossGate()
+        assertEquals(StopReason.REFERENCE_CHANGED, (g.decide(pole, 3, 0) as Decision.Stop).reason)
+    }
+
+    @Test fun `NOT_APPLICABLE recovery clears the suspension timer`() {
+        val g = lossGate().also { it.decide(antenna, 0, 0) }
+        assertTrue(g.decide(unmatched, 3, 1_000) is Decision.Exclude)
+        assertEquals(Decision.Accept, g.decide(na, 3, 4_000))
+        assertTrue("timer restarted, not inherited", g.decide(unmatched, 4, 8_000) is Decision.Exclude)
+    }
+
+    @Test fun `alternating warning and unmatched epochs cannot dodge the interruption`() {
+        val g = lossGate().also { it.decide(pole, 0, 0) }
+        val warn = ev(EpochReference.POLE_TIP, matched = true, warn = true)
+        assertTrue(g.decide(warn, 3, 1_000) is Decision.Exclude)
+        assertTrue(g.decide(unmatched, 3, 2_000) is Decision.Exclude)
+        assertTrue(g.decide(warn, 3, 4_000) is Decision.Exclude)
+        assertTrue(g.decide(unmatched, 3, 6_000) is Decision.Stop)
+    }
+
+    @Test fun `a stop is terminal`() {
+        val g = lossGate().also { it.decide(pole, 0, 0) }
+        val stop = g.decide(antenna, 2, 1) as Decision.Stop
+        assertEquals(stop, g.decide(pole, 2, 2))
+        assertEquals(stop, g.decide(antenna, 0, 3))
+        assertEquals(stop, g.stoppedBy)
+    }
+
+    @Test fun `admission tokens commit once, only for the latest accepted epoch, never after a stop`() {
+        val g = lossGate()
+        assertEquals(null, g.lastAdmission)
+        g.decide(antenna, 0, 0)
+        val first = g.lastAdmission!!
+        assertTrue(g.commit(first))
+        assertEquals("duplicate commit", false, g.commit(first))
+        g.decide(antenna, 1, 1)
+        val superseded = g.lastAdmission!!
+        g.decide(antenna, 1, 2)
+        assertEquals("superseded by a later decide", false, g.commit(superseded))
+        assertEquals("from another gate", false, lossGate().commit(g.lastAdmission!!))
+        g.decide(unmatched, 1, 3)
+        assertEquals("an excluded epoch issues no token", null, g.lastAdmission)
+        g.decide(antenna, 1, 4); val beforeStop = g.lastAdmission!!
+        g.decide(pole, 1, 5)
+        assertEquals("after a stop", false, g.commit(beforeStop))
+        assertEquals(mapOf(EpochReference.ANTENNA to 1), g.averagedByReference)
     }
 }

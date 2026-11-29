@@ -3,11 +3,11 @@ package app.surrealar.coords
 import io.github.pennstatecs.geokit.crs.CrsCatalogId
 import io.github.pennstatecs.geokit.crs.CrsRegistry
 import io.github.pennstatecs.geokit.datum.CoordinateEpoch
-import io.github.pennstatecs.geokit.datum.FrameTransformationLookup
 import io.github.pennstatecs.geokit.datum.FrameTransformationRegistry
 import io.github.pennstatecs.geokit.datum.PlateFrame2022
 import io.github.pennstatecs.geokit.datum.ReferenceFrame
 import io.github.pennstatecs.geokit.geoid.Geoid2022Model
+import io.github.pennstatecs.geokit.geoid.GeoidModelCapability
 import io.github.pennstatecs.geokit.status.ProductStatus
 
 /** How the app presents a coordinate product (from geokit [ProductStatus]). */
@@ -69,8 +69,8 @@ object Nsrs2022Capabilities {
     const val PREVIEW_TITLE: String = "Modernized NSRS 2022 (beta preview)"
     const val PREVIEW_WARNING: String = "Preliminary NGS beta products, not for authoritative survey results."
 
-    /** Frame ids of the four NSRS 2022 plate-fixed frames, in NGS order. */
-    val FRAME_IDS: List<String> = listOf("natrf2022", "patrf2022", "catrf2022", "matrf2022")
+    /** Frame ids of the four NSRS 2022 plate-fixed frames, in NGS order (geokit's [PlateFrame2022] entries). */
+    val FRAME_IDS: List<String> = PlateFrame2022.entries.map { it.id }
 
     fun all(
         frames: FrameTransformationRegistry = FrameTransformationRegistry.DEFAULT,
@@ -78,7 +78,8 @@ object Nsrs2022Capabilities {
     ): List<Nsrs2022Capability> = listOf(geoid2022()) + frames(frames) + spcs2022(crs)
 
     fun geoid2022(): Nsrs2022Capability {
-        val state = Geoid2022Model.INFO.status.toUiState()
+        // Metadata only (no model instance): geokit reports the status, never "data installed".
+        val state = GeoidModelCapability.known(Geoid2022Model.INFO).status.toUiState()
         return Nsrs2022Capability(
             name = "GEOID2022 heights (NAPGD2022)", state = state,
             selectable = state == CapabilityUiState.BETA,
@@ -96,11 +97,11 @@ object Nsrs2022Capabilities {
      * would not be a beta product: it is listed, not offered (no such frame exists).
      */
     fun frames(registry: FrameTransformationRegistry = FrameTransformationRegistry.DEFAULT): List<Nsrs2022Capability> =
-        FRAME_IDS.map { id ->
-            val lookup = registry.find(ReferenceFrame.WGS84_AS_ITRF2014.id, id, CoordinateEpoch(PlateFrame2022.REFERENCE_EPOCH))
+        registry.reachabilityByIds(ReferenceFrame.WGS84_AS_ITRF2014.id, FRAME_IDS, CoordinateEpoch(PlateFrame2022.REFERENCE_EPOCH)).map { r ->
+            val id = r.targetId
             val name = PlateFrame2022.fromId(id)?.displayName ?: id.uppercase()
-            val state = lookup.status.toUiState()
-            val frame = ReferenceFrame.fromId(id)
+            val state = r.status.toUiState()
+            val frame = r.target
             val datum = frame?.let { outputDatumOf2022(it) }
             val offered = state == CapabilityUiState.BETA && datum != null
             Nsrs2022Capability(
@@ -108,7 +109,7 @@ object Nsrs2022Capabilities {
                 state = state,
                 selectable = offered,
                 reason = when {
-                    lookup is FrameTransformationLookup.Unavailable -> lookup.explanation
+                    !r.isReachable -> r.explanation
                     offered -> null
                     else -> "verified in GeoKit, but not offered as an output frame in this app version"
                 },
@@ -123,15 +124,15 @@ object Nsrs2022Capabilities {
     /** SPCS2022 from the CRS registry: operational (beta) zones once their frames are reachable. */
     fun spcs2022(registry: CrsRegistry = CrsRegistry.DEFAULT): Nsrs2022Capability {
         val c = registry.catalog(CrsCatalogId.SPCS2022)
-        val state = if (c.operational.isEmpty()) CapabilityUiState.UNAVAILABLE else CapabilityUiState.BETA
+        val state = c.productStatus.toUiState()
         val offered = state == CapabilityUiState.BETA
-        val frames = c.operational.mapNotNull { it.frame }.distinct().sortedBy { it.ordinal }.map { it.displayName }
+        val frames = c.operationalFrames.map { it.displayName }
         return Nsrs2022Capability(
-            name = "SPCS2022 (${c.entries.size} NGS beta zones)",
+            name = "SPCS2022 (${c.definedCount} NGS beta zones)",
             state = state,
             selectable = offered,
             reason = c.explanation,
-            note = if (offered) "${c.operational.size} zones on ${frames.joinToString(", ")}; choose " +
+            note = if (offered) "${c.operationalCount} zones on ${frames.joinToString(", ")}; choose " +
                 "“${app.surrealar.settings.model.HorizontalSystem.SPCS2022.label}” under System and a zone. Each zone uses its own " +
                 "2022 frame at each point's coordinate epoch (${Nsrs2022FrameLabels.DATASET}; ${Nsrs2022FrameLabels.SPCS2022_DATASET}). " +
                 Nsrs2022FrameLabels.CAVEAT else null,

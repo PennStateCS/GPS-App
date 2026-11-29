@@ -1,5 +1,9 @@
 package app.surrealar.receiver.selection
 
+import app.surrealar.gnss.external.LiveNmeaRegistry
+import io.github.pennstatecs.geokit.gnss.link.probe.NmeaLineClass
+import io.github.pennstatecs.geokit.gnss.link.probe.NmeaProbeClassifier
+import io.github.pennstatecs.geokit.gnss.link.probe.NmeaProbeVerdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,6 +13,7 @@ import org.junit.Test
 /**
  * Stabilization item 9: the connection test counts only valid NMEA (shape + verified checksum + parsed by geokit's
  * live registry), accepts receivers that have no position yet, and tells malformed `$` text apart from RTCM/binary.
+ * The classifier is geokit's (`NmeaProbeClassifier`, geokit-gnss); these pin the app's mapping to [TcpProbeResult].
  */
 class NmeaProbeClassifierTest {
 
@@ -23,15 +28,27 @@ class NmeaProbeClassifierTest {
         const val UNKNOWN_TYPE = "\$HELLO,world*0C"
     }
 
+    /** The live registry, as SocketReceiverProbe uses it. */
+    private fun classifier() = NmeaProbeClassifier(LiveNmeaRegistry.create())
+
+    /** The early decision SocketReceiverProbe ends on for one line (null: keep reading). */
+    private fun NmeaProbeClassifier.feed(line: String): TcpProbeResult? = when (offer(line)) {
+        NmeaLineClass.POSITION -> TcpProbeResult.RECEIVING_NMEA
+        NmeaLineClass.EXPLICIT_NO_POSITION -> TcpProbeResult.RECEIVING_NMEA_NO_POSITION
+        else -> null
+    }
+
+    private fun NmeaProbeClassifier.result(): TcpProbeResult = TcpProbeResult.from(verdict())
+
     private fun run(vararg lines: String): TcpProbeResult {
-        val c = NmeaProbeClassifier()
-        for (l in lines) c.offer(l)?.let { return it }
-        return c.verdict()
+        val c = classifier()
+        for (l in lines) c.feed(l)?.let { return it }
+        return c.result()
     }
 
     @Test fun `a valid GGA with a fix is NMEA with a position and ends the sniff at once`() {
-        val c = NmeaProbeClassifier()
-        assertEquals(TcpProbeResult.RECEIVING_NMEA, c.offer(GGA_FIX))
+        val c = classifier()
+        assertEquals(TcpProbeResult.RECEIVING_NMEA, c.feed(GGA_FIX))
         assertEquals(TcpProbeResult.RECEIVING_NMEA, run(RMC_ACTIVE))
     }
 
@@ -39,13 +56,13 @@ class NmeaProbeClassifierTest {
         assertEquals(TcpProbeResult.RECEIVING_NMEA_NO_POSITION, run(GGA_NO_FIX))
         assertEquals(TcpProbeResult.RECEIVING_NMEA_NO_POSITION, run(RMC_VOID))
         // An explicit "no position" GGA/RMC ends the sniff early.
-        assertEquals(TcpProbeResult.RECEIVING_NMEA_NO_POSITION, NmeaProbeClassifier().offer(GGA_NO_FIX))
+        assertEquals(TcpProbeResult.RECEIVING_NMEA_NO_POSITION, classifier().feed(GGA_NO_FIX))
     }
 
     @Test fun `other supported sentences alone are valid NMEA without a position`() {
-        val c = NmeaProbeClassifier()
-        assertNull("GSV says nothing about the position: keep reading", c.offer(GSV))
-        assertEquals(TcpProbeResult.RECEIVING_NMEA_NO_POSITION, c.verdict())
+        val c = classifier()
+        assertNull("GSV says nothing about the position: keep reading", c.feed(GSV))
+        assertEquals(TcpProbeResult.RECEIVING_NMEA_NO_POSITION, c.result())
         // ... and a position that follows still wins.
         assertEquals(TcpProbeResult.RECEIVING_NMEA, run(GSV, GSV, GGA_FIX))
     }
@@ -86,6 +103,25 @@ class NmeaProbeClassifierTest {
         assertTrue(TcpProbeResult.RECEIVING_NMEA_NO_POSITION.reachable)
         for (r in listOf(TcpProbeResult.INVALID_NMEA, TcpProbeResult.RECEIVING_RTCM_OR_BIN,
                 TcpProbeResult.CONNECTED_NO_DATA, TcpProbeResult.CONNECT_FAILED)) assertFalse(r.name, r.reachable)
+    }
+
+    @Test fun `every geokit verdict maps to the app result`() {
+        val expected = mapOf(
+            NmeaProbeVerdict.CONNECTION_FAILED to TcpProbeResult.CONNECT_FAILED,
+            NmeaProbeVerdict.CONNECTED_NO_DATA to TcpProbeResult.CONNECTED_NO_DATA,
+            NmeaProbeVerdict.READ_FAILED to TcpProbeResult.CONNECTED_NO_DATA,
+            NmeaProbeVerdict.NMEA_WITH_POSITION to TcpProbeResult.RECEIVING_NMEA,
+            NmeaProbeVerdict.NMEA_WITHOUT_POSITION to TcpProbeResult.RECEIVING_NMEA_NO_POSITION,
+            NmeaProbeVerdict.UNRECOGNISED_NMEA to TcpProbeResult.INVALID_NMEA,
+            NmeaProbeVerdict.BAD_CHECKSUM to TcpProbeResult.INVALID_NMEA,
+            NmeaProbeVerdict.MALFORMED_NMEA to TcpProbeResult.INVALID_NMEA,
+            NmeaProbeVerdict.NON_NMEA_DATA to TcpProbeResult.RECEIVING_RTCM_OR_BIN,
+        )
+        assertEquals(NmeaProbeVerdict.entries.toSet(), expected.keys)
+        for ((v, r) in expected) {
+            assertEquals(v.name, r, TcpProbeResult.from(v))
+            assertEquals(v.name, v.reachable, r.reachable)
+        }
     }
 
     @Test fun `malformed NMEA has its own actionable message`() {

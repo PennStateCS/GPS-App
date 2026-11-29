@@ -25,8 +25,11 @@ class CaptureReferenceGate(
     /** True when an averaged epoch was [EpochReference.ANTENNA_UNCERTAIN] (the saved point is "uncertain"). */
     val uncertainAveraged: Boolean get() = gate.uncertainAveraged
 
-    /** The session averaged the epoch classified as [c] (call from ObservationSession's onAveraged). */
-    fun commit(c: EpochClassification) = gate.commit(evidenceOf(c))
+    /** Token of the epoch [decide] accepted last (until the next decide); commit it if the session averages that epoch. */
+    val lastAdmission: OccupationReferenceGate.Admission? get() = gate.lastAdmission
+
+    /** The session averaged the epoch [admission] was issued for (from ObservationSession's onAveraged); false if stale. */
+    fun commit(admission: OccupationReferenceGate.Admission): Boolean = gate.commit(admission)
 
     /** Epochs excluded so far (diagnostics). */
     val excluded: Int get() = gate.excluded

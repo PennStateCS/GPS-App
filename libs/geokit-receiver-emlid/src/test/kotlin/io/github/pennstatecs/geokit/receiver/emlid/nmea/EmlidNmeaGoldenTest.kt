@@ -72,13 +72,13 @@ class EmlidNmeaGoldenTest {
         val pipeline = buildString {
             appendLine("fixture=$fixture")
             appendLine("fixes=${fixes.size}")
-            appendLine("fixesSha256=${sha(fixes.joinToString("\n"))}")
+            appendLine("fixesSha256=${sha(fixes.joinToString("\n") { it.toString().removeSuffix(", provenance=null)") + ")" })}")
             appendLine("gsv=${gsvs.size}")
             appendLine("gsvSha256=${sha(gsvs.joinToString("\n"))}")
             appendLine("sky=${skies.size}")
             appendLine("skySha256=${sha(skies.joinToString("\n"))}")
-            appendLine("firstFix=${fixes.firstOrNull()}")
-            appendLine("lastFix=${fixes.lastOrNull()}")
+            appendLine("firstFix=${fixes.firstOrNull()?.let { it.toString().removeSuffix(", provenance=null)") + ")" }}")
+            appendLine("lastFix=${fixes.lastOrNull()?.let { it.toString().removeSuffix(", provenance=null)") + ")" }}")
             appendLine("lastSky=${skies.lastOrNull()}")
             appendLine("timingStats=${fuser.timingStats}")
         }

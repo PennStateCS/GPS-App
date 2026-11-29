@@ -1,5 +1,7 @@
 # Tablet checklist — lifecycle, rotation and integrity changes (2026-11)
 
+Detailed procedures (equipment, steps, measurements, pass/fail): [field-validation-plan.md](field-validation-plan.md).
+
 Physical-device checks for behaviour that JVM / Robolectric tests cannot exercise. Not yet performed: record the
 date, device (e.g. SM-X940), build and result for each line. Use an Emlid Reach RS4 (tilt) and an RS2+ where noted.
 

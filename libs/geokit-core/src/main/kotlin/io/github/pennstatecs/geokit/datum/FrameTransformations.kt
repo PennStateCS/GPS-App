@@ -216,6 +216,21 @@ public class FrameTransformationRegistry(
         return find(s, t, epoch)
     }
 
+    /**
+     * Capability query: whether each of [targets] can be reached from [source] at [epoch] in this registry,
+     * with the transformation path, its status and whether it needs beta opt-in (one [find] per target, in
+     * the order given).
+     */
+    public fun reachability(
+        source: ReferenceFrame,
+        targets: List<ReferenceFrame> = ReferenceFrame.entries,
+        epoch: CoordinateEpoch,
+    ): List<FrameReachability> = targets.map { FrameReachability(source.id, it.id, find(source, it, epoch)) }
+
+    /** As [reachability], by stable frame ids (unknown or reserved ids are reported as by [find]). */
+    public fun reachabilityByIds(sourceId: String, targetIds: List<String>, epoch: CoordinateEpoch): List<FrameReachability> =
+        targetIds.map { FrameReachability(sourceId, it, find(sourceId, it, epoch)) }
+
     /** A step along an edge in one direction. */
     private class Step(val edge: FrameEdge, val forward: Boolean)
 
@@ -350,4 +365,44 @@ public class FrameTransformationRegistry(
             DEFAULT_UNAVAILABLE - PlateFrame2022.entries.mapNotNull { it.referenceFrame }.toSet(),
         )
     }
+}
+
+/**
+ * Whether [targetId] can be reached from [sourceId] in a [FrameTransformationRegistry] (see
+ * [FrameTransformationRegistry.reachability]). Everything is read from the registry's [lookup]: nothing is
+ * assumed available because a frame is merely known.
+ */
+public data class FrameReachability(
+    val sourceId: String,
+    val targetId: String,
+    val lookup: FrameTransformationLookup,
+) {
+    /** The target frame, or null for an id unknown to this version. */
+    public val target: ReferenceFrame? get() = ReferenceFrame.fromId(targetId)
+
+    /** True when a verified (legacy or beta) path exists. */
+    public val isReachable: Boolean get() = lookup is FrameTransformationLookup.Available
+
+    /** Weakest status along the path; [ProductStatus.UNAVAILABLE] when unreachable. */
+    public val status: ProductStatus get() = lookup.status
+
+    /** True when the path uses a [ProductStatus.VERIFIED_BETA] edge (callers must opt in and label it beta). */
+    public val requiresBetaOptIn: Boolean get() = status == ProductStatus.VERIFIED_BETA
+
+    private val available: FrameTransformation? get() = (lookup as? FrameTransformationLookup.Available)?.transformation
+
+    /** The edges of the path (empty for the same frame or when unreachable). */
+    public val steps: List<FrameEdge> get() = available?.steps.orEmpty()
+
+    /** Dataset versions of the path's edges (e.g. the NGS EPP2022 table), distinct. */
+    public val datasetVersions: List<String> get() = available?.datasetVersions.orEmpty()
+
+    /** E.g. "WGS84 (ITRF2014) → ITRF2014 → ITRF2020 → NATRF2022"; null when unreachable. */
+    public val pathDescription: String? get() = available?.description
+
+    /** Why there is no path, null when reachable. */
+    public val unavailableReason: FrameUnavailableReason? get() = (lookup as? FrameTransformationLookup.Unavailable)?.reason
+
+    /** The registry's explanation of [unavailableReason], null when reachable. */
+    public val explanation: String? get() = (lookup as? FrameTransformationLookup.Unavailable)?.explanation
 }

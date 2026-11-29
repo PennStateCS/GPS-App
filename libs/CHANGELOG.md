@@ -13,6 +13,49 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Traditional surveying calculations
+- Added plane traverse closure, interior-angle closure, Bowditch and transit correction, and differential leveling closure and adjustment.
+- Standalone APIs; no live application changes.
+
+### Advanced uncertainty and calibration
+- Online Cartesian sample covariance, Gaussian confidence ellipsoids and QR parameter covariance.
+- Linearized heading/translation uncertainty and independent-point covariance propagation.
+- Leave-one-out controls, horizontal geometry spread, Huber heading fitting and weighted full 3D rigid alignment.
+- No changes to live capture or AR placement; field and full build verification pending.
+
+### Calibration mathematics
+- Added Cartesian covariance, ECEF/ENU rotation, linear covariance propagation and weighted QR fitting.
+- Added weighted translation/heading calibration, inverse transforms and control/check-point residual reports.
+- Standalone additive APIs; no capture or AR behavior changes.
+
+### Horizontal uncertainty foundations
+- Added local east/north covariance validation, Gaussian confidence ellipses and horizontal RMS in geokit-core.
+- Added online Bessel-corrected horizontal sample covariance with explicit insufficient-sample results.
+- Additive APIs only; existing GNSS capture, accuracy display and AR behavior are unchanged.
+
+### Final integrity and extraction pass (2026-11-28)
+- **Occupation integrity:** NOT_APPLICABLE epochs bind the antenna group (a pole tip can no longer join an
+  average of NOT_APPLICABLE epochs — confirmed defect); `commit(evidence)` replaced by single-use `Admission`
+  tokens (`lastAdmission`, `commit(token): Boolean`); a `Stop` is terminal (`stoppedBy`).
+- **Observation provenance:** `Fix.provenance` (`FixProvenance`: source/output datum, coordinate epoch,
+  transformation, host-monotonic arrival); `Fix.withArrival`; `FixDatumNormalizer.normalize` records provenance and
+  refuses double normalisation. SurReal AR's identity-keyed datum and arrival maps are gone.
+- **Emlid:** `EmlidTiltAssociator` — asynchronous ETC↔fix association with an arrival-based deadline and reset
+  generations; `EmlidTiltAssociator.timeOfDaySeconds`.
+- **geokit-gnss:** `link.probe` (`NmeaTcpProbe`, `NmeaProbeConfig`, `NmeaProbeResult`, verdicts / counters,
+  `NmeaProbeClassifier`): bounded, cancellable TCP/NMEA receiver probe; `time.HostClockOffset`;
+  `AccuracyEstimate.reported`.
+- **geokit-core:** `grid` (`ProjectedGrid`, `GridRequest`, `GridResult`, `GridSpacing`) — survey grids in one CRS
+  (fixes SurReal AR mixing UTM zones / hemispheres across a viewport); capability discovery
+  (`CoordinateCapabilities`, `FrameTransformationRegistry.reachability`, `CrsCatalog` counts / status,
+  `GeoidModelCapability`); `Epochs` (Java-friendly epochs).
+- **geokit-ar:** `screenEdgePoint` (off-screen arrow maths; returns null instead of crashing on oversized margins);
+  `LocalizationAccuracy` (negative / non-finite accuracies never localize or count as an improvement — confirmed
+  defects in SurReal AR's gates fixed); `ArPlacementError` rejects negative accuracy.
+- **Placement (SurReal AR):** one `PlacementResolution` for renderer, readiness and preview; the preview includes
+  saved moves.
+- **Golden tests:** NMEA fusion goldens keep their values; fix text is serialised as before provenance existed.
+
 ### Surveying integrity
 - `OccupationReferenceGate`: averaging is suspended while reference evidence is insufficient and the occupation stops
   after a configurable `referenceLossMs` (`REFERENCE_UNCERTAIN`, `RECEIVER_WARNING`); NOT_APPLICABLE evidence after a
@@ -53,3 +96,27 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 - `ModelTransform` previews ignore AR "move" shifts in the readiness preview.
 - Java: Kotlin objects need `INSTANCE`; functions taking `CoordinateEpoch` (value class) are not callable from Java.
 - No end-to-end field accuracy validation; nothing here is survey-grade certified.
+
+
+### Connection-scoped Emlid association (unreleased)
+
+- TCP fixes now carry their originating reader generation and a monotonic timestamp recorded before publication.
+- Tagged ETC callbacks and synchronous connection notifications prevent delayed fixes and old reader lines from being associated across reconnects.
+- Emlid association, insertion and reset share one lock; both synchronous and suspending paths reject obsolete evidence.
+- Application capture treats invalidated connection evidence conservatively. New public constructor parameters and provenance fields require recompilation of existing binary consumers.
+
+
+### Point exchange (unreleased)
+- Fixed-schema survey point CSV round-trip, POINT/POINT Z WKT round-trip and WGS84 GeoJSON point export; no new dependencies or app changes.
+
+
+### Plane survey geometry (unreleased)
+- Added bearing reconstruction, grid forward/inverse, polygon area/perimeter and slope reduction.
+
+
+### GNSS protocol utilities (unreleased)
+- Added RTCM3 framing, CRC-24Q, incremental decoder and NTRIP source-table stream metadata parser.
+
+
+### Synthetic GNSS (unreleased)
+- Added deterministic stationary/moving test trajectories and GGA/RMC sentence generation with configurable noise and correction/quality transitions.

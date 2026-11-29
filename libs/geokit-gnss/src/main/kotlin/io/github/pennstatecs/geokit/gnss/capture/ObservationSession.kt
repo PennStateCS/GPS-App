@@ -257,10 +257,11 @@ public class ObservationSession(
                     lastHdop = fix.hDop
                     lastVDop = fix.vDop
                     lastPDop = fix.pDop
-                    val (h, v) = AccuracyEstimator.estimate(fix, uere)
+                    val est = AccuracyEstimator.estimate(fix, uere)
+                    val h = est.horizontalM; val v = est.verticalM
                     lastHAcc = h
-                    // AccuracyEstimator returns the fix's own values whenever either is present.
-                    val reported = fix.hAccM != null || fix.vAccM != null
+                    // Provenance from the estimator itself (reported vs DOP × UERE), not re-derived here.
+                    val reported = est.reported
                     lastHAccReported = reported && h != null
                     lastVAccReported = reported && v != null
                     lastVAcc = v

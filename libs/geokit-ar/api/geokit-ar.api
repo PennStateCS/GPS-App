@@ -27,6 +27,123 @@ public final class io/github/pennstatecs/geokit/ar/accuracy/ArPlacementError {
 	public final fun expectedErrorM (DDD)Ljava/lang/Double;
 }
 
+public final class io/github/pennstatecs/geokit/ar/accuracy/LocalizationAccuracy {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/accuracy/LocalizationAccuracy;
+	public final fun isMaterialImprovement (DDDD)Z
+	public final fun isValid (D)Z
+	public final fun meets (DD)Z
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationDiagnostics {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/CalibrationDiagnostics;
+	public final fun geometry (Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometry;
+	public final fun leaveOneOut (Ljava/util/List;Z)Ljava/util/List;
+	public final fun robustHeading (Ljava/util/List;DI)Lio/github/pennstatecs/geokit/ar/calibration/RobustCalibration;
+	public static synthetic fun robustHeading$default (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationDiagnostics;Ljava/util/List;DIILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/RobustCalibration;
+	public final fun uncertainty (Ljava/util/List;ZZ)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationUncertainty;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationFit {
+	public final fun getFitResiduals ()Lio/github/pennstatecs/geokit/ar/calibration/ResidualReport;
+	public final fun getTransform ()Lio/github/pennstatecs/geokit/ar/calibration/HeadingTransform;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationPoint {
+	public fun <init> (DDD)V
+	public final fun getEastM ()D
+	public final fun getNorthM ()D
+	public final fun getUpM ()D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationUncertainty {
+	public final fun getIncludesHeading ()Z
+	public final fun getTransform ()Lio/github/pennstatecs/geokit/ar/calibration/HeadingTransform;
+	public final fun parameterCovariance ()[D
+	public final fun propagated (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public final fun propagatedWithIndependentPoint (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometry {
+	public final fun getCount ()I
+	public final fun getMajorSpreadM ()D
+	public final fun getMinorSpreadM ()D
+	public final fun getRmsRadiusM ()D
+	public final fun getSpreadRatio ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlPoint {
+	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;D)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getId ()Ljava/lang/String;
+	public final fun getSource ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun getTarget ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun getWeight ()D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlPointCalibration {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/ControlPointCalibration;
+	public final fun evaluate (Lio/github/pennstatecs/geokit/ar/calibration/HeadingTransform;Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/ResidualReport;
+	public final fun fitHeading (Ljava/util/List;D)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
+	public static synthetic fun fitHeading$default (Lio/github/pennstatecs/geokit/ar/calibration/ControlPointCalibration;Ljava/util/List;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
+	public final fun fitTranslation (Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlResidual {
+	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)V
+	public final fun getDelta ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun getHorizontalM ()D
+	public final fun getId ()Ljava/lang/String;
+	public final fun getSpatialM ()D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/HeadingTransform {
+	public fun <init> (DLio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)V
+	public final fun apply (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun getHeadingDeg ()D
+	public final fun getTranslation ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun inverse (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/HeldOutControl {
+	public final fun getId ()Ljava/lang/String;
+	public final fun getResidual ()Lio/github/pennstatecs/geokit/ar/calibration/ControlResidual;
+	public final fun getUnavailableReason ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ResidualReport {
+	public final fun getHorizontalRmsM ()D
+	public final fun getMaxSpatialM ()D
+	public final fun getResiduals ()Ljava/util/List;
+	public final fun getSpatialRmsM ()D
+	public final fun getVerticalRmsM ()D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RigidCalibration {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/RigidCalibration;
+	public final fun evaluate (Lio/github/pennstatecs/geokit/ar/calibration/RigidTransform3D;Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/ResidualReport;
+	public final fun fit (Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/RigidCalibrationFit;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RigidCalibrationFit {
+	public final fun getFitResiduals ()Lio/github/pennstatecs/geokit/ar/calibration/ResidualReport;
+	public final fun getTransform ()Lio/github/pennstatecs/geokit/ar/calibration/RigidTransform3D;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RigidTransform3D {
+	public fun <init> ([DLio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)V
+	public final fun apply (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun getTranslation ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun inverse (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun rotation ()[D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RobustCalibration {
+	public final fun getConverged ()Z
+	public final fun getFit ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
+	public final fun getIterations ()I
+	public final fun weightMultipliers ()[D
+}
+
 public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/frame/ArFrames;
 	public final fun anchorToEnu (FFF)[F
@@ -278,6 +395,25 @@ public final class io/github/pennstatecs/geokit/ar/model/Vec3 {
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 	public final fun unaryMinus ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenEdgeKt {
+	public static final fun screenEdgePoint (FFIIF)Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint {
+	public fun <init> (FFF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun copy (FFF)Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;FFFILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAngleDeg ()F
+	public final fun getEdgeX ()F
+	public final fun getEdgeY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjection {
