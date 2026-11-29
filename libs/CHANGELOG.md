@@ -13,6 +13,10 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Traditional surveying calculations
+- Added plane traverse closure, interior-angle closure, Bowditch and transit correction, and differential leveling closure and adjustment.
+- Standalone APIs; no live application changes.
+
 ### Advanced uncertainty and calibration
 - Online Cartesian sample covariance, Gaussian confidence ellipsoids and QR parameter covariance.
 - Linearized heading/translation uncertainty and independent-point covariance propagation.

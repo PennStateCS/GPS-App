@@ -470,3 +470,8 @@ convention, datum transformation or AR placement is changed.
 ### Advanced statistics
 
 `RunningCartesianCovariance` estimates sample spread online in a fixed metre frame. `CartesianCovariance.confidenceEllipsoid(p)` returns Gaussian principal semi-axes and corresponding row-major direction vectors (probability 1e-6 through 1-1e-12). `LeastSquaresFit.knownVarianceCovariance()` uses absolute inverse-variance weights; `estimatedParameterCovariance()` uses residual-scaled relative weights and returns null without redundancy. Neither models systematic errors or correlated observations.
+
+
+### Traditional surveying
+
+`survey.TraverseSurvey` computes plane traverse linear and angular closure, equal-weight interior-angle correction, and Bowditch (length-proportional) or transit (absolute component-proportional) adjustment for loop or link traverses. Supply horizontal distances and grid bearings in a common metre frame; no automatic slope, convergence or scale reduction. `DifferentialLeveling` computes backsight-minus-foresight rise, benchmark closure, distance- or section-proportional correction and caller-defined mm/sqrt(km) tolerance checks. These are traditional closure methods, not rigorous network adjustments or field accuracy certification.
