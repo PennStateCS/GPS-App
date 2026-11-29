@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.accuracy.LocalizationAccuracy
+
 /**
  * Pure mapping from ARCore Earth/geospatial pose accuracy + tracking + anchor-placement state to a
  * compact, user-facing "AR view quality" indicator for the AR screen.
@@ -75,7 +77,8 @@ object ArViewQuality {
         val modelsRenderable: Boolean,
     )
 
-    private fun Double?.finiteOrNull(): Double? = this?.takeIf { it.isFinite() }
+    /** NaN, infinite or negative accuracies are invalid: shown as unknown, never as a good value. */
+    private fun Double?.finiteOrNull(): Double? = this?.takeIf { LocalizationAccuracy.isValid(it) }
 
     fun evaluate(
         earthTracking: Boolean,

@@ -46,6 +46,14 @@ class ArViewQualityTest {
         assertEquals("unknown", s.accuracyText)
     }
 
+    @Test fun `negative accuracy is treated as unknown, never good`() {
+        val s = eval(h = -1.0, yaw = 5.0)
+        assertEquals(Level.UNKNOWN, s.level)
+        assertEquals("unknown", s.accuracyText)
+        assertEquals(Level.UNKNOWN, eval(h = 1.0, yaw = -3.0).level)
+        assertNull(eval(h = 1.0, yaw = -3.0).headingText)
+    }
+
     @Test fun `good at or under 2m and 15deg`() {
         assertEquals(Level.GOOD, eval(h = 2.0, yaw = 15.0).level)
         assertEquals(Level.GOOD, eval(h = 1.2, yaw = 5.0).level)

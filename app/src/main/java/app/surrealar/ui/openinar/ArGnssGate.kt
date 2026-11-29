@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.accuracy.LocalizationAccuracy
 import io.github.pennstatecs.geokit.gnss.accuracy.AccuracyEstimator
 import io.github.pennstatecs.geokit.gnss.accuracy.UereTable
 import io.github.pennstatecs.geokit.gnss.model.Fix
@@ -27,7 +28,10 @@ internal object ArGnssGate {
     /** Horizontal accuracy (68 % radius, m) the gate judges, or null when it can't be known. */
     fun accuracyM(fix: Fix): Double? = AccuracyEstimator.estimate(fix, uere).horizontalM
 
-    /** True when [fix] may place anchors: it has a solution and isn't known to be worse than [maxM]. */
+    /**
+     * True when [fix] may place anchors: it has a solution and isn't known to be worse than [maxM].
+     * An unknown (null) accuracy defers to the ARCore gate; an invalid one (NaN, infinite, negative) never passes.
+     */
     fun allows(fix: Fix, maxM: Double = MAX_ACCURACY_M): Boolean =
-        hasSolution(fix.rtkStatus) && (accuracyM(fix)?.let { it <= maxM } ?: true)
+        hasSolution(fix.rtkStatus) && (accuracyM(fix)?.let { LocalizationAccuracy.meets(it, maxM) } ?: true)
 }
