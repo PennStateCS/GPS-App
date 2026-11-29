@@ -135,6 +135,7 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDet
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason : java/lang/Enum {
+	public static final field ALREADY_REPROJECTED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
 	public static final field HEIGHT_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
 	public static final field LATITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
 	public static final field LONGITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceDetector$Result$NotGeoreferenced$Reason;
@@ -260,6 +261,7 @@ public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceRep
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason : java/lang/Enum {
+	public static final field ALREADY_REPROJECTED Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
 	public static final field HEIGHT_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
 	public static final field LATITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
 	public static final field LONGITUDE_OUT_OF_RANGE Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result$NotGeoreferenced$Reason;
@@ -361,6 +363,23 @@ public final class io/github/pennstatecs/geokit/models/georef/ModelEnuOrigin {
 	public final fun getFrameId ()Ljava/lang/String;
 	public final fun getLatitudeDeg ()D
 	public final fun getLongitudeDeg ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelGeoreferenceCodec {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceCodec;
+	public final fun decode (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;
+	public final fun encode (Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getGeoidDataVersion ()Ljava/lang/String;
+	public final fun getGeoidModelId ()Ljava/lang/String;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getOutputAxes ()Ljava/lang/String;
+	public final fun getReference ()Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;
+	public final fun getSourceAxes ()Ljava/lang/String;
+	public final fun getSourceSha256 ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/ModelHeightReference : java/lang/Enum {
