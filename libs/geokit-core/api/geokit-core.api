@@ -13,6 +13,16 @@ public final class io/github/pennstatecs/geokit/accuracy/CartesianCovariance {
 	public final fun transform ([D)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 }
 
+public final class io/github/pennstatecs/geokit/accuracy/ConfidenceEllipsoid {
+	public final fun directions ()[D
+	public final fun getProbability ()D
+	public final fun semiAxesM ()[D
+}
+
+public final class io/github/pennstatecs/geokit/accuracy/ConfidenceEllipsoidKt {
+	public static final fun confidenceEllipsoid (Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;D)Lio/github/pennstatecs/geokit/accuracy/ConfidenceEllipsoid;
+}
+
 public final class io/github/pennstatecs/geokit/accuracy/HorizontalAccuracy {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/HorizontalAccuracy;
 	public static final field R68_PER_SIGMA D
@@ -2074,10 +2084,21 @@ public final class io/github/pennstatecs/geokit/stakeout/StakeoutStatus : java/l
 }
 
 public final class io/github/pennstatecs/geokit/stats/LeastSquaresFit {
+	public final fun estimatedParameterCovariance ()[D
 	public final fun getDegreesOfFreedom ()I
 	public final fun getWeightedRms ()D
+	public final fun knownVarianceCovariance ()[D
 	public final fun parameters ()[D
 	public final fun residuals ()[D
+}
+
+public final class io/github/pennstatecs/geokit/stats/RunningCartesianCovariance {
+	public fun <init> ()V
+	public final fun getCount ()J
+	public final fun meanM ()[D
+	public final fun push (DDD)V
+	public final fun reset ()V
+	public final fun sampleCovariance ()Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 }
 
 public final class io/github/pennstatecs/geokit/stats/RunningHorizontalCovariance {

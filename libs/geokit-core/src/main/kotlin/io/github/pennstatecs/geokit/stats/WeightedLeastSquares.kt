@@ -45,7 +45,22 @@ public object WeightedLeastSquares {
         require(x.all(Double::isFinite) && residuals.all(Double::isFinite)) { "Fit overflow" }
         val rms = residuals.indices.fold(0.0) { h,i -> hypot(h,residuals[i]*w[i]) } / sqrt(w.sumOf { it*it })
         require(rms.isFinite())
-        return LeastSquaresFit(x,residuals,rms,m-n)
+        // R from the scaled, normalized weighted design. Invert by triangular solves.
+        val inv=Array(n){DoubleArray(n)}
+        for(j in 0 until n) for(i in n-1 downTo 0)
+            inv[i][j]=((if(i==j)1.0 else 0.0)-(i+1 until n).sumOf{a[i][it]*inv[it][j]})/a[i][i]
+        val unit=DoubleArray(n*n){k ->
+            val i=k/n; val j=k%n
+            (0 until n).sumOf{(inv[i][it]/scales[i])*(inv[j][it]/scales[j])}
+        }
+        require(unit.all(Double::isFinite)) { "Parameter covariance overflow" }
+        // For relative weights the estimated variance factor cancels maxWeight normalization.
+        val dof=m-n
+        val estimated=if(dof>0) {
+            val factor=rms*rms*w.sumOf{it*it}/dof
+            DoubleArray(unit.size){unit[it]*factor}.also{require(it.all(Double::isFinite))}
+        } else null
+        return LeastSquaresFit(x,residuals,rms,dof,unit,maxWeight,estimated)
     }
 }
 
@@ -55,9 +70,18 @@ public object WeightedLeastSquares {
 public class LeastSquaresFit internal constructor(
     parameters: DoubleArray, residuals: DoubleArray,
     public val weightedRms: Double, public val degreesOfFreedom: Int,
+    private val normalizedUnitCovariance: DoubleArray,
+    private val maxWeight: Double,
+    private val estimatedCovariance: DoubleArray?,
 ) {
     private val p = parameters.copyOf()
     private val r = residuals.copyOf()
     public fun parameters(): DoubleArray = p.copyOf()
     public fun residuals(): DoubleArray = r.copyOf()
+    /** Row-major covariance using supplied weights as absolute inverse variances. */
+    public fun knownVarianceCovariance(): DoubleArray = DoubleArray(normalizedUnitCovariance.size) {
+        (normalizedUnitCovariance[it]/maxWeight).also { v -> require(v.isFinite()) }
+    }
+    /** Row-major residual-scaled covariance for relative weights; null with zero redundancy. */
+    public fun estimatedParameterCovariance(): DoubleArray? = estimatedCovariance?.copyOf()
 }
