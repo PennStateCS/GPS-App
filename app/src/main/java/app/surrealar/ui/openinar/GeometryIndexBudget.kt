@@ -10,6 +10,16 @@ internal object GeometryIndexBudget {
         return MIB + 32L * vertices + 96L * triangles
     }
 
+    /** Scale both extraction ceilings down together on smaller JVM heaps. */
+    fun limits(capacity: Long): Pair<Int, Int> {
+        val maxV = ModelGeometryAvailability.MAX_VERTICES
+        val maxT = ModelGeometryAvailability.MAX_TRIANGLES
+        val fraction = ((capacity - MIB).coerceAtLeast(0L).toDouble() /
+            (32L * maxV + 96L * maxT)).coerceIn(0.0, 1.0)
+        return (maxV * fraction).toInt().coerceAtLeast(1) to
+            (maxT * fraction).toInt().coerceAtLeast(1)
+    }
+
     data class Entry(val key: String, val bytes: Long, val lastUsed: Long, val protected: Boolean)
 
     /** Return a deterministic eviction plan, or null if the request cannot fit even after eviction. */
