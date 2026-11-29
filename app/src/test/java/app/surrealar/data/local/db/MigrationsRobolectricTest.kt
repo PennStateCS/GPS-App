@@ -92,7 +92,7 @@ class MigrationsRobolectricTest {
 
     @Test
     fun everyExportedVersion_migratesToCurrent_andKeepsItsRows() = runBlocking {
-        for (v in 3..13) {
+        for (v in 3..14) {
             val name = "from-$v.db"
             createAt(name, v) { db ->
                 db.insertBasicCoordinate("c$v", "ic_pin", 1_000L + v)
