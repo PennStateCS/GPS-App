@@ -1,11 +1,12 @@
 package app.surrealar.ui.rendermap
 
-import kotlin.math.abs
-import kotlin.math.ln
+import io.github.pennstatecs.geokit.grid.GeoViewport
+import io.github.pennstatecs.geokit.grid.GridRequest
+import io.github.pennstatecs.geokit.grid.GridSpacing
 
 /**
  * Pure (Android-free) helpers for the survey meter grid: the display mode, "nice number" metric
- * spacing selection, and label formatting. The actual line drawing lives in [RenderMapFragment];
+ * spacing policy, and label formatting. The actual line drawing lives in `MapOverlayController`;
  * everything here is unit-testable.
  */
 enum class MapGridMode(val label: String, val prefKey: String) {
@@ -30,18 +31,17 @@ enum class MapGridMode(val label: String, val prefKey: String) {
 }
 
 /**
- * Pure helpers for the survey meter grid: nice-number metric spacing selection and label formatting.
- * The line drawing itself lives in `RenderMapFragment`; this is unit-tested.
+ * Pure helpers for the survey meter grid: mode → spacing policy (Auto / Fine / Coarse) over GeoKit's
+ * nice-number spacing ([GridSpacing]) and label formatting. The grid geometry comes from GeoKit's
+ * [io.github.pennstatecs.geokit.grid.ProjectedGrid]; the drawing lives in `MapOverlayController`.
  */
 object MapGrid {
 
-    /** "Nice number" metric grid spacings, in metres, smallest → largest. */
-    val SPACINGS_M = doubleArrayOf(
-        0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0,
-    )
-
     /** Hard cap on grid lines per axis to keep the map readable and fast. */
     const val MAX_LINES_PER_AXIS = 80
+
+    /** Target on-screen gap between Auto grid lines, dp. */
+    const val AUTO_TARGET_DP = 110.0
 
     /**
      * Auto spacing: the "nice" spacing whose on-screen gap is closest (in ratio) to [targetDp] dp,
@@ -51,37 +51,30 @@ object MapGrid {
      * @param metersPerDp map scale at the view centre in metres per dp (156543.03 * cos(lat) / 2^zoom
      *   for Google Maps on Android, whose tiles are 256 dp)
      */
-    fun autoSpacingMeters(metersPerDp: Double, targetDp: Double = 110.0): Double {
-        if (metersPerDp <= 0.0 || metersPerDp.isNaN()) return SPACINGS_M.first()
-        val desired = targetDp * metersPerDp
-        return SPACINGS_M.minByOrNull { abs(ln(it / desired)) } ?: SPACINGS_M.first()
-    }
-
-    /** Index of a spacing in [SPACINGS_M] (nearest match), used to step finer/coarser. */
-    fun indexOfSpacing(meters: Double): Int {
-        var best = 0
-        var bestDiff = Double.MAX_VALUE
-        for (i in SPACINGS_M.indices) {
-            val diff = abs(SPACINGS_M[i] - meters)
-            if (diff < bestDiff) { bestDiff = diff; best = i }
-        }
-        return best
+    fun autoSpacingMeters(metersPerDp: Double, targetDp: Double = AUTO_TARGET_DP): Double {
+        if (metersPerDp <= 0.0 || metersPerDp.isNaN()) return GridSpacing.NICE_SPACINGS_M.first()
+        return GridSpacing.nearest(targetDp * metersPerDp)
     }
 
     /**
      * Spacing (metres) for a mode given the current [autoSpacingMeters], or null for OFF.
      * FINE = one step smaller than Auto; COARSE = two steps larger (both clamped to the sequence).
      */
-    fun spacingForMode(mode: MapGridMode, autoSpacingMeters: Double): Double? {
-        if (mode == MapGridMode.OFF) return null
-        val autoIdx = indexOfSpacing(autoSpacingMeters)
-        val idx = when (mode) {
-            MapGridMode.FINE -> autoIdx - 1
-            MapGridMode.COARSE -> autoIdx + 2
-            else -> autoIdx
-        }.coerceIn(0, SPACINGS_M.lastIndex)
-        return SPACINGS_M[idx]
+    fun spacingForMode(mode: MapGridMode, autoSpacingMeters: Double): Double? = when (mode) {
+        MapGridMode.OFF -> null
+        MapGridMode.FINE -> GridSpacing.step(autoSpacingMeters, -1)
+        MapGridMode.COARSE -> GridSpacing.step(autoSpacingMeters, 2)
+        MapGridMode.AUTO -> GridSpacing.step(autoSpacingMeters, 0)
     }
+
+    /**
+     * The GeoKit grid request for the visible bounds (degrees) at [spacingMeters]: one UTM zone/hemisphere
+     * (the viewport centre's) for the whole grid, at most [MAX_LINES_PER_AXIS] lines per axis — a coarser
+     * nice spacing is used when the chosen one would need more (the result reports it).
+     */
+    fun request(south: Double, west: Double, north: Double, east: Double, spacingMeters: Double): GridRequest =
+        GridRequest(GeoViewport(south, west, north, east), spacingMeters,
+            maxLinesPerAxis = MAX_LINES_PER_AXIS, coarsenToFit = true)
 
     /** Human label for a spacing: "0.5 m", "10 m", "1 km", "2 km". */
     fun formatSpacing(meters: Double): String {
