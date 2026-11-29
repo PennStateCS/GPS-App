@@ -72,7 +72,7 @@ Tests: `..\gradlew.bat :geokit-ar:test` from `libs/` (no Android), or `.\gradlew
 
 ## Control-point calibration (`.calibration`)
 
-Library maths only: SurReal AR does not call it yet, and nothing here changes live placement. The remaining app design
+SurReal AR uses the library calibration and registration maths; nothing here changes live placement directly. The remaining app design
 (site ENU ⇄ ARCore world, capture, persistence) is in
 [ARCHITECTURE.md](../ARCHITECTURE.md#control-point-calibration-design-note).
 
@@ -183,3 +183,12 @@ Independent NumPy 2.5.5 / SciPy 1.18.1 references (`tools/calibration/gen_calibr
 | Rotational information eigenvalues / axes | numpy eigh | 2.8e-15 of λmax; axes up to sign, Rayleigh check when nearly repeated | 1e-12 λmax |
 | Rigid Monte Carlo (10 000 Kabsch refits: 3-D, planar unequal noise, UTM offset) | empirical | variances within 2.5 %, correlations within 5 SE, 6-D and point coverage 0.951–0.952 | 5 sampling standard errors |
 
+
+### Application registration and inspection APIs
+
+`RegistrationAssessment.calculate` combines translation/heading fits, independent checks and
+`RegistrationQuality` diagnostics; the caller chooses criteria and the heading-radius floor.
+`ModelSurveyTransform` maps authored XYZ through an immutable placement into survey ENU; the caller
+must establish compatible datum/epoch/height provenance. `PrecisionAlignment` and
+`RegistrationComposition` return moves without applying them. `ResidualComparison` compares signed
+vectors by control ID; `PlacementInspection` reports bounding-box contact and height, not volume.

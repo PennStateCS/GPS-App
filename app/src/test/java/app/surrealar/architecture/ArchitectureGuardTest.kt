@@ -230,4 +230,13 @@ class ArchitectureGuardTest {
             violations = scan(Regex("""preferencesDataStore\("""), allow),
         )
     }
+
+    @Test
+    fun `extracted registration and snapping algorithms stay in GeoKit`() {
+        enforce(
+            rule = "Extracted math declared again in application",
+            preferred = "Use the GeoKit implementation; retain only app adapters",
+            violations = scan(Regex("""\\b(?:class|object)\\s+(?:MeshSnapping|RegistrationAssessment|RegistrationQuality|ModelSurveyTransform|ResidualComparison|PlacementInspection|WrappedGeographicBounds)\\b""")),
+        )
+    }
 }
