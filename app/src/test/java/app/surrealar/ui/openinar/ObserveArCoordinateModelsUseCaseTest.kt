@@ -103,4 +103,14 @@ class ObserveArCoordinateModelsUseCaseTest {
         val useCase = ObserveArCoordinateModelsUseCase(coordinateDao, modelDao, PrepareArCoordinateModelsUseCase())
         assertEquals(emptyList<CoordWithModel>(), useCase().first())
     }
+
+    @Test fun plottingPreservesOriginalSurveyRecord() = runTest {
+        val original = coord("nad").copy(crsEpsg = 6319, sourceFrame = "nad83-2011",
+            coordinateEpoch = 2025.0)
+        val out = boundary(MutableStateFlow(listOf(original)), emptyList())().first().single()
+        assertEquals(original, out.coordinate)
+        val expected = app.surrealar.coords.StoredDatum.plot(original)
+        assertEquals(expected, out.plottedPosition)
+        org.junit.Assert.assertNotEquals(original.longitude, out.plottedPosition.lonDeg, 0.0)
+    }
 }
