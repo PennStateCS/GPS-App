@@ -204,7 +204,13 @@ public class ReconnectingNmeaAdapter(
                 }
 
                 waitForFirstDataOrTimeout()
-                _connectionState.value = ConnectionState.CONNECTED
+                synchronized(lifecycleLock) {
+                    val thisJob = coroutineContext[Job]
+                    if (thisJob == null || thisJob !== reconnectJob || !thisJob.isActive) {
+                        throw CancellationException("external adapter replaced")
+                    }
+                    _connectionState.value = ConnectionState.CONNECTED
+                }
                 // Recovery, once: data is flowing, so the next failure is a new outage logged in full.
                 linkLog.i(TAG_RECEIVER, "External receiver connected attempt=$attempts" +
                     if (failuresSinceUp > 1) " failedAttempts=$failuresSinceUp" else "")
@@ -242,8 +248,15 @@ public class ReconnectingNmeaAdapter(
                             "reason=\"${e.message ?: "unknown"}\""
                     }
                 }
-                _connectionState.value = ConnectionState.ERROR
-                synchronized(lifecycleLock) { stopInternalJobs() }
+                synchronized(lifecycleLock) {
+                    val thisJob = coroutineContext[Job]
+                    if (thisJob == null || thisJob !== reconnectJob || !thisJob.isActive) {
+                        throw CancellationException("external adapter replaced")
+                    }
+                    _connectionState.value = ConnectionState.ERROR
+                    stopInternalJobs()
+                    runCatching { nmea.stop() }
+                }
                 if (!coroutineContext.isActive) break
                 val backoff = calculateBackoffDelay(attempt)
                 GnssLog.event("external") {
