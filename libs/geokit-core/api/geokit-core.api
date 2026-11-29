@@ -1179,6 +1179,60 @@ public final class io/github/pennstatecs/geokit/ellipsoid/GeodeticPosition {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/pennstatecs/geokit/ellipsoid/GeographicBounds {
+	public static final field Companion Lio/github/pennstatecs/geokit/ellipsoid/GeographicBounds$Companion;
+	public fun <init> (DDDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun copy (DDDD)Lio/github/pennstatecs/geokit/ellipsoid/GeographicBounds;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ellipsoid/GeographicBounds;DDDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/GeographicBounds;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCenterLat ()D
+	public final fun getCenterLon ()D
+	public final fun getHeight ()D
+	public final fun getMaxLat ()D
+	public final fun getMaxLon ()D
+	public final fun getMinLat ()D
+	public final fun getMinLon ()D
+	public final fun getWidth ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/GeographicBounds$Companion {
+	public final fun fromPoints (Ljava/lang/Iterable;)Lio/github/pennstatecs/geokit/ellipsoid/GeographicBounds;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/WrappedGeographicBounds {
+	public static final field Companion Lio/github/pennstatecs/geokit/ellipsoid/WrappedGeographicBounds$Companion;
+	public fun <init> (DDDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun contains (DD)Z
+	public final fun copy (DDDD)Lio/github/pennstatecs/geokit/ellipsoid/WrappedGeographicBounds;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ellipsoid/WrappedGeographicBounds;DDDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/WrappedGeographicBounds;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCenterLatDeg ()D
+	public final fun getCenterLonDeg ()D
+	public final fun getCrossesAntimeridian ()Z
+	public final fun getEastDeg ()D
+	public final fun getHeightDeg ()D
+	public final fun getNorthDeg ()D
+	public final fun getSouthDeg ()D
+	public final fun getWestDeg ()D
+	public final fun getWidthDeg ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/WrappedGeographicBounds$Companion {
+	public final fun fromPoints (Ljava/lang/Iterable;)Lio/github/pennstatecs/geokit/ellipsoid/WrappedGeographicBounds;
+}
+
 public final class io/github/pennstatecs/geokit/exchange/ExchangePoint {
 	public fun <init> (Ljava/lang/String;DDLjava/lang/Double;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;DDLjava/lang/Double;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -1854,6 +1908,7 @@ public final class io/github/pennstatecs/geokit/heading/HeadingMath {
 	public static final field ROTATION_270 I
 	public static final field ROTATION_90 I
 	public final fun altitudeForDeclination (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)D
+	public final fun angularDistanceDeg (DD)D
 	public final fun isUpright (DZ)Z
 	public final fun needsDeclinationUpdate (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;DDJDJ)Z
 	public static synthetic fun needsDeclinationUpdate$default (Lio/github/pennstatecs/geokit/heading/HeadingMath;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;DDJDJILjava/lang/Object;)Z
