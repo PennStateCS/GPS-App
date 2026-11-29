@@ -59,7 +59,7 @@ public object GlbGeoreferenceReprojector {
         /** A GLB, but its first POSITION accessor does not describe a plausible WGS84 origin. */
         public data class NotGeoreferenced(val reason: Reason) : Result() {
             public enum class Reason {
-                NO_ACCESSORS, NO_BUFFER_VIEWS, NO_BUFFERS, NO_MESHES, NO_POSITION, NO_MIN_MAX,
+                NO_ACCESSORS, NO_BUFFER_VIEWS, NO_BUFFERS, NO_MESHES, NO_POSITION, NO_MIN_MAX, ALREADY_REPROJECTED,
                 LONGITUDE_OUT_OF_RANGE, LATITUDE_OUT_OF_RANGE, HEIGHT_OUT_OF_RANGE, NULL_ISLAND, SPAN_TOO_LARGE,
             }
         }
@@ -134,6 +134,9 @@ public object GlbGeoreferenceReprojector {
         val binChunk = glb.bin ?: return Result.NotGlb
 
         val root = JSONObject(glb.text(jsonChunk))
+        if (root.optJSONObject("asset")?.optJSONObject("extras")?.has(REPROJECTION_MARKER_KEY) == true) {
+            return Result.NotGeoreferenced(Result.NotGeoreferenced.Reason.ALREADY_REPROJECTED)
+        }
         fun not(r: Result.NotGeoreferenced.Reason) = Result.NotGeoreferenced(r)
 
         val accessors = root.optJSONArray("accessors") ?: return not(Result.NotGeoreferenced.Reason.NO_ACCESSORS)
@@ -291,6 +294,11 @@ public object GlbGeoreferenceReprojector {
         val asset = root.optJSONObject("asset") ?: JSONObject().also { root.put("asset", it) }
         val extras = asset.optJSONObject("extras") ?: JSONObject().also { asset.put("extras", it) }
         extras.put(REPROJECTION_MARKER_KEY, REPROJECTION_MARKER_VALUE)
+        // Legacy heuristic cannot establish the actual source datum or height reference.
+        // Record the numerical origin separately, labelled as an assumption, not a declaration.
+        extras.put("surrealarReprojectionOrigin", JSONObject().put("latitudeDeg",lat0)
+            .put("longitudeDeg",lon0).put("assumedEllipsoidalHeightM",alt0)
+            .put("referenceAssumed",true).put("outputAxes","WEST_UP_NORTH"))
 
         // Re-serialise: JSON length changes (min/max edited), so rebuild the container (a new array),
         // then write the transformed vertices into its BIN chunk.

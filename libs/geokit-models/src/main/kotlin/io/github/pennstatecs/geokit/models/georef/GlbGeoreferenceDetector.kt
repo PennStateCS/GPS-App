@@ -47,7 +47,7 @@ public object GlbGeoreferenceDetector {
         /** A readable GLB without a plausible embedded location; [span] once min/max were read. */
         public data class NotGeoreferenced(val reason: Reason, val span: PositionSpan? = null) : Result() {
             public enum class Reason {
-                NO_MESH, NO_PRIMITIVE, NO_ATTRIBUTES, NO_POSITION, NO_ACCESSOR, NO_MIN_MAX,
+                NO_MESH, NO_PRIMITIVE, NO_ATTRIBUTES, NO_POSITION, NO_ACCESSOR, NO_MIN_MAX, ALREADY_REPROJECTED,
                 LONGITUDE_OUT_OF_RANGE, LATITUDE_OUT_OF_RANGE, HEIGHT_OUT_OF_RANGE, NULL_ISLAND, SPAN_TOO_LARGE,
             }
         }
@@ -119,6 +119,10 @@ public object GlbGeoreferenceDetector {
             return Result.Rejected(Result.Rejected.Reason.JSON_PARSE_ERROR, cause = e)
         }
         fun not(r: Result.NotGeoreferenced.Reason, span: PositionSpan? = null) = Result.NotGeoreferenced(r, span)
+
+        if (root.optJSONObject("asset")?.optJSONObject("extras")?.has(GlbGeoreferenceReprojector.REPROJECTION_MARKER_KEY) == true) {
+            return not(Result.NotGeoreferenced.Reason.ALREADY_REPROJECTED)
+        }
 
         // Locate the POSITION accessor index from the first mesh primitive
         val meshes = root.optJSONArray("meshes") ?: return not(Result.NotGeoreferenced.Reason.NO_MESH)

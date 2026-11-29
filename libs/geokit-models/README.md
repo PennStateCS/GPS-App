@@ -177,3 +177,6 @@ asserted too.
 ### Explicit model coordinates
 
 `ModelCoordinateMapper` converts declared geographic, fixed-zone WGS84-ellipsoid UTM, supported NAD83(2011) State Plane, and terrestrial ECEF vertices to same-frame ENU metres. Source axes and length units are explicit; unknown heights are rejected and orthometric heights require a caller-supplied matching undulation model. State Plane inverses currently support Lcc2 and Tm only. No frame transformation, epoch propagation, material preservation or edge subdivision is implied. A local-radius budget limits mesh extent. Reference declarations are not evidence of actual source accuracy. Verification pending.
+
+
+`ModelGeoreferenceCodec` stores versioned declared CRS, origin, axis labels, optional source SHA-256, and mandatory orthometric geoid identity/version. The legacy heuristic now rejects previously marked models and writes a numerical origin explicitly labelled assumed, not verified. No new application placement workflow is enabled. Full verification pending.
