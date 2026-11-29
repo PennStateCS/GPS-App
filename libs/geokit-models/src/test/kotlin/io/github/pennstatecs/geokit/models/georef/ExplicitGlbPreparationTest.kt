@@ -53,10 +53,10 @@ class ExplicitGlbPreparationTest {
             ModelEnuOrigin(41.0,-75.0,100.0,"wgs84",2026.0),expected(Ellipsoid.WGS84),18,'N')
     }
     @Test fun statePlane(){
-        val projection=requireNotNull(SpcsZones.byEpsg(32128)).projection
+        val projection=requireNotNull(SpcsZones.byEpsg(6562)).projection
         verify(ModelCoordinateKind.STATE_PLANE_83,"nad83-2011","EAST_NORTH_HEIGHT",
             lats.indices.map{val v=projection.forward(lats[it],lons[it]);MeshPoint(v.first,v.second,100.0)},
-            ModelEnuOrigin(41.0,-75.0,100.0,"nad83-2011",2026.0),expected(Ellipsoid.GRS80),epsg=32128)
+            ModelEnuOrigin(41.0,-75.0,100.0,"nad83-2011",2026.0),expected(Ellipsoid.GRS80),epsg=6562)
     }
     @Test fun ecef(){
         verify(ModelCoordinateKind.ECEF,"wgs84","ECEF_XYZ",

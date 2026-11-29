@@ -15,7 +15,9 @@ internal object LegacyReprojectionLayout {
     internal data class Layout(val start:Long,val stride:Long,val count:Int,val width:Int,val id:Int) {
         val end:Long get()=start+(count-1L)*stride+width
     }
-    internal data class Directions(val position:Layout,val normal:Layout?,val tangent:Layout?)
+    /** A primitive's triangle source: its index accessor (null = non-indexed) and glTF mode. */
+    internal data class Prim(val indices:Layout?,val mode:Int)
+    internal data class Directions(val position:Layout,val normal:Layout?,val tangent:Layout?,val primitives:List<Prim> = emptyList())
     
     fun inspect(root:JSONObject,positions:Set<Int>,binLength:Long,src:ByteBuffer,binStart:Long):List<Directions> {
         fun empty(key:String)=!root.has(key)||root.getJSONArray(key).length()==0
@@ -130,7 +132,12 @@ internal object LegacyReprojectionLayout {
                 }
                 val n=direction("NORMAL",12);val t=direction("TANGENT",16)
                 require(t==null||n!=null)
-                if(n!=null)out.add(Directions(pl,n,t))
+                val indexLayout=if(prim.has("indices")){
+                    val ia=acc.getJSONObject(integer(prim,"indices").toInt())
+                    val w=when(integer(ia,"componentType")){5121L->1;5123L->2;5125L->4;else->throw IllegalArgumentException("index type")}
+                    layout(integer(prim,"indices").toInt(),w,false)
+                }else null
+                if(n!=null)out.add(Directions(pl,n,t,listOf(Prim(indexLayout,prim.optInt("mode",4)))))
                 val keys=attrs.keys()
                 while(keys.hasNext()){
                     val key=keys.next() as String
@@ -200,7 +207,9 @@ internal object LegacyReprojectionLayout {
                 if(prim.has("indices"))require(prim.getInt("indices") !in usage&&prim.getInt("indices") !in positions)
             }
         }
-        return out.distinctBy{Triple(it.position.id,it.normal?.id,it.tangent?.id)}
+        // One record per (POSITION, NORMAL, TANGENT); keep every primitive's triangles as geometric evidence.
+        return out.groupBy{Triple(it.position.id,it.normal?.id,it.tangent?.id)}.values
+            .map{g->g.first().copy(primitives=g.flatMap{it.primitives})}
     }
 
     /** Columns of the analytic Jacobian in output west/up/north axes, source
@@ -219,6 +228,66 @@ internal object LegacyReprojectionLayout {
             output(cp*cl,cp*sl,sp),
             output(sp*cl*northScale,sp*sl*northScale,-cp*northScale))
     }
+    /** Area-weighted per-vertex normals of the primitives' triangles in SOURCE coordinates (glTF winding);
+     * null when the record has no triangle primitive (points / lines), i.e. no geometric evidence. */
+    private fun sourceVertexNormals(r:Directions,src:ByteBuffer,binStart:Long,read:(Layout,Int)->MeshPoint):DoubleArray? {
+        val acc=DoubleArray(r.position.count*3);var any=false
+        fun index(p:Prim,k:Int):Int{
+            val ix=p.indices?:return k
+            val at=(binStart+ix.start+k.toLong()*ix.stride).toInt()
+            return when(ix.width){1->src.get(at).toInt() and 255;2->src.getShort(at).toInt() and 65535;else->src.getInt(at)}
+        }
+        fun add(i:Int,j:Int,k:Int){
+            if(i==j||j==k||i==k)return
+            val a=read(r.position,i);val b=read(r.position,j);val c=read(r.position,k)
+            val f=(b-a).cross(c-a)
+            for(v in intArrayOf(i,j,k)){acc[3*v]+=f.x;acc[3*v+1]+=f.y;acc[3*v+2]+=f.z}
+            any=true
+        }
+        for(p in r.primitives){
+            val n=p.indices?.count?:r.position.count
+            when(p.mode){
+                4->for(t in 0 until n/3)add(index(p,3*t),index(p,3*t+1),index(p,3*t+2))
+                5->for(t in 0 until n-2)if(t%2==0)add(index(p,t),index(p,t+1),index(p,t+2)) else add(index(p,t+1),index(p,t),index(p,t+2))
+                6->for(t in 1 until n-1)add(index(p,0),index(p,t),index(p,t+1))
+            }
+        }
+        return if(any)acc else null
+    }
+
+    /**
+     * Source normals are interpreted as covectors of the SOURCE coordinates (X, Y, Z in their declared units), so
+     * they transform with J⁻ᵀ. An exporter could instead have stored metric normals while baking positions in
+     * anisotropic units (degrees with metres, feet with metres); the two conventions disagree for oblique normals
+     * (they coincide for axis-aligned normals and for conformal maps). Rather than guess, every vertex whose two
+     * interpretations differ by more than [AMBIGUITY_RAD] must have a stored normal that agrees with the triangle
+     * geometry under the coordinate convention (within [AGREEMENT_RAD] for ≥ 90 % of such vertices); otherwise the
+     * convention is unsupported and the file is rejected.
+     */
+    private fun checkNormalConvention(r:Directions,n:Layout,src:ByteBuffer,binStart:Long,read:(Layout,Int)->MeshPoint,
+                                      jac:(MeshPoint)->Array<MeshPoint>){
+        var geometry:DoubleArray?=null;var computed=false
+        var sensitive=0;var agree=0
+        for(i in 0 until r.position.count){
+            val p=read(r.position,i);val s=read(n,i)
+            val (a,b,c)=jac(p)
+            val det=a.dot(b.cross(c));require(det.isFinite()&&det>1e-12)
+            val coord=((b.cross(c)*s.x+c.cross(a)*s.y+a.cross(b)*s.z)*(1/det)).unit()
+            val metric=(a.unit()*s.x+b.unit()*s.y+c.unit()*s.z).unit()
+            if(coord.dot(metric)>=cos(AMBIGUITY_RAD))continue
+            sensitive++
+            if(!computed){geometry=sourceVertexNormals(r,src,binStart,read);computed=true}
+            val g=geometry?:throw IllegalArgumentException("Normal convention cannot be established: no triangle geometry")
+            val gs=MeshPoint(g[3*i],g[3*i+1],g[3*i+2])
+            if(!(gs.norm()>0))continue
+            val geo=((b.cross(c)*gs.x+c.cross(a)*gs.y+a.cross(b)*gs.z)*(1/det)).unit()
+            if(coord.dot(geo)>=cos(AGREEMENT_RAD))agree++
+        }
+        require(sensitive==0||agree>=0.9*sensitive){"Normals do not follow the source-coordinate convention ($agree of $sensitive)"}
+    }
+    private val AMBIGUITY_RAD=Math.toRadians(1.0)
+    private val AGREEMENT_RAD=Math.toRadians(45.0)
+
     fun transformDirections(records:List<Directions>,src:ByteBuffer,binStart:Long,enu:LocalEnu,dst:ByteBuffer,outBinStart:Long, differential:((MeshPoint)->Array<MeshPoint>)?=null){
         fun write(offset:Long,x:Double,y:Double,z:Double){
             val at=(outBinStart+offset).toInt();dst.putFloat(at,x.toFloat());dst.putFloat(at+4,y.toFloat());dst.putFloat(at+8,z.toFloat())
@@ -231,6 +300,7 @@ internal object LegacyReprojectionLayout {
         val written=HashSet<Int>()
         for(r in records){
             val n=requireNotNull(r.normal)
+            checkNormalConvention(r,n,src,binStart,::read){p->differential?.invoke(p)?:jacobian(enu,p.x,p.y,p.z)}
             val writeNormal=written.add(n.id)
             val writeTangent=r.tangent?.let{written.add(it.id)}?:false
             for(i in 0 until r.position.count){
