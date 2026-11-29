@@ -6,12 +6,25 @@ import org.json.JSONObject
 
 /** Versioned bounded encoding for stored capture metadata; invalid imported summaries are unknown. */
 object MeasurementSummaryCodec {
-    fun encode(s: CaptureMeasurementSummary): String = JSONObject()
-        .put("v",1).put("heightNmea",s.ellipsoidalNmea).put("heightPlatform",s.ellipsoidalPlatform)
-        .put("heightOther",s.ellipsoidalOther).put("geoidNmea",s.geoidNmea)
-        .put("geoidPlatform",s.geoidPlatform).put("geoidMixed",s.geoidMixed).put("geoidOther",s.geoidOther)
-        .put("horizontalOrigin",s.lastHorizontalAccuracy?.name ?: JSONObject.NULL)
-        .put("verticalOrigin",s.lastVerticalAccuracy?.name ?: JSONObject.NULL).toString()
+    /**
+     * Statement-style puts, not a fluent chain. Android's org.json returns `this` from [JSONObject.put],
+     * but the mockable android.jar stub returns null under `unitTests.isReturnDefaultValues`, so a chain
+     * NPEs in every pure-JVM unit test that reaches a capture save. Key insertion order is unchanged.
+     */
+    fun encode(s: CaptureMeasurementSummary): String {
+        val o = JSONObject()
+        o.put("v",1)
+        o.put("heightNmea",s.ellipsoidalNmea)
+        o.put("heightPlatform",s.ellipsoidalPlatform)
+        o.put("heightOther",s.ellipsoidalOther)
+        o.put("geoidNmea",s.geoidNmea)
+        o.put("geoidPlatform",s.geoidPlatform)
+        o.put("geoidMixed",s.geoidMixed)
+        o.put("geoidOther",s.geoidOther)
+        o.put("horizontalOrigin",s.lastHorizontalAccuracy?.name ?: JSONObject.NULL)
+        o.put("verticalOrigin",s.lastVerticalAccuracy?.name ?: JSONObject.NULL)
+        return o.toString()
+    }
 
     fun decode(raw: String?, samples: Int?): CaptureMeasurementSummary? {
         if (raw == null || raw.length > 2048 || samples == null || samples <= 0) return null
