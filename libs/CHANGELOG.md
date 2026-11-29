@@ -162,3 +162,7 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ### Synthetic GNSS (unreleased)
 - Added deterministic stationary/moving test trajectories and GGA/RMC sentence generation with configurable noise and correction/quality transitions.
+
+
+### Rigid calibration uncertainty (unreleased)
+- Add centred six-parameter rigid covariance, origin conversion, independent-point prediction and rotational observability diagnostics. Analytical tests added; independent validation pending.
