@@ -706,6 +706,43 @@ public final class io/github/pennstatecs/geokit/models/mesh/TriangleMesh {
 	public final fun vertices ()[D
 }
 
+public final class io/github/pennstatecs/geokit/models/optimize/MeshCleanup {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/optimize/MeshCleanup;
+	public final fun clean (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;ZDZZ)Lio/github/pennstatecs/geokit/models/optimize/MeshCleanupResult;
+	public final fun vertexConnectedComponents (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)[I
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshCleanupResult {
+	public final fun getDegenerateTrianglesRemoved ()I
+	public final fun getDuplicateTrianglesRemoved ()I
+	public final fun getMesh ()Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun getUnusedVerticesRemoved ()I
+	public final fun getWeldedVertices ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshDiagnostics {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/optimize/MeshDiagnostics;
+	public final fun floatPrecision (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/optimize/MeshPrecisionReport;
+	public final fun memory (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)Lio/github/pennstatecs/geokit/models/optimize/MeshMemoryEstimate;
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshMemoryEstimate {
+	public final fun getDoublePositionBytes ()J
+	public final fun getFloatPositionBytes ()J
+	public final fun getIndexBytes ()J
+	public final fun getPackedMeshBytes ()J
+	public final fun getPackedRenderBytes ()J
+}
+
+public final class io/github/pennstatecs/geokit/models/optimize/MeshPrecisionReport {
+	public final fun getCollapsedTriangles ()I
+	public final fun getMaximumError ()Ljava/lang/Double;
+	public final fun getReversedTriangles ()I
+	public final fun getRmsError ()Ljava/lang/Double;
+	public final fun getUnrepresentableVertices ()I
+	public final fun getVerticesOverTolerance ()I
+}
+
 public final class io/github/pennstatecs/geokit/models/spatial/MeshHit {
 	public final fun getHit ()Lio/github/pennstatecs/geokit/models/spatial/TriangleHit;
 	public final fun getTriangleIndex ()I

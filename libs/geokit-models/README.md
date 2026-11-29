@@ -180,3 +180,8 @@ asserted too.
 
 
 `ModelGeoreferenceCodec` stores versioned declared CRS, origin, axis labels, optional source SHA-256, and mandatory orthometric geoid identity/version. The legacy heuristic now rejects previously marked models and writes a numerical origin explicitly labelled assumed, not verified. No new application placement workflow is enabled. Full verification pending.
+
+
+### Mesh preparation
+
+`MeshDiagnostics` reports packed geometry byte counts (not peak heap), actual float32 rounding and triangle collapse/orientation changes. `MeshCleanup` optionally welds exact positions, removes degenerate and duplicate faces under an explicit winding policy, compacts unused vertices and labels vertex-connected components. Geometry only: do not use it to preserve material, normal or UV seams. Verification pending.
