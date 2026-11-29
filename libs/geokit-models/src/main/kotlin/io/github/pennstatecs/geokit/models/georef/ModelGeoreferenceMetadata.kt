@@ -39,13 +39,14 @@ public object ModelGeoreferenceCodec {
     }
     public fun decode(text:String):ModelGeoreferenceMetadata {
         require(text.length<=65536){"Metadata exceeds size budget"}
-        val j=JSONObject(text)
+        // Malformed JSON is invalid input like any other: IllegalArgumentException, not org.json's JSONException.
+        val j=try{JSONObject(text)}catch(e:org.json.JSONException){throw IllegalArgumentException("Malformed metadata JSON",e)}
         fun raw(o:JSONObject,k:String):Any? { require(o.has(k)){"Missing $k"};return if(o.isNull(k))null else o.get(k) }
         fun string(o:JSONObject,k:String):String?=raw(o,k)?.let{require(it is String);it}
         fun number(o:JSONObject,k:String):Double?=raw(o,k)?.let{require(it is Number);it.toDouble().also{v->require(v.isFinite())}}
         fun integer(o:JSONObject,k:String):Int?=number(o,k)?.let{require(it in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble()&&it==it.toInt().toDouble());it.toInt()}
         require(integer(j,"version")==1){"Unsupported georeference version"}
-        val r=j.getJSONObject("reference");val o=j.getJSONObject("origin")
+        val r=requireNotNull(j.optJSONObject("reference")){"Missing reference"};val o=requireNotNull(j.optJSONObject("origin")){"Missing origin"}
         val ref=ModelCoordinateReference(ModelCoordinateKind.valueOf(requireNotNull(string(r,"kind"))),
             requireNotNull(string(r,"frameId")),number(r,"epochYear"),requireNotNull(number(r,"horizontalMetresPerUnit")),
             requireNotNull(number(r,"verticalMetresPerUnit")),ModelHeightReference.valueOf(requireNotNull(string(r,"heightReference"))),
