@@ -58,6 +58,22 @@ class RegistrationCalculationTest {
         assertNull(RegistrationCalculation.calculate(manager,resolution()).heading)
     }
 
+    @Test fun independentResidualsAndWarningsRemainSeparateFromFit() {
+        add("a",0.0,0.0,CalibrationPoint(2.0,0.0,0.0))
+        add("b",10.0,0.0,CalibrationPoint(12.0,0.0,0.0))
+        add("check",5.0,5.0,CalibrationPoint(5.0,5.0,0.0),
+            ControlPointCorrespondenceManager.Role.CHECK)
+        val r=RegistrationCalculation.calculate(manager,resolution())
+        val a=r.assessment
+        assertEquals(2.0,a.fitBefore!!.spatialRmsM,1e-9)
+        assertEquals(0.0,a.checkBefore!!.spatialRmsM,1e-9)
+        assertEquals(0.0,r.translation!!.fitResiduals.spatialRmsM,1e-9)
+        assertEquals(2.0,a.translationCheck!!.spatialRmsM,1e-9)
+        assertEquals(-2.0,a.translationCheck!!.residuals.single().delta.eastM,1e-9)
+        assertEquals(2.0,a.headingCheck!!.spatialRmsM,1e-9)
+        assertTrue(a.warnings.any { it.contains("worsens check-point") })
+    }
+
     @Test fun noFitControlsDoesNotInvokeSolver() {
         add("a",0.0,0.0,CalibrationPoint(0.0,0.0,0.0),ControlPointCorrespondenceManager.Role.CHECK)
         val r=RegistrationCalculation.calculate(manager,resolution())
