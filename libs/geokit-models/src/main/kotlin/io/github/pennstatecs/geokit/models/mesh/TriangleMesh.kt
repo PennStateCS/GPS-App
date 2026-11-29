@@ -21,9 +21,11 @@ public data class MeshBox(public val min:MeshPoint,public val max:MeshPoint) {
     public fun size():MeshPoint=max-min
 }
 
-/** Barycentric weights in vertex order. Values need not lie within the triangle. */
+/** Affine barycentric weights in vertex order, summing to one within roundoff.
+ * Values need not lie within the triangle. */
 public data class Barycentric(public val a:Double,public val b:Double,public val c:Double) {
-    init {require(listOf(a,b,c).all(Double::isFinite))}
+    init {require(listOf(a,b,c).all(Double::isFinite))
+        require(abs((a+b+c)-1.0)<=1e-12*maxOf(1.0,abs(a),abs(b),abs(c))) }
     public fun interpolate(v0:MeshPoint,v1:MeshPoint,v2:MeshPoint):MeshPoint=v0+(v1-v0)*b+(v2-v0)*c
 }
 

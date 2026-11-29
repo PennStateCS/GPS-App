@@ -465,3 +465,128 @@ public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Outside;
 }
 
+public final class io/github/pennstatecs/geokit/models/mesh/Barycentric {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/models/mesh/Barycentric;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/mesh/Barycentric;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/mesh/Barycentric;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getA ()D
+	public final fun getB ()D
+	public final fun getC ()D
+	public fun hashCode ()I
+	public final fun interpolate (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshBox {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
+	public final fun centre ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun component1 ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun copy (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/mesh/MeshBox;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMax ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getMin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public fun hashCode ()I
+	public final fun size ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshMeasurements {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/mesh/MeshMeasurements;
+	public final fun signedShellVolume (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)Ljava/lang/Double;
+	public final fun surfaceArea (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)D
+	public final fun surfaceCentroid (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun topology (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/mesh/MeshTopology;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshPoint {
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun cross (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun dot (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)D
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getX ()D
+	public final fun getY ()D
+	public final fun getZ ()D
+	public fun hashCode ()I
+	public final fun minus (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun norm ()D
+	public final fun plus (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun times (D)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public fun toString ()Ljava/lang/String;
+	public final fun unit ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshTopology {
+	public final fun getBoundaryEdges ()I
+	public final fun getClosedOrientedEdges ()Z
+	public final fun getDegenerateTriangles ()I
+	public final fun getInconsistentWindingEdges ()I
+	public final fun getNonManifoldEdges ()I
+	public final fun getUnusedVertices ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/MeshTriangle {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
+	public final fun area ()D
+	public final fun barycentric (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/Barycentric;
+	public final fun centroid ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun closestPoint (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getA ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getB ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getC ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun normal ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/mesh/TriangleMesh {
+	public fun <init> ([D[I)V
+	public final fun bounds ()Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public final fun getTriangleCount ()I
+	public final fun getVertexCount ()I
+	public final fun indices ()[I
+	public final fun triangle (I)Lio/github/pennstatecs/geokit/models/mesh/MeshTriangle;
+	public final fun vertex (I)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun vertices ()[D
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshHit {
+	public final fun getHit ()Lio/github/pennstatecs/geokit/models/spatial/TriangleHit;
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshQueries {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/spatial/MeshQueries;
+	public final fun boxEntry (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;Lio/github/pennstatecs/geokit/models/mesh/MeshBox;D)Ljava/lang/Double;
+	public final fun firstHit (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshRay;D)Lio/github/pennstatecs/geokit/models/spatial/MeshHit;
+	public final fun intersectTriangle (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;Lio/github/pennstatecs/geokit/models/mesh/MeshTriangle;D)Lio/github/pennstatecs/geokit/models/spatial/TriangleHit;
+	public final fun nearestPoint (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/spatial/NearestMeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshRay {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
+	public final fun at (D)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getDirection ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/NearestMeshPoint {
+	public final fun getDistance ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/TriangleHit {
+	public final fun getBarycentric ()Lio/github/pennstatecs/geokit/models/mesh/Barycentric;
+	public final fun getDistance ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
