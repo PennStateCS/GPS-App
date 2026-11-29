@@ -11,6 +11,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import kotlin.math.abs
+import app.surrealar.coords.StoredDatum
+import app.surrealar.domain.model.validCoordinateEpochOrNull
+import io.github.pennstatecs.geokit.validation.LatLonValidation
+import io.github.pennstatecs.geokit.datum.ReferenceFrame
 
 /** Severity of a single health finding. */
 enum class HealthSeverity { ERROR, WARNING }
@@ -81,8 +85,8 @@ class DataHealthChecker @Inject constructor(
         for (c in coords) {
             val tag = "'${c.name}' (${c.id})"
 
-            val latOk = c.latitude.isFinite() && c.latitude in -90.0..90.0
-            val lonOk = c.longitude.isFinite() && c.longitude in -180.0..180.0
+            val latOk = LatLonValidation.isValidLatitude(c.latitude)
+            val lonOk = LatLonValidation.isValidLongitude(c.longitude)
             if (!latOk || !lonOk) {
                 issues += HealthIssue(HealthSeverity.ERROR, "Coordinate position",
                     "$tag has out-of-range lat/lon (${c.latitude}, ${c.longitude})")
@@ -124,6 +128,20 @@ class DataHealthChecker @Inject constructor(
                     "$tag has unclassified provider (OTHER)")
             }
 
+            // Null legacy provenance is allowed; explicit but inconsistent metadata is not.
+            if (c.crsEpsg != null && StoredDatum.knownDatum(c.crsEpsg) == null)
+                issues += HealthIssue(HealthSeverity.WARNING, "Coordinate provenance",
+                    "$tag has unsupported stored geographic EPSG ${c.crsEpsg}")
+            if (c.sourceFrame != null && !StoredDatum.hasConsistentFrame(c.crsEpsg,c.sourceFrame))
+                issues += HealthIssue(HealthSeverity.WARNING, "Coordinate provenance",
+                    "$tag has inconsistent or unknown source frame '${c.sourceFrame}'")
+            if (c.receiverFrame != null && ReferenceFrame.fromId(c.receiverFrame) == null)
+                issues += HealthIssue(HealthSeverity.WARNING, "Coordinate provenance",
+                    "$tag has unknown receiver frame '${c.receiverFrame}'")
+            if (c.coordinateEpoch != null && validCoordinateEpochOrNull(c.coordinateEpoch) == null)
+                issues += HealthIssue(HealthSeverity.WARNING, "Coordinate provenance",
+                    "$tag has invalid coordinate epoch ${c.coordinateEpoch}")
+
             // timestamps
             if (c.timestamp <= 0L) {
                 issues += HealthIssue(HealthSeverity.WARNING, "Coordinate timestamp",
@@ -145,10 +163,11 @@ class DataHealthChecker @Inject constructor(
             }
 
             // suspicious accuracy
-            c.horizontalAccuracyM?.let { acc ->
-                if (acc < 0.0 || acc > SUSPICIOUS_ACCURACY_M) {
+            for ((axis, value) in listOf("horizontal" to c.horizontalAccuracyM, "vertical" to c.verticalAccuracyM)) {
+                val acc = value ?: continue
+                if (!acc.isFinite() || acc < 0.0 || acc > SUSPICIOUS_ACCURACY_M) {
                     issues += HealthIssue(HealthSeverity.WARNING, "Coordinate quality",
-                        "$tag has suspicious horizontal accuracy ${acc}m")
+                        "$tag has suspicious $axis accuracy ${acc}m")
                 }
             }
 
