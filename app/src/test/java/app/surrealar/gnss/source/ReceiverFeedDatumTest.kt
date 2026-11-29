@@ -48,7 +48,7 @@ class ReceiverFeedDatumTest {
         datum.value = ReceiverDatum.NAD83_2011
         val f = fix()
         val out = feed.normalise(f)
-        assertEquals(FixDatumNormalizer.nad83ToWgs84(f), out.copy(provenance = null))
+        assertEquals(FixDatumNormalizer.nad83ToWgs84(f), out)
         assertNotEquals(f.latDeg, out.latDeg, 0.0)
         assertEquals(ReceiverDatum.NAD83_2011, feed.datumOf(out))
         assertNull("the raw input carries no normalisation", feed.datumOf(f))

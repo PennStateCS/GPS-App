@@ -17,7 +17,7 @@ public class LevelSection(public val backsightM: Double, public val foresightM: 
 
 /** Leveling misclosure (observed minus known rise), with total route length. */
 public class LevelClosure internal constructor(public val misclosureM: Double, public val routeLengthM: Double) {
-    /** Absolute misclosure divided by square root of route kilometres, mm/sqrt(km). */
+    /** Absolute misclosure divided by square root of route kilometres, mm/sqrt(km). Inputs must be metres (convert feet first). */
     public val normalizedMisclosureMmPerSqrtKm: Double get() = abs(misclosureM)*1000/sqrt(routeLengthM/1000)
     /** Caller supplies applicable tolerance coefficient; no surveying class is inferred. */
     public fun withinTolerance(coefficientMmPerSqrtKm: Double): Boolean {

@@ -86,6 +86,8 @@ public object SurveyGeometry {
     }
     private fun normalize(deg:Double):Double {
         val d=deg%360
-        return if(d<0)d+360 else if(d==0.0)0.0 else d
+        // A tiny negative remainder plus 360 rounds to exactly 360.0, outside [0, 360).
+        val r=if(d<0)d+360 else d
+        return if(r>=360.0||r==0.0)0.0 else r
     }
 }

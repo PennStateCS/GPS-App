@@ -13,6 +13,13 @@ class SurveyGeometryTest {
         }
         assertNull(SurveyGeometry.inverse(a,a).bearingDeg)
     }
+    @Test fun bearingsStayBelow360() {   // review 2026-11-28: tiny negative remainders used to give 360.0
+        val b=SurveyGeometry.reconstructBearings(0.0,doubleArrayOf(90.0,180.00000000000003,90.0),true)
+        assertTrue(b.all{it>=0.0&&it<360.0})
+        val r=SurveyGeometry.inverse(SurveyPoint2D(0.0,0.0),SurveyPoint2D(-1e-17,1.0)).bearingDeg!!
+        assertTrue("$r",r>=0.0&&r<360.0)
+        assertEquals(315.0,SurveyGeometry.inverse(SurveyPoint2D(0.0,0.0),SurveyGeometry.forward(SurveyPoint2D(0.0,0.0),10.0,-45.0)).bearingDeg!!,1e-9)
+    }
     @Test fun polygonBearings() {
         val angles=doubleArrayOf(90.0,90.0,90.0,90.0)
         assertArrayEquals(doubleArrayOf(0.0,90.0,180.0,270.0),SurveyGeometry.reconstructBearings(0.0,angles,true),1e-12)
