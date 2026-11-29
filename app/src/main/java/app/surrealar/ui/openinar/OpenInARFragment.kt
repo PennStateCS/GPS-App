@@ -1422,6 +1422,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * Clean up AR resources when view is destroyed
      */
     override fun onDestroyView() {
+        surveyReferences = null
         super.onDestroyView()
         // Session-only moves end with the AR screen (saved moves are on the points).
         moveTicker?.cancel(); moveTicker = null
@@ -3342,6 +3343,75 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private var correspondenceMode:ModelCorrespondenceGeometry.Snap?=null
+    private var surveyReferences: SurveyReferenceController? = null
+
+    private fun registrationRevision(id: String): String? {
+        val item = moveItem(id) ?: return null
+        val path = item.modelFilePath ?: return null
+        val file = java.io.File(path)
+        if (!file.isFile) return null
+        return "$id:${item.modelId}:$path:${file.length()}:${file.lastModified()}"
+    }
+
+    private fun selectSurveyReference(id: String, hit: ModelCorrespondenceGeometry.Selection,
+        capturedRevision: String) {
+        if (moveTargetId != id || moveSession.isConfirming || _binding == null) return
+        val ctx = context ?: return
+        val anchor = moveItem(id)?.coordinate ?: return
+        val revision = registrationRevision(id) ?: return
+        if (revision != capturedRevision) {
+            showMoveMessage("Model changed; select the model feature again"); return
+        }
+        val points = lastDbItems.map { it.coordinate }
+        val existing = surveyReferences
+        val controller = try {
+            if (existing != null && existing.isCurrent(anchor,revision,altitudeMode,points)) existing
+            else {
+                if (existing != null) showMoveMessage("Previous control pairs cleared: reference or model changed")
+                SurveyReferenceController(anchor,revision,altitudeMode).also { surveyReferences = it }
+            }
+        } catch (e: IllegalArgumentException) {
+            showMoveMessage(e.message ?: "Anchor not suitable for registration"); return
+        }
+        val used = controller.manager.snapshot().map { it.referenceId }.toSet()
+        val candidates = points.sortedBy { it.name.lowercase() }
+        if (candidates.isEmpty()) { showMoveMessage("No saved reference coordinates"); return }
+        val labels = candidates.map { point ->
+            val issue = controller.issue(point) ?: if (point.id in used) "Already paired" else null
+            if (issue != null) "${point.name} — unavailable: $issue"
+            else "${point.name} — H ±${point.horizontalAccuracyM} m, V ±${point.verticalAccuracyM} m"
+        }.toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Select surveyed reference")
+            .setItems(labels) { _, index ->
+                val point = candidates[index]
+                val issue = controller.issue(point) ?: if (point.id in used) "Already paired" else null
+                if (issue != null) { showMoveMessage(issue); return@setItems }
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                    .setTitle("Reference: ${point.name}")
+                    .setMessage("Use as a fit control or an independent check? Stored accuracy is not verified field accuracy.")
+                    .setItems(arrayOf("Calibration control","Independent check")) { _, roleIndex ->
+                        if (_binding == null || moveTargetId != id || moveSession.isConfirming ||
+                            surveyReferences !== controller) return@setItems
+                        val latestAnchor = moveItem(id)?.coordinate ?: return@setItems
+                        val latestRevision = registrationRevision(id) ?: return@setItems
+                        val latest = lastDbItems.map { it.coordinate }
+                        val currentPoint = latest.firstOrNull { it.id == point.id }
+                        if (currentPoint != point || !controller.isCurrent(latestAnchor,latestRevision,altitudeMode,latest)) {
+                            showMoveMessage("Reference or model changed; select again"); return@setItems
+                        }
+                        try {
+                            controller.pair(hit,point,if(roleIndex==0) ControlPointCorrespondenceManager.Role.FIT
+                                else ControlPointCorrespondenceManager.Role.CHECK)
+                            val pairs = controller.manager.snapshot()
+                            showMoveMessage("Paired ${point.name}: ${pairs.count { it.role == ControlPointCorrespondenceManager.Role.FIT }} fit, ${pairs.count { it.role == ControlPointCorrespondenceManager.Role.CHECK }} check")
+                        } catch (e: IllegalArgumentException) {
+                            showMoveMessage(e.message ?: "Invalid control pair")
+                        }
+                    }.setNegativeButton(android.R.string.cancel,null).show()
+            }.setNegativeButton(android.R.string.cancel,null).show()
+    }
+
 
     private fun chooseCorrespondence(){
         val id=moveTargetId?:return
@@ -3366,6 +3436,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val hit=filamentRenderer?.pickCorrespondence(id,ray,snapMode,.25)
             ?:run{showMoveMessage("No exact surface or snap within 25 cm; try again");return}
         val ctx=context?:return
+        val capturedRevision=registrationRevision(id)
         val text=String.format(java.util.Locale.US,
             "Model-local X: %.6f\\nY: %.6f\\nZ: %.6f\\nTriangle: %d\\nSnap displacement: %.3f m\\n\\nThese are authored model coordinates, not surveyed coordinates.",
             hit.local.x,hit.local.y,hit.local.z,hit.triangleIndex,hit.snapDisplacementM)
@@ -3373,6 +3444,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setPositiveButton("Copy XYZ"){_,_->
                 val clipboard=ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Model reference",String.format(java.util.Locale.US,"%.9f, %.9f, %.9f",hit.local.x,hit.local.y,hit.local.z)))
+            }.setNeutralButton("Pair surveyed point"){_,_->
+                capturedRevision?.let { selectSurveyReference(id,hit,it) }
+                    ?: showMoveMessage("Model revision unavailable")
             }.setNegativeButton(android.R.string.cancel,null).show()
         correspondenceMode=null;updateMovePanel()
     }
@@ -3510,6 +3584,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Hides the panel and drops the gesture state (Move mode already ended in [moveSession]). */
     private fun leaveMoveMode() {
+        surveyReferences = null
         moveTicker?.cancel(); moveTicker = null
         moveFrame = null; dragStartHit = null; twisting = false
         correspondenceMode=null
