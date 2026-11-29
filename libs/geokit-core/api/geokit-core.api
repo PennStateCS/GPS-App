@@ -1,3 +1,18 @@
+public final class io/github/pennstatecs/geokit/accuracy/CartesianCovariance {
+	public fun <init> (DDDDDD)V
+	public final fun ecefToEnu (DD)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public final fun enuToEcef (DD)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public final fun getXx ()D
+	public final fun getXy ()D
+	public final fun getXz ()D
+	public final fun getYy ()D
+	public final fun getYz ()D
+	public final fun getZz ()D
+	public final fun horizontal ()Lio/github/pennstatecs/geokit/accuracy/HorizontalCovariance;
+	public final fun matrix ()[D
+	public final fun transform ([D)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+}
+
 public final class io/github/pennstatecs/geokit/accuracy/HorizontalAccuracy {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/HorizontalAccuracy;
 	public static final field R68_PER_SIGMA D
@@ -2058,6 +2073,13 @@ public final class io/github/pennstatecs/geokit/stakeout/StakeoutStatus : java/l
 	public static fun values ()[Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
 }
 
+public final class io/github/pennstatecs/geokit/stats/LeastSquaresFit {
+	public final fun getDegreesOfFreedom ()I
+	public final fun getWeightedRms ()D
+	public final fun parameters ()[D
+	public final fun residuals ()[D
+}
+
 public final class io/github/pennstatecs/geokit/stats/RunningHorizontalCovariance {
 	public fun <init> ()V
 	public final fun getCount ()J
@@ -2075,6 +2097,11 @@ public final class io/github/pennstatecs/geokit/stats/RunningStats {
 	public final fun push (D)V
 	public final fun stddev ()D
 	public final fun variance ()D
+}
+
+public final class io/github/pennstatecs/geokit/stats/WeightedLeastSquares {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/stats/WeightedLeastSquares;
+	public final fun solve ([[D[D[D)Lio/github/pennstatecs/geokit/stats/LeastSquaresFit;
 }
 
 public final class io/github/pennstatecs/geokit/status/ProductStatus : java/lang/Enum {
