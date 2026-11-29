@@ -436,3 +436,27 @@ data is validated as untrusted. No network code lives here. Bundled resources ar
 
 - GeographicLib-Java 2.0 (MIT), for geodesics.
 - GPL-3.0, like the rest of the repository (see the repository `LICENSE`).
+
+
+### Horizontal covariance and confidence ellipses
+
+`HorizontalCovariance(eastVarianceM2, northVarianceM2, eastNorthCovarianceM2)`
+represents a symmetric covariance in a fixed local east/north frame, in square metres.
+`confidenceEllipse(0.95)` returns Gaussian confidence semi-axes in metres and the
+major-axis bearing clockwise from north (modulo 180°, null for a circle).
+`radialRmsM()` is DRMS, not a confidence radius.
+
+```kotlin
+val covariance = HorizontalCovariance(0.0004, 0.0009, 0.00012)
+val ellipse = covariance.confidenceEllipse(0.95)
+val samples = RunningHorizontalCovariance()
+samples.push(0.01, 0.03)
+samples.push(0.02, 0.01)
+val spread = samples.sampleCovariance()
+```
+
+The running accumulator requires offsets in a common frame; sample covariance is
+unavailable before two samples. It describes repeatability, not absolute positioning
+accuracy or the uncertainty of an average of correlated GNSS epochs. The ellipse
+assumes a bivariate Gaussian model. No existing capture weighting, horizontal r68
+convention, datum transformation or AR placement is changed.
