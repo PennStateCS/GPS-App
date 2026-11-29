@@ -23,6 +23,9 @@ internal class SurveyReferenceController(
             "Registration requires a stored-height anchor"
         }
         require(basicIssue(anchor) == null) { basicIssue(anchor) ?: "Invalid anchor" }
+        require(anchor.captureMethod?.lowercase(java.util.Locale.US) != "external_gnss_reference_unconfirmed") {
+            "Anchor position reference is unconfirmed"
+        }
     }
 
     val origin = LocalEnu(anchor.latitude, anchor.longitude, anchor.altitude)
@@ -35,7 +38,7 @@ internal class SurveyReferenceController(
         if (point.coordinateEpoch != anchor.coordinateEpoch) return "Coordinate epoch differs; normalize to a common epoch first"
         if (point.provider != Provider.EXTERNAL_TCP && point.provider != Provider.EXTERNAL_BT)
             return "Not a recorded external GNSS observation"
-        if (point.captureMethod !in setOf("external_gnss", "averaged"))
+        if (point.captureMethod?.lowercase(java.util.Locale.US) !in setOf("external_gnss", "external_gnss_pole_tip"))
             return "Survey capture provenance unavailable"
         if (!validAccuracy(point.horizontalAccuracyM) || !validAccuracy(point.verticalAccuracyM))
             return "Horizontal or vertical accuracy unavailable or invalid"
@@ -67,7 +70,9 @@ internal class SurveyReferenceController(
     private fun samePosition(a: CoordinateEntity,b: CoordinateEntity) =
         a.id == b.id && a.latitude == b.latitude && a.longitude == b.longitude &&
             a.altitude == b.altitude && a.crsEpsg == b.crsEpsg &&
-            a.sourceFrame == b.sourceFrame && a.coordinateEpoch == b.coordinateEpoch
+            a.sourceFrame == b.sourceFrame && a.coordinateEpoch == b.coordinateEpoch &&
+            a.captureMethod == b.captureMethod && a.antennaHeightM == b.antennaHeightM &&
+            a.receiverFrame == b.receiverFrame
 
     companion object {
         private fun validAccuracy(value: Double?): Boolean =
