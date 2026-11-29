@@ -10,7 +10,12 @@ import io.github.pennstatecs.geokit.models.gltf.GltfFacts as ModelFileFacts
  * readiness [Bounds] (float [Vec3], as before the reader moved to the library).
  */
 internal object GeokitGltfFactsSource : GltfFactsSource {
-    override fun read(file: File): GltfFacts = GltfFactsReader.read(file).toReadinessFacts()
+    override fun read(file: File): GltfFacts {
+        val facts = GltfFactsReader.read(file).toReadinessFacts()
+        if (facts.parseError != null) return facts
+        val geometry = io.github.pennstatecs.geokit.models.gltf.GeometryInspector.inspect(file, 16 * 1024 * 1024, 100_000, 150_000, 0.001)
+        return facts.copy(geometry = geometry)
+    }
 }
 
 internal fun ModelFileFacts.toReadinessFacts(): GltfFacts = GltfFacts(
