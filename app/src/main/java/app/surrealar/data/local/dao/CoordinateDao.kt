@@ -69,23 +69,22 @@ interface CoordinateDao {
     @Query("SELECT * FROM coordinates WHERE timestamp BETWEEN :startMs AND :endMs ORDER BY timestamp DESC")
     suspend fun getBetween(startMs: Long, endMs: Long): List<CoordinateEntity>
 
-    @Query("""
-        SELECT * FROM coordinates
-        WHERE latitude  BETWEEN :minLat AND :maxLat
-          AND longitude BETWEEN :minLon AND :maxLon
-        ORDER BY timestamp DESC
-    """)
-    suspend fun getWithinBBox(
-        minLat: Double, minLon: Double,
-        maxLat: Double, maxLon: Double
-    ): List<CoordinateEntity>
+    /** WGS84 plotting bounds, including antimeridian-crossing boxes. Returns original rows.
+     * Full scan is intentional until a normalized spatial index exists: filtering raw mixed-datum
+     * coordinates in SQL can exclude valid candidates before transformation.
+     */
+    suspend fun getWithinBBox(minLat: Double, minLon: Double, maxLat: Double, maxLon: Double): List<CoordinateEntity> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            app.surrealar.data.repository.mapper.CoordinateSpatialQueries.within(
+                getAllCoordinatesList(),minLat,minLon,maxLat,maxLon)
+        }
 
-    @Query("""
-        SELECT * FROM coordinates
-        ORDER BY ((latitude - :lat)*(latitude - :lat) + (longitude - :lon)*(longitude - :lon)) ASC
-        LIMIT :limit
-    """)
-    suspend fun getNearest(lat: Double, lon: Double, limit: Int = 1): List<CoordinateEntity>
+    /** WGS84 query point; rank by ellipsoidal distance in metres, not squared degrees. */
+    suspend fun getNearest(lat: Double, lon: Double, limit: Int = 1): List<CoordinateEntity> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            app.surrealar.data.repository.mapper.CoordinateSpatialQueries.nearest(
+                getAllCoordinatesList(),lat,lon,limit)
+        }
 
     @Query("SELECT * FROM coordinates WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): CoordinateEntity?
