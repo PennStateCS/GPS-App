@@ -42,4 +42,11 @@ class ArVsGnssTest {
     @Test fun `non-finite positions give no comparison`() {
         assertNull(ArVsGnss.compute(Double.NaN, lon, null, lat, lon, null, 0.0, null, null, null, null))
     }
+
+    @Test fun `negative ARCore accuracies are dropped, not reported`() {
+        val c = ArVsGnss.compute(lat, lon, null, lat, lon, null, 0.0, -0.5, -2.0, 20.0, null)!!
+        assertNull(c.arHAccM)
+        assertNull(c.arYawAccDeg)
+        assertNull(c.expectedErrAtFarthestM)
+    }
 }
