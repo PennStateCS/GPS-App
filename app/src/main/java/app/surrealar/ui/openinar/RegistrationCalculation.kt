@@ -21,11 +21,13 @@ internal object RegistrationCalculation {
         val translation: CalibrationFit?,
         val heading: CalibrationFit?,
         val headingUnavailable: String?,
-        val assessment: Assessment
+        val assessment: Assessment,
+        val quality: RegistrationQuality.Result
     )
 
     fun calculate(manager: ControlPointCorrespondenceManager, resolution: ModelCoordinateResolution,
-        minimumHeadingRadiusM: Double = MIN_HEADING_RADIUS_M): Result {
+        minimumHeadingRadiusM: Double = MIN_HEADING_RADIUS_M,
+        criteria: RegistrationQuality.Criteria = RegistrationQuality.Criteria()): Result {
         require(minimumHeadingRadiusM.isFinite() && minimumHeadingRadiusM > 0)
         val fit = resolution.controls(manager, ControlPointCorrespondenceManager.Role.FIT)
         val check = resolution.controls(manager, ControlPointCorrespondenceManager.Role.CHECK)
@@ -35,7 +37,8 @@ internal object RegistrationCalculation {
         val beforeFit = evaluate(identity,fit)
         val beforeCheck = evaluate(identity,check)
         if (fit.isEmpty()) return Result(0,check.size,null,null,minimumHeadingRadiusM,null,null,"No fit controls",
-            Assessment(beforeFit,beforeCheck,null,null,listOf("No fit controls")))
+            Assessment(beforeFit,beforeCheck,null,null,listOf("No fit controls")),
+            RegistrationQuality.calculate(fit,check,null,null,minimumHeadingRadiusM,criteria))
 
         val source = CalibrationDiagnostics.geometry(fit)
         val target = CalibrationDiagnostics.geometry(fit.map { ControlPoint(it.id,it.target,it.source,it.weight) })
@@ -68,6 +71,7 @@ internal object RegistrationCalculation {
                 add("Heading has worse check-point RMS than translation alone")
         }
         return Result(fit.size,check.size,source,target,minimumHeadingRadiusM,translation,heading,headingIssue,
-            Assessment(beforeFit,beforeCheck,translationCheck,headingCheck,warnings))
+            Assessment(beforeFit,beforeCheck,translationCheck,headingCheck,warnings),
+            RegistrationQuality.calculate(fit,check,translation,heading,minimumHeadingRadiusM,criteria))
     }
 }
