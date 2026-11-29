@@ -8,8 +8,8 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  *  - Null values are left out; an empty value reads `unknown`; spaces in a value become `_` so
  *    [DiagEvents.parse] (which splits on spaces) reads every field back.
- *  - [extra] is already-formatted `key=value` text kept from an older message.
- *  - [text] is the older human sentence, kept in parentheses at the end so people (and report rules
+ *  - `extra` is already-formatted `key=value` text kept from an older message.
+ *  - `text` is the older human sentence, kept in parentheses at the end so people (and report rules
  *    written for the old message) still recognise the line. It must not contain `=`.
  */
 object DiagLine {
