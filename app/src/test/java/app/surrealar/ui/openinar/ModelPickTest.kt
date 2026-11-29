@@ -24,4 +24,19 @@ class ModelPickTest {
         assertEquals("previous rule without exact hits", "centre", ModelPick.choose(null, "front" to 4.0, "centre"))
         assertNull(ModelPick.choose(null, null, null))
     }
+
+    @Test fun `survey selection refuses exact and possible foreground occlusion`() {
+        val clear = ModelPick.Occlusion.CLEAR
+        val exact = ModelPick.Occlusion.EXACT_FOREGROUND
+        val possible = ModelPick.Occlusion.POSSIBLE_FOREGROUND
+        assertEquals(exact, ModelPick.occlusion(10.0, 3.0, null))
+        assertEquals(exact, ModelPick.occlusion(10.0, 10.0, null))
+        assertEquals(clear, ModelPick.occlusion(10.0, 11.0, null))
+        assertEquals(possible, ModelPick.occlusion(10.0, null, 3.0))
+        assertEquals(possible, ModelPick.occlusion(10.0, null, 10.0))
+        assertEquals(clear, ModelPick.occlusion(10.0, null, 11.0))
+        assertEquals(clear, ModelPick.occlusion(10.0, null, null))
+        // Exact miss overrides a bounding-box intersection.
+        assertEquals(clear, ModelPick.occlusion(10.0, Double.POSITIVE_INFINITY, 3.0))
+    }
 }
