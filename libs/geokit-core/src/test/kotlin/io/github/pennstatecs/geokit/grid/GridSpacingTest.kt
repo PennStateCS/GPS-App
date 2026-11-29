@@ -31,7 +31,10 @@ class GridSpacingTest {
         assertEquals(0.5, GridSpacing.nearest(0.0), 0.0)
         assertEquals(0.5, GridSpacing.nearest(-3.0), 0.0)
         assertEquals(0.5, GridSpacing.nearest(Double.NaN), 0.0)
-        assertEquals(0.5, GridSpacing.nearest(Double.POSITIVE_INFINITY), 0.0)   // as the app's original rule
+        assertEquals(5000.0, GridSpacing.nearest(Double.POSITIVE_INFINITY), 0.0)
+        assertEquals(0.5, GridSpacing.nearest(Double.MIN_VALUE), 0.0)
+        assertEquals(0.5, GridSpacing.nearest(Double.NEGATIVE_INFINITY), 0.0)
+        assertEquals(5000.0, GridSpacing.nearest(Double.MAX_VALUE), 0.0)
     }
 
     @Test
@@ -43,6 +46,9 @@ class GridSpacingTest {
         assertEquals(5000.0, GridSpacing.step(5000.0, 2), 0.0)
         assertEquals(4, GridSpacing.indexOf(10.0))
         assertEquals(4, GridSpacing.indexOf(11.0))
+        assertEquals(5000.0, GridSpacing.step(10.0, Int.MAX_VALUE), 0.0)
+        assertEquals(0.5, GridSpacing.step(10.0, Int.MIN_VALUE), 0.0)
+        assertEquals(GridSpacing.NICE_SPACINGS_M.lastIndex, GridSpacing.indexOf(Double.POSITIVE_INFINITY))
     }
 
     @Test
@@ -50,5 +56,10 @@ class GridSpacingTest {
         assertEquals(20.0, GridSpacing.nextCoarser(10.0)!!, 0.0)
         assertEquals(20.0, GridSpacing.nextCoarser(12.0)!!, 0.0)
         assertNull(GridSpacing.nextCoarser(5000.0))
+    }
+    @Test fun `public spacing sequence cannot be mutated`() {
+        val attempt = runCatching { (GridSpacing.NICE_SPACINGS_M as MutableList<Double>)[0] = 99.0 }
+        org.junit.Assert.assertTrue(attempt.isFailure)
+        assertEquals(0.5, GridSpacing.NICE_SPACINGS_M.first(), 0.0)
     }
 }
