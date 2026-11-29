@@ -1760,3 +1760,38 @@ public final class io/github/pennstatecs/geokit/gnss/satellites/SatelliteInvento
 	public final fun reset ()V
 }
 
+public abstract interface class io/github/pennstatecs/geokit/gnss/time/HostClockObservation {
+	public abstract fun getSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/time/HostClockObservation$Measured : io/github/pennstatecs/geokit/gnss/time/HostClockObservation {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;J)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun component2 ()J
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;J)Lio/github/pennstatecs/geokit/gnss/time/HostClockObservation$Measured;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/time/HostClockObservation$Measured;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;JILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/time/HostClockObservation$Measured;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHostMinusGnssMs ()J
+	public fun getSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/time/HostClockObservation$Untrusted : io/github/pennstatecs/geokit/gnss/time/HostClockObservation {
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;)Lio/github/pennstatecs/geokit/gnss/time/HostClockObservation$Untrusted;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/time/HostClockObservation$Untrusted;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/time/HostClockObservation$Untrusted;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/time/HostClockOffset {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/time/HostClockOffset;
+	public static final fun isGnssTime (Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;)Z
+	public static final fun observe (Lio/github/pennstatecs/geokit/gnss/model/Fix;J)Lio/github/pennstatecs/geokit/gnss/time/HostClockObservation;
+	public static final fun observe (Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;J)Lio/github/pennstatecs/geokit/gnss/time/HostClockObservation;
+}
+

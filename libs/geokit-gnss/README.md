@@ -43,6 +43,7 @@ Conventions: units in names (`latDeg`, `altMslM`, `diffAgeS`), `null` means unkn
 | `io.github.pennstatecs.geokit.gnss.height` | `ReceiverHeights` (receiver H with model unknown, N, h = H + N trust status; see docs/geodesy/rs4-nmea-heights.md) |
 | `io.github.pennstatecs.geokit.gnss.datum` | `FixDatum` (`ITRF2014`, `NAD83_2011`), `FixDatumNormalizer` (receiver output → WGS84 / ITRF2014) |
 | `io.github.pennstatecs.geokit.gnss.capture` | `ObservationSession` (averaging; with fresh corrections required, an epoch without a correction age is rejected), `AveragingPolicy`, `CapturePreset`, `CaptureResult` (incl. `hAccReported` / `vAccReported`: receiver report vs DOP × UERE estimate), `FixFreshnessGate`, `GnssCaptureSettings`; admission filters composed in front of the session: `HeightAdmission` (invalid vertical accuracy rejects the whole epoch, structured transitions) and `EpochReference` + `ReferenceEvidence` + `OccupationReferenceGate` (antenna and pole-tip epochs never averaged together; vendor modules supply the evidence) |
+| `io.github.pennstatecs.geokit.gnss.time` | `HostClockOffset` + `HostClockObservation` (host wall clock − GNSS time for ZDA / provider timestamps; device-derived or unknown timestamps make no offset claim; includes delivery latency, not hardware clock error) |
 | `io.github.pennstatecs.geokit.gnss.log` | `GnssLog`, `GnssLogger`, `NmeaDebugSampler` (periodic raw-sentence samples in debug traces) |
 
 ## Feeding it

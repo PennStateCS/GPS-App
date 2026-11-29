@@ -3,6 +3,8 @@ package app.surrealar.util.diagnostics
 import app.surrealar.util.DiagnosticsLogger
 import io.github.pennstatecs.geokit.gnss.model.Fix
 import io.github.pennstatecs.geokit.gnss.model.TimestampSource
+import io.github.pennstatecs.geokit.gnss.time.HostClockObservation
+import io.github.pennstatecs.geokit.gnss.time.HostClockOffset
 import java.util.Locale
 import kotlin.math.abs
 
@@ -26,11 +28,12 @@ object ClockOffset {
     @Volatile private var lastLoggedOffsetMs: Long? = null
     @Volatile private var lastLineAtMs: Long = 0L
 
-    /** Device clock minus GNSS time, or null when the fix has no GNSS time. */
-    fun offsetMs(fix: Fix, wallNowMs: Long): Long? = when (fix.timestampSource) {
-        TimestampSource.NMEA_ZDA, TimestampSource.GNSS_PROVIDER -> wallNowMs - fix.timeUtc.toEpochMilli()
-        else -> null
-    }
+    /**
+     * Device clock minus GNSS time, or null when the fix has no GNSS time (device-derived / unknown timestamp: no
+     * offset claim). The calculation is geokit's [HostClockOffset]; thresholds, heartbeat and wording stay here.
+     */
+    fun offsetMs(fix: Fix, wallNowMs: Long): Long? =
+        (HostClockOffset.observe(fix, wallNowMs) as? HostClockObservation.Measured)?.hostMinusGnssMs
 
     fun describe(offsetMs: Long, source: TimestampSource): String =
         "Clock offset measured deviceMinusGnssS=${String.format(Locale.US, "%.1f", offsetMs / 1000.0)} source=${source.name}"
