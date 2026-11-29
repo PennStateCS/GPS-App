@@ -3288,7 +3288,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3308,6 +3308,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     16 -> chooseCorrespondence()
                     17 -> correspondenceMode=null
                     18 -> showControlPointManagement()
+                    19 -> showRegistrationCalculation()
                 }
                 updateMovePanel()
             }.show()
@@ -3359,6 +3360,50 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val anchor = moveItem(id)?.coordinate ?: return false
         val revision = registrationRevision(id) ?: return false
         return controller.isCurrent(anchor,revision,altitudeMode,lastDbItems.map { it.coordinate })
+    }
+
+    private fun calculateRegistration(id: String, controller: SurveyReferenceController): RegistrationCalculation.Result? {
+        if (!currentControlSession(id,controller) || !hasLiveStoredAnchor(id)) return null
+        val item = moveItem(id) ?: return null
+        val path = item.modelFilePath ?: return null
+        val resolution = filamentRenderer?.correspondenceResolution(id,path,
+            controller.modelRevision,controller.frameId,effectivePlacement(item),arModelScale,
+            controller.origin,controller.origin) ?: return null
+        return RegistrationCalculation.calculate(controller.manager,resolution)
+    }
+
+    private fun showRegistrationCalculation() {
+        val id = moveTargetId ?: return
+        val ctx = context ?: return
+        val controller = surveyReferences ?: run { showMoveMessage("Pair control points first"); return }
+        val result = try { calculateRegistration(id,controller) }
+        catch (e: IllegalArgumentException) {
+            showMoveMessage(e.message ?: "Invalid registration input"); return
+        } ?: run { showMoveMessage("Current tracked placement unavailable; retry when model is visible"); return }
+        fun geometry(name: String, g: io.github.pennstatecs.geokit.ar.calibration.ControlGeometry?): String =
+            if (g == null) "$name: unavailable" else String.format(java.util.Locale.US,
+                "%s RMS radius %.3f m; major / minor spread %.3f / %.3f m",
+                name,g.rmsRadiusM,g.majorSpreadM,g.minorSpreadM)
+        fun solution(name: String, fit: io.github.pennstatecs.geokit.ar.calibration.CalibrationFit?): String {
+            if (fit == null) return "$name: unavailable"
+            val t = fit.transform
+            return String.format(java.util.Locale.US,
+                "%s\nEast %.4f m, North %.4f m, Up %.4f m\nHeading %.4f° clockwise from north (renderer yaw delta %.4f° counterclockwise)\nFit RMS %.4f m",
+                name,t.translation.eastM,t.translation.northM,t.translation.upM,
+                t.headingDeg,-t.headingDeg,fit.fitResiduals.spatialRmsM)
+        }
+        val message = listOf(
+            "${result.fitCount} fit / ${result.checkCount} independent check (not fitted)",
+            geometry("Model",result.sourceGeometry),geometry("Survey",result.targetGeometry),
+            "Minimum heading RMS radius: ${result.minimumHeadingRadiusM} m in both frames",
+            solution("Translation only",result.translation),solution("Translation + heading",result.heading),
+            result.headingUnavailable?.let { "Heading unavailable: $it" } ?: "",
+            "Corrections are in anchor ENU, about the anchor origin; not direct Move offsets. No scale or tilt change. Read-only calculation; fit residuals are not field accuracy."
+        ).filter { it.isNotEmpty() }.joinToString("\n\n")
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Registration calculation").setMessage(message)
+            .setNegativeButton("Close",null)
+            .setPositiveButton("Controls") { _,_ -> showControlPointManagement() }.show()
     }
 
     private fun showControlPointManagement() {
