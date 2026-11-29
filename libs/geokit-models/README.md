@@ -108,7 +108,7 @@ here that compares serialised JSON text must allow for this.
 
 ### Bounded, strict JSON parsing
 
-Every externally supplied JSON document is validated by the internal `BoundedJson` before org.json sees it: glTF
+Every externally supplied JSON document is validated by the public `BoundedJson` before org.json sees it: glTF
 JSON in `GlbMeshReader`, `GltfFactsReader` (GLB and `.gltf`), `GltfUris` / `GltfSidecars`, the georeference detector,
 reprojector, `ExplicitGlbPreparation`, `ModelDeclarationReader`, `PreparedReferenceReader`, `PreparedModelOrigin`
 and `ModelGeoreferenceCodec`. The validator is iterative (no recursion) and accepts only strict RFC 8259 text with

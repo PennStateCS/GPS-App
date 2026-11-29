@@ -32,6 +32,15 @@
         android:focusable="false"
         android:focusableInTouchMode="false" />
 
+    <!-- Registration diagnostics above the model, below interactive controls. -->
+    <app.surrealar.ui.openinar.RegistrationOverlay
+        android:id="@+id/registrationOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no" />
+
     <!-- Off-screen pin arrows at screen edges. -->
     <app.surrealar.ui.openinar.OffScreenPinIndicatorOverlay
         android:id="@+id/offScreenOverlay"
