@@ -97,7 +97,7 @@ fun toolbarReceiverKey(s: app.surrealar.settings.model.ExternalReceiverSettings)
  *
  *   raw inputs (hot StateFlows, combined by the caller)
  *     → sample(refreshMs)                          — at most one update per 250 ms
- *     → map { convert + GnssToolbarStateMapper }   — on [computeDispatcher] (Default), never Main
+ *     → map { convert + GnssToolbarStateMapper }   — on `computeDispatcher` (Default), never Main
  *     → caller renders on Main
  *
  * Conversion (datum, projection, geoid) runs only for sampled inputs, not for every 5–10 Hz fix and
