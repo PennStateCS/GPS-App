@@ -10,7 +10,8 @@ import kotlin.math.sqrt
 
 /**
  * Symmetric 2-D covariance in a local east/north frame, in square metres.
- * Requires a finite, positive-semidefinite matrix; zero variance and rank-one matrices are allowed.
+ * Requires a finite, positive-semidefinite matrix; zero variance and rank-one matrices are allowed. The bound
+ * |c| ≤ √a·√b allows a relative roundoff tolerance of 1e-12, so rank-one matrices produced by rotation are accepted.
  * This describes the supplied error model, not independently verified surveying accuracy.
  */
 public class HorizontalCovariance(
@@ -23,7 +24,7 @@ public class HorizontalCovariance(
         require(northVarianceM2.isFinite() && northVarianceM2 >= 0.0) { "Invalid north variance" }
         require(eastNorthCovarianceM2.isFinite()) { "Invalid east/north covariance" }
         val bound = sqrt(eastVarianceM2) * sqrt(northVarianceM2)
-        require(abs(eastNorthCovarianceM2) <= bound) { "Covariance must be positive semidefinite" }
+        require(abs(eastNorthCovarianceM2) <= bound * (1.0 + 1e-12)) { "Covariance must be positive semidefinite" }
     }
 
     /** Horizontal RMS (DRMS), not a confidence radius. */

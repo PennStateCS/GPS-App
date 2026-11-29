@@ -11,7 +11,7 @@ class SurveyUncertaintyTest {
         val c=CartesianCovariance(1.0,2.0,3.0,.1,.2,.3)
         val p=GeodeticPosition(41.0,-76.0,100.0)
         val d=GeodeticDatum.WGS84_ITRF2014
-        assertArrayEquals(c.matrix(),SurveyUncertainty.datum(d,d,p,2026.0,Ellipsoid.WGS84,Ellipsoid.WGS84,c).matrix(),1e-7)
+        assertArrayEquals(c.matrix(),SurveyUncertainty.datum(d,d,p,2026.0,c,CartesianCovariance(0.0,0.0,0.0,0.0,0.0,0.0)).matrix(),1e-7)
     }
     @Test fun derivativeOfKnownLocalMap() {
         val p=GeodeticPosition(41.0,-76.0,100.0)

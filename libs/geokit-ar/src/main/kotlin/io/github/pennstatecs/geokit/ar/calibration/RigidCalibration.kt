@@ -1,5 +1,8 @@
 package io.github.pennstatecs.geokit.ar.calibration
 
+import io.github.pennstatecs.geokit.accuracy.CartesianCovariance
+import io.github.pennstatecs.geokit.accuracy.confidenceEllipsoid
+import io.github.pennstatecs.geokit.stats.WeightedLeastSquares
 import kotlin.math.*
 
 /** Proper rigid 3D source-to-target transform in Cartesian metres. Rotation is row-major,
@@ -34,8 +37,14 @@ public class RigidCalibrationFit internal constructor(public val transform:Rigid
  * compatible right-handed Cartesian metre frames. No ARCore integration.
  */
 public object RigidCalibration {
+    /** Rejects geometry that cannot determine a rotation with [InsufficientControlGeometryException]: fewer than three
+     * controls, coincident controls, controls that are collinear in the weighted geometry (the second principal RMS
+     * spread of the weighted scatter is below 1e-10 of the first, so a control with a negligible weight cannot make a
+     * line "non-collinear"), or an ambiguous optimum (the two largest eigenvalues of Horn's matrix coincide, e.g. a
+     * target mirroring a symmetric source). Planar, non-collinear controls are sufficient.
+     */
     public fun fit(points:List<ControlPoint>):RigidCalibrationFit {
-        require(points.size>=3)
+        requireGeometry(points.size>=3) { "Rigid fit needs at least three controls" }
         val w=weights(points);val total=w.sum()
         fun vector(p:CalibrationPoint)=doubleArrayOf(p.eastM,p.northM,p.upM)
         fun centered(get:(ControlPoint)->CalibrationPoint):Pair<DoubleArray,List<DoubleArray>> {
@@ -47,12 +56,14 @@ public object RigidCalibration {
         val (ac,a)=centered{it.source};val (bc,b)=centered{it.target}
         fun normalize(v:List<DoubleArray>):List<DoubleArray> {
             val scale=v.maxOf{p->hypot(hypot(p[0],p[1]),p[2])}
-            require(scale.isFinite()&&scale>0){"Coincident control points"}
+            require(scale.isFinite()){"Control coordinates overflow"}
+            requireGeometry(scale>0){"Coincident control points"}
             val u=v.map{p->DoubleArray(3){p[it]/scale}}
-            val first=u.maxBy{p->p.sumOf{it*it}}
-            require(u.any{p->
-                hypot(hypot(first[1]*p[2]-first[2]*p[1],first[2]*p[0]-first[0]*p[2]),first[0]*p[1]-first[1]*p[0])>1e-10
-            }){"Collinear or nearly collinear controls"}
+            // Weighted scatter of the normalised, centred controls; its principal spreads come from geokit-core's
+            // validated symmetric eigensolver.
+            fun m(i:Int,j:Int)=u.indices.sumOf{w[it]/total*u[it][i]*u[it][j]}
+            val axes=CartesianCovariance(m(0,0),m(1,1),m(2,2),m(0,1),m(0,2),m(1,2)).confidenceEllipsoid(0.5).semiAxesM()
+            requireGeometry(axes[0]>0&&axes[1]>1e-10*axes[0]){"Collinear or nearly collinear controls"}
             return u
         }
         val x=normalize(a);val y=normalize(b)
@@ -68,15 +79,51 @@ public object RigidCalibration {
         val r=doubleArrayOf(1-2*(j*j+k*k),2*(i*j-h*k),2*(i*k+h*j),
             2*(i*j+h*k),1-2*(i*i+k*k),2*(j*k-h*i),
             2*(i*k-h*j),2*(j*k+h*i),1-2*(i*i+j*j))
-        val tr=DoubleArray(3){row->bc[row]-(0..2).sumOf{r[row*3+it]*ac[it]}}
-        val transform=RigidTransform3D(r,CalibrationPoint(tr[0],tr[1],tr[2]))
+        val refined=refine(r,a,b,w)
+        val tr=DoubleArray(3){row->bc[row]-(0..2).sumOf{refined[row*3+it]*ac[it]}}
+        val transform=RigidTransform3D(refined,CalibrationPoint(tr[0],tr[1],tr[2]))
         return RigidCalibrationFit(transform,evaluate(transform,points))
     }
+
+    /** Gauss–Newton polish of Horn's rotation on the centred controls. Horn's 4×4 eigenproblem squares the
+     * conditioning: with a weakly observed axis (nearly collinear controls) its eigenvector carries ~eps/gap of
+     * roundoff (1e-5 rad was observed for a 30 m line with a 0.1 mm offset). Solving for a small rotation vector ω
+     * (b − R a ≈ ω × R a) with geokit-core's QR least squares works on the residuals directly. A step is kept only if it
+     * does not increase the weighted objective, so a well-conditioned Horn solution is unchanged in substance.
+     */
+    private fun refine(r0:DoubleArray,a:List<DoubleArray>,b:List<DoubleArray>,w:DoubleArray):DoubleArray {
+        fun objective(r:DoubleArray)=a.indices.sumOf{i->(0..2).sumOf{k->val e=b[i][k]-(0..2).sumOf{r[k*3+it]*a[i][it]};w[i]*e*e}}
+        var r=r0;var best=objective(r)
+        repeat(3){
+            if(best==0.0)return r
+            val rows=ArrayList<DoubleArray>(3*a.size);val obs=ArrayList<Double>(3*a.size);val wts=ArrayList<Double>(3*a.size)
+            for(i in a.indices){
+                val q=DoubleArray(3){k->(0..2).sumOf{r[k*3+it]*a[i][it]}}
+                rows.add(doubleArrayOf(0.0,q[2],-q[1]));rows.add(doubleArrayOf(-q[2],0.0,q[0]));rows.add(doubleArrayOf(q[1],-q[0],0.0))
+                for(k in 0..2){obs.add(b[i][k]-q[k]);wts.add(w[i])}
+            }
+            val omega=try{WeightedLeastSquares.solve(rows.toTypedArray(),obs.toDoubleArray(),wts.toDoubleArray()).parameters()}
+                catch(_:IllegalArgumentException){return r}
+            val next=multiply(rodrigues(omega),r)
+            val value=objective(next)
+            if(!(value<=best))return r
+            r=next;best=value
+        }
+        return r
+    }
+
+    private fun rodrigues(v:DoubleArray):DoubleArray {
+        val angle=sqrt(v.sumOf{it*it})
+        if(angle==0.0)return doubleArrayOf(1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0)
+        val x=v[0]/angle;val y=v[1]/angle;val z=v[2]/angle;val c=cos(angle);val s=sin(angle);val t=1-c
+        return doubleArrayOf(c+x*x*t,x*y*t-z*s,x*z*t+y*s, y*x*t+z*s,c+y*y*t,y*z*t-x*s, z*x*t-y*s,z*y*t+x*s,c+z*z*t)
+    }
+
+    private fun multiply(p:DoubleArray,q:DoubleArray)=DoubleArray(9){k->(0..2).sumOf{p[(k/3)*3+it]*q[it*3+k%3]}}
     public fun evaluate(transform:RigidTransform3D,points:List<ControlPoint>):ResidualReport {
         val w=weights(points)
         val residuals=points.map{p->val q=transform.apply(p.source);ControlResidual(p.id,CalibrationPoint(p.target.eastM-q.eastM,p.target.northM-q.northM,p.target.upM-q.upM))}
-        fun rms(value:(ControlResidual)->Double)=residuals.indices.fold(0.0){h,i->hypot(h,sqrt(w[i])*value(residuals[i]))}/sqrt(w.sum())
-        return ResidualReport(residuals,rms{it.horizontalM},rms{it.delta.upM},rms{it.spatialM},residuals.maxOf{it.spatialM})
+        return report(residuals,w)
     }
     private fun weights(points:List<ControlPoint>):DoubleArray {
         require(points.isNotEmpty()&&points.map{it.id}.toSet().size==points.size)
@@ -86,7 +133,8 @@ public object RigidCalibration {
     private fun largestEigenvector(a:DoubleArray):DoubleArray {
         val v=DoubleArray(16){if(it%5==0)1.0 else 0.0}
         val scale=a.maxOf{abs(it)}
-        require(scale.isFinite()&&scale>0){"Unobservable rigid rotation"}
+        require(scale.isFinite()){"Rigid fit overflow"}
+        requireGeometry(scale>0){"Unobservable rigid rotation"}
         for(i in a.indices)a[i]/=scale
         repeat(128){
             var p=0;var q=1
@@ -94,7 +142,7 @@ public object RigidCalibration {
             val x=a[4*p+q]
             if(abs(x)<1e-15){
                 val order=(0..3).sortedByDescending{a[5*it]}
-                require(a[5*order[0]]-a[5*order[1]]>1e-12){"Ambiguous rigid rotation"}
+                requireGeometry(a[5*order[0]]-a[5*order[1]]>1e-12){"Ambiguous rigid rotation"}
                 return DoubleArray(4){v[4*it+order[0]]}
             }
             val theta=.5*atan2(2*x,a[5*q]-a[5*p]);val c=cos(theta);val s=sin(theta)
