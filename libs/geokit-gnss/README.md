@@ -120,6 +120,32 @@ adapter.reconnectNow("receiver changed")   // drop and reconnect, e.g. after a n
 adapter.stop()
 ```
 
+**Lifecycle and provenance (verified 2026-11-29).**
+- One socket owner per attempt; it is closed on every path: connect failure, remote close, read error, `stop()`, and
+  cancellation of the owning scope (a child coroutine closes a socket blocked in `connect`/`read` at once).
+- Connection generations: `start()` and `stop()` each advance the generation; a line from a stopped reader is never
+  fused, and a fix is published only while the connection that **delivered its GGA** is current.
+- Each GGA's original **arrival** (`FixProvenance.arrivalMonotonicMs`, the source's `monotonicNowMs` when the line
+  was read) and **connection generation** are recorded at ingestion (`NmeaFuser.accept(line, arrivalMonotonicMs,
+  connectionGeneration)`) and kept through a GST hold, release by the next epoch / the 300 ms timer / end of stream,
+  datum normalisation and copies. Distinguish: arrival (host monotonic, when the line was read) ≠ publication
+  (when the fuser released it) ≠ `Fix.timeUtc` (GNSS UTC epoch) ≠ processing time ≠ wall clock. Use the same
+  monotonic clock for the source and any association logic (the Emlid associator).
+- Host callbacks (`onLine`, `onTaggedLine`, `onConnectionGeneration`) are synchronous, run outside the lifecycle
+  lock (generation-checked) and are isolated: an exception, including a `CancellationException` thrown by host code,
+  is logged and never skips cleanup or keeps a sentence from the fuser. Keep them short.
+- Reading: `BoundedNmeaLines` ends records at LF, CRLF or a lone CR; keeps a partial record, an oversized state and
+  a pending CR across socket timeouts; discards records over 4096 characters (counted separately from empty lines);
+  memory is bounded by that limit. Two read timeouts in silence, or a stream with no `$` sentence for the same time
+  (e.g. continuous garbage), end the connection.
+- Measured development baseline (opt-in `GEOKIT_BENCH=1`; OpenJDK 21, 20 CPUs): ~0.7 M lines/s through
+  `BoundedNmeaLines`, ~0.3 M GGA/s through `NmeaFuser.accept` — far above receiver rates.
+
+**Capture admission.** `ObservationSession(..., admit = { fix, average -> ... })` offers each fix that passed the
+policy gates for final admission immediately before the average changes: call `average()` and return true, or return
+false. A host commits its own state (e.g. an `OccupationReferenceGate` admission token) and averages in one step,
+under the lock its invalidations take, so a refused or stale admission never contaminates the average.
+
 Replay works the same way: `ReplayAdapter(scope).apply { load(myLineSource); start() }`, where
 `myLineSource` is any `NmeaLineSource` (a file, a test resource). Its fixes are `Provider.REPLAY`.
 
