@@ -48,6 +48,27 @@ public final class io/github/pennstatecs/geokit/accuracy/HorizontalCovariance {
 	public final fun radialRmsM ()D
 }
 
+public final class io/github/pennstatecs/geokit/accuracy/PoleUncertainty {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/PoleUncertainty;
+	public final fun antennaHeightSigmaM (DD)D
+	public final fun tiltedPole (DDDDDD)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public final fun verticalPole (DDDD)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+}
+
+public final class io/github/pennstatecs/geokit/accuracy/StakeoutErrorPropagation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/StakeoutErrorPropagation;
+	public final fun local (DDLio/github/pennstatecs/geokit/accuracy/HorizontalCovariance;D)Lio/github/pennstatecs/geokit/accuracy/StakeoutUncertainty;
+	public static synthetic fun local$default (Lio/github/pennstatecs/geokit/accuracy/StakeoutErrorPropagation;DDLio/github/pennstatecs/geokit/accuracy/HorizontalCovariance;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/StakeoutUncertainty;
+}
+
+public final class io/github/pennstatecs/geokit/accuracy/StakeoutUncertainty {
+	public final fun getBearingDeg ()Ljava/lang/Double;
+	public final fun getBearingSigmaDeg ()Ljava/lang/Double;
+	public final fun getDistanceM ()D
+	public final fun getDistanceSigmaM ()Ljava/lang/Double;
+	public final fun getLinearizationReliable ()Z
+}
+
 public final class io/github/pennstatecs/geokit/accuracy/SurveyUncertainty {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/SurveyUncertainty;
 	public final fun datum (Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/convert/GeodeticDatum;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;DLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;Lio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;D)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
