@@ -51,6 +51,12 @@ internal class ControlPointCorrespondenceManager(
             selection.snap, selection.triangleIndex, selection.snapDisplacementM)
     }
 
+    fun changeRole(referenceId: String, role: Role): Boolean {
+        val pair = pairs[referenceId] ?: return false
+        pairs[referenceId] = pair.copy(role = role)
+        return true
+    }
+
     fun remove(referenceId: String): Boolean = pairs.remove(referenceId) != null
     fun clear() = pairs.clear()
 
