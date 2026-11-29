@@ -249,6 +249,10 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.junit)
     testImplementation(libs.mockito.core)
+    // Pure-JVM unit tests: the mockable android.jar's org.json stubs return null under
+    // unitTests.isReturnDefaultValues, so test against Android's own org.json API (android-json),
+    // exactly as the geokit library modules do. Not org.json:json, which stays excluded above.
+    testImplementation(libs.android.json)
     debugImplementation(libs.androidx.fragment.testing)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
