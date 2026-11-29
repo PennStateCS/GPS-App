@@ -52,11 +52,14 @@ public class ObservationSession(
     /** Monotonic clock in milliseconds (never jumps with clock corrections). Injectable for tests. */
     private val monotonicNowMs: () -> Long = { System.nanoTime() / 1_000_000L },
     /**
-     * Called (on [scope]) for each fix actually averaged, after every policy gate. Upstream filters (height, position
-     * reference) only *admit* a fix; this says it contributed, so provenance can be derived from averaged epochs
-     * only (e.g. OccupationReferenceGate.commit).
+     * Final admission (on [scope]) of a fix that passed every policy gate, immediately before it changes the average:
+     * call `average()` to add it and return true, or return false (without calling it) to exclude it. Upstream filters
+     * (height, position reference) only *pre-admit* a fix; this is where a host makes its last check and commits its
+     * own state (e.g. an OccupationReferenceGate admission token) atomically with the averaging, under whatever lock
+     * its invalidations use. A fix whose admission fails therefore never contaminates the average. `average()` is
+     * synchronous, non-blocking and may be called at most once. Default: average every fix.
      */
-    private val onAveraged: (Fix) -> Unit = {},
+    private val admit: (fix: Fix, average: () -> Unit) -> Boolean = { _, average -> average(); true },
 ) {
 
     /**
@@ -233,14 +236,24 @@ public class ObservationSession(
                         (fix.diffAgeS?.let { it <= policy.maxDiffAgeSec } ?: false)
                     okMode && freshFix && freshCorr && fix.altEllipsoidalM != null
                 }
+                .filter { fix ->
+                    // Last check before the accumulators change: the host commits its admission and the averaging
+                    // runs inside it (see [admit]); a refused fix leaves every accumulator untouched.
+                    var averaged = false
+                    val (x, y, z) = Ellipsoid.WGS84.toEcef(fix.latDeg, fix.lonDeg, fix.altEllipsoidalM!!)
+                    val ok = admit(fix) {
+                        check(!averaged) { "average() called twice" }
+                        averaged = true
+                        xs.push(x); ys.push(y); zs.push(z)
+                    }
+                    ok && averaged
+                }
                 .onEach { fix ->
                     /*
-                     * Convert the accepted geodetic position to ECEF before averaging.
-                     * This puts the samples into a meter-based 3D coordinate system.
+                     * The accepted geodetic position was converted to ECEF and pushed in the admission step above
+                     * (a meter-based 3D coordinate system for averaging).
                      */
                     val (x, y, z) = Ellipsoid.WGS84.toEcef(fix.latDeg, fix.lonDeg, fix.altEllipsoidalM!!)
-                    xs.push(x); ys.push(y); zs.push(z)
-                    onAveraged(fix)
                     val r = ref ?: Triple(x, y, z).also { ref = it; refLatLon = fix.latDeg to fix.lonDeg }
                     val (rl, rn) = refLatLon!!
                     val (de, dn, du) = LocalEnu(rl, rn).enuFromEcefDelta(x - r.first, y - r.second, z - r.third)

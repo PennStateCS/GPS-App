@@ -53,6 +53,24 @@ public class EmlidTiltAssociator(
     /** Whether a fix belongs to the active reader and has not been invalidated by a reset. */
     public fun isCurrent(fix: Fix): Boolean = synchronized(lock) { currentLocked(fix) }
 
+    /**
+     * Evidence revision: advances on every [reset] and [beginConnection]. Read it **before** classifying a fix and
+     * pass it to [runIfCurrent], so an interpretation made under settings that a reset has since replaced is never
+     * acted on.
+     */
+    public val evidenceRevision: Long get() = synchronized(lock) { revision }
+
+    /**
+     * Runs [block] while holding the associator's lock — the same lock [reset] and [beginConnection] take — only if
+     * [fix] is still current and the evidence [evidenceRevision] still equals [expectedRevision]; returns its result, or false
+     * without running it. Because a reset cannot interleave, an action such as committing a capture admission and
+     * averaging the fix is atomic with respect to connection and profile changes. [block] must be short and must not
+     * call back into this associator from another thread.
+     */
+    public fun runIfCurrent(fix: Fix, expectedRevision: Long, block: () -> Boolean): Boolean = synchronized(lock) {
+        if (revision != expectedRevision || !currentLocked(fix)) false else block()
+    }
+
     private fun currentLocked(fix: Fix): Boolean {
         val p = fix.provenance
         if (connectionGeneration != p?.connectionGeneration) return false

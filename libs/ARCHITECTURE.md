@@ -128,16 +128,16 @@ is invalid (`VerticalAccuracyValidity`), and missing is `null` (unverified), nev
 
 | Class | Thread-safety | Lifecycle / ownership |
 |---|---|---|
-| `TcpNmeaSource` | `start` / `stop` synchronised; one connection per start; reader on `Dispatchers.IO` | caller's scope; owns its socket; `stop` closes it, bumps a generation and clears replay caches |
+| `TcpNmeaSource` | `start` / `stop` synchronised; one connection per start; reader on `Dispatchers.IO`; host callbacks run outside the lock (generation-checked), fusion under it | caller's scope; owns its socket; `stop` or scope cancellation closes it; `stop` bumps a generation and clears replay caches; fixes keep their GGA's arrival and generation |
 | `ReconnectingNmeaAdapter` | `start` / `stop` / `reconnectNow` from the caller's thread; loop in the caller's scope | owns the `TcpNmeaSource` it drives; stop is idempotent |
 | `NmeaFuser` | `accept` from one reader thread in stream order; internal state locked | none (pure state); `reset` / `flush` from the owner |
 | `ReplayAdapter` | `start` / `stop` from one caller (the switchboard serialises them) | caller's scope; owns its playback jobs |
 | `NmeaTcpProbe` | one probe per call; safe to run concurrently | owns a short-lived socket, closed on every path and on cancellation |
 | `RunningHorizontalCovariance` | not thread-safe; serialize sample and snapshot access | caller owns accumulator; reset clears state |
 | `HorizontalCovariance`, `HorizontalConfidenceEllipse` | immutable, thread-safe | none |
-| `ObservationSession` | not thread-safe: `start` / `cancel` from one thread, single-threaded scope | caller's scope; `cancel` ends collection |
+| `ObservationSession` | not thread-safe: `start` / `cancel` from one thread, single-threaded scope; `admit` runs synchronously before each averaging step | caller's scope; `cancel` ends collection |
 | `OccupationReferenceGate`, `HeightAdmission`, `CorrectionAgeMonitor`, `GroundHeightHysteresis` | single-threaded state machines (callers serialise) | no resources; a `Stop` is terminal for the gate; others reset via `reset` / a new instance |
-| `EmlidTiltTracker`, `EmlidTiltAssociator` | thread-safe (ETC on the reader thread, association in coroutines) | no resources; `reset` starts a new generation |
+| `EmlidTiltTracker`, `EmlidTiltAssociator` | thread-safe (ETC on the reader thread, association in coroutines); `runIfCurrent` holds the associator lock (the one resets take) while its short block runs — lock order: associator → caller state, never the reverse | no resources; `reset` / `beginConnection` advance `evidenceRevision` |
 | `EmlidReachDevice` | `start(host)` / `stop` from one coroutine | owns its HTTP / socket.io loops and scope; `stop` cancels them and closes the socket |
 | Geoid models / `GeoidTileCache` | thread-safe; tiles decoded outside the lock | own decoded tiles (bounded LRU); data loads on first use on the caller's thread |
 | Registries (`CrsRegistry`, `FrameTransformationRegistry`), projections, `ModelTransform` | immutable, thread-safe | none |

@@ -152,4 +152,58 @@ class EmlidTiltAssociatorTest {
         assertEquals(TiltMatch.NOT_MATCHED, a.associateNow(old).match)
         assertEquals(TiltMatch.MATCHED, a.associateNow(tagged(4)).match)
     }
+
+    // ------------------------------------------------------------------ 2026-11-29: generation-bound admission
+
+    private fun tagged(hhmmss: String, arrivalMs: Long, generation: Long): Fix = fix(hhmmss, arrivalMs).let {
+        it.copy(provenance = it.provenance!!.copy(connectionGeneration = generation))
+    }
+
+    @Test fun `runIfCurrent runs only for a current fix under an unchanged revision`() {
+        val a = associator(); a.beginConnection(3)
+        val f = tagged("170000.00", now, 3)
+        val rev = a.evidenceRevision
+        assertTrue(a.runIfCurrent(f, rev) { true })
+        assertFalse("block result is returned", a.runIfCurrent(f, rev) { false })
+        a.reset()                                                     // profile / settings reset
+        var ran = false
+        assertFalse(a.runIfCurrent(f, rev) { ran = true; true })
+        assertFalse("never runs after the revision changed", ran)
+        assertFalse("an old-generation fix is never current", a.runIfCurrent(tagged("170001.00", now + 10, 2), a.evidenceRevision) { true })
+        assertFalse("untagged evidence cannot enter a tagged connection", a.runIfCurrent(fix("170001.00", now + 10), a.evidenceRevision) { true })
+    }
+
+    /** A GGA RECEIVED before a reset but released after it (GST hold) carries its original arrival, so the reset cutoff
+     * rejects it; with publication-time stamping it used to be treated as current. */
+    @Test fun `a fix received before a reset is not current even if it is processed after`() {
+        val a = associator(); a.beginConnection(1)
+        val received = now
+        now += 200; a.reset()                                         // reset while the GGA is held
+        now += 150
+        assertFalse(a.isCurrent(tagged("170000.00", received, 1)))
+        assertTrue(a.isCurrent(tagged("170000.20", now, 1)))           // a fix that arrived after the reset is
+    }
+
+    @Test fun `identical UTC times from two connections never match across them`() = runTest {
+        val a = associator(); a.beginConnection(1)
+        a.onSentence(comp("170000.00"), 1)
+        a.beginConnection(2)
+        assertFalse("old connection's ETC is gone", a.onSentence(comp("170000.00"), 1))
+        val r = a.associateNow(tagged("170000.00", now, 2))
+        assertEquals(TiltMatch.NO_ETC_SEEN, r.match)
+        assertEquals(TiltMatch.NOT_MATCHED, a.associateNow(tagged("170000.00", now, 1)).match)
+    }
+
+    @Test fun `a pending association does not survive a connection replacement or a reset`() = runTest {
+        val a = associator(); a.beginConnection(1)
+        a.onSentence(comp("165959.80"), 1)
+        val p1 = async { a.associate(tagged("170000.00", now, 1)) }
+        runCurrent(); a.beginConnection(2); a.onSentence(comp("170000.00"), 2); runCurrent()
+        assertEquals(TiltMatch.NOT_MATCHED, p1.await().match)
+        a.onSentence(comp("170000.80"), 2)
+        val p2 = async { a.associate(tagged("170001.00", now, 2)) }
+        runCurrent(); a.reset(); a.onSentence(comp("170001.00"), 2); runCurrent()
+        assertEquals(TiltMatch.NOT_MATCHED, p2.await().match)
+    }
 }
+

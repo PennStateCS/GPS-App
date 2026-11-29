@@ -25,7 +25,8 @@ import kotlin.concurrent.thread
 class TcpNmeaSourceLifecycleTest {
 
     private class Lines(private val firstTimeOnly: Boolean = false) : LinkLog {
-        val lines: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        // Safe to iterate while reader threads log (Collections.synchronizedList iteration needs external locking).
+        val lines: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
         private val seen = Collections.synchronizedSet(mutableSetOf<String>())
         override fun d(tag: String, message: () -> String) {}
         override fun i(tag: String, message: String) { lines += message }
@@ -286,4 +287,93 @@ class TcpNmeaSourceLifecycleTest {
         assertTrue(runCatching{lines.readLine()}.exceptionOrNull() is java.net.SocketTimeoutException)
         assertEquals("ABCD",lines.readLine())
     }
+
+    // ------------------------------------------------------------------ 2026-11-29 lifecycle regressions
+
+    /** Regression: cancelling the owning scope (not via stop()) left the socket open until the read timeout. */
+    @Test fun `cancelling the owning scope closes a socket blocked in read promptly`() {
+        val server = loopbackServer()
+        val peerClosed = CountDownLatch(1)
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    c.getOutputStream().bufferedWriter().apply { write("$gga1\r\n"); flush() }
+                    val r = runCatching { c.getInputStream().read() }
+                    if (r.isFailure || r.getOrNull() == -1) peerClosed.countDown()
+                }
+            }
+        }
+        val own = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val src = TcpNmeaSource(own, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = Lines(), readTimeoutMs = 30_000)
+        src.start()
+        assertTrue(waitUntil(5_000) { src.parsedFixes().replayCache.isNotEmpty() })
+        val t0 = System.nanoTime()
+        own.cancel()
+        assertTrue("socket closed after scope cancel", peerClosed.await(3, TimeUnit.SECONDS))
+        assertTrue((System.nanoTime() - t0) / 1_000_000 < 3_000)
+    }
+
+    /** Regression: host callbacks ran under the lifecycle lock, so a slow callback blocked stop(). */
+    @Test fun `a blocked line callback does not block stop`() {
+        val server = loopbackServer()
+        thread(isDaemon = true) {
+            runCatching { server.accept().use { c -> c.getOutputStream().bufferedWriter().apply { write("$gga1\r\n"); flush() }; Thread.sleep(5_000) } }
+        }
+        val inCallback = CountDownLatch(1); val release = CountDownLatch(1)
+        val src = TcpNmeaSource(scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = Lines(),
+            onLine = { inCallback.countDown(); release.await(5, TimeUnit.SECONDS) })
+        src.start()
+        assertTrue(inCallback.await(5, TimeUnit.SECONDS))
+        val stopped = CountDownLatch(1)
+        thread { src.stop(); stopped.countDown() }
+        assertTrue("stop() completed while the callback was still blocked", stopped.await(2, TimeUnit.SECONDS))
+        release.countDown()
+        // The line that was in the callback belongs to a stopped generation: never fused or published.
+        Thread.sleep(200)
+        assertTrue(src.parsedFixes().replayCache.isEmpty())
+        assertEquals(0, src.nmeaTimingStats().ggaCount)
+    }
+
+    /** Regression: a stream of discarded / non-NMEA records kept resetting the dead-link detection forever. */
+    @Test fun `a stream with no NMEA sentences ends the connection`() {
+        val server = loopbackServer()
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    val out = c.getOutputStream()
+                    val junk = ("x".repeat(5_000) + "\n").toByteArray()
+                    repeat(400) { out.write(junk); out.flush(); Thread.sleep(5) }
+                }
+            }
+        }
+        val log = Lines()
+        val src = TcpNmeaSource(scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = log, readTimeoutMs = 200)
+        src.start()
+        assertTrue(waitUntil(5_000) { log.lines.any { it.contains("carries no NMEA sentences") } })
+        assertTrue(waitUntil(2_000) { !src.isConnectionActive() })
+    }
+
+    /** Published fixes carry the arrival time of their own GGA line, read on the source's monotonic clock. */
+    @Test fun `published fixes carry their line arrival time and generation`() {
+        val server = loopbackServer()
+        thread(isDaemon = true) {
+            runCatching { server.accept().use { c -> c.getOutputStream().bufferedWriter().apply { write("$gga1\r\n"); flush() }; Thread.sleep(2_000) } }
+        }
+        val clock = java.util.concurrent.atomic.AtomicLong(5_000)
+        val gens = Collections.synchronizedList(mutableListOf<Long>())
+        val src = TcpNmeaSource(scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = Lines(),
+            monotonicNowMs = { clock.getAndAdd(1_000) }, onConnectionGeneration = { gens += it })
+        try {
+            src.start()
+            assertTrue(waitUntil(5_000) { src.parsedFixes().replayCache.isNotEmpty() })
+            val p = src.parsedFixes().replayCache.single().provenance!!
+            assertEquals(gens.last(), p.connectionGeneration)
+            assertTrue("arrival from the clock at line read: ${p.arrivalMonotonicMs}", p.arrivalMonotonicMs!! >= 5_000)
+        } finally { src.stop() }
+    }
 }
+

@@ -123,6 +123,14 @@ class ReceiverTiltMonitor(
         clearStatus()
     }
 
+    /** Evidence revision (advances on every reset / new connection); read it before classifying a fix. */
+    val evidenceRevision: Long get() = associator.evidenceRevision
+
+    /** Runs [block] atomically with resets, only if [fix] is current and [expectedRevision] unchanged (see geokit
+     * EmlidTiltAssociator.runIfCurrent). */
+    fun runIfCurrent(fix: Fix, expectedRevision: Long, block: () -> Boolean): Boolean =
+        associator.runIfCurrent(fix, expectedRevision, block)
+
     private fun clearStatus() {
         synchronized(rateLock) { recentEtcAtMs.clear() }
         lastFixClassification = null
@@ -229,9 +237,11 @@ class ReceiverTiltMonitor(
                 if (fix.provider != Provider.EXTERNAL_TCP && fix.provider != Provider.EXTERNAL_BT) return@collect
                 // Arrival time (recorded by the feed before any buffering), not this collector's processing time.
                 val seen = arrivalOf(fix) ?: clockMs()
+                val rev = associator.evidenceRevision
                 val c = classify(fix, seenAtMs = seen)
-                lastFixClassification = c
-                lastFixClassifiedAtMs = seen
+                // classify may wait for an ETC: a reset meanwhile (new connection / profile) must not let this obsolete
+                // classification overwrite the replacement's status. Published atomically with resets.
+                associator.runIfCurrent(fix, rev) { lastFixClassification = c; lastFixClassifiedAtMs = seen; true }
                 refreshStatus()
             }
         }
@@ -244,8 +254,12 @@ class ReceiverTiltMonitor(
      */
     fun heightsMayBePoleTip(): Boolean {
         val s = _status.value
-        if (!s.applicable) return false
-        return s.reference == EpochReference.POLE_TIP || s.reference == EpochReference.MAY_BE_COMPENSATED
+        // Not gated on the profile: an IMU receiver configured under a profile without tilt (e.g. RS2+) is classified
+        // by the unknown-profile rules and may report POLE_TIP / MAY_BE_COMPENSATED; its heights must not feed the
+        // antenna-based AR / mock-location altitude either (2026-11-29).
+        if (s.reference == EpochReference.POLE_TIP || s.reference == EpochReference.MAY_BE_COMPENSATED) return true
+        // No recent classification (stale or not yet made) while the live ETC shows the tilt engine on: conservative.
+        return s.reference == null && recentTiltOn()
     }
 
     /** Recomputes [status] now (also run by the ticker, each observed fix, settings changes and resets). */
