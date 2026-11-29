@@ -262,3 +262,8 @@ GPL-3.0, like the rest of the repository (see the repository `LICENSE`). Runtime
 ### RTCM3 and NTRIP metadata
 
 `rtcm.Crc24Q`, `Rtcm3` and `RtcmStreamDecoder` support transport CRC, single-frame encoding/decoding and incremental bounded framing with resynchronization diagnostics. Message type is a 12-bit identifier only, not semantic validation. Reset decoder on connection changes. `ntrip.NtripSourceTableParser` reads decoded STR source-table records and reports missing termination/malformed entries; HTTP transport, credential handling, correction streaming and message-body decoding are not implemented. No receiver behavior changes.
+
+
+### Synthetic GNSS test streams
+
+`NmeaWriter` frames arbitrary printable sentence bodies and generates GGA/RMC with explicit UTC, quality, heights and optional fields. `SyntheticGnss.epochs` generates deterministic lazy stationary or constant-velocity local ENU scenarios with seeded independent Gaussian noise and caller-defined quality/correction age transitions. `SyntheticEpoch.nmea` requires explicit synthetic geoid separation for MSL height; missing separation leaves height unknown. All output is synthetic test data; no live provider is activated. Consumers can feed lines to their existing replay or parser tests.

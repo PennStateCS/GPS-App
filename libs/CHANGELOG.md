@@ -116,3 +116,7 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ### GNSS protocol utilities (unreleased)
 - Added RTCM3 framing, CRC-24Q, incremental decoder and NTRIP source-table stream metadata parser.
+
+
+### Synthetic GNSS (unreleased)
+- Added deterministic stationary/moving test trajectories and GGA/RMC sentence generation with configurable noise and correction/quality transitions.

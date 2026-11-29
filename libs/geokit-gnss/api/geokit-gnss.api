@@ -1349,6 +1349,13 @@ public final class io/github/pennstatecs/geokit/gnss/model/TimestampSource : jav
 	public static fun values ()[Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
 }
 
+public final class io/github/pennstatecs/geokit/gnss/nmea/NmeaWriter {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/nmea/NmeaWriter;
+	public final fun frame (Ljava/lang/String;)Ljava/lang/String;
+	public final fun gga (Ljava/time/Instant;Ljava/lang/Double;Ljava/lang/Double;ILjava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)Ljava/lang/String;
+	public final fun rmc (Ljava/time/Instant;Ljava/lang/Double;Ljava/lang/Double;ZLjava/lang/Double;Ljava/lang/Double;)Ljava/lang/String;
+}
+
 public final class io/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/nmea/parse/DefaultNmeaRegistry;
 	public final fun create (ZZLjava/util/Map;Ljava/util/Set;)Lio/github/pennstatecs/geokit/gnss/nmea/parse/NmeaRegistry;
@@ -1851,6 +1858,23 @@ public final class io/github/pennstatecs/geokit/gnss/satellites/SatelliteInvento
 	public synthetic fun <init> (DDLkotlin/jvm/functions/Function0;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun consume (Lio/github/pennstatecs/geokit/gnss/bus/adapters/GsvMessage;)Lio/github/pennstatecs/geokit/gnss/model/SkySnapshot;
 	public final fun reset ()V
+}
+
+public final class io/github/pennstatecs/geokit/gnss/simulation/SyntheticEpoch {
+	public final fun getCorrectionAgeS ()Ljava/lang/Double;
+	public final fun getCourseDeg ()Ljava/lang/Double;
+	public final fun getEllipsoidalHeightM ()Ljava/lang/Double;
+	public final fun getLatitudeDeg ()Ljava/lang/Double;
+	public final fun getLongitudeDeg ()Ljava/lang/Double;
+	public final fun getQuality ()I
+	public final fun getSpeedMps ()Ljava/lang/Double;
+	public final fun getTime ()Ljava/time/Instant;
+	public final fun nmea (Ljava/lang/Double;Ljava/lang/Integer;Ljava/lang/Double;)Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/simulation/SyntheticGnss {
+	public fun <init> (DDDJ)V
+	public final fun epochs (Ljava/time/Instant;IJDDDDDDLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lkotlin/sequences/Sequence;
 }
 
 public final class io/github/pennstatecs/geokit/gnss/time/HostClockObservation$Measured : io/github/pennstatecs/geokit/gnss/time/HostClockObservation {
