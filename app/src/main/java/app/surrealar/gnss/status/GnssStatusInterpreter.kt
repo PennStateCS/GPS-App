@@ -114,18 +114,9 @@ object GnssStatusInterpreter {
     }
 
     /** Solution quality (Home rows 11–16). */
-    fun quality(rtkStatus: RtkStatus, hAccM: Double?, hAccEstimated: Boolean): Quality {
-        val reportedH = hAccM?.takeIf { !hAccEstimated && it.isFinite() && it >= 0.0 }
-        return when (rtkStatus) {
-            RtkStatus.FIX -> when {
-                reportedH == null -> Quality.FIX_UNVERIFIED
-                reportedH <= HIGH_ACCURACY_H_M -> Quality.HIGH_ACCURACY
-                else -> Quality.ACCURACY_BELOW_TARGET
-            }
-            RtkStatus.FLOAT -> Quality.FLOAT
-            else -> if (reportedH != null && reportedH > LOW_ACCURACY_M) Quality.LOW_ACCURACY else Quality.POSITION_AVAILABLE
-        }
-    }
+    fun quality(rtkStatus: RtkStatus, hAccM: Double?, hAccEstimated: Boolean): Quality =
+        Quality.valueOf(io.github.pennstatecs.geokit.gnss.accuracy.SolutionQualityClassifier.classify(
+            rtkStatus,hAccM,hAccEstimated,HIGH_ACCURACY_H_M,LOW_ACCURACY_M).name)
 
     /**
      * Raw (un-stabilised) staleness: a reported age above [STALE_CORRECTION_S]. Home's fallback when no toolbar frame
