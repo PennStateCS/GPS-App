@@ -13,6 +13,11 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Horizontal uncertainty foundations
+- Added local east/north covariance validation, Gaussian confidence ellipses and horizontal RMS in geokit-core.
+- Added online Bessel-corrected horizontal sample covariance with explicit insufficient-sample results.
+- Additive APIs only; existing GNSS capture, accuracy display and AR behavior are unchanged.
+
 ### Final integrity and extraction pass (2026-11-28)
 - **Occupation integrity:** NOT_APPLICABLE epochs bind the antenna group (a pole tip can no longer join an
   average of NOT_APPLICABLE epochs — confirmed defect); `commit(evidence)` replaced by single-use `Admission`

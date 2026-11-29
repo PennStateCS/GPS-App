@@ -6,6 +6,23 @@ public final class io/github/pennstatecs/geokit/accuracy/HorizontalAccuracy {
 	public final fun r68FromHorizontalRms (D)D
 }
 
+public final class io/github/pennstatecs/geokit/accuracy/HorizontalConfidenceEllipse {
+	public fun <init> (DDLjava/lang/Double;D)V
+	public final fun getMajorBearingDeg ()Ljava/lang/Double;
+	public final fun getProbability ()D
+	public final fun getSemiMajorM ()D
+	public final fun getSemiMinorM ()D
+}
+
+public final class io/github/pennstatecs/geokit/accuracy/HorizontalCovariance {
+	public fun <init> (DDD)V
+	public final fun confidenceEllipse (D)Lio/github/pennstatecs/geokit/accuracy/HorizontalConfidenceEllipse;
+	public final fun getEastNorthCovarianceM2 ()D
+	public final fun getEastVarianceM2 ()D
+	public final fun getNorthVarianceM2 ()D
+	public final fun radialRmsM ()D
+}
+
 public final class io/github/pennstatecs/geokit/capability/CoordinateCapabilities {
 	public static final field DEFAULT_EPOCH D
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/capability/CoordinateCapabilities;
@@ -2039,6 +2056,16 @@ public final class io/github/pennstatecs/geokit/stakeout/StakeoutStatus : java/l
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
 	public static fun values ()[Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
+}
+
+public final class io/github/pennstatecs/geokit/stats/RunningHorizontalCovariance {
+	public fun <init> ()V
+	public final fun getCount ()J
+	public final fun meanEastM ()Ljava/lang/Double;
+	public final fun meanNorthM ()Ljava/lang/Double;
+	public final fun push (DD)V
+	public final fun reset ()V
+	public final fun sampleCovariance ()Lio/github/pennstatecs/geokit/accuracy/HorizontalCovariance;
 }
 
 public final class io/github/pennstatecs/geokit/stats/RunningStats {
