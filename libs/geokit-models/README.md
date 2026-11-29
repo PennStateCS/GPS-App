@@ -152,3 +152,8 @@ asserted too.
 
 
 `GlbMeshReader.read(bytes, maxVertices, maxTriangles)` extracts embedded static uncompressed triangle primitives from the selected scene, applies node transforms, corrects reflected winding, and fails closed on unsupported geometry or invalid ranges. Explicit output budgets include instantiated primitives; positions are float VEC3, indices unsigned byte/short/int. External buffers, sparse/quantized/compressed geometry, animation and morphing are outside this initial reader. `MeshSpatialIndex(mesh, leafSize)` builds a median-partitioned BVH and provides accelerated first-hit and nearest-point queries. Regression tests compare against linear queries; full build and independent validation pending.
+
+
+### Terrain and model inspection
+
+`TerrainSurface` requires an explicitly transformed ENU metre mesh (X east, Y north, Z up), not raw glTF Y-up vertices. It exposes highest/lowest elevation, all vertical triangle intersections (with duplicates along shared edges), face slope/downhill aspect, and uniformly sampled profiles preserving misses. `TerrainMeasurements.projectedAreaM2` sums projected triangle areas, not a union footprint. `ModelDeviation` compares identified surveyed points in the same frame to nearest 3-D surface points or a selected vertical surface, preserving unmatched points and reporting signed vertical bias and RMS statistics. No coordinate conversion or physical accuracy is inferred. `MeshSpatialIndex.allHits` returns all forward triangle hits with an explicit hit budget. Full build, independent numerical and field verification remain pending.
