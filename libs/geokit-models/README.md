@@ -157,3 +157,8 @@ asserted too.
 ### Terrain and model inspection
 
 `TerrainSurface` requires an explicitly transformed ENU metre mesh (X east, Y north, Z up), not raw glTF Y-up vertices. It exposes highest/lowest elevation, all vertical triangle intersections (with duplicates along shared edges), face slope/downhill aspect, and uniformly sampled profiles preserving misses. `TerrainMeasurements.projectedAreaM2` sums projected triangle areas, not a union footprint. `ModelDeviation` compares identified surveyed points in the same frame to nearest 3-D surface points or a selected vertical surface, preserving unmatched points and reporting signed vertical bias and RMS statistics. No coordinate conversion or physical accuracy is inferred. `MeshSpatialIndex.allHits` returns all forward triangle hits with an explicit hit budget. Full build, independent numerical and field verification remain pending.
+
+
+### Model frames and exact sections
+
+`MeshFrameTransform` applies explicit orthogonal axes, positive uniform scale and source/target origins with double precision; reflected transforms reverse winding. `MeshFrames` includes explicit east-up-south and existing west-up-north model conventions, rebasing, and international/US survey foot factors. These operations do not establish georeferencing or change a height datum. `MeshSections` intersects triangles with arbitrary planes, reporting coplanar faces and isolated touches. `TerrainSections` extracts elevation contour segments and finite vertical baseline cross-sections in ENU metres. Segments retain original triangle indices; shared edges can duplicate, coplanar patches are not filled, and segments are not stitched. Output budgets fail closed. Verification pending.
