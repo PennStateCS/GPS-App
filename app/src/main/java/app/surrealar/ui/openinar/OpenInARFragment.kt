@@ -2615,7 +2615,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     key        = coord.id,
                     worldMatrix = model.copyOf(),
                     filePath   = entryModelFilePath,
-                    coordScale = arModelScale
+                    coordScale = arModelScale,
+                    storedHeightAnchor = !entry.onTerrain
                 )
                 if (coord.id == moveTargetId) frameMoveAnchor = model.copyOf()   // for the move gestures
             } else {
@@ -3346,6 +3347,13 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private var correspondenceMode:ModelCorrespondenceGeometry.Snap?=null
     private var surveyReferences: SurveyReferenceController? = null
 
+    private fun hasLiveStoredAnchor(id: String): Boolean {
+        val snap = arRenderSnapshot ?: return false
+        val path = moveItem(id)?.modelFilePath ?: return false
+        return snap.cameraTracking && snap.earthTracking && !shouldRebuildAnchors &&
+            snap.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor }
+    }
+
     private fun currentControlSession(id: String, controller: SurveyReferenceController): Boolean {
         if (_binding == null || moveTargetId != id || moveSession.isConfirming || surveyReferences !== controller) return false
         val anchor = moveItem(id)?.coordinate ?: return false
@@ -3435,6 +3443,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         capturedRevision: String) {
         if (moveTargetId != id || moveSession.isConfirming || _binding == null) return
         val ctx = context ?: return
+        if (!hasLiveStoredAnchor(id)) {
+            showMoveMessage("Registration requires a live tracked stored-height anchor"); return
+        }
         val anchor = moveItem(id)?.coordinate ?: return
         val revision = registrationRevision(id) ?: return
         if (revision != capturedRevision) {
@@ -3472,7 +3483,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             "\n\nEpoch gap: %.3f days. Selecting a role acknowledges the static-site approximation: no epoch propagation is applied.", controller.epochGapDays(point)) else "")
                     .setItems(arrayOf("Calibration control","Independent check")) { _, roleIndex ->
                         if (_binding == null || moveTargetId != id || moveSession.isConfirming ||
-                            surveyReferences !== controller) return@setItems
+                            surveyReferences !== controller || !hasLiveStoredAnchor(id)) return@setItems
                         val latestAnchor = moveItem(id)?.coordinate ?: return@setItems
                         val latestRevision = registrationRevision(id) ?: return@setItems
                         val latest = lastDbItems.map { it.coordinate }
