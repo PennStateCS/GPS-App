@@ -12,12 +12,33 @@ internal class PrecisionMoveEditor {
     var geographicNudges=false
     var translationStepM=0.10f
     var rotationStepDeg=1f
+    data class Pivot(val eastM:Double,val northM:Double,val sessionYawDeg:Float) {
+        init { require(eastM.isFinite()&&northM.isFinite()&&sessionYawDeg.isFinite()) }
+        fun relativeAt(yaw:Float):Pair<Double,Double> {
+            val a=Math.toRadians((yaw.toDouble()-sessionYawDeg)%360.0)
+            val c=kotlin.math.cos(a);val s=kotlin.math.sin(a)
+            return (c*eastM-s*northM) to (s*eastM+c*northM)
+        }
+    }
+    var pivot:Pivot?=null
+    fun turnDelta(base:ModelMove,yaw:Float):ModelMove {
+        val p=pivot?:return ModelMove(yawDeg=yaw)
+        val (e,n)=p.relativeAt(base.yawDeg)
+        return PrecisionAlignment.pivotTurn(yaw.toDouble(),e,n)
+    }
+    fun turned(base:ModelMove,yaw:Float,up:Float=0f):ModelMove? {
+        if(!yaw.isFinite()||!up.isFinite())return null
+        return try {
+            if(pivot==null)constrained(base,base+ModelMove(upM=up,yawDeg=yaw))
+            else coupled(base,turnDelta(base,yaw)+ModelMove(upM=if(lockUp)0f else up))
+        }catch(_:IllegalArgumentException){null}
+    }
     private val undo=ArrayDeque<ModelMove>()
     private val redo=ArrayDeque<ModelMove>()
     private var gestureStart:ModelMove?=null
     val canUndo get()=undo.isNotEmpty()
     val canRedo get()=redo.isNotEmpty()
-    fun start(){undo.clear();redo.clear();gestureStart=null;lockEast=false;lockNorth=false;lockUp=false;lockYaw=false;gesturesEnabled=true}
+    fun start(){undo.clear();redo.clear();gestureStart=null;pivot=null;lockEast=false;lockNorth=false;lockUp=false;lockYaw=false;gesturesEnabled=true}
     fun constrained(base:ModelMove,desired:ModelMove):ModelMove? {
         if(!listOf(desired.eastM,desired.northM,desired.upM,desired.yawDeg).all{it.isFinite()})return null
         return ModelMove(if(lockEast)base.eastM else desired.eastM,if(lockNorth)base.northM else desired.northM,

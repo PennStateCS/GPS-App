@@ -32,6 +32,19 @@ class PrecisionAlignmentTest {
         assertTrue(runCatching{PrecisionAlignment.alignHeading(0.0,0.0,1.0,0.0,0.0,0.0,.1)}.isFailure)
         assertTrue(runCatching{PrecisionAlignment.pivotTurn(Double.NaN,1.0,1.0)}.isFailure)
     }
+    @Test fun repeatedTurnsUseRotatedPivotVector(){
+        val editor=PrecisionMoveEditor()
+        editor.pivot=PrecisionMoveEditor.Pivot(10.0,0.0,0f)
+        val first=editor.turned(ModelMove(),90f)!!
+        val second=editor.turned(first,90f)!!
+        assertEquals(20f,second.eastM,1e-5f)
+        assertEquals(0f,second.northM,1e-5f)
+        assertEquals(180f,second.yawDeg,0f)
+        editor.lockEast=true
+        assertNull(editor.turned(second,90f))
+        editor.start()
+        assertNull(editor.pivot)
+    }
     @Test fun lockedAxisRejectsCoupledEditAndUndoRestoresWholeMove(){
         val editor=PrecisionMoveEditor();val base=ModelMove()
         val delta=PrecisionAlignment.pivotTurn(90.0,10.0,0.0)
