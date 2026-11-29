@@ -40,7 +40,7 @@ class ZipBuilder(private val zos: ZipOutputStream, private val scrub: (String) -
         text(name, content)
     }
 
-    /** Decides, line by line, what of a source file is written: [emit] zero or more lines per input line. */
+    /** Decides, line by line, what of a source file is written: `emit` zero or more lines per input line. */
     interface LineFilter {
         fun onLine(line: String, emit: (String) -> Unit)
     }
