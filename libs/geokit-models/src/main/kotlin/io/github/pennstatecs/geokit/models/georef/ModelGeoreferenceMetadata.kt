@@ -40,7 +40,7 @@ public object ModelGeoreferenceCodec {
     public fun decode(text:String):ModelGeoreferenceMetadata {
         require(text.length<=65536){"Metadata exceeds size budget"}
         // Malformed JSON is invalid input like any other: IllegalArgumentException, not org.json's JSONException.
-        val j=try{JSONObject(text)}catch(e:org.json.JSONException){throw IllegalArgumentException("Malformed metadata JSON",e)}
+        val j=io.github.pennstatecs.geokit.models.glb.BoundedJson.parseObject(text,65536)
         fun raw(o:JSONObject,k:String):Any? { require(o.has(k)){"Missing $k"};return if(o.isNull(k))null else o.get(k) }
         fun string(o:JSONObject,k:String):String?=raw(o,k)?.let{require(it is String);it}
         fun number(o:JSONObject,k:String):Double?=raw(o,k)?.let{require(it is Number);it.toDouble().also{v->require(v.isFinite())}}
@@ -50,7 +50,7 @@ public object ModelGeoreferenceCodec {
         val ref=ModelCoordinateReference(ModelCoordinateKind.valueOf(requireNotNull(string(r,"kind"))),
             requireNotNull(string(r,"frameId")),number(r,"epochYear"),requireNotNull(number(r,"horizontalMetresPerUnit")),
             requireNotNull(number(r,"verticalMetresPerUnit")),ModelHeightReference.valueOf(requireNotNull(string(r,"heightReference"))),
-            string(r,"verticalDatum"),integer(r,"utmZone"),string(r,"utmHemisphere")?.single(),integer(r,"statePlaneEpsg"))
+            string(r,"verticalDatum"),integer(r,"utmZone"),string(r,"utmHemisphere")?.let{require(it.length==1){"utmHemisphere must be one character"};it[0]},integer(r,"statePlaneEpsg"))
         val origin=ModelEnuOrigin(requireNotNull(number(o,"latitudeDeg")),requireNotNull(number(o,"longitudeDeg")),
             requireNotNull(number(o,"ellipsoidalHeightM")),requireNotNull(string(o,"frameId")),number(o,"epochYear"))
         return ModelGeoreferenceMetadata(ref,origin,string(j,"geoidModelId"),string(j,"geoidDataVersion"),

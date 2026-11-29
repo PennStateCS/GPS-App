@@ -126,4 +126,32 @@ class ModelOrphanSweeperTest {
         assertTrue(removed.isEmpty())
         assertTrue(precious.exists())
     }
+
+    /** Managed GLB bundle: the row references only prepared.glb; source and provenance must survive. */
+    @Test
+    fun `prepared bundle keeps its retained source and provenance, an interrupted bundle is swept`() {
+        val root = tmp.newFolder("models")
+        val bundle = File(root, "glb_site").apply { mkdir() }
+        val files = listOf("site.glb", "prepared.glb", "preparation.json", "georeference.json").map { File(bundle, it).apply { writeText("x"); age(old) } }
+        bundle.age(old)
+        val interrupted = File(root, "glb_other").apply { mkdir() }
+        File(interrupted, "other.glb").apply { writeText("x"); age(old) }
+        File(interrupted, "prepared.glb").apply { writeText("x"); age(old) }
+        interrupted.age(old)
+        val removed = ModelOrphanSweeper.sweep(root, listOf(File(bundle, "prepared.glb").absolutePath), now)
+        assertEquals(listOf(interrupted.name), removed.map { it.name })
+        assertTrue(files.all { it.exists() })
+        assertFalse(interrupted.exists())
+    }
+
+    @Test
+    fun `deleting a prepared model removes the whole bundle and nothing else`() {
+        val root = tmp.newFolder("models")
+        val bundle = File(root, "glb_site").apply { mkdir() }
+        listOf("site.glb", "prepared.glb", "preparation.json").forEach { File(bundle, it).writeText("x") }
+        val neighbour = File(root, "glb_site_1").apply { mkdir() }.also { File(it, "site.glb").writeText("x") }
+        val flat = File(root, "site.glb").apply { writeText("x") }
+        assertTrue(ModelFileCleaner.deleteModelFile(File(bundle, "prepared.glb").absolutePath, root))
+        assertFalse(bundle.exists()); assertTrue(neighbour.exists()); assertTrue(flat.exists())
+    }
 }

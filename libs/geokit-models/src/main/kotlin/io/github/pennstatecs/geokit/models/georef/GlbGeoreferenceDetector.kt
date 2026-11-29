@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.georef
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
 import org.json.JSONObject
 import java.io.EOFException
@@ -115,7 +116,7 @@ public object GlbGeoreferenceDetector {
 
     /** The JSON part of [detect]. Throws on malformed values (caught by [detect]). */
     private fun detectInJson(json: String): Result {
-        val root = try { JSONObject(json) } catch (e: Exception) {
+        val root = try { BoundedJson.parseObject(json, MAX_JSON_BYTES) } catch (e: Exception) {
             return Result.Rejected(Result.Rejected.Reason.JSON_PARSE_ERROR, cause = e)
         }
         fun not(r: Result.NotGeoreferenced.Reason, span: PositionSpan? = null) = Result.NotGeoreferenced(r, span)

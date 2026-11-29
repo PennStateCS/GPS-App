@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.georef
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
 import io.github.pennstatecs.geokit.local.LocalEnu
@@ -38,7 +39,15 @@ public object ExplicitGlbPreparation {
         return prepareInternal(bytes,metadata,undulation,maxRadiusM,maxRoundingM,lookup)
     }
 
+    /** Every rejection is an IllegalArgumentException (org.json access errors on a malformed document included). */
     private fun prepareInternal(bytes:ByteArray,metadata:ModelGeoreferenceMetadata,
+        undulation:ModelUndulation?,maxRadiusM:Double,maxRoundingM:Double,
+        transformation:FrameTransformationLookup.Available?):ByteArray =
+        try { prepareChecked(bytes,metadata,undulation,maxRadiusM,maxRoundingM,transformation) }
+        catch(e:org.json.JSONException){ throw IllegalArgumentException("Invalid glTF JSON: ${e.message}",e) }
+        catch(e:ClassCastException){ throw IllegalArgumentException("Invalid glTF JSON value type",e) }
+
+    private fun prepareChecked(bytes:ByteArray,metadata:ModelGeoreferenceMetadata,
         undulation:ModelUndulation?,maxRadiusM:Double,maxRoundingM:Double,
         transformation:FrameTransformationLookup.Available?):ByteArray {
         require(bytes.size<=GlbGeoreferenceReprojector.MAX_FILE_BYTES)
@@ -47,7 +56,7 @@ public object ExplicitGlbPreparation {
         require(metadata.sourceSha256==null||metadata.sourceSha256==hash)
         val glb=requireNotNull(GlbContainer.parse(bytes));val json=requireNotNull(glb.json);val bin=requireNotNull(glb.bin)
         require(json.length<=GlbGeoreferenceDetector.MAX_JSON_BYTES)
-        val root=JSONObject(glb.text(json))
+        val root=BoundedJson.parseObject(glb.text(json),GlbGeoreferenceDetector.MAX_JSON_BYTES)
         val asset=root.getJSONObject("asset")
         val extras=asset.optJSONObject("extras")?:JSONObject().also{require(!asset.has("extras"));asset.put("extras",it)}
         require(!extras.has(PREPARED_KEY)&&!extras.has(GlbGeoreferenceReprojector.REPROJECTION_MARKER_KEY))
@@ -155,8 +164,11 @@ public object ExplicitGlbPreparation {
         return result
     }
 
-    /** True only for an identical declared frame and coordinate epoch. Unknown
-     * epoch is not evidence of compatibility. No implicit WGS84/ITRF equivalence. */
+    /** SOURCE-declaration check: true only when the declaration's own frame and coordinate epoch are identical to
+     * the caller's and its output axes are WEST_UP_NORTH. Unknown epoch is not evidence of compatibility; no implicit
+     * WGS84/ITRF equivalence. Meaningful for same-frame preparation only: a PREPARED model must be checked with
+     * [PreparedModelReference.placementCompatible], which uses the prepared target frame and epoch (they differ from
+     * the source after cross-frame preparation). */
     public fun placementCompatible(metadata:ModelGeoreferenceMetadata,frameId:String,epochYear:Double?):Boolean =
         metadata.origin.frameId==frameId&&epochYear!=null&&epochYear.isFinite()&&metadata.origin.epochYear==epochYear&&
             metadata.outputAxes=="WEST_UP_NORTH"
