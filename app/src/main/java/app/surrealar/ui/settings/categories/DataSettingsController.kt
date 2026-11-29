@@ -33,6 +33,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.surrealar.data.export.CoordinateBackup
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
@@ -344,7 +345,21 @@ internal class DataSettingsController(
             val raw = try {
                 withContext(Dispatchers.IO) {
                     appContext.contentResolver.openInputStream(uri)?.use { inp ->
-                        BufferedReader(InputStreamReader(inp, StandardCharsets.UTF_8)).readText()
+                        // Bound the read itself: readText() on a user-selected document is an OOM
+                        // vector independent of the parser's own limits, so stop as soon as the
+                        // text cannot be a real backup.
+                        val reader = BufferedReader(InputStreamReader(inp, StandardCharsets.UTF_8))
+                        val buf = CharArray(64 * 1024)
+                        val sb = StringBuilder()
+                        while (true) {
+                            val n = reader.read(buf)
+                            if (n < 0) break
+                            sb.append(buf, 0, n)
+                            require(sb.length <= CoordinateBackup.MAX_BACKUP_CHARS) {
+                                "This backup file is too large to import. Nothing was changed."
+                            }
+                        }
+                        sb.toString()
                     } ?: error("Unable to open input stream")
                 }
             } catch (e: Exception) {

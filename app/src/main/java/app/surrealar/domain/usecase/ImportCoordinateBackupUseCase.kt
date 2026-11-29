@@ -67,10 +67,20 @@ class ImportCoordinateBackupUseCase @Inject constructor(
 
         val parsed: List<Coordinate>
         val skipped: List<String>
-        if (CoordinateBackup.isFullBackup(raw)) {
-            val r = CoordinateBackup.parse(raw)
+        // Validate and parse the user-selected text exactly once through the bounded parser:
+        // the old shape ran isFullBackup, parse and the legacy array parser over the same
+        // document, so a hostile file was recursed up to three times.
+        val root = runCatching { CoordinateBackup.parseRoot(raw) }.getOrNull()
+        if (root != null && CoordinateBackup.isFullBackup(root)) {
+            val r = CoordinateBackup.parse(root)
             parsed = r.coordinates
             skipped = r.skippedInvalid
+        } else if (root != null) {
+            // A valid JSON object that is not a SurReal backup: fail with the clear message
+            // rather than falling through to the legacy array parser, which would reject it
+            // with a less useful error.
+            throw CoordinateBackup.UnsupportedBackupException(
+                "This file is not a SurReal coordinate backup (no coordinate list). Nothing was changed.")
         } else {
             val valid = mutableListOf<Coordinate>()
             val bad = mutableListOf<String>()
@@ -109,7 +119,9 @@ class ImportCoordinateBackupUseCase @Inject constructor(
      * skipped and added to [skipped] so they count in the import summary.
      */
     private fun parseLegacyJsonArray(raw: String, skipped: MutableList<String>): List<Coordinate> {
-        val arr = JSONArray(raw)
+        // Bounded, strict parse of the legacy array root: same depth and duplicate-name rules
+        // as the full-backup path.
+        val arr = CoordinateBackup.parseRootArray(raw)
         val list = mutableListOf<Coordinate>()
         val now = System.currentTimeMillis()
         for (i in 0 until arr.length()) {
