@@ -11,7 +11,7 @@ import app.surrealar.util.DiagnosticsLogger
  *
  * - d/i/w/e → android.util.Log (logcat only), same tag and message.
  * - diagnostic → DiagnosticsLogger.i / .w / .e by level (logcat + the exportable diagnostics log).
- * - enabled / isDue / trace → GnssDebugLog (debug builds only, tag "GnssDebug", "[area] " prefix,
+ * - enabled / isDue / trace → GnssDebugLog (debug builds only, tag "GnssDebug", "`[area]` " prefix,
  *   the same per-key throttle map as the app's own GnssDebugLog.every calls).
  */
 object AndroidGnssLogger : GnssLogger {
