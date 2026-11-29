@@ -619,8 +619,6 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             // preload() is called — even before ARCore anchors start tracking or the
             // Filament TextureView surface has been fully created.
             filamentRenderer?.tickAndApplyLoads(currentPoses, currentVisibleKeys, snapshot?.liveTestKeys ?: emptySet())
-            appliedRenderSnapshot = snapshot
-            updateRegistrationOverlay(snapshot)
             filamentRenderer?.updateOcclusion(snapshot?.occlusion)
             filamentRenderer?.updateLighting(snapshot?.light)
             // Keep rendering while any model is visible — a visible model whose anchor briefly stopped
@@ -632,15 +630,18 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             if (!hasModels && !choreoPrevHadModels) {
                 if ((choreographerFrameCount % 300L) == 0L)
                     DevLog.d(TAG) { "Choreographer#$choreographerFrameCount — modelPoses empty (no anchors tracking or no models)" }
+                updateRegistrationOverlay(null)
                 return
             }
-            val vm = snapshot?.viewMatrix ?: return
+            val vm = snapshot?.viewMatrix ?: run { updateRegistrationOverlay(null); return }
             val pm = snapshot.projMatrix
-            filamentRenderer?.renderFrame(frameTimeNs, vm, pm, hideModels =
-                !ArTrackingVisibility.drawGeospatialModels(snapshot.cameraTracking, snapshot.earthTracking))
-            // Update only after a successful render so we retry the clear frame if
-            // camera matrices were unavailable this tick.
-            choreoPrevHadModels = hasModels
+            val submitted = filamentRenderer?.renderFrame(frameTimeNs, vm, pm, hideModels =
+                !ArTrackingVisibility.drawGeospatialModels(snapshot.cameraTracking, snapshot.earthTracking)) == true
+            if (submitted) {
+                appliedRenderSnapshot = snapshot
+                choreoPrevHadModels = hasModels
+            }
+            updateRegistrationOverlay(appliedRenderSnapshot)
         }
     }
 
@@ -3423,7 +3424,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         // must clear a stale overlay IMMEDIATELY, even while projection is throttled.
         if(!registrationOverlayEnabled || controller==null || id==null || snapshot==null ||
             !snapshot.cameraTracking || !snapshot.earthTracking || shouldRebuildAnchors ||
-            !geoAnchorsCreated || surfaceWidth<=0 || surfaceHeight<=0) {clear();return}
+            !geoAnchorsCreated || filamentRenderer?.hasCurrentPose(id)!=true || surfaceWidth<=0 || surfaceHeight<=0) {clear();return}
         val item=moveItem(id) ?: run {clear();return}
         val path=item.modelFilePath ?: run {clear();return}
         val pose=snapshot.modelPoses.firstOrNull { it.key==id && it.filePath==path &&
@@ -4217,6 +4218,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
         for(other in snapshot.visibleKeys){
             if(other==id)continue
+            if(renderer.hasRetainedPose(other) && !renderer.hasCurrentPose(other)){
+                showMoveMessage("Another visible model has a stale pose; wait for tracking or hide it");return
+            }
             val bounds=renderer.worldBounds(other)?:continue
             val exact=renderer.pickDistance(other,ray)
             val entry=if(exact==null)ModelPick.rayAabbEntry(ray,bounds)else null
