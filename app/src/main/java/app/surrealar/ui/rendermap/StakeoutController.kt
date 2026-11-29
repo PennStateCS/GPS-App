@@ -220,7 +220,8 @@ internal class StakeoutController(
             stopStakeout(reason = "Stakeout target was removed")
             return
         }
-        val latLng = LatLng(c.latitude, c.longitude)
+        val plot = app.surrealar.coords.StoredDatum.plot(c)
+        val latLng = LatLng(plot.latDeg, plot.lonDeg)
         val moved = latLng != stakeoutTarget
         val renamed = c.name != targetLabel
         val firstConfirm = !isTargetConfirmed
@@ -312,7 +313,8 @@ internal class StakeoutController(
     /** Stakes out a saved coordinate (selected-point card "Stakeout"). */
     fun startForCoordinate(coord: Coordinate) {
         val id = coord.id
-        val latLng = LatLng(coord.latitude, coord.longitude)
+        val plot = app.surrealar.coords.StoredDatum.plot(coord)
+        val latLng = LatLng(plot.latDeg, plot.lonDeg)
 
         // Start stakeout mode if not already active
         if (!isStakeoutMode) {
