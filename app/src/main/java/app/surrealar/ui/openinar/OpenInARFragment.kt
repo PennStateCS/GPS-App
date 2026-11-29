@@ -612,12 +612,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             // Read one consistent snapshot: view matrix, proj matrix, model poses, and visible-keys
             // are all from the SAME GL frame (written atomically after collectGeoAnchors).
             val snapshot = arRenderSnapshot
+            appliedRenderSnapshot = null
             val currentPoses    = snapshot?.modelPoses    ?: emptyList()
             val currentVisibleKeys = snapshot?.visibleKeys ?: emptySet()
             // Always pump asset loading / scene management so models load as soon as
             // preload() is called — even before ARCore anchors start tracking or the
             // Filament TextureView surface has been fully created.
             filamentRenderer?.tickAndApplyLoads(currentPoses, currentVisibleKeys, snapshot?.liveTestKeys ?: emptySet())
+            appliedRenderSnapshot = snapshot
             updateRegistrationOverlay(snapshot)
             filamentRenderer?.updateOcclusion(snapshot?.occlusion)
             filamentRenderer?.updateLighting(snapshot?.light)
@@ -669,6 +671,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val light: ArLighting.Estimate? = null
     )
     @Volatile private var arRenderSnapshot: ArRenderSnapshot? = null
+    // Main thread only: camera and poses consumed by the most recent renderer tick.
+    private var appliedRenderSnapshot: ArRenderSnapshot? = null
     /** GL thread: last light estimate copied off the Frame, refreshed only when ARCore's timestamp changes. */
     private var lastLightEstimate: ArLighting.Estimate? = null
     private var lastLightEstimateTs = Long.MIN_VALUE
@@ -1381,6 +1385,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     override fun onPause() {
         closeRegistrationPreview()
+        appliedRenderSnapshot = null
         _binding?.registrationOverlay?.update(emptyList())
         super.onPause()
         runCatching {
@@ -1447,6 +1452,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         filamentRenderer?.destroy()
         filamentRenderer = null
         arRenderSnapshot  = null
+        appliedRenderSnapshot = null
         depthOcclusionSampler.reset()
         pinScreenCache = emptyList()
         lastPostedLabels = emptyList()
@@ -3469,10 +3475,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
 
     private fun hasLiveStoredAnchor(id: String): Boolean {
-        val snap = arRenderSnapshot ?: return false
+        val snap = appliedRenderSnapshot ?: return false
+        val latest = arRenderSnapshot ?: return false
         val path = moveItem(id)?.modelFilePath ?: return false
-        return snap.cameraTracking && snap.earthTracking && geoAnchorsCreated && !coordSnapshots.anchorsOutdated() && !shouldRebuildAnchors &&
-            snap.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor }
+        return snap.cameraTracking && snap.earthTracking && latest.cameraTracking && latest.earthTracking &&
+            geoAnchorsCreated && !coordSnapshots.anchorsOutdated() && !shouldRebuildAnchors &&
+            filamentRenderer?.hasCurrentPose(id) == true &&
+            snap.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor } &&
+            latest.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor }
     }
 
     private fun currentControlSession(id: String, controller: SurveyReferenceController): Boolean {
@@ -4185,8 +4195,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     private fun captureCorrespondence(x:Float,y:Float,snapMode:ModelCorrespondenceGeometry.Snap){
         val id=moveTargetId?:return
-        val ray=correspondenceRay(x,y)?:run{showMoveMessage("AR tracking unavailable");return}
-        val snapshot=arRenderSnapshot?:return
+        val snapshot=appliedRenderSnapshot?:run{showMoveMessage("Model frame not ready");return}
+        val ray=correspondenceRay(x,y,snapshot)?:run{showMoveMessage("AR tracking unavailable");return}
         if(id !in snapshot.visibleKeys){showMoveMessage("Model is not visible");return}
         // visibleKeys keeps the last tracked frame's set when Earth tracking drops, and nothing is
         // drawn in that state, so without this the user could tap a blank screen and be shown
@@ -4662,9 +4672,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * The visible model whose on-screen box contains ([x], [y]), nearest the camera when several do, or
      * null. Uses the renderer's world box per model and the last frame's camera matrices. Main thread.
      */
-    private fun correspondenceRay(x:Float,y:Float):io.github.pennstatecs.geokit.models.spatial.MeshRay? {
-        val snap=arRenderSnapshot?:return null
-        if(!snap.cameraTracking)return null
+    private fun correspondenceRay(x:Float,y:Float,snap:ArRenderSnapshot):io.github.pennstatecs.geokit.models.spatial.MeshRay? {
+        if(!snap.cameraTracking || !snap.earthTracking)return null
         val vp = FloatArray(16).also { Matrix.multiplyMM(it, 0, snap.projMatrix, 0, snap.viewMatrix, 0) }
         val v = snap.viewMatrix
         // Camera position from the view matrix: c = -Rᵀ·t.
@@ -4688,8 +4697,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private fun modelAtScreen(x: Float, y: Float): CoordWithModel? {
-        val snap = arRenderSnapshot ?: return null
-        if (!snap.cameraTracking) return null
+        val snap = appliedRenderSnapshot ?: return null
+        val latest = arRenderSnapshot ?: return null
+        if (!snap.cameraTracking || !snap.earthTracking || !latest.cameraTracking || !latest.earthTracking) return null
         val renderer = filamentRenderer ?: return null
         val vp = FloatArray(16).also { Matrix.multiplyMM(it, 0, snap.projMatrix, 0, snap.viewMatrix, 0) }
         val v = snap.viewMatrix
