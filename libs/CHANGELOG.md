@@ -13,6 +13,28 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Fused fixes always carry measurement-origin provenance (2026-11-29)
+- `NmeaFuser` now attaches a non-null `FixProvenance` to every fused fix and stamps
+  `FixProvenance.measurements` with the origin of each measurement the sentence supplied. Previously
+  provenance was null unless an arrival time or connection generation was passed in.
+- **Behaviour change, intended.** `Fix` is a data class, so `equals`/`hashCode`/`toString` of every fused
+  fix change. `Fix.provenance`'s KDoc now states the contract: `null` means nothing was recorded, a
+  non-null provenance is **not** a claim that the reference frame is known, and every field stays
+  independently nullable. A consumer must test the field it cares about, never the presence of the object.
+- Nothing is fabricated: a measurement is tagged only when the sentence actually supplied it, and the
+  fuser never fills in `sourceDatum`, `outputDatum`, `coordinateEpochYear` or `transformation`, which it
+  cannot know. Pinned by `NmeaFuserMeasurementProvenanceTest`.
+- The replay-fixture goldens (`NmeaFixtureGoldenTest`, `EmlidNmeaGoldenTest`) deliberately exclude
+  provenance. Their normalisation matched the literal text `", provenance=null)"` and so silently stopped
+  excluding anything once stamping became unconditional; it now matches the `provenance=` property by name.
+  **The committed fixtures were not regenerated**, so their continued agreement is independent evidence
+  that the rest of the fused output is byte-identical.
+- Known gap, not yet fixed: `horizontalAccuracy` / `verticalAccuracy` are stamped `NMEA` even when the
+  value came from a DOP x UERE estimate rather than a GST sentence (`NmeaFuser.kt:632-636` vs `:686-690`).
+- ABI: `FixProvenance` gained `measurements` (7th component) and `CaptureResult` gained
+  `measurementSummary` (30th component). Both are **binary-incompatible** changes to published data
+  classes; see `docs/verification/` for the compatibility assessment.
+
 ### Bounded JSON available to consumers (2026-11-29)
 - `io.github.pennstatecs.geokit.models.glb.BoundedJson` is **public API** (was `internal`), so a consumer that must
   parse untrusted JSON gets the same guarantees instead of reaching for org.json directly or copying the logic:

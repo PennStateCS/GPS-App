@@ -79,16 +79,36 @@ class NmeaFixtureGoldenTest {
             return buildString {
                 appendLine("fixture=$fixture")
                 appendLine("fixes=${fixes.size}")
-                appendLine("fixesSha256=${sha(fixes.joinToString("\n") { it.toString().removeSuffix(", provenance=null)") + ")" })}")
+                appendLine("fixesSha256=${sha(fixes.joinToString("\n") { withoutProvenance(it) })}")
                 appendLine("gsv=${gsvs.size}")
                 appendLine("gsvSha256=${sha(gsvs.joinToString("\n"))}")
                 appendLine("sky=${skies.size}")
                 appendLine("skySha256=${sha(skies.joinToString("\n"))}")
-                appendLine("firstFix=${fixes.firstOrNull()?.let { it.toString().removeSuffix(", provenance=null)") + ")" }}")
-                appendLine("lastFix=${fixes.lastOrNull()?.let { it.toString().removeSuffix(", provenance=null)") + ")" }}")
+                appendLine("firstFix=${fixes.firstOrNull()?.let { withoutProvenance(it) }}")
+                appendLine("lastFix=${fixes.lastOrNull()?.let { withoutProvenance(it) }}")
                 appendLine("lastSky=${skies.lastOrNull()}")
                 appendLine("timingStats=${fuser.timingStats}")
             }
+        }
+
+        /**
+         * [Fix.toString] with its trailing `provenance=` property removed, whatever that property holds.
+         *
+         * These goldens pin fused NMEA OUTPUT; provenance is deliberately excluded because it carries
+         * host/link facts (arrival monotonic time, connection generation) and measurement-origin tags,
+         * which `NmeaFuserProvenanceTest` covers directly.
+         *
+         * This was `removeSuffix(", provenance=null)") + ")"`, which matched the literal text `null`.
+         * Once the fuser began stamping measurement origins unconditionally, that suffix never matched:
+         * normalisation silently stopped, the whole provenance object entered the hash and a stray ")"
+         * was appended. Matching the property by NAME keeps the committed fixtures valid across any
+         * provenance change, so they still prove the rest of the fused output is byte-identical.
+         * `provenance` is the last property of [Fix], so everything from its name onward is the field.
+         */
+        private fun withoutProvenance(fix: Fix): String {
+            val text = fix.toString()
+            val at = text.lastIndexOf(", provenance=")
+            return if (at < 0) text else text.substring(0, at) + ")"
         }
 
         private fun sha(s: String): String =
