@@ -614,7 +614,9 @@ public final class io/github/pennstatecs/geokit/gnss/datum/FixDatum : java/lang/
 
 public final class io/github/pennstatecs/geokit/gnss/datum/FixDatumNormalizer {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/gnss/datum/FixDatumNormalizer;
+	public static final field NAD83_TO_WGS84 Ljava/lang/String;
 	public final fun nad83ToWgs84 (Lio/github/pennstatecs/geokit/gnss/model/Fix;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+	public final fun normalize (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
 	public final fun toWgs84 (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
 }
 
@@ -860,8 +862,8 @@ public final class io/github/pennstatecs/geokit/gnss/model/Constellation : java/
 }
 
 public final class io/github/pennstatecs/geokit/gnss/model/Fix {
-	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;)V
-	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/model/Provider;
 	public final fun component10 ()Ljava/lang/Double;
 	public final fun component11 ()Ljava/lang/Double;
@@ -882,6 +884,7 @@ public final class io/github/pennstatecs/geokit/gnss/model/Fix {
 	public final fun component25 ()Ljava/util/List;
 	public final fun component26 ()Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
 	public final fun component27 ()Ljava/lang/String;
+	public final fun component28 ()Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;
 	public final fun component3 ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
 	public final fun component4 ()D
 	public final fun component5 ()D
@@ -889,8 +892,8 @@ public final class io/github/pennstatecs/geokit/gnss/model/Fix {
 	public final fun component7 ()Ljava/lang/Double;
 	public final fun component8 ()Ljava/lang/Double;
 	public final fun component9 ()Ljava/lang/Double;
-	public final fun copy (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
-	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/model/Fix;Lio/github/pennstatecs/geokit/gnss/model/Provider;Ljava/time/Instant;Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;DDLjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Lio/github/pennstatecs/geokit/gnss/model/RtkStatus;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Double;Ljava/util/List;Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;Ljava/lang/String;Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/Fix;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccuracyClass ()Lio/github/pennstatecs/geokit/gnss/receiver/AccuracyClass;
 	public final fun getAltEllipsoidalM ()Ljava/lang/Double;
@@ -905,6 +908,7 @@ public final class io/github/pennstatecs/geokit/gnss/model/Fix {
 	public final fun getLonDeg ()D
 	public final fun getMultipathIndex ()Ljava/lang/Double;
 	public final fun getPDop ()Ljava/lang/Double;
+	public final fun getProvenance ()Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;
 	public final fun getProvider ()Lio/github/pennstatecs/geokit/gnss/model/Provider;
 	public final fun getRawNmeaSnapshot ()Ljava/util/List;
 	public final fun getReceiverLabel ()Ljava/lang/String;
@@ -919,6 +923,32 @@ public final class io/github/pennstatecs/geokit/gnss/model/Fix {
 	public final fun getTimestampSource ()Lio/github/pennstatecs/geokit/gnss/model/TimestampSource;
 	public final fun getVAccM ()Ljava/lang/Double;
 	public final fun getVDop ()Ljava/lang/Double;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/FixKt {
+	public static final fun withArrival (Lio/github/pennstatecs/geokit/gnss/model/Fix;J)Lio/github/pennstatecs/geokit/gnss/model/Fix;
+}
+
+public final class io/github/pennstatecs/geokit/gnss/model/FixProvenance {
+	public fun <init> ()V
+	public fun <init> (Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Long;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;
+	public final fun component2 ()Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;
+	public final fun component3 ()Ljava/lang/Double;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/Long;
+	public final fun copy (Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Long;)Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/gnss/model/FixProvenance;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArrivalMonotonicMs ()Ljava/lang/Long;
+	public final fun getCoordinateEpochYear ()Ljava/lang/Double;
+	public final fun getNormalized ()Z
+	public final fun getOutputDatum ()Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;
+	public final fun getSourceDatum ()Lio/github/pennstatecs/geokit/gnss/datum/FixDatum;
+	public final fun getTransformation ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
