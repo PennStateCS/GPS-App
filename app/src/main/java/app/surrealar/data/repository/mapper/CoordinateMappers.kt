@@ -188,6 +188,7 @@ fun CoordinateEntity.toDomain(): Coordinate = Coordinate(
     coordinateEpoch = coordinateEpoch,
     orthometricHeightSource = orthometricHeightSource,
     orthometricModel = orthometricModel,
+    measurementSummaryJson = measurementSummaryJson,
 )
 
 /**
@@ -273,4 +274,5 @@ fun Coordinate.toEntity(): CoordinateEntity =
         coordinateEpoch = coordinateEpoch,
         orthometricHeightSource = orthometricHeightSource,
         orthometricModel = orthometricModel,
+    measurementSummaryJson = measurementSummaryJson,
     )
