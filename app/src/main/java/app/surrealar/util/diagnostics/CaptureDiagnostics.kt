@@ -31,11 +31,14 @@ class CaptureDiagnostics(
             (policy.horizontalPrecisionTargetM?.let { " precisionTargetM=$it" } ?: "")
 
     /** Why the policy would refuse [fix], or null if it passes these gates. */
-    fun reasonFor(fix: Fix): String? = when {
-        !fix.latDeg.isFinite() || !fix.lonDeg.isFinite() -> "no position"
-        !fix.rtkStatus.meetsOrExceeds(policy.requiredMinStatus) -> "rtk below ${policy.requiredMinStatus}"
-        policy.requiresFreshCorrections && (fix.diffAgeS == null || fix.diffAgeS!! > policy.maxDiffAgeSec) -> "corrections too old"
-        else -> null
+    fun reasonFor(fix: Fix): String? = when (
+        io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.rejection(fix,policy)) {
+        io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.POSITION -> "no position"
+        io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.RTK -> "rtk below ${policy.requiredMinStatus}"
+        io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.CORRECTIONS -> "corrections too old"
+        io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.HEIGHT -> "height unavailable"
+        io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.VERTICAL_ACCURACY -> "vertical accuracy invalid"
+        null -> null
     }
 
     fun onFix(fix: Fix) {
