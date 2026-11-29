@@ -162,3 +162,8 @@ asserted too.
 ### Model frames and exact sections
 
 `MeshFrameTransform` applies explicit orthogonal axes, positive uniform scale and source/target origins with double precision; reflected transforms reverse winding. `MeshFrames` includes explicit east-up-south and existing west-up-north model conventions, rebasing, and international/US survey foot factors. These operations do not establish georeferencing or change a height datum. `MeshSections` intersects triangles with arbitrary planes, reporting coplanar faces and isolated touches. `TerrainSections` extracts elevation contour segments and finite vertical baseline cross-sections in ENU metres. Segments retain original triangle indices; shared edges can duplicate, coplanar patches are not filled, and segments are not stitched. Output budgets fail closed. Verification pending.
+
+
+### Earthwork and contour stitching
+
+`TriangleClipping` clips a triangle to either half-space without capping. `Earthwork.againstElevation` integrates positive and negative vertical differences exactly over individual planar triangles in ENU metres, splitting at the reference elevation. A caller must establish a single-valued terrain and intended footprint; overlaps are counted multiple times, gaps are not filled, no physical stockpile or solid validity is certified. `SectionStitching` joins section endpoints with an explicit tolerance, removes duplicate/collapsed edges, stops at ambiguous branches, and exposes polyline lengths. No transitive welding or coplanar-patch reconstruction. Verification pending.
