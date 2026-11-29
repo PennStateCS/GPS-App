@@ -5,9 +5,9 @@ package app.surrealar.util.diagnostics
  * incident timelines). A line is `<CODE> key=value key=value …` as the message of an ordinary
  * [app.surrealar.util.DiagnosticsLogger] line under the matching [DiagTags] tag, e.g.
  *
- *   W RECEIVER [main] RECEIVER_LINK state=NO_DATA conn=c7 afterS=10
- *   W GNSS     [main] RTK_CHANGE from=FIX to=FLOAT conn=c7
- *   W AR       [main] AR_STATE camera=PAUSED earth=STOPPED reason=INSUFFICIENT_FEATURES ar=a3
+ *   W RECEIVER `[main]` RECEIVER_LINK state=NO_DATA conn=c7 afterS=10
+ *   W GNSS     `[main]` RTK_CHANGE from=FIX to=FLOAT conn=c7
+ *   W AR       `[main]` AR_STATE camera=PAUSED earth=STOPPED reason=INSUFFICIENT_FEATURES ar=a3
  *
  * Rules:
  *  - Log on a transition only — never per frame or per fix. A value that flickers should be debounced
