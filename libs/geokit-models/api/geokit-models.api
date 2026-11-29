@@ -848,6 +848,19 @@ public final class io/github/pennstatecs/geokit/models/spatial/NearestMeshPoint 
 	public final fun getTriangleIndex ()I
 }
 
+public final class io/github/pennstatecs/geokit/models/spatial/PlacedMesh {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;[F)V
+	public final fun firstHit (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;D)Lio/github/pennstatecs/geokit/models/spatial/PlacedMeshHit;
+	public final fun toLocal (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun toWorld (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/PlacedMeshHit {
+	public final fun getDistance ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getTriangleIndex ()I
+}
+
 public final class io/github/pennstatecs/geokit/models/spatial/SectionPolyline {
 	public final fun getClosed ()Z
 	public final fun getLength ()D
