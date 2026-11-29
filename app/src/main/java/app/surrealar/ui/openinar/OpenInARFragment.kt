@@ -29,6 +29,7 @@ import io.github.pennstatecs.geokit.ar.model.ModelMove
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 import io.github.pennstatecs.geokit.ar.projection.projectToScreen
+import io.github.pennstatecs.geokit.ar.projection.screenEdgePoint
 import io.github.pennstatecs.geokit.heading.Compass
 import io.github.pennstatecs.geokit.ellipsoid.Geodesic
 
@@ -2636,12 +2637,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     labelEntries  += CoordinateLabelOverlay.LabelEntry(labelText, screenProj.sx, screenProj.sy, subtext)
                 }
             } else if (arShowOffscreenArrows) {
-                val arrow = computeEdgeArrow(screenProj.sx, screenProj.sy, surfaceWidth, surfaceHeight, edgeMargin)
+                val arrow = screenEdgePoint(screenProj.sx, screenProj.sy, surfaceWidth, surfaceHeight, edgeMargin)
                 if (arrow != null) {
                     arrowEntries += OffScreenPinIndicatorOverlay.ArrowEntry(
-                        edgeX    = arrow.first.x,
-                        edgeY    = arrow.first.y,
-                        angleDeg = arrow.second,
+                        edgeX    = arrow.edgeX,
+                        edgeY    = arrow.edgeY,
+                        angleDeg = arrow.angleDeg,
                         name     = coord.name,
                         distStr  = subtext,
                         isModel  = entryModelFilePath != null

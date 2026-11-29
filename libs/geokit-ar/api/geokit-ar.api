@@ -27,6 +27,13 @@ public final class io/github/pennstatecs/geokit/ar/accuracy/ArPlacementError {
 	public final fun expectedErrorM (DDD)Ljava/lang/Double;
 }
 
+public final class io/github/pennstatecs/geokit/ar/accuracy/LocalizationAccuracy {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/accuracy/LocalizationAccuracy;
+	public final fun isMaterialImprovement (DDDD)Z
+	public final fun isValid (D)Z
+	public final fun meets (DD)Z
+}
+
 public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/frame/ArFrames;
 	public final fun anchorToEnu (FFF)[F
@@ -278,6 +285,25 @@ public final class io/github/pennstatecs/geokit/ar/model/Vec3 {
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 	public final fun unaryMinus ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenEdgeKt {
+	public static final fun screenEdgePoint (FFIIF)Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint {
+	public fun <init> (FFF)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()F
+	public final fun copy (FFF)Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;FFFILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAngleDeg ()F
+	public final fun getEdgeX ()F
+	public final fun getEdgeY ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjection {

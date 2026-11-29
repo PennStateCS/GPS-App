@@ -77,4 +77,11 @@ class ArGnssGateTest {
     @Test fun `unknown accuracy (no GST, no HDOP) still defers to the ARCore gate`() {
         assertTrue(ArGnssGate.allows(fix(RtkStatus.FIX, hDop = null)))
     }
+
+    @Test fun `invalid receiver accuracy never passes the gate`() {
+        // Regression: a negative (or -infinite) hAcc used to satisfy "<= 20 m".
+        for (bad in listOf(-1.0, Double.NEGATIVE_INFINITY, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertFalse("hAcc=$bad", ArGnssGate.allows(fix(RtkStatus.FIX, hAccM = bad)))
+        }
+    }
 }

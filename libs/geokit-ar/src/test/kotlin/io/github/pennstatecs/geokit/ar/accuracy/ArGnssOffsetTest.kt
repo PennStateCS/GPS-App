@@ -56,5 +56,6 @@ class ArGnssOffsetTest {
         assertNull(ArPlacementError.expectedErrorM(1.0, 135.0, 20.0))
         assertNull(ArPlacementError.expectedErrorM(1.0, -1.0, 20.0))
         assertNull(ArPlacementError.expectedErrorM(1.0, 5.0, -1.0))
+        assertNull(ArPlacementError.expectedErrorM(-1.0, 5.0, 20.0))   // negative accuracy is invalid
     }
 }

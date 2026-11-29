@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.accuracy.LocalizationAccuracy
+
 /**
  * Pure decision logic for WHEN to commit ARCore geospatial anchors, based on ARCore's own Earth
  * (VPS/visual) localization accuracy — which is independent of the RTK GNSS fix.
@@ -88,8 +90,9 @@ object GeoAnchorGate {
         profile: Profile = Profile.STANDARD,
         vpsAvailable: Boolean? = null,
     ): Decision {
-        val yawOk = yawAccuracyDeg.isFinite() && yawAccuracyDeg <= profile.maxYawDeg
-        val localized = yawOk && horizontalAccuracyM.isFinite() && horizontalAccuracyM <= profile.maxHorizontalM
+        // NaN, infinite or negative accuracies are invalid and never count as localized (LocalizationAccuracy).
+        val yawOk = LocalizationAccuracy.meets(yawAccuracyDeg, profile.maxYawDeg)
+        val localized = yawOk && LocalizationAccuracy.meets(horizontalAccuracyM, profile.maxHorizontalM)
         return when {
             localized -> Decision.PLACE_LOCALIZED
             vpsAvailable == false && (yawOk || trackingElapsedMs >= NO_VPS_TIMEOUT_MS) -> Decision.PLACE_NO_VPS
@@ -113,13 +116,12 @@ object GeoAnchorGate {
         currentYawDeg: Double = Double.NaN,
     ): ReanchorReason? {
         if (!cooldownElapsed) return null
-        if (currentAccuracyM.isFinite() && accuracyAtCreationM.isFinite() &&
-            currentAccuracyM <= accuracyAtCreationM * REANCHOR_IMPROVEMENT_FACTOR &&
-            (accuracyAtCreationM - currentAccuracyM) >= REANCHOR_MIN_IMPROVEMENT_M
+        // Invalid (NaN, infinite, negative) values on either side never count as an improvement.
+        if (LocalizationAccuracy.isMaterialImprovement(
+                accuracyAtCreationM, currentAccuracyM, REANCHOR_IMPROVEMENT_FACTOR, REANCHOR_MIN_IMPROVEMENT_M)
         ) return ReanchorReason.HORIZONTAL
-        if (currentYawDeg.isFinite() && yawAtCreationDeg.isFinite() &&
-            currentYawDeg <= yawAtCreationDeg * REANCHOR_IMPROVEMENT_FACTOR &&
-            (yawAtCreationDeg - currentYawDeg) >= REANCHOR_MIN_YAW_IMPROVEMENT_DEG
+        if (LocalizationAccuracy.isMaterialImprovement(
+                yawAtCreationDeg, currentYawDeg, REANCHOR_IMPROVEMENT_FACTOR, REANCHOR_MIN_YAW_IMPROVEMENT_DEG)
         ) return ReanchorReason.HEADING
         return null
     }
