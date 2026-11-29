@@ -90,11 +90,15 @@ class ReceiverTiltMonitor(
      * One raw NMEA line from the external TCP stream (called on the reader thread for every line). Only
      * lines that look like ETC are parsed; never throws.
      */
-    fun onLine(line: String) {
+    fun onLine(line: String) = onLineInternal(line, null)
+
+    fun onTaggedLine(line: String, generation: Long) = onLineInternal(line, generation)
+
+    private fun onLineInternal(line: String, generation: Long?) {
         if (!line.contains("ETC,")) return
         val sentence = try { etcRegistry.parse(line) } catch (_: Exception) { null } ?: return
         val now = clockMs()
-        if (associator.onSentence(sentence)) {
+        if (if (generation == null) associator.onSentence(sentence) else associator.onSentence(sentence, generation)) {
             etcTotal++
             synchronized(rateLock) {
                 recentEtcAtMs.addLast(now)
@@ -109,8 +113,17 @@ class ReceiverTiltMonitor(
     }
 
     /** Forgets every ETC and the last interpretation (source, profile or connection changed). */
+    fun beginConnection(generation: Long) {
+        associator.beginConnection(generation)
+        clearStatus()
+    }
+
     fun reset() {
-        associator.reset()   // also ends associations pending across the reset (new generation)
+        associator.reset()
+        clearStatus()
+    }
+
+    private fun clearStatus() {
         synchronized(rateLock) { recentEtcAtMs.clear() }
         lastFixClassification = null
         lastFixClassifiedAtMs = null
@@ -127,7 +140,9 @@ class ReceiverTiltMonitor(
      * later than its ETC (NOT_MATCHED, then another wait), a lag that never recovers. [associate] and [classify]
      * use the arrival time instead.
      */
-    fun recordArrival(fix: Fix): Fix = try { fix.withArrival(clockMs()) } catch (_: Exception) { fix }
+    fun recordArrival(fix: Fix): Fix = try {
+        if (fix.provenance?.arrivalMonotonicMs != null) fix else fix.withArrival(clockMs())
+    } catch (_: Exception) { fix }
 
     /** When [fix] arrived from the feed ([recordArrival]); null when not recorded (not from the feed). */
     fun arrivalOf(fix: Fix): Long? = fix.provenance?.arrivalMonotonicMs
@@ -165,20 +180,24 @@ class ReceiverTiltMonitor(
         if (fix.provider == Provider.INTERNAL || fix.provider == Provider.REPLAY) {
             return EpochClassification(EpochReference.NOT_APPLICABLE, null, null)
         }
+        if (!associator.isCurrent(fix)) return EpochClassification(EpochReference.MAY_BE_COMPENSATED, null, null)
         if (profileKnown && !PositionReferencePolicy.appliesTo(profile)) {
             // No tilt on this profile: unchanged pass-through, without waiting, while the stream has never carried an
             // ETC. An ETC means an IMU receiver under the wrong profile: interpreted like an unreadable profile.
-            if (tracker.associate(timeOfDaySeconds(fix), seenAtMs).match == TiltMatch.NO_ETC_SEEN) {
+            if (associator.associateNow(fix, seenAtMs).match == TiltMatch.NO_ETC_SEEN) {
                 return EpochClassification(EpochReference.NOT_APPLICABLE, null, null)
             }
-            return PositionReferencePolicy.evaluateUnknownProfile(firmware, associate(fix, seenAtMs), lastTiltOn())
+            val tilt = associate(fix, seenAtMs)
+            if (!associator.isCurrent(fix)) return EpochClassification(EpochReference.MAY_BE_COMPENSATED, null, tilt)
+            return PositionReferencePolicy.evaluateUnknownProfile(firmware, tilt, lastTiltOn())
         }
         val effectiveOutput = if (profileKnown) output else CompensatedOutputSetting.UNKNOWN
         val tilt = if (waitOnlyWhenNeeded && profileKnown && effectiveOutput == CompensatedOutputSetting.DISABLED) {
-            tracker.associate(timeOfDaySeconds(fix), seenAtMs)
+            associator.associateNow(fix, seenAtMs)
         } else {
             associate(fix, seenAtMs)
         }
+        if (!associator.isCurrent(fix)) return EpochClassification(EpochReference.MAY_BE_COMPENSATED, null, tilt)
         return if (profileKnown) {
             PositionReferencePolicy.evaluate(profile, effectiveOutput, firmware, tilt, lastTiltOn())
         } else {

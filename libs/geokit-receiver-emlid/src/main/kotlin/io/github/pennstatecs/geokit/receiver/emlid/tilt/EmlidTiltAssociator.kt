@@ -31,54 +31,96 @@ public class EmlidTiltAssociator(
 ) {
     init { require(etcWaitMs >= 0) { "etcWaitMs must be >= 0" } }
 
-    /** Bumped per accepted ETC and per reset: wakes waiting associations. */
+    private val lock = Any()
     private val wake = MutableStateFlow(0L)
-    @Volatile private var generation = 0L
+    private var revision = 0L
+    private var connectionGeneration: Long? = null
+    private var resetAtMs: Long? = null
 
     /** The newest ETC reading (live or stale), null when none since the last [reset]. */
-    public fun latestReading(): EmlidTiltReading? = tracker.latestReading()
+    public fun latestReading(): EmlidTiltReading? = synchronized(lock) { tracker.latestReading() }
 
-    /** True while ETC keeps arriving (see [EmlidTiltTracker.isEtcStreamLive]). */
-    public fun isStreamLive(nowMs: Long = clockMs()): Boolean = tracker.isEtcStreamLive(nowMs)
+    /** True while ETC keeps arriving. */
+    public fun isStreamLive(nowMs: Long = clockMs()): Boolean = synchronized(lock) { tracker.isEtcStreamLive(nowMs) }
 
-    /** Feeds one parsed sentence received now; returns true when it was an ETC the tracker accepted. */
-    public fun onSentence(sentence: NmeaSentence): Boolean {
+    /** Selects the reader generation before its first line; old fixes and lines are no longer eligible. */
+    public fun beginConnection(generation: Long): Unit = synchronized(lock) {
+        connectionGeneration = generation
+        resetAtMs = null
+        clearLocked()
+    }
+
+    /** Whether a fix belongs to the active reader and has not been invalidated by a reset. */
+    public fun isCurrent(fix: Fix): Boolean = synchronized(lock) { currentLocked(fix) }
+
+    private fun currentLocked(fix: Fix): Boolean {
+        val p = fix.provenance
+        if (connectionGeneration != p?.connectionGeneration) return false
+        val cutoff = resetAtMs
+        return cutoff == null || (p?.arrivalMonotonicMs?.let { it > cutoff } == true)
+    }
+
+    /** Untagged input is supported only before a host selects an explicit reader generation. */
+    public fun onSentence(sentence: NmeaSentence): Boolean = synchronized(lock) {
+        if (connectionGeneration != null) false else insertLocked(sentence)
+    }
+
+    /** Inserts a line only if it came from the current TCP reader. */
+    public fun onSentence(sentence: NmeaSentence, generation: Long): Boolean = synchronized(lock) {
+        if (connectionGeneration != generation) false else insertLocked(sentence)
+    }
+
+    private fun insertLocked(sentence: NmeaSentence): Boolean {
         val accepted = tracker.onSentence(sentence, clockMs())
         if (accepted) wake.value = wake.value + 1
         return accepted
     }
 
     /** The association of [fix] without waiting (as of now). */
-    public fun associateNow(fix: Fix, arrivalMs: Long = arrivalOf(fix)): EmlidTiltAssociation =
-        tracker.associate(timeOfDaySeconds(fix), arrivalMs)
+    public fun associateNow(fix: Fix, arrivalMs: Long = arrivalOf(fix)): EmlidTiltAssociation = synchronized(lock) {
+        if (!currentLocked(fix)) unmatched() else tracker.associate(timeOfDaySeconds(fix), arrivalMs)
+    }
 
-    /**
-     * The association of [fix], waiting for its ETC until at most [arrivalMs] + [etcWaitMs] (arrival defaults to the
-     * fix's recorded arrival, else now). Cancellation propagates.
-     */
+    /** Waits only within the arrival deadline and never crosses a reset or connection generation. */
     public suspend fun associate(fix: Fix, arrivalMs: Long = arrivalOf(fix)): EmlidTiltAssociation {
-        val gen = generation
         val tod = timeOfDaySeconds(fix)
-        var a = tracker.associate(tod, arrivalMs)
+        val (rev, initial) = synchronized(lock) {
+            if (!currentLocked(fix)) return unmatched()
+            revision to tracker.associate(tod, arrivalMs)
+        }
+        var a = initial
         if (a.match == TiltMatch.NOT_MATCHED && etcWaitMs > 0) {
             val remaining = arrivalMs + etcWaitMs - clockMs()
             if (remaining > 0) withTimeoutOrNull(remaining) {
                 wake.first {
-                    if (generation != gen) return@first true
-                    a = tracker.associate(tod, arrivalMs)
-                    a.match != TiltMatch.NOT_MATCHED
+                    synchronized(lock) {
+                        if (revision != rev || !currentLocked(fix)) true
+                        else {
+                            a = tracker.associate(tod, arrivalMs)
+                            a.match != TiltMatch.NOT_MATCHED
+                        }
+                    }
                 }
             }
         }
-        return if (generation != gen) EmlidTiltAssociation.unknown(TiltMatch.NOT_MATCHED) else a
+        return synchronized(lock) {
+            if (revision != rev || !currentLocked(fix)) unmatched() else a
+        }
     }
 
-    /** Forgets every ETC and starts a new generation (pending associations end unmatched). */
-    public fun reset() {
-        generation++
+    /** Clears evidence; tagged fixes already received in this connection are invalidated. */
+    public fun reset(): Unit = synchronized(lock) {
+        resetAtMs = if (connectionGeneration != null) clockMs() else null
+        clearLocked()
+    }
+
+    private fun clearLocked() {
+        revision++
         tracker.reset()
         wake.value = wake.value + 1
     }
+
+    private fun unmatched() = EmlidTiltAssociation.unknown(TiltMatch.NOT_MATCHED)
 
     private fun arrivalOf(fix: Fix): Long = fix.provenance?.arrivalMonotonicMs ?: clockMs()
 
