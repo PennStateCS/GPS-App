@@ -22,6 +22,22 @@ internal object ModelPick {
         return near
     }
 
+    /** Conservative visibility gate for surveyed correspondence capture. An exact miss is
+     * authoritative; an unindexed foreground bounding box is an uncertain occluder.
+     * Unlike ordinary tap selection, a screen-space fallback is never accepted.
+     */
+    enum class Occlusion { CLEAR, EXACT_FOREGROUND, POSSIBLE_FOREGROUND }
+
+    fun occlusion(targetDistance: Double, otherExactDistance: Double?, otherBoxEntry: Double?): Occlusion {
+        require(targetDistance.isFinite() && targetDistance >= 0.0)
+        if (otherExactDistance != null) {
+            return if (otherExactDistance.isFinite() && otherExactDistance <= targetDistance)
+                Occlusion.EXACT_FOREGROUND else Occlusion.CLEAR
+        }
+        return if (otherBoxEntry != null && otherBoxEntry <= targetDistance)
+            Occlusion.POSSIBLE_FOREGROUND else Occlusion.CLEAR
+    }
+
     /**
      * The selected key. [exact]: nearest model hit precisely by the tap ray (world distance, mesh BVH). [nearestEntry]:
      * nearest model WITHOUT a pick index whose world AABB the ray enters (world distance). [fallback]: the previous
