@@ -46,6 +46,11 @@ public final class io/github/pennstatecs/geokit/models/analysis/SurveyCheckPoint
 	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 }
 
+public final class io/github/pennstatecs/geokit/models/generate/EllipsoidGeometry {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/EllipsoidGeometry;
+	public final fun generate (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;[DII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+}
+
 public final class io/github/pennstatecs/geokit/models/generate/MeshGeneration {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/generate/MeshGeneration;
 	public final fun box (Lio/github/pennstatecs/geokit/models/mesh/MeshBox;)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
@@ -463,6 +468,14 @@ public final class io/github/pennstatecs/geokit/models/gltf/Base64Decoder {
 	public final fun decode (Ljava/lang/String;)[B
 }
 
+public final class io/github/pennstatecs/geokit/models/gltf/GlbColor {
+	public fun <init> (DDDD)V
+	public final fun getAlpha ()D
+	public final fun getBlue ()D
+	public final fun getGreen ()D
+	public final fun getRed ()D
+}
+
 public final class io/github/pennstatecs/geokit/models/gltf/GlbMeshReader {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GlbMeshReader;
 	public final fun read ([BII)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
@@ -471,6 +484,7 @@ public final class io/github/pennstatecs/geokit/models/gltf/GlbMeshReader {
 public final class io/github/pennstatecs/geokit/models/gltf/GlbMeshWriter {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GlbMeshWriter;
 	public final fun write (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DI)[B
+	public final fun writeColored (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DILio/github/pennstatecs/geokit/models/gltf/GlbColor;)[B
 }
 
 public final class io/github/pennstatecs/geokit/models/gltf/GltfBounds {

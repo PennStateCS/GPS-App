@@ -185,3 +185,6 @@ asserted too.
 ### Mesh preparation
 
 `MeshDiagnostics` reports packed geometry byte counts (not peak heap), actual float32 rounding and triangle collapse/orientation changes. `MeshCleanup` optionally welds exact positions, removes degenerate and duplicate faces under an explicit winding policy, compacts unused vertices and labels vertex-connected components. Geometry only: do not use it to preserve material, normal or UV seams. Verification pending.
+
+
+`EllipsoidGeometry` generates closed faceted visualization meshes from explicit positive principal semi-axes and orthogonal directions; it does not estimate statistical confidence. `GlbMeshWriter.writeColored` accepts a uniform linear RGBA material. Verification pending.
