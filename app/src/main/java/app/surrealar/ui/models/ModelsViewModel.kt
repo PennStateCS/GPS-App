@@ -139,7 +139,15 @@ class ModelsViewModel @Inject constructor(
                     embeddedLongitude = embeddedLongitude,
                     embeddedAltitudeM = embeddedAltitudeM
                 )
-                repository.insertModel(model)
+                try {
+                    repository.insertModel(model)
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e   // the row may exist: let the sweep decide
+                    // No row references the imported bundle (single caller: the import dialog), so remove it now
+                    // instead of leaving it for the next start's orphan sweep.
+                    withContext(Dispatchers.IO) { ModelFileCleaner.deleteModelFile(filePath, modelsRoot) }
+                    throw e
+                }
                 DiagnosticsLogger.i("MODEL", "Model record created id=$modelId nameRef=${LogPrivacy.ref(name)} " +
                     "file=${LogPrivacy.file(fileName)} sizeBytes=$fileSize")
                 // Mark thumbnail as generating BEFORE notifying caller so the UI
@@ -148,6 +156,7 @@ class ModelsViewModel @Inject constructor(
                 onModelId?.invoke(modelId)
                 _statusMessage.value = "Model '$name' added successfully"
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 DiagnosticsLogger.e("MODEL", "Model record insert failed nameRef=${LogPrivacy.ref(name)}", e)
                 _statusMessage.value = "Failed to add model: ${e.message ?: "Unknown error"}"
             } finally {
@@ -190,6 +199,7 @@ class ModelsViewModel @Inject constructor(
                 }
                 _statusMessage.value = "Model '${model.name}' deleted"
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 DiagnosticsLogger.e("MODEL", "Model record delete failed id=${model.id}", e)
                 _statusMessage.value = "Failed to delete model: ${e.message ?: "Unknown error"}"
             } finally {

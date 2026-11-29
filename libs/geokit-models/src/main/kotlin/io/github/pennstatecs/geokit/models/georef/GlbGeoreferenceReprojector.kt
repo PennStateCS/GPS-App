@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.models.georef
 
+import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import io.github.pennstatecs.geokit.ellipsoid.Ellipsoid
 import io.github.pennstatecs.geokit.local.LocalEnu
 import io.github.pennstatecs.geokit.models.glb.GlbContainer
@@ -141,7 +142,7 @@ public object GlbGeoreferenceReprojector {
         val binChunk = glb.bin ?: return Result.NotGlb
 
         require(jsonChunk.length<=GlbGeoreferenceDetector.MAX_JSON_BYTES) { "JSON exceeds budget" }
-        val root = JSONObject(glb.text(jsonChunk))
+        val root = BoundedJson.parseObject(glb.text(jsonChunk), GlbGeoreferenceDetector.MAX_JSON_BYTES)
         if (root.optJSONObject("asset")?.optJSONObject("extras")?.let { it.has(REPROJECTION_MARKER_KEY) || it.has(ExplicitGlbPreparation.PREPARED_KEY) || it.has(ModelDeclarationReader.EMBEDDED_KEY) } == true) {
             return Result.NotGeoreferenced(Result.NotGeoreferenced.Reason.ALREADY_REPROJECTED)
         }

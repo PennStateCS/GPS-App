@@ -469,18 +469,45 @@ public final class io/github/pennstatecs/geokit/models/georef/PositionSpan {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/pennstatecs/geokit/models/georef/PreparationOperation : java/lang/Enum {
+	public static final field CROSS_FRAME_VERTEX_REPROJECTION Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+	public static final field SAME_FRAME_VERTEX_REPROJECTION Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getToken ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+}
+
 public final class io/github/pennstatecs/geokit/models/georef/PreparedModelOrigin {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/PreparedModelOrigin;
 	public final fun read (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/PreparedModelReference {
+	public final fun getEpochYear ()Ljava/lang/Double;
+	public final fun getGeoidDataVersion ()Ljava/lang/String;
+	public final fun getGeoidModelId ()Ljava/lang/String;
+	public final fun getHeightReference ()Lio/github/pennstatecs/geokit/models/georef/ModelHeightReference;
 	public final fun getMaxRadiusM ()D
 	public final fun getMaxRoundingM ()D
 	public final fun getMetadata ()Lio/github/pennstatecs/geokit/models/georef/ModelGeoreferenceMetadata;
+	public final fun getOperation ()Lio/github/pennstatecs/geokit/models/georef/PreparationOperation;
+	public final fun getOutputAxes ()Ljava/lang/String;
+	public final fun getReferenceAssumed ()Z
+	public final fun getSchemaVersion ()I
+	public final fun getSourceAxes ()Ljava/lang/String;
+	public final fun getSourceFrameId ()Ljava/lang/String;
+	public final fun getSourceOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getSourceReference ()Lio/github/pennstatecs/geokit/models/georef/ModelCoordinateReference;
 	public final fun getSourceSha256 ()Ljava/lang/String;
+	public final fun getTargetFrameId ()Ljava/lang/String;
 	public final fun getTargetOrigin ()Lio/github/pennstatecs/geokit/models/georef/ModelEnuOrigin;
+	public final fun getTransformationDatasetVersions ()Ljava/util/List;
 	public final fun getTransformationDescription ()Ljava/lang/String;
+	public final fun getTransformationStatus ()Lio/github/pennstatecs/geokit/status/ProductStatus;
+	public final fun getVerticalDatum ()Ljava/lang/String;
+	public final fun matchesCurrentRegistry ()Z
+	public final fun placementCompatible (Ljava/lang/String;Ljava/lang/Double;)Z
 }
 
 public final class io/github/pennstatecs/geokit/models/georef/PreparedReferenceReader {

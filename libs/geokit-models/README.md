@@ -106,6 +106,45 @@ key-order-independent digest (`GlbDigest`: every chunk header, every non-JSON by
 its padded length) whose expected values the app test records from the byte-pinned outputs. Anything
 here that compares serialised JSON text must allow for this.
 
+### Bounded, strict JSON parsing
+
+Every externally supplied JSON document is validated by the internal `BoundedJson` before org.json sees it: glTF
+JSON in `GlbMeshReader`, `GltfFactsReader` (GLB and `.gltf`), `GltfUris` / `GltfSidecars`, the georeference detector,
+reprojector, `ExplicitGlbPreparation`, `ModelDeclarationReader`, `PreparedReferenceReader`, `PreparedModelOrigin`
+and `ModelGeoreferenceCodec`. The validator is iterative (no recursion) and accepts only strict RFC 8259 text with
+a root object, at most **128** levels of array/object nesting, unique member names, and nothing after the root
+except whitespace or NUL padding. org.json implementations are recursive and lenient (single-quoted strings,
+comments, unquoted names, `;` separators, trailing content, duplicate names resolved differently by android-json,
+Android and `org.json:json`); text that passes the validator means the same thing to all of them and cannot
+overflow the parser's stack. Size limits are unchanged: GLB JSON chunks 8 MiB (detector, reprojector, explicit
+preparation, readers), mesh reader 8 MiB, glTF facts and URIs 64 MiB, metadata text 64 KiB.
+
+Failure semantics: `GlbMeshReader`, `ExplicitGlbPreparation`, `ModelGeoreferenceCodec.decode` and
+`PreparedReferenceReader.read` throw `IllegalArgumentException` (the reader also `IOException` for I/O);
+`GlbGeoreferenceDetector.detect` returns `Rejected(JSON_PARSE_ERROR)`; `GlbGeoreferenceReprojector.reproject`
+returns `Failed`; `ModelDeclarationReader.read` returns `Rejected` (never `Absent` for a malformed declaration);
+`PreparedModelOrigin.read` returns null; `GltfFactsReader.read` returns facts with `parseError`;
+`GltfUris.externalResourceUris` returns a failed `Result`. No entry point catches `StackOverflowError`.
+
+### Prepared models: provenance and placement
+
+`PreparedReferenceReader.read` recovers every field explicit preparation records (schema version, operation,
+source declaration, source fingerprint, source and target origin, frames, epoch, axes, height reference, vertical
+datum, geoid model and version, tolerances, `referenceAssumed`, and for version 2 the transformation, its registry
+status and dataset versions). Fields a version does not record are null, never defaulted. Unknown versions,
+unknown fields, wrong types and inconsistencies (operation vs version, source vs target epoch, identical frames
+in a cross-frame record, non-established status, tolerances, fingerprint disagreement, conflicting markers) are
+rejected. The result is **structurally validated provenance, not proof**: nothing in a GLB shows that its geometry
+came from the recorded source. `matchesCurrentRegistry()` re-checks a recorded transformation against the current
+default registry.
+
+`PreparedModelReference.placementCompatible(frameId, epochYear)` decides placement on the PREPARED target frame
+and epoch (after cross-frame preparation the source origin no longer describes the geometry). Frames must be
+known and identical, except for the one declared labelling alias `wgs84-as-itrf2014` ⇄ `itrf2014` (same ITRF2014
+coordinate numbers); epochs must both be known and equal; output axes must be `WEST_UP_NORTH`. Plain `wgs84` is
+never equivalent to an ITRF frame and no epoch is propagated. `ExplicitGlbPreparation.placementCompatible` is the
+source-declaration check and is meaningful only for same-frame preparation.
+
 Base64: the app's `minSdk` is 24 and `java.util.Base64` needs API 26, so main code uses `Base64Decoder`
 (an app Robolectric test, `Base64CompatTest`, checks it against `android.util.Base64.DEFAULT`). Tests may
 use `java.util.Base64`.
@@ -136,9 +175,14 @@ Documented, not changed (changing them would change how existing or new imports 
   5 cm across whose centre is not within 1e-6 of zero could read as a bogus location near (0°, 0°).
   The origin is kept on the model row at import instead.
 - **Normals must follow the coordinate-space convention** when the source units are anisotropic (legacy
-  degrees + metres; explicit feet + metres): a model whose normals were computed in metric space is rejected
-  (`INVALID_DIRECTION`) rather than guessed. Detection needs triangle geometry; normals without triangles under
-  an anisotropic map are rejected.
+  degrees + metres; explicit feet + metres). The convention is inferred, not declared: per position + normal
+  accessor, every vertex whose two interpretations differ by more than 1° and that a rendered triangle uses votes
+  "coordinate" only when its coordinate interpretation is within 45° of the area-weighted geometric normal and
+  closer to it than the metric interpretation; ≥ 90 % must vote "coordinate", otherwise `INVALID_DIRECTION`.
+  Vertices nothing renders do not vote; sensitive normals on points or lines alone are rejected. Limitations: it
+  is a heuristic consistency test, not proof; it rejects legitimately authored normals that deviate strongly from
+  the geometry (bent or artist normals on sensitive vertices); convention errors below 1° (normals within 1° of an
+  axis, nearly flat terrain) are not detected. An explicit normal convention in the declaration would replace it.
 - **Distance-bearing material extensions are rejected** under reprojection (`KHR_materials_volume`); allowed
   extensions are unitless, UV-space or tangent-space only.
 - The detector looks at the first primitive of the first mesh only; the reprojector takes its origin
