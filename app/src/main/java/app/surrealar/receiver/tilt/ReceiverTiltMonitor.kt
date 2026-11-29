@@ -3,6 +3,7 @@ package app.surrealar.receiver.tilt
 import app.surrealar.settings.model.CompensatedOutputSetting
 import app.surrealar.settings.model.ExternalReceiverProfile
 import io.github.pennstatecs.geokit.gnss.model.Fix
+import io.github.pennstatecs.geokit.gnss.model.withArrival
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.gnss.model.TimestampSource
 import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaRegistry
@@ -117,34 +118,20 @@ class ReceiverTiltMonitor(
         refreshStatus()
     }
 
-    /** Arrival time ([clockMs]) per published fix instance, see [recordArrival]. */
-    private class Key(val fix: Fix) {
-        override fun equals(other: Any?) = other is Key && other.fix === fix
-        override fun hashCode() = System.identityHashCode(fix)
-    }
-    private val arrivals = object : LinkedHashMap<Key, Long>(ARRIVAL_CAPACITY * 2) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, Long>?) = size > ARRIVAL_CAPACITY
-    }
-
     /**
-     * Records when [fix] arrived from the feed (the switchboard's fix transform calls this for every published
-     * fix, before any subscriber buffers or suspends). Returns [fix] unchanged; never throws.
+     * Records when [fix] arrived from the feed (the switchboard's fix transform calls this for every published fix,
+     * before any subscriber buffers or suspends): returns the fix with its arrival on [clockMs] in its provenance
+     * (geokit [withArrival]), so the time travels with the fix through buffers and copies. Never throws.
      *
      * Why: the capture's filter chain and [observe] process fixes one after another and may wait for an ETC, so the
      * time a fix is *processed* can trail its arrival. Pairing by processing time would make every later fix look
      * later than its ETC (NOT_MATCHED, then another wait), a lag that never recovers. [associate] and [classify]
      * use the arrival time instead.
      */
-    fun recordArrival(fix: Fix): Fix {
-        try {
-            val now = clockMs()
-            synchronized(arrivals) { arrivals[Key(fix)] = now }
-        } catch (_: Exception) { /* status only: never disturb the feed */ }
-        return fix
-    }
+    fun recordArrival(fix: Fix): Fix = try { fix.withArrival(clockMs()) } catch (_: Exception) { fix }
 
-    /** When [fix] arrived from the feed ([recordArrival]); null when not recorded (evicted, or not from the feed). */
-    fun arrivalOf(fix: Fix): Long? = synchronized(arrivals) { arrivals[Key(fix)] }
+    /** When [fix] arrived from the feed ([recordArrival]); null when not recorded (not from the feed). */
+    fun arrivalOf(fix: Fix): Long? = fix.provenance?.arrivalMonotonicMs
 
     /**
      * The ETC association of an external [fix] that arrived at [seenAtMs] (clock of [clockMs]; default: its
@@ -296,8 +283,6 @@ class ReceiverTiltMonitor(
         /** A fix interpretation older than this is not shown as current. */
         const val FIX_STATUS_MAX_AGE_MS = 5_000L
         private const val RATE_WINDOW = 26
-        /** Fix arrival times remembered: twice the switchboard's 64-fix buffer (as ReceiverFeedDatum). */
-        const val ARRIVAL_CAPACITY = 128
         private const val DAY_MS = 86_400_000L
 
         /**

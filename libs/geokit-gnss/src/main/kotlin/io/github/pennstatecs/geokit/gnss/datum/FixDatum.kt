@@ -3,6 +3,7 @@ package io.github.pennstatecs.geokit.gnss.datum
 import io.github.pennstatecs.geokit.datum.Itrf2014ToNad83
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
 import io.github.pennstatecs.geokit.gnss.model.Fix
+import io.github.pennstatecs.geokit.gnss.model.FixProvenance
 
 /**
  * Datum a receiver's position output is expressed in.
@@ -33,6 +34,29 @@ public enum class FixDatum {
  * separation is recomputed so `altEllipsoidal = altMsl + N` still holds.
  */
 public object FixDatumNormalizer {
+
+    /** Identity recorded for the NAD83(2011) → WGS84 step ([FixProvenance.transformation]). */
+    public const val NAD83_TO_WGS84: String = "ITRF2014 to NAD83(2011) (1), inverse (14-parameter Helmert)"
+
+    /**
+     * Normalises [fix] (output in [sourceDatum]) to WGS84 (ITRF2014) exactly like [toWgs84], and records the provenance
+     * on the result: source and output datum, the coordinate epoch and the transformation used. Normalising twice is a
+     * caller error: a fix that already carries a normalisation throws [IllegalArgumentException] (it would otherwise be
+     * shifted again). Other provenance (arrival time) is kept.
+     */
+    public fun normalize(fix: Fix, sourceDatum: FixDatum): Fix {
+        require(fix.provenance?.normalized != true) {
+            "Fix already normalised from ${fix.provenance?.sourceDatum} to ${fix.provenance?.outputDatum}"
+        }
+        val out = toWgs84(fix, sourceDatum)
+        val transformed = sourceDatum == FixDatum.NAD83_2011
+        return out.copy(provenance = (fix.provenance ?: FixProvenance()).copy(
+            sourceDatum = sourceDatum,
+            outputDatum = FixDatum.ITRF2014,
+            coordinateEpochYear = if (transformed) Itrf2014ToNad83.decimalYear(fix.timeUtc.toEpochMilli()) else null,
+            transformation = if (transformed) NAD83_TO_WGS84 else null,
+        ))
+    }
 
     /**
      * Returns [fix] expressed in WGS84 (ITRF2014): the same instance when [datum] is

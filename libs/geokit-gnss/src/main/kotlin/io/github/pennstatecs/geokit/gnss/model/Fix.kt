@@ -69,4 +69,37 @@ public data class Fix(
     val rawNmeaSnapshot: List<String> = emptyList(),
     val accuracyClass: AccuracyClass? = null,
     val receiverLabel: String? = null,
+    /**
+     * How this observation was produced, carried with it through buffering, copies and replay (null = no provenance
+     * recorded: unknown, never assumed WGS84). See [FixProvenance].
+     */
+    val provenance: FixProvenance? = null,
     )
+
+/**
+ * Provenance of a [Fix] beyond what the NMEA fields say: the datum normalisation applied to it and when the host
+ * received it. Immutable; copies of the fix keep it.
+ *
+ * @property sourceDatum datum the receiver output the position in (null = unknown). Set by
+ *   [io.github.pennstatecs.geokit.gnss.datum.FixDatumNormalizer.normalize].
+ * @property outputDatum datum the position is expressed in now; non-null exactly when the fix was normalised.
+ * @property coordinateEpochYear decimal-year coordinate epoch the normalisation used (the fix's own time), when it
+ *   transformed; distinct from the observation time ([Fix.timeUtc]) and from [arrivalMonotonicMs].
+ * @property transformation identity of the transformation applied, null when none was needed (e.g. ITRF2014 output).
+ * @property arrivalMonotonicMs when the host received the fix, on the host's monotonic clock (meaningful only within
+ *   that clock domain and session); null = not recorded.
+ */
+public data class FixProvenance(
+    val sourceDatum: io.github.pennstatecs.geokit.gnss.datum.FixDatum? = null,
+    val outputDatum: io.github.pennstatecs.geokit.gnss.datum.FixDatum? = null,
+    val coordinateEpochYear: Double? = null,
+    val transformation: String? = null,
+    val arrivalMonotonicMs: Long? = null,
+) {
+    /** True once a datum normalisation recorded its source and output datum. */
+    val normalized: Boolean get() = outputDatum != null
+}
+
+/** This fix with its host arrival time recorded (other provenance kept). */
+public fun Fix.withArrival(monotonicMs: Long): Fix =
+    copy(provenance = (provenance ?: FixProvenance()).copy(arrivalMonotonicMs = monotonicMs))

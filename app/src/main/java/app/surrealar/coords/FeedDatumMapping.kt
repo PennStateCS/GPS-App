@@ -12,6 +12,12 @@ fun ReceiverDatum.toFixDatum(): FixDatum = when (this) {
     ReceiverDatum.NAD83_2011 -> FixDatum.NAD83_2011
 }
 
+/** The inverse of [toFixDatum] (for a fix's recorded normalisation provenance). */
+fun FixDatum.toReceiverDatum(): ReceiverDatum = when (this) {
+    FixDatum.ITRF2014 -> ReceiverDatum.ITRF2014
+    FixDatum.NAD83_2011 -> ReceiverDatum.NAD83_2011
+}
+
 /**
  * The receiver datum setting as the stored `receiverFrame` token (geokit `ReferenceFrame` id): the
  * frame the external receiver/network delivered before the feed normalised it.
