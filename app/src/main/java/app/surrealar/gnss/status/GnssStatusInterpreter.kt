@@ -5,7 +5,7 @@ import app.surrealar.settings.model.CompensatedOutputSetting
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 
 /**
- * Correction health of a live external fix, as the status UI words it. [OK] means "nothing to warn about" (also
+ * Correction health of a live external fix, as the status UI words it. [io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState.OK] means "nothing to warn about" (also
  * when corrections do not apply, e.g. device GNSS): the UI never shows a permanent "Corrections OK".
  *
  * geokit-gnss's CorrectionAgeState (same constants and ranks). Ordered by severity (rank): a more severe state is entered at once, a less severe one only after the
