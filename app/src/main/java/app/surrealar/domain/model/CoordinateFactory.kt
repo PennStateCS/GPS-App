@@ -202,6 +202,7 @@ object CoordinateFactory {
             coordinateEpoch     = coordinateEpochOf(timestampMs),
             orthometricHeightSource = result.altMslM?.let { orthometricHeightSourceFor(provider) },
             orthometricModel    = null,
+            measurementSummaryJson = result.measurementSummary?.let(MeasurementSummaryCodec::encode),
         )
     }
 
