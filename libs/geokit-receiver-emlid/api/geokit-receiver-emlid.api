@@ -1,3 +1,16 @@
+public abstract interface class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi {
+	public abstract fun batteryReader (Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
+	public abstract fun corrections (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink;
+	public abstract fun deviceReader (Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
+}
+
+public abstract interface class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink {
+	public abstract fun connect ()V
+	public abstract fun disconnect ()V
+	public fun expireIfStale ()V
+	public abstract fun getInfo ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
 public final class io/github/pennstatecs/geokit/receiver/emlid/BatteryStatus {
 	public fun <init> (ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ZLjava/lang/Boolean;Ljava/lang/Double;Ljava/lang/Double;)V
 	public synthetic fun <init> (ILjava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/String;ZLjava/lang/Boolean;Ljava/lang/Double;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -51,19 +64,6 @@ public final class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice 
 	public final fun isRunning ()Z
 	public fun start (Ljava/lang/String;)V
 	public fun stop ()V
-}
-
-public abstract interface class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi {
-	public abstract fun batteryReader (Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
-	public abstract fun corrections (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink;
-	public abstract fun deviceReader (Ljava/lang/String;)Lkotlin/jvm/functions/Function1;
-}
-
-public abstract interface class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink {
-	public abstract fun connect ()V
-	public abstract fun disconnect ()V
-	public fun expireIfStale ()V
-	public abstract fun getInfo ()Lkotlinx/coroutines/flow/StateFlow;
 }
 
 public final class io/github/pennstatecs/geokit/receiver/emlid/EmlidReachDevice$EmlidApi$CorrectionsLink$DefaultImpls {
@@ -364,6 +364,37 @@ public final class io/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
 	public static fun values ()[Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/simulation/EmlidEtcWriter {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/simulation/EmlidEtcWriter;
+	public final fun etc (Ljava/time/Instant;Lio/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticEtc;)Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/simulation/EmlidSimulationScenarios {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/receiver/emlid/simulation/EmlidSimulationScenarios;
+	public final fun tiltLossAndRecovery (Ljava/util/List;Ljava/util/List;Lio/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticEtc;)Lio/github/pennstatecs/geokit/gnss/simulation/ReceiverScenario;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticEtc {
+	public fun <init> (Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun getCoefficientE ()Ljava/lang/Double;
+	public final fun getCoefficientN ()Ljava/lang/Double;
+	public final fun getCoefficientU ()Ljava/lang/Double;
+	public final fun getHeadingDeg ()Ljava/lang/Double;
+	public final fun getNotification ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcNotification;
+	public final fun getState ()Lio/github/pennstatecs/geokit/receiver/emlid/nmea/EtcStateCode;
+	public final fun getTiltDeg ()Ljava/lang/Double;
+	public final fun getTiltDirectionDeg ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/receiver/emlid/simulation/SyntheticPole {
+	public fun <init> (DDD)V
+	public final fun antennaOffsetEnuM ()[D
+	public final fun getDirectionDeg ()D
+	public final fun getLengthM ()D
+	public final fun getTiltDeg ()D
+	public final fun reportedEnuM (DDDZ)[D
 }
 
 public final class io/github/pennstatecs/geokit/receiver/emlid/tilt/CompensatedNmeaOutput : java/lang/Enum {

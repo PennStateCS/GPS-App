@@ -170,3 +170,8 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ### Extended GNSS simulation (unreleased)
 - Timed waypoint trajectories, temporally correlated noise, deterministic drift, GST generation and virtual-time NMEA fault scheduling.
+
+
+### Further offline simulation (unreleased)
+- Persistent position bias steps, cross-axis Gaussian covariance, versioned virtual receiver traces and reconnect/clock-discontinuity scenarios.
+- Documented synthetic Emlid ETC generation, pole geometry and tilt-loss/recovery traces. Physical accuracy remains unverified.
