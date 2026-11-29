@@ -82,3 +82,8 @@ residuals exist, independent checkpoints for verification, and a site-ENU ⇄ AR
 ### Control-point calibration
 
 `ControlPointCalibration.fitTranslation` and `fitHeading` fit weighted, scale-preserving ENU-to-ENU transforms. Heading is positive clockwise from north. Supply points in compatible local metre frames, not raw latitude/longitude or ARCore XYZ. `evaluate` computes independent check-point residuals without refitting. Fit residuals are not field accuracy. No scale, tilt, datum conversion, outlier removal or live AR integration is performed.
+
+
+### Advanced calibration diagnostics
+
+`CalibrationDiagnostics.uncertainty` returns linearized translation/heading parameter covariance under independent isotropic target errors and exact source controls. Use `propagated` for parameter-only prediction uncertainty, or `propagatedWithIndependentPoint` for independent source uncertainty. Relative weights require redundant observations; absolute weights mean inverse variance. `geometry`, `leaveOneOut`, and `robustHeading` provide spread diagnostics, held-out predictions, and Huber reweighting with explicit convergence and multipliers. None establish field accuracy. `RigidCalibration.fit` uses weighted Horn quaternion alignment for full 3D proper rotation and translation; non-collinear controls required, scale unchanged. No parameter covariance for full 3D rigid fits yet.

@@ -13,6 +13,12 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### Advanced uncertainty and calibration
+- Online Cartesian sample covariance, Gaussian confidence ellipsoids and QR parameter covariance.
+- Linearized heading/translation uncertainty and independent-point covariance propagation.
+- Leave-one-out controls, horizontal geometry spread, Huber heading fitting and weighted full 3D rigid alignment.
+- No changes to live capture or AR placement; field and full build verification pending.
+
 ### Calibration mathematics
 - Added Cartesian covariance, ECEF/ENU rotation, linear covariance propagation and weighted QR fitting.
 - Added weighted translation/heading calibration, inverse transforms and control/check-point residual reports.

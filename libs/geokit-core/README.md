@@ -465,3 +465,8 @@ convention, datum transformation or AR placement is changed.
 ### Cartesian covariance and weighted linear fitting
 
 `CartesianCovariance(xx, yy, zz, xy, xz, yz)` stores square-metre Cartesian covariance. `ecefToEnu(latDeg, lonDeg)` and `enuToEcef` rotate it at a known origin. `transform` accepts a row-major Jacobian. No datum/model uncertainty is inferred. `WeightedLeastSquares.solve(design, observations, weights)` uses scaled Householder QR for full-rank linear models with positive relative weights; rank-deficient systems are rejected. Residuals are observed minus fitted; RMS is descriptive, not parameter uncertainty.
+
+
+### Advanced statistics
+
+`RunningCartesianCovariance` estimates sample spread online in a fixed metre frame. `CartesianCovariance.confidenceEllipsoid(p)` returns Gaussian principal semi-axes and corresponding row-major direction vectors (probability 1e-6 through 1-1e-12). `LeastSquaresFit.knownVarianceCovariance()` uses absolute inverse-variance weights; `estimatedParameterCovariance()` uses residual-scaled relative weights and returns null without redundancy. Neither models systematic errors or correlated observations.
