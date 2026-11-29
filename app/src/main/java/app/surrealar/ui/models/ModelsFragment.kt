@@ -362,14 +362,16 @@ class ModelsFragment : Fragment() {
                 // to a local metric frame off the main thread so the thumbnail, 3D viewer, and AR
                 // can all display the model. Ordinary models are detected as non-georeferenced and
                 // left untouched.
-                val embedded = withContext(Dispatchers.IO) {
-                    runCatching { GlbGeoreferenceReprojector.reprojectIfGeoreferenced(targetFile) }
-                        .onFailure { DiagnosticsLogger.w("MODEL", "Model reprojection failed: model kept as imported " +
-                            "op=$op file=${LogPrivacy.file(targetFile.name)}", it) }
-                        .getOrNull()
+                val prepared = withContext(Dispatchers.IO) {
+                    if (targetFile.extension.equals("glb", true)) {
+                        runCatching { ManagedGlbImport.prepare(targetFile, ModelFileIo.MAX_IMPORT_BYTES) }
+                            .onFailure { DiagnosticsLogger.w("MODEL", "Model preparation failed; source retained op=$op", it) }
+                            .getOrElse { ManagedGlbImport.Outcome(targetFile, null) }
+                    } else ManagedGlbImport.Outcome(targetFile, null)
                 }
-                // File may have been rewritten by reprojection; use its current size.
-                val finalSize = targetFile.length()
+                val renderFile = prepared.renderFile
+                val embedded = prepared.location
+                val finalSize = renderFile.length()
                 DiagnosticsLogger.i("MODEL", "Model file copied op=$op file=${LogPrivacy.file(targetFile.name)} " +
                     "sizeBytes=$finalSize dir=models georeferenced=${embedded != null}")
 
@@ -377,8 +379,8 @@ class ModelsFragment : Fragment() {
                 // reprojection can take seconds; showing a dialog after the state is saved throws).
                 viewLifecycleOwner.withStarted { showAddModelDialog(
                     fileName.substringBeforeLast("."),
-                    targetFile.name,
-                    targetFile.absolutePath,
+                    renderFile.name,
+                    renderFile.absolutePath,
                     finalSize,
                     embedded
                 ) }
@@ -432,36 +434,41 @@ class ModelsFragment : Fragment() {
 
             targetGltf
         } else {
-            var targetFile = File(modelsDir, fileName)
-            var counter = 1
-            while (targetFile.exists()) {
-                val nameWithoutExt = fileName.substringBeforeLast(".")
-                val ext = fileName.substringAfterLast(".")
-                targetFile = File(modelsDir, "${nameWithoutExt}_${counter}.$ext")
-                counter++
-            }
-
+            val bundleDir = uniqueModelBundleDir(modelsDir, "glb_" + fileName.substringBeforeLast("."))
+            val targetFile = File(bundleDir, fileName)
             try {
                 inputStream.use { input ->
-                    FileOutputStream(targetFile).use { output -> input.copyTo(output) }
+                    FileOutputStream(targetFile).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            if (n == 0) continue
+                            total += n
+                            require(total <= ModelFileIo.MAX_IMPORT_BYTES) { "Model exceeds import budget" }
+                            output.write(buffer, 0, n)
+                        }
+                    }
                 }
             } catch (e: Exception) {
-                targetFile.delete()             // no half-copied model left behind
+                bundleDir.deleteRecursively()
                 throw e
             }
+
             targetFile
         }
     }
 
     private fun uniqueModelBundleDir(modelsDir: File, baseName: String): File {
-        val safe = baseName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
+        val safe = baseName.replace(Regex("[^A-Za-z0-9_.-]"), "_").trimStart('.').take(80).ifBlank { "model" }
         var dir = File(modelsDir, safe)
         var counter = 1
-        while (dir.exists()) {
+        while (!dir.mkdir()) {
+            check(dir.exists()) { "Cannot create model bundle" }
             dir = File(modelsDir, "${safe}_$counter")
             counter++
         }
-        dir.mkdirs()
         return dir
     }
 
