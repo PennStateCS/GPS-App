@@ -135,6 +135,12 @@ Documented, not changed (changing them would change how existing or new imports 
   georeferenced (span or null-island checks) rather than "reprojected, origin = …"; a model under about
   5 cm across whose centre is not within 1e-6 of zero could read as a bogus location near (0°, 0°).
   The origin is kept on the model row at import instead.
+- **Normals must follow the coordinate-space convention** when the source units are anisotropic (legacy
+  degrees + metres; explicit feet + metres): a model whose normals were computed in metric space is rejected
+  (`INVALID_DIRECTION`) rather than guessed. Detection needs triangle geometry; normals without triangles under
+  an anisotropic map are rejected.
+- **Distance-bearing material extensions are rejected** under reprojection (`KHR_materials_volume`); allowed
+  extensions are unitless, UV-space or tangent-space only.
 - The detector looks at the first primitive of the first mesh only; the reprojector takes its origin
   from the first POSITION accessor and rewrites every POSITION accessor (`FLOAT`/`VEC3`, embedded BIN).
 
