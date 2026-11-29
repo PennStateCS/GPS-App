@@ -236,7 +236,7 @@ class ArchitectureGuardTest {
         enforce(
             rule = "Extracted math declared again in application",
             preferred = "Use the GeoKit implementation; retain only app adapters",
-            violations = scan(Regex("""\\b(?:class|object)\\s+(?:MeshSnapping|RegistrationAssessment|RegistrationQuality|ModelSurveyTransform|ResidualComparison|PlacementInspection|WrappedGeographicBounds)\\b""")),
+            violations = scan(Regex("""\b(?:class|object)\s+(?:MeshSnapping|RegistrationAssessment|RegistrationQuality|ModelSurveyTransform|ResidualComparison|PlacementInspection|WrappedGeographicBounds)\b""")),
         )
     }
 }

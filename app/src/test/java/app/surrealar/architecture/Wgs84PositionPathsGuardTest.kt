@@ -30,10 +30,13 @@ class Wgs84PositionPathsGuardTest {
 
     private val displayConversion = Regex("""\b(convertCoordinate|convertFix|convertWgs84|elevationOfFix|elevationOfCoordinate)\s*\(|\bConvertedPosition\b|\.easting\b|\.northing\b""")
 
-    /** Display-only uses (label text), by file and a substring of the line. */
-    private val allowed = listOf(
-        "OpenInARFragment.kt" to "coordinateSystemService.convertWgs84(coord.latitude, coord.longitude, coord.altitude, coord.timestamp)",
-    )
+    /**
+     * Display-only uses (label text), by file and a substring of the line. Empty on purpose: the AR
+     * point sheet's last `convertWgs84` call was replaced by `StoredDatum.plottedPosition` (a pure
+     * datum transform), so no position path may use a display conversion at all. Re-add an entry only
+     * with a comment saying why that line is text-only.
+     */
+    private val allowed = emptyList<Pair<String, String>>()
 
     @Test fun positionPaths_neverUseDisplayConversions() {
         val violations = mutableListOf<String>()
@@ -49,14 +52,21 @@ class Wgs84PositionPathsGuardTest {
         assertTrue("Display conversions in WGS84 position paths:\n" + violations.joinToString("\n"), violations.isEmpty())
     }
 
-    @Test fun theArPointSheetConversion_isUsedForTextOnly() {
+    /**
+     * The AR geo-item path takes position from the stored point's WGS84 plotted position
+     * (`StoredDatum.plottedPosition`, a pure datum transform) and never from a display conversion.
+     * Patterns are whitespace-tolerant so reformatting cannot fail this guard.
+     */
+    @Test fun theArGeoItemTakesPositionFromThePlottedWgs84Position() {
         val src = File(root, "app/surrealar/ui/openinar/OpenInARFragment.kt").readText()
-        val i = src.indexOf("coordinateSystemService.convertWgs84(coord.latitude")
-        assertTrue(i > 0)
-        // The sheet receives the WGS84 lat/lon/alt themselves; the conversion result only feeds display strings.
+        val i = src.indexOf("val newItems = items.map")
+        assertTrue("AR GeoItem construction not found", i > 0)
         val sheet = src.substring(i, minOf(src.length, i + 1200))
-        assertTrue(sheet.contains("lat       = coord.latitude"))
-        assertTrue(sheet.contains("lon       = coord.longitude"))
-        assertTrue(sheet.contains("alt       = coord.altitude"))
+        assertTrue("lat must come from plottedPosition",
+            Regex("""lat\s*=\s*item\.plottedPosition\.latDeg""").containsMatchIn(sheet))
+        assertTrue("lng must come from plottedPosition",
+            Regex("""lng\s*=\s*item\.plottedPosition\.lonDeg""").containsMatchIn(sheet))
+        assertTrue("alt must derive from plottedPosition.heightM",
+            Regex("""item\.plottedPosition\.heightM""").containsMatchIn(sheet))
     }
 }
