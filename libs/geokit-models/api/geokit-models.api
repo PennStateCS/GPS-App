@@ -421,6 +421,7 @@ public final class io/github/pennstatecs/geokit/models/georef/ModelHeightReferen
 
 public final class io/github/pennstatecs/geokit/models/georef/ModelPreparation {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/ModelPreparation;
+	public final fun replaceLegacyImport (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result;
 	public final fun reprojectLegacy (Ljava/io/File;Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GlbGeoreferenceReprojector$Result;
 }
 
@@ -435,6 +436,11 @@ public final class io/github/pennstatecs/geokit/models/georef/PositionSpan {
 	public final fun getSpanZ ()D
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/georef/PreparedModelOrigin {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/georef/PreparedModelOrigin;
+	public final fun read (Ljava/io/File;)Lio/github/pennstatecs/geokit/models/georef/GeoreferencedOrigin;
 }
 
 public final class io/github/pennstatecs/geokit/models/glb/GlbContainer {

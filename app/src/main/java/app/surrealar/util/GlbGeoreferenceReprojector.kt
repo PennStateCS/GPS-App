@@ -24,16 +24,18 @@ object GlbGeoreferenceReprojector {
 
     fun reprojectIfGeoreferenced(file: File): EmbeddedModelLocation? {
         if (!file.exists() || !file.canRead()) return null
+        val recovered = io.github.pennstatecs.geokit.models.georef.PreparedModelOrigin.read(file)
+        if (recovered != null) return EmbeddedModelLocation(recovered.latitudeDeg, recovered.longitudeDeg,
+            recovered.heightM, app.surrealar.domain.model.ModelLocationConfidence.LOW, "legacy-prepared-origin-assumed")
         if (!Reprojector.isCandidate(file.name, file.length())) return null
         return try {
-            val result = Reprojector.reproject(file.readBytes())
+            val result = io.github.pennstatecs.geokit.models.georef.ModelPreparation.replaceLegacyImport(file)
             result.precision?.let { p ->
                 DiagnosticsLogger.w(DiagTags.MODEL, "Model reprojection precision limited: float32 degree vertices " +
                     "file=${LogPrivacy.file(file.name)} latResM=${"%.1f".format(p.latResM)} lonResM=${"%.1f".format(p.lonResM)}")
             }
             when (result) {
                 is Reprojector.Result.Reprojected -> {
-                    file.writeBytes(result.bytes)
                     val confidence = result.confidence.toDomain()
                     DiagnosticsLogger.i(DiagTags.MODEL, "Model reprojected to local ENU file=${LogPrivacy.file(file.name)} " +
                         "georeferenced=true method=${result.method} confidence=$confidence")   // no origin coordinates
