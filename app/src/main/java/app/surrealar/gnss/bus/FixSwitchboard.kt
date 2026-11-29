@@ -92,7 +92,9 @@ class FixSwitchboard(
     private var skyJob: Job? = null
     private var rawNmeaJob: Job? = null
     private var livenessJob: Job? = null
-    private var currentAdapter: SourceAdapter? = null
+    @Volatile private var currentAdapter: SourceAdapter? = null
+    private val lifecycleLock = Any()
+    private var watcherGeneration = 0L
 
     // Debug-build fix-rate accounting (see GnssDebugLog). Collector coroutine only.
     private var debugFixesInWindow = 0
@@ -166,15 +168,18 @@ class FixSwitchboard(
      * This is expected to be called once during app startup. Calling it again while it is
      * running is a no-op (after [stop] it starts fresh).
      */
-    fun start() {
+    fun start() = synchronized(lifecycleLock) {
         // Idempotent: restarting the watcher while it runs could interleave two rebinds (a cancelled
         // collector still inside rebindTo while the new one enters), orphaning jobs.
         if (providerCollectJob?.isActive == true) return
         app.surrealar.util.DevLog.d("FixSwitchboard") { "Starting switchboard" }
 
+        val watcher = ++watcherGeneration
         providerCollectJob = scope.launch {
             var previousChoice: ProviderChoice? = null
             sourceSettings.activeProvider.collect { choice ->
+                synchronized(lifecycleLock) {
+                if (watcher != watcherGeneration) return@synchronized
                 if (previousChoice != null && previousChoice != choice) {
                     lastProviderSwitchAtMs = System.currentTimeMillis()
                     // The switch itself is logged once at I by GnssFeedTracker ("Source A → B").
@@ -188,6 +193,7 @@ class FixSwitchboard(
                     rebindTo(null)
                 } else {
                     bind(adapter)
+                }
                 }
             }
         }
@@ -206,9 +212,10 @@ class FixSwitchboard(
     /**
      * Stops provider observation and disconnects from the active adapter.
      */
-    fun stop() {
+    fun stop() = synchronized(lifecycleLock) {
         app.surrealar.util.DevLog.d("FixSwitchboard") { "Stopping switchboard" }
 
+        ++watcherGeneration
         providerCollectJob?.cancel()
         providerCollectJob = null
 
@@ -240,31 +247,20 @@ class FixSwitchboard(
 
         livenessJob?.cancel()
         livenessJob = null
-        lastFixReceivedAtMs = 0L
-        _fixStale.value = false
-
-        (currentAdapter as? Startable)?.stop()
-        currentAdapter = next
-
-        // Advance the generation so any in-flight emission from the old provider's
-        // (now-cancelled) collector is dropped instead of updating currentFix/fixes.
-        /*
-         * Clear all live state from the OUTGOING provider:
-         *  - currentFix → null, so a guaranteed-current-only consumer reads "no fix yet"
-         *    until the new provider emits (never the previous source's coordinates).
-         *  - the replay=1 fix buffer, so late SharedFlow subscribers don't replay the old fix.
-         *  - sky → EmptySky, so satellite counts don't carry over.
-         * The bump and the clear happen under [publishLock], the same lock every publish takes after re-checking
-         * its generation, so an old collector that passed its first check before the transform cannot publish
-         * after this clear.
-         */
+        // Invalidate publication before stopping a potentially slow outgoing adapter.
         val generation = synchronized(publishLock) {
             val g = ++bindGeneration
+            lastFixReceivedAtMs = 0L
+            _fixStale.value = false
             _currentFix.value = null
             _fixes.resetReplayCache()
             _sky.value = EmptySky
+            consecutiveTransformFailures = 0
             g
         }
+        (currentAdapter as? Startable)?.stop()
+        currentAdapter = next
+
         debugFixesInWindow = 0
         debugWindowStartMs = monotonicNowMs()
         consecutiveTransformFailures = 0
@@ -295,9 +291,13 @@ class FixSwitchboard(
                 } catch (t: Throwable) {
                     // Errors too (e.g. a class-init failure): fail closed instead of ending this collector.
                     // A collector superseded while inside the transform must not touch the new binding's state.
-                    if (generation == bindGeneration) onTransformFailed(next, fix, t)
+                    synchronized(publishLock) {
+                        if (generation == bindGeneration) onTransformFailed(next, fix, t)
+                    }
                     return@collect
                 }
+                synchronized(publishLock) {
+                if (generation != bindGeneration) return@synchronized
                 if (consecutiveTransformFailures > 0) {
                     // Throttled like the failure side: intermittent failures must not log a line per epoch.
                     DiagnosticsLogger.every("GNSS", "switchboard.transform.recovered", 60_000L) {
@@ -327,11 +327,8 @@ class FixSwitchboard(
                 }
                 // Re-check after the transform, atomically with the publish (see publishLock). tryEmit never fails
                 // here: the buffer drops oldest, so it is what emit did without suspending.
-                synchronized(publishLock) {
-                    if (generation == bindGeneration) {
-                        _currentFix.value = out
-                        _fixes.tryEmit(out)
-                    }
+                _currentFix.value = out
+                _fixes.tryEmit(out)
                 }
             }
         }
@@ -346,7 +343,8 @@ class FixSwitchboard(
                     // Stop presenting the last position as live. Pages watching currentFix show
                     // "waiting"; late subscribers to fixes don't get the frozen fix replayed.
                     synchronized(publishLock) {
-                        if (generation == bindGeneration) {
+                        if (generation == bindGeneration && lastFixReceivedAtMs == last && !_fixStale.value &&
+                            monotonicNowMs() - last > fixStaleAfterMs) {
                             _fixStale.value = true
                             _currentFix.value = null
                             _fixes.resetReplayCache()
@@ -374,7 +372,9 @@ class FixSwitchboard(
         }
 
         rawNmeaJob = (next as? RawNmeaProvider)?.let { provider ->
-            scope.launch { provider.rawNmea.collect { _rawNmea.emit(Unit) } }
+            scope.launch { provider.rawNmea.collect {
+                synchronized(publishLock) { if (generation == bindGeneration) _rawNmea.tryEmit(Unit) }
+            } }
         }
     }
 }
