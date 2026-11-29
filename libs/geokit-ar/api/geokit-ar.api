@@ -56,6 +56,8 @@ public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationPoint 
 }
 
 public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationUncertainty {
+	public final fun centredParameterCovariance ()[D
+	public final fun getCentroid ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
 	public final fun getIncludesHeading ()Z
 	public final fun getTransform ()Lio/github/pennstatecs/geokit/ar/calibration/HeadingTransform;
 	public final fun parameterCovariance ()[D
@@ -108,6 +110,10 @@ public final class io/github/pennstatecs/geokit/ar/calibration/HeldOutControl {
 	public final fun getId ()Ljava/lang/String;
 	public final fun getResidual ()Lio/github/pennstatecs/geokit/ar/calibration/ControlResidual;
 	public final fun getUnavailableReason ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/InsufficientControlGeometryException : java/lang/IllegalArgumentException {
+	public fun <init> (Ljava/lang/String;)V
 }
 
 public final class io/github/pennstatecs/geokit/ar/calibration/ResidualReport {

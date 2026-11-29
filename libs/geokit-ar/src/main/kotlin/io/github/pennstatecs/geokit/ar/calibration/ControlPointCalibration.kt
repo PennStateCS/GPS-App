@@ -2,6 +2,17 @@ package io.github.pennstatecs.geokit.ar.calibration
 
 import kotlin.math.*
 
+/**
+ * The controls cannot determine the requested transform: too few controls, insufficient weighted spread, an
+ * unobservable heading, coincident or collinear controls, or an ambiguous rotation. Distinct from other invalid input
+ * (non-finite values, duplicate ids) and from arithmetic failures, which stay plain [IllegalArgumentException]s.
+ */
+public class InsufficientControlGeometryException(message: String) : IllegalArgumentException(message)
+
+internal fun requireGeometry(condition: Boolean, message: () -> String) {
+    if (!condition) throw InsufficientControlGeometryException(message())
+}
+
 /** Cartesian point in metres, in a caller-defined local east/north/up ordered frame. */
 public class CalibrationPoint(public val eastM: Double, public val northM: Double, public val upM: Double) {
     init { require(listOf(eastM,northM,upM).all { it.isFinite() }) }
@@ -51,24 +62,29 @@ public object ControlPointCalibration {
     /** Translation-only solution, with heading fixed at zero. */
     public fun fitTranslation(points: List<ControlPoint>): CalibrationFit = fit(points,false)
 
-    /** Weighted planar Procrustes alignment. Rejects coincident or effectively uninformative controls.
-     * minBaselineM is the minimum weighted RMS horizontal spread in each frame.
+    /** Weighted planar Procrustes alignment. Rejects coincident or effectively uninformative controls with
+     * [InsufficientControlGeometryException]. [minBaselineM] is the minimum weighted RMS horizontal radius about the
+     * weighted centroid, in each frame. It is a property of the weighted geometry: it does not depend on a common weight
+     * scale or on the coordinates' absolute magnitude, and a control with a negligible relative weight adds little to it
+     * (two controls weighted 1 : 1e-12 at 100 m have a weighted RMS radius of 0.1 mm). "Insufficient spread" (below
+     * [minBaselineM]) is reported separately from "unobservable" (the weighted cross-covariance vanishes, e.g. a target
+     * that mirrors a symmetric source).
      */
     public fun fitHeading(points: List<ControlPoint>, minBaselineM: Double = 0.01): CalibrationFit {
         require(minBaselineM.isFinite() && minBaselineM > 0.0)
         return fit(points,true,minBaselineM)
     }
 
-    /** Evaluate a fixed transform on fit points or independent check points. No refitting or outlier removal. */
+    /** Evaluate a fixed transform on fit points or independent check points. No refitting or outlier removal.
+     * Residuals or statistics that are not representable as finite doubles are rejected, never reported as a value.
+     */
     public fun evaluate(transform: HeadingTransform, points: List<ControlPoint>): ResidualReport {
         val w = weights(points)
         val residuals = points.map { p ->
             val q = transform.apply(p.source)
             ControlResidual(p.id,CalibrationPoint(p.target.eastM-q.eastM,p.target.northM-q.northM,p.target.upM-q.upM))
         }
-        fun rms(value: (ControlResidual)->Double): Double =
-            residuals.indices.fold(0.0) { h,i -> hypot(h,sqrt(w[i])*value(residuals[i])) } / sqrt(w.sum())
-        return ResidualReport(residuals,rms { it.horizontalM },rms { it.delta.upM },rms { it.spatialM },residuals.maxOf { it.spatialM })
+        return report(residuals,w)
     }
 
     private fun weights(points: List<ControlPoint>): DoubleArray {
@@ -88,24 +104,35 @@ public object ControlPointCalibration {
         val a=centre { it.source }; val b=centre { it.target }
         var degrees=0.0
         if (heading) {
-            require(points.size >= 2)
+            requireGeometry(points.size >= 2) { "Heading needs at least two controls" }
             val ae=DoubleArray(points.size) { points[it].source.eastM-a.eastM }
             val an=DoubleArray(points.size) { points[it].source.northM-a.northM }
             val be=DoubleArray(points.size) { points[it].target.eastM-b.eastM }
             val bn=DoubleArray(points.size) { points[it].target.northM-b.northM }
             val sa=ae.indices.maxOf { hypot(ae[it],an[it]) }
             val sb=be.indices.maxOf { hypot(be[it],bn[it]) }
-            require(sa.isFinite() && sb.isFinite() && sa > 0.0 && sb > 0.0)
+            require(sa.isFinite() && sb.isFinite()) { "Control coordinates overflow" }
+            requireGeometry(sa > 0.0 && sb > 0.0) { "Insufficient horizontal control spread: coincident controls" }
             val va=ae.indices.sumOf { w[it]*((ae[it]/sa).pow(2)+(an[it]/sa).pow(2)) }
             val vb=be.indices.sumOf { w[it]*((be[it]/sb).pow(2)+(bn[it]/sb).pow(2)) }
-            require(sa*sqrt(va/total) >= minBaselineM && sb*sqrt(vb/total) >= minBaselineM) { "Insufficient horizontal control spread" }
+            requireGeometry(sa*sqrt(va/total) >= minBaselineM && sb*sqrt(vb/total) >= minBaselineM) { "Insufficient horizontal control spread" }
             val dot=ae.indices.sumOf { w[it]*((ae[it]/sa)*(be[it]/sb)+(an[it]/sa)*(bn[it]/sb)) }
             val cross=ae.indices.sumOf { w[it]*((an[it]/sa)*(be[it]/sb)-(ae[it]/sa)*(bn[it]/sb)) }
-            require(hypot(dot,cross)>1e-12*sqrt(va*vb)) { "Heading is unobservable" }
+            requireGeometry(hypot(dot,cross)>1e-12*sqrt(va*vb)) { "Heading is unobservable" }
             degrees=Math.toDegrees(atan2(cross,dot))
         }
         val rotated=HeadingTransform(degrees,CalibrationPoint(0.0,0.0,0.0)).apply(a)
         val transform=HeadingTransform(degrees,CalibrationPoint(b.eastM-rotated.eastM,b.northM-rotated.northM,b.upM-rotated.upM))
         return CalibrationFit(transform,evaluate(transform,points))
     }
+}
+
+/** Weighted residual statistics shared by the heading and rigid fits; rejects non-finite results. */
+internal fun report(residuals: List<ControlResidual>, w: DoubleArray): ResidualReport {
+    require(residuals.all { it.spatialM.isFinite() }) { "Residual magnitude overflow" }
+    fun rms(value: (ControlResidual)->Double): Double =
+        residuals.indices.fold(0.0) { h,i -> hypot(h,sqrt(w[i])*value(residuals[i])) } / sqrt(w.sum())
+    val r = ResidualReport(residuals,rms { it.horizontalM },rms { it.delta.upM },rms { it.spatialM },residuals.maxOf { it.spatialM })
+    require(r.horizontalRmsM.isFinite() && r.verticalRmsM.isFinite() && r.spatialRmsM.isFinite()) { "Residual statistics overflow" }
+    return r
 }
