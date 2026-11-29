@@ -7,6 +7,7 @@ import io.github.pennstatecs.geokit.local.LocalEnu
 import io.github.pennstatecs.geokit.stats.RunningStats
 import io.github.pennstatecs.geokit.gnss.log.GnssLog
 import io.github.pennstatecs.geokit.gnss.model.Fix
+import io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -172,6 +173,10 @@ public class ObservationSession(
         var ref: Triple<Double, Double, Double>? = null      // first sample ECEF
         var refLatLon: Pair<Double, Double>? = null
         var samples = 0
+        val heights = IntArray(MeasurementOrigin.entries.size)
+        val separations = IntArray(MeasurementOrigin.entries.size)
+        var lastHorizontalOrigin: MeasurementOrigin? = null
+        var lastVerticalOrigin: MeasurementOrigin? = null
         var freshness = FixFreshnessGate(maxAgeMs = policy.maxFixAgeSec * 1_000L)
         var consecutiveStale = 0
 
@@ -195,7 +200,13 @@ public class ObservationSession(
                 _state.value = State.Paused(TIMEOUT_NO_ACCEPTED_FIXES)
                 return true
             }
-            finalize(start, xs, ys, zs, geoidN, samples, requirementsMet, spreadH(), spreadV())
+            val summary = CaptureMeasurementSummary(
+                heights[MeasurementOrigin.NMEA.ordinal], heights[MeasurementOrigin.PLATFORM.ordinal],
+                heights[MeasurementOrigin.UNKNOWN.ordinal] + heights[MeasurementOrigin.DERIVED_MIXED.ordinal],
+                separations[MeasurementOrigin.NMEA.ordinal], separations[MeasurementOrigin.PLATFORM.ordinal],
+                separations[MeasurementOrigin.DERIVED_MIXED.ordinal], separations[MeasurementOrigin.UNKNOWN.ordinal],
+                lastHorizontalOrigin,lastVerticalOrigin)
+            finalize(start, xs, ys, zs, geoidN, samples, requirementsMet, spreadH(), spreadV(), summary)
             return true
         }
 
@@ -255,6 +266,8 @@ public class ObservationSession(
                     val (de, dn, du) = LocalEnu(rl, rn).enuFromEcefDelta(x - r.first, y - r.second, z - r.third)
                     es.push(de); ns.push(dn); us.push(du)
                     samples++
+                    val origins = fix.provenance?.measurements
+                    heights[(origins?.ellipsoidalHeight ?: MeasurementOrigin.UNKNOWN).ordinal]++
 
                     /*
                      * Keep a quality snapshot from the accepted epoch. The final
@@ -274,11 +287,18 @@ public class ObservationSession(
                     lastHAccReported = reported && h != null
                     lastVAccReported = reported && v != null
                     lastVAcc = v
+                    lastHorizontalOrigin = if (lastHAccReported) origins?.horizontalAccuracy ?: MeasurementOrigin.UNKNOWN else null
+                    lastVerticalOrigin = if (lastVAccReported) origins?.verticalAccuracy ?: MeasurementOrigin.UNKNOWN else null
                     lastDiffAge = fix.diffAgeS
                     lastCorrectionStationId = fix.correctionStationId
                     (fix.geoidSeparationM ?: fix.altMslM?.let { fix.altEllipsoidalM!! - it })
                         ?.takeIf { it.isFinite() }
-                        ?.let { geoidN.push(it) }
+                        ?.let {
+                            geoidN.push(it)
+                            val origin = if (fix.geoidSeparationM != null) origins?.geoidSeparation ?: MeasurementOrigin.UNKNOWN
+                                else MeasurementOrigin.DERIVED_MIXED
+                            separations[origin.ordinal]++
+                        }
                     lastFixTimeUtc = fix.timeUtc
                     lastTimestampSource = fix.timestampSource
                     lastMultipathIndex = fix.multipathIndex
@@ -339,6 +359,7 @@ public class ObservationSession(
         requirementsMet: Boolean,
         spreadHorizontalM: Double?,
         spreadVerticalM: Double?,
+        measurementSummary: CaptureMeasurementSummary,
     ) {
         /*
          * Convert the averaged ECEF coordinate back to latitude, longitude, and
@@ -376,7 +397,8 @@ public class ObservationSession(
             stdDevNorthM = lastStdDevNorth,
             stdDevUpM = lastStdDevUp,
             spreadHorizontalM = spreadHorizontalM,
-            spreadVerticalM = spreadVerticalM
+            spreadVerticalM = spreadVerticalM,
+            measurementSummary = measurementSummary
         )
 
         /*
