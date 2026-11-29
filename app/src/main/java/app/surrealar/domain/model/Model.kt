@@ -148,8 +148,7 @@ enum class FileCategory {
 
 /**
  * Geographic lat/lon bounds of a model's footprint, with center/size helpers. A structurally
- * identical `BoundingBox` also exists in `domain.coordinates` for coordinate-set extents; the two
- * are kept separate per layer rather than shared.
+ * persisted app type is retained for JSON compatibility; calculations delegate to GeoKit.
  */
 data class BoundingBox(
     val minLat: Double,
@@ -157,8 +156,9 @@ data class BoundingBox(
     val minLon: Double,
     val maxLon: Double
 ) {
-    fun getCenterLat(): Double = (minLat + maxLat) / 2.0
-    fun getCenterLon(): Double = (minLon + maxLon) / 2.0
-    fun getWidth(): Double = maxLon - minLon
-    fun getHeight(): Double = maxLat - minLat
+    private fun geometry() = io.github.pennstatecs.geokit.ellipsoid.GeographicBounds(minLat,maxLat,minLon,maxLon)
+    fun getCenterLat(): Double = geometry().getCenterLat()
+    fun getCenterLon(): Double = geometry().getCenterLon()
+    fun getWidth(): Double = geometry().getWidth()
+    fun getHeight(): Double = geometry().getHeight()
 }

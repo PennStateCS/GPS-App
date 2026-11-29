@@ -29,21 +29,7 @@ data class AccuracyStats(
     val accuracyDistribution: Map<String, Int> // e.g., "0-1m": 50, "1-5m": 30, etc.
 )
 
-/**
- * Lat/lon extent of a coordinate set, with center/size helpers. A structurally identical
- * `BoundingBox` also lives in `domain.model` (model footprints); kept separate per layer.
- */
-data class BoundingBox(
-    val minLat: Double,
-    val maxLat: Double,
-    val minLon: Double,
-    val maxLon: Double
-) {
-    fun getCenterLat(): Double = (minLat + maxLat) / 2.0
-    fun getCenterLon(): Double = (minLon + maxLon) / 2.0
-    fun getWidth(): Double = maxLon - minLon
-    fun getHeight(): Double = maxLat - minLat
-}
+typealias BoundingBox = io.github.pennstatecs.geokit.ellipsoid.GeographicBounds
 
 /**
  * Pure (no Android, no DAO) statistics over a list of coordinates.
@@ -110,16 +96,8 @@ object CoordinateStatsCalculator {
         coordinates.groupingBy { it.rtkStatus ?: "Unknown" }.eachCount()
 
     fun boundingBox(coordinates: List<Coordinate>): BoundingBox? {
-        if (coordinates.isEmpty()) return null
-
-        val lats = coordinates.map { it.latitude }
-        val lons = coordinates.map { it.longitude }
-
-        return BoundingBox(
-            minLat = lats.minOrNull()!!,
-            maxLat = lats.maxOrNull()!!,
-            minLon = lons.minOrNull()!!,
-            maxLon = lons.maxOrNull()!!
+        return io.github.pennstatecs.geokit.ellipsoid.GeographicBounds.fromPoints(
+            coordinates.asSequence().map { it.latitude to it.longitude }.asIterable()
         )
     }
 }
