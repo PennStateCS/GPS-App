@@ -53,8 +53,11 @@ class RegistrationCalculationTest {
         assertNull(r.heading);assertNotNull(r.translation);assertNotNull(r.headingUnavailable)
         assertEquals(.005,r.sourceGeometry!!.rmsRadiusM,1e-9)
         manager.clear()
+        // Targets 6 mm apart: above ControlPointCorrespondenceManager's 1 mm duplicate floor
+        // (so add() admits them) but far below MIN_HEADING_RADIUS_M, so the TARGET frame still has
+        // no observable heading geometry even though the source baseline is 10 m.
         add("a",0.0,0.0,CalibrationPoint(1.0,1.0,0.0))
-        add("b",10.0,0.0,CalibrationPoint(1.0,1.0,0.0))
+        add("b",10.0,0.0,CalibrationPoint(1.0,1.006,0.0))
         assertNull(RegistrationCalculation.calculate(manager,resolution()).heading)
     }
 

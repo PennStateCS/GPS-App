@@ -161,7 +161,7 @@ class ModelReadinessEvaluatorTest {
         val r = eval(facts(gltf(bounds = box(20.0, 10.0, 15.0)), links = listOf(link(origin = null))))
         val c = r.one("placement")
         assertEquals(CheckStatus.WARN, c.status)
-        assertEquals("It sinks 5.00 m below the point (50% of the model is underground).", c.detail)
+        assertEquals("It sinks 5.00 m below the point (50% of its height is below the point).", c.detail)
         assertEquals("Use Bottom Center so it sits on the point.", c.fix)
         assertEquals(FixAction.USE_BOTTOM_CENTER, c.fixAction)
         assertEquals("c1", c.fixCoordinateId)
@@ -177,7 +177,7 @@ class ModelReadinessEvaluatorTest {
     @Test
     fun `unlinked model is judged with the default Center placement`() {
         val c = eval(facts(gltf(bounds = box(20.0, 10.0, 15.0)), links = emptyList())).one("placement")
-        assertEquals("With the default Center placement it sinks 5.00 m below the point (50% of the model is underground).", c.detail)
+        assertEquals("With the default Center placement it sinks 5.00 m below the point (50% of its height is below the point).", c.detail)
         assertEquals(FixAction.USE_BOTTOM_CENTER, c.fixAction)
         assertNull(c.fixCoordinateId)
     }
@@ -215,7 +215,7 @@ class ModelReadinessEvaluatorTest {
         val zUp = box(4.0, 0.2, 10.0)
         val c = eval(facts(gltf(bounds = zUp), links = listOf(link(pitch = -90.0)))).one("placement")
         // Rotated about the anchor (bottom centre) the model spans -5..+5 m: half underground.
-        assertEquals("It sinks 5.00 m below the point (50% of the model is underground).", c.detail)
+        assertEquals("It sinks 5.00 m below the point (50% of its height is below the point).", c.detail)
     }
 
     @Test
@@ -224,7 +224,7 @@ class ModelReadinessEvaluatorTest {
         val checks = eval(facts(gltf(bounds = box(20.0, 10.0, 15.0)), links = links)).all("placement")
         assertEquals(6, checks.size)
         val p2 = checks.single { it.title == "Placement at ‘P2’" }
-        assertEquals("At ‘P2’ it sinks 5.00 m below the point (50% of the model is underground).", p2.detail)
+        assertEquals("At ‘P2’ it sinks 5.00 m below the point (50% of its height is below the point).", p2.detail)
         assertEquals("c2", p2.fixCoordinateId)
         val summary = checks.single { it.title == "Placement at other points" }
         assertEquals("2 more points: the model sinks or floats at 1 of them.", summary.detail)

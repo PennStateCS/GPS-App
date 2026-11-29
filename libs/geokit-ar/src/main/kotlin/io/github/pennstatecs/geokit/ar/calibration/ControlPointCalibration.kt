@@ -14,7 +14,7 @@ internal fun requireGeometry(condition: Boolean, message: () -> String) {
 }
 
 /** Cartesian point in metres, in a caller-defined local east/north/up ordered frame. */
-public class CalibrationPoint(public val eastM: Double, public val northM: Double, public val upM: Double) {
+public data class CalibrationPoint(public val eastM: Double, public val northM: Double, public val upM: Double) {
     init { require(listOf(eastM,northM,upM).all { it.isFinite() }) }
 }
 
