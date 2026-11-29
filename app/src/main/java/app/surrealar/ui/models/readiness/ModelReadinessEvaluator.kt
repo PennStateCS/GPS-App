@@ -5,6 +5,7 @@ import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 import io.github.pennstatecs.geokit.ar.model.Vec3
 import java.util.Locale
 import io.github.pennstatecs.geokit.ar.model.ModelTransform
+import io.github.pennstatecs.geokit.ar.model.PlacementInspection
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -187,12 +188,9 @@ object ModelReadinessEvaluator : ReadinessRules {
         val origin = ModelPlacementOrigin.from(link?.placementOrigin)
         val custom = Vec3(f(link?.originOffsetXM, null).toFloat(), f(link?.originOffsetYM, null).toFloat(), f(link?.originOffsetZM, null).toFloat())
         val vo = f(link?.verticalOffsetM, null)
-        val offsets = geo.mb.resolveOffsets(origin, custom, vo.toFloat())
-        // The renderer's placement (geokit-ar ModelTransform), shared rather than re-derived here.
-        val ext = ModelTransform.verticalExtent(geo.mb, offsets.anchorPoint, effScale(facts, geo, link),
-            f(link?.pitchDeg, null), f(link?.rollDeg, null))
-        val n = offsets.nudge.y.toDouble() + f(link?.moveUpM, null)
-        return Placed(ext.bottomM + n, ext.topM + n, vo)
+        val ext = PlacementInspection.extent(geo.mb,origin,custom,vo,f(link?.moveUpM,null),
+            effScale(facts,geo,link),f(link?.pitchDeg,null),f(link?.rollDeg,null))
+        return Placed(ext.bottomM,ext.topM,vo)
     }
 
     private fun placement(facts: ModelFacts, geo: Geo): List<ReadinessCheck> {
@@ -213,27 +211,27 @@ object ModelReadinessEvaluator : ReadinessRules {
 
     private fun placementCheck(facts: ModelFacts, geo: Geo, link: LinkFacts?, named: Boolean): ReadinessCheck {
         val p = place(facts, geo, link)
-        val height = p.top - p.bottom
-        val tol = maxOf(PLACEMENT_TOLERANCE_MIN_M, PLACEMENT_TOLERANCE_FRACTION * height)
+        val inspection = PlacementInspection.inspect(p.bottom,p.top,p.verticalOffset,
+            PLACEMENT_TOLERANCE_MIN_M,PLACEMENT_TOLERANCE_FRACTION)
         val title = if (named) "Placement at ${q(link!!.coordinateName)}" else "Placement"
         val lead = when {
             link == null -> "With the default Center placement it "
             named -> "At ${q(link.coordinateName)} it "
             else -> "It "
         }
-        return when {
-            abs(p.bottom) <= tol -> ReadinessCheck("placement", title, CheckStatus.PASS, "${lead}sits on the point.")
-            p.bottom < 0 -> {
+        return when (inspection.contact) {
+            PlacementInspection.Contact.ON_REFERENCE -> ReadinessCheck("placement", title, CheckStatus.PASS, "${lead}sits on the point.")
+            PlacementInspection.Contact.BELOW_REFERENCE -> {
                 val below = -p.bottom
-                val pct = if (height > 0) (minOf(below, height) / height * 100).roundToInt() else 100
-                val detail = "${lead}sinks ${len(below)} below the point ($pct% of the model is underground)."
+                val pct = inspection.belowReferenceHeightPercent
+                val detail = "${lead}sinks ${len(below)} below the point ($pct% of its height is below the point)."
                 // Bottom Center only helps when it isn't already set and the model isn't pitched/rolled
                 // (AR picks the anchor before rotating). Otherwise offer the exact offset, so the two
                 // one-tap fixes can never loop.
                 val rotated = abs(link?.pitchDeg ?: 0.0) > 1.0 || abs(link?.rollDeg ?: 0.0) > 1.0
                 val alreadyBottom = ModelPlacementOrigin.from(link?.placementOrigin) == ModelPlacementOrigin.BOTTOM_CENTER
                 if (link != null && (alreadyBottom || rotated)) {
-                    val target = p.verticalOffset - p.bottom
+                    val target = inspection.suggestedVerticalOffsetM
                     ReadinessCheck(
                         "placement", title, CheckStatus.WARN, detail,
                         fix = "Set the vertical offset to ${len(target)} so it sits on the point.",
@@ -248,8 +246,8 @@ object ModelReadinessEvaluator : ReadinessRules {
                     fixCoordinateId = link?.coordinateId,
                 )
             }
-            else -> {
-                val target = p.verticalOffset - p.bottom
+            PlacementInspection.Contact.ABOVE_REFERENCE -> {
+                val target = inspection.suggestedVerticalOffsetM
                 ReadinessCheck(
                     "placement", title, CheckStatus.WARN,
                     "${lead}floats ${len(p.bottom)} above the point.",
@@ -294,7 +292,7 @@ object ModelReadinessEvaluator : ReadinessRules {
         if (abs(link?.pitchDeg ?: 0.0) > 1.0 || abs(link?.rollDeg ?: 0.0) > 1.0) return null
         val scale = effScale(facts, geo, link)
         val w = geo.sx * scale; val d = geo.sz * scale; val h = geo.sy * scale
-        if (maxOf(w, d, h) < FLAT_MIN_LARGEST_SIDE_M || h >= FLAT_RATIO * minOf(w, d)) return null
+        if (!PlacementInspection.isFlat(w,d,h,FLAT_MIN_LARGEST_SIDE_M,FLAT_RATIO)) return null
         return ReadinessCheck(
             "upAxis", "Up axis", CheckStatus.WARN,
             "Very flat (${len(h)} tall, ${num(w)} × ${num(d)} m across). Fine for terrain or a slab, but if it " +

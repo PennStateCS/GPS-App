@@ -1,6 +1,6 @@
 package app.surrealar.gnss.diagnostics.raw
 
-import app.surrealar.gnss.diagnostics.raw.NmeaLineClassifier.ChecksumStatus
+import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaStreamStatistics
 import app.surrealar.gnss.diagnostics.raw.NmeaLineClassifier.SentenceType
 
 /** Which live per-line hook a recorded line came from. Replay has no hook and is never recorded. */
@@ -52,28 +52,21 @@ data class RawNmeaSourceMetadata(
 
 /** Running statistics of one recording; mutated only by the writer. */
 class RawNmeaStats {
-    var sentences: Long = 0; private set
-    var bytes: Long = 0; private set
-    val byType: LongArray = LongArray(SentenceType.entries.size)
-    var checksumValid: Long = 0; private set
-    var checksumInvalid: Long = 0; private set
-    var malformed: Long = 0; private set
+    private val statistics = NmeaStreamStatistics(SentenceType.entries.filter { it != SentenceType.OTHER }.map { it.name }.toSet())
+    val sentences: Long get() = statistics.sentences
+    val bytes: Long get() = statistics.bytes
+    val byType: LongArray get() = LongArray(SentenceType.entries.size) { count(SentenceType.entries[it]) }
+    val checksumValid: Long get() = statistics.checksumValid
+    val checksumInvalid: Long get() = statistics.checksumInvalid
+    val malformed: Long get() = statistics.malformed
 
-    fun add(line: String, writtenBytes: Int) {
-        val r = NmeaLineClassifier.classify(line)
-        sentences++
-        bytes += writtenBytes
-        byType[r.type.ordinal]++
-        when (r.checksum) {
-            ChecksumStatus.VALID -> checksumValid++
-            ChecksumStatus.INVALID -> checksumInvalid++
-            ChecksumStatus.MALFORMED -> malformed++
-        }
-    }
+    private fun count(type: SentenceType): Long = statistics.count(type.name.takeUnless { type == SentenceType.OTHER })
+
+    fun add(line: String, writtenBytes: Int) = statistics.add(line,writtenBytes)
 
     fun snapshot(dropped: Long): RawNmeaStatsSnapshot = RawNmeaStatsSnapshot(
         sentences = sentences, bytes = bytes,
-        byType = SentenceType.entries.associateWith { byType[it.ordinal] },
+        byType = SentenceType.entries.associateWith { count(it) },
         checksumValid = checksumValid, checksumInvalid = checksumInvalid, malformed = malformed,
         droppedLines = dropped,
     )
