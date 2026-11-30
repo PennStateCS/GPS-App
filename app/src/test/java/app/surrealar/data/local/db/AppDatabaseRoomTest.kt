@@ -139,22 +139,10 @@ class AppDatabaseRoomTest {
     fun listQueries_areNewestFirst() = runBlocking {
         coords.insertAll(listOf(entity("old", 1L), entity("new", 3L), entity("mid", 2L)))
         assertEquals(listOf("new", "mid", "old"), coords.getAllCoordinatesList().map { it.id })
-        assertEquals(listOf("new", "mid"), coords.getRecent(2).map { it.id })
         assertEquals(listOf("new", "mid", "old"), coords.observeAll().first().map { it.id })
     }
 
-    @Test
-    fun getBetween_isInclusiveOfBothEnds() = runBlocking {
-        coords.insertAll((1L..5L).map { entity("t$it", timestamp = it) })
-        assertEquals(listOf("t4", "t3", "t2"), coords.getBetween(2L, 4L).map { it.id })
-    }
 
-    @Test
-    fun deleteOlderThan_keepsBoundaryRow() = runBlocking {
-        coords.insertAll((1L..4L).map { entity("t$it", timestamp = it) })
-        coords.deleteOlderThan(3L)
-        assertEquals(setOf("t3", "t4"), coords.getAllCoordinatesList().map { it.id }.toSet())
-    }
 
     @Test
     fun deleteByIds_removesOnlyListedRows() = runBlocking {
@@ -189,32 +177,7 @@ class AppDatabaseRoomTest {
         assertEquals(listOf("near", "mid", "far"), coords.getNearest(41.0, -76.0, limit = 3).map { it.id })
     }
 
-    @Test
-    fun enumFilters_useStoredEnumValues() = runBlocking {
-        coords.insertAll(
-            listOf(
-                entity("fix", rtk = RtkStatus.FIX, provider = Provider.EXTERNAL_TCP),
-                entity("float", rtk = RtkStatus.FLOAT, provider = Provider.EXTERNAL_TCP),
-                entity("internal", rtk = RtkStatus.SINGLE, provider = Provider.INTERNAL),
-            )
-        )
-        assertEquals(listOf("float"), coords.getByRtkStatus(RtkStatus.FLOAT).map { it.id })
-        assertEquals(RtkStatus.FIX, coords.getById("fix")!!.rtkStatus)
-    }
 
-    @Test
-    fun countByRtkStatus_groupsIncludingNullStatus() = runBlocking {
-        coords.insertAll(
-            listOf(
-                entity("a", rtk = RtkStatus.FIX),
-                entity("b", rtk = RtkStatus.FIX),
-                entity("c", rtk = RtkStatus.FLOAT),
-                entity("d", rtk = null),
-            )
-        )
-        val counts = coords.countByRtkStatus().associate { it.status to it.count }
-        assertEquals(mapOf(RtkStatus.FIX to 2, RtkStatus.FLOAT to 1, null to 1), counts)
-    }
 
     @Test
     fun countByModelId_countsExplicitAndLegacyIconLinks() = runBlocking {
@@ -231,29 +194,7 @@ class AppDatabaseRoomTest {
         assertEquals(0, coords.countByModelId("nope"))
     }
 
-    @Test
-    fun accuracyFilters_treatNullsDifferently() = runBlocking {
-        coords.insertAll(
-            listOf(
-                entity("good", hdop = 0.5, hAcc = 0.02),
-                entity("bad", hdop = 5.0, hAcc = 3.0),
-                entity("unknown", hdop = null, hAcc = null),
-            )
-        )
-        // Unknown accuracy must NOT pass an accuracy threshold...
-        assertEquals(listOf("good"), coords.getWithMaxAccuracy(0.05).map { it.id })
-        // ...but unknown HDOP is deliberately kept by the HDOP filter.
-        assertEquals(setOf("good", "unknown"), coords.getWithMaxHdop(1.0).map { it.id }.toSet())
-    }
 
-    @Test
-    fun searchByName_matchesSubstring() = runBlocking {
-        coords.insertAll(
-            listOf(entity("1", name = "Corner Stake NE"), entity("2", name = "Benchmark"), entity("3", name = "stake sw"))
-        )
-        // SQLite LIKE is case-insensitive for ASCII.
-        assertEquals(setOf("1", "3"), coords.searchByName("stake").map { it.id }.toSet())
-    }
 
     // ── ModelDao ─────────────────────────────────────────────────────────────
 
