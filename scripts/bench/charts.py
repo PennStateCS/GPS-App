@@ -128,19 +128,39 @@ def main():
                 [float(r["sentences_per_sec"]) for r in bulk], ACCENT)],
               "sentences processed", "sentences / second", xs_log=True)
 
+    # Samples at or after this instant are contaminated by interactive AR testing on the
+    # same device and are excluded, exactly as scripts/bench/soakstat.py excludes them.
+    # Plotting them would show a 700 MB spike that is the operator, not the application.
+    SOAK_CUT = "2026-11-30T06:10:00Z"
+
     for name, fn in (("soak", "gnss_soak.csv"), ("soak-part1", "gnss_soak_part1.csv")):
         s = [r for r in rows(os.path.join(S, fn)) if r.get("pss_kb")]
+        dropped = len([r for r in s if (r.get("iso") or "") >= SOAK_CUT])
+        s = [r for r in s if (r.get("iso") or "") < SOAK_CUT]
+        # Two samplers wrote the same file at offset times; key on uptime_s so the series
+        # is denser rather than duplicated, and plot REAL elapsed minutes, not row index.
+        seen, uniq = set(), []
+        for r in s:
+            k = r.get("uptime_s")
+            if k in seen:
+                continue
+            seen.add(k)
+            uniq.append(r)
+        s = sorted(uniq, key=lambda r: float(r.get("uptime_s") or 0))
         if len(s) > 2:
-            mins = list(range(len(s)))
+            t0 = float(s[0].get("uptime_s") or 0)
+            mins = [(float(r.get("uptime_s") or 0) - t0) / 60.0 for r in s]
+            note = f", {dropped} contaminated excluded" if dropped else ""
             chart(os.path.join(O, f"{name}-memory.svg"),
-                  f"Non-AR soak: memory over time ({len(s)} samples)",
+                  f"Non-AR soak: memory over {mins[-1]:.0f} min "
+                  f"({len(s)} samples{note})",
                   [("PSS MB", mins, [int(r["pss_kb"]) / 1024 for r in s], ACCENT),
                    ("native MB", mins, [int(r["native_kb"]) / 1024 for r in s], ACCENT2)],
-                  "minutes", "MB")
+                  "minutes elapsed", "MB")
             chart(os.path.join(O, f"{name}-threads.svg"),
-                  f"Non-AR soak: thread count over time",
+                  f"Non-AR soak: thread count over {mins[-1]:.0f} min",
                   [("threads", mins, [int(r["threads"]) for r in s], ACCENT)],
-                  "minutes", "threads")
+                  "minutes elapsed", "threads")
 
 
 if __name__ == "__main__":
