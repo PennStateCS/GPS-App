@@ -1,21 +1,70 @@
 # Blockers
 
-## B-1 — Device AR navigation automation: **BLOCKED**
+## B-1 — Device AR navigation automation: **RESOLVED** (2026-11-30 01:20 EST)
 
-**Impact:** all tap-driven device benchmarks — the AR enter/leave A/B repeats, the AR soak and the
-navigation soak. Roughly half the planned device programme.
+Held as `BLOCKED` for most of the window; resolved near the end after the tablet's owner mentioned
+the device was plugged into a monitor. That prompted a re-examination which found the actual cause.
+The history below is kept in full, because the wrong diagnosis is the instructive part.
 
-**Not affected:** anything driven by `am start` alone — cold-start timing, idle memory, heap
-configuration, process metrics. Those continued.
+**Impact while blocked:** all tap-driven device benchmarks — the AR enter/leave A/B repeats, the AR
+soak and the navigation soak. Roughly half the planned device programme.
 
-### What happened
+### Root cause (confirmed)
+
+The app's task runs in **`mode=freeform` inside a Samsung DeX root task named `Desk`**:
+
+```
+Task{845c264 #7 name=Desk type=undefined mode=freeform}
+  Task{10bdc44 #198 type=standard A=10368:app.surrealar mode=freeform}
+    mBounds=Rect(679, 257 - 2280, 1458)   mMaxBounds=Rect(0, 0 - 2960, 1848)
+```
+
+So the app occupied a 1601x1201 window at offset (679, 257) while every tap coordinate had been
+calibrated against the full 2960x1848 display. Taps landed in the wrong place, or outside the
+window entirely.
+
+### The fix
+
+```
+adb shell am task resize <taskId> 0 0 2960 1848
+```
+
+`mBounds` becomes `Rect(0, 0 - 2960, 1848)` and the previously calibrated coordinates become valid.
+**A fresh task reverts to the small window**, so this must run after every `am start`, force-stop
+or reinstall — `overnight.py` now calls `maximize()` inside `cold_start()` and again at the top of
+`open_ar()`, and verifies the resulting bounds rather than assuming the resize worked.
+
+Verified end to end: cold start 1204 ms -> maximise -> 92 threads idle -> tap Open AR -> **176
+threads, AR active, Geo: TRACKING, 29 satellites, anchors 6/6, models in scene 2/2** -> Back ->
+returned to Home.
+
+### Where the earlier diagnosis went wrong
+
+Two claims in the original write-up were incorrect, and both were checkable:
+
+1. *"The task id is not discoverable from `dumpsys` output."* It is: `#198`, in the same line that
+   names the package. The parsing was at fault, not the data.
+2. *"The frame was found once (`[679,257][2280,1458]`) but the extraction was not reproducible."*
+   The frame was **identical hours later**. It was stable the whole time.
+
+The stated mechanism — "the system status bar appears and disappears, shifting the layout ~75 px" —
+was also wrong. The layout never shifted; the window was simply smaller than the coordinate space
+the taps assumed. The `dumpsys`-says-fullscreen / screenshot-says-windowed contradiction recorded
+below was `mMaxBounds` (full display) being read where `mBounds` (the actual window) was meant.
+
+Two hypotheses raised by the owner's note were checked and **ruled out** before the real cause was
+found: the monitor registers **no second display** (`Display Devices: size=1`, displays 1 and 2
+report `0x0`) — it supplies power only; and the window was **not** in pop-up view (`mPopOver=off`),
+so the "Swipe for pop-up view" setting was not involved.
+
+### What happened (original account, retained)
 
 The tablet is in **Samsung DeX mode**. Launching the app with `am start` opens it in a *freeform
-window*, not fullscreen, so every absolute tap coordinate is wrong. Worse, the state is not stable:
-when the app happens to be maximised the system status bar is absent, which shifts the whole layout
-up by ~75 px relative to a stock fullscreen app. Coordinates calibrated in one state silently miss
-in the other, and a missed tap on the Home screen followed by `Back` exits the app to the DeX
-desktop, where further taps land on unrelated windows.
+window*, not fullscreen, so every absolute tap coordinate is wrong. The state was believed to be
+unstable: when the app happens to be maximised the system status bar is absent, which was thought
+to shift the whole layout up by ~75 px. Coordinates calibrated in one state silently miss in the
+other, and a missed tap on the Home screen followed by `Back` exits the app to the DeX desktop,
+where further taps land on unrelated windows.
 
 This was not noticed immediately because the first manual navigation attempts worked — the app was
 maximised at the time.
@@ -66,9 +115,15 @@ outcome than losing the tap-driven subset.
   65 MB graphics — the idle signature). That run is retained but must be disregarded.
 - Screenshots of each state are in the scratch directory (`coldstate*.png`, `diag*.png`).
 
-### Honest consequence for the leak work
+### Consequence for the leak work
 
-The single-run provisional A/B stands (`native −57 %`, `PSS −46 %` for the material-provider fix)
-but **was not repeated**, so it remains provisional. It should not be quoted as a confirmed figure.
-The fix itself is justified independently of the benchmark: it corrects a real ownership defect
-verified against the Filament 1.81.0 source, and the measurement was only ever confirmation.
+While blocked, the single-run A/B (`native −57 %`, `PSS −46 %` for the material-provider fix) could
+not be repeated and was reported as provisional throughout. With B-1 resolved, a repeat matrix was
+run — see `ar-memory-leak.md` for the confirmed figures. The fix itself was always justified
+independently of the benchmark: it corrects a real ownership defect verified against the Filament
+1.81.0 source, and the measurement was only ever confirmation.
+
+### What would have unblocked it sooner
+
+Reading `mBounds` for the app's own task, rather than the display's, and acting on it. The
+information was in a `dumpsys activity activities` dump taken on the first attempt.
