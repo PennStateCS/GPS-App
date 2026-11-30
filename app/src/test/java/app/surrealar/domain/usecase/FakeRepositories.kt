@@ -1,6 +1,5 @@
 package app.surrealar.domain.usecase
 
-import androidx.lifecycle.LiveData
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.repository.CoordinateRepository
@@ -13,7 +12,6 @@ class FakeCoordinateRepository(initial: List<Coordinate> = emptyList()) : Coordi
     val store = initial.toMutableList()
     var deleteAllCount = 0
 
-    override val allCoordinates: LiveData<List<Coordinate>> get() = error("unused in tests")
     override val allCoordinatesFlow: Flow<List<Coordinate>> get() = flowOf(store.toList())
     override val coordinateCountFlow: Flow<Int> get() = flowOf(store.size)
 

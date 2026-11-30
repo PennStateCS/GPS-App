@@ -1,7 +1,5 @@
 package app.surrealar.data.repository.impl
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.map
 import app.surrealar.data.local.dao.CoordinateDao
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.repository.CoordinateRepository
@@ -19,10 +17,6 @@ import app.surrealar.data.repository.mapper.toEntity
 class CoordinateRepositoryImpl @javax.inject.Inject constructor(
     private val coordinateDao: CoordinateDao
 ) : CoordinateRepository {
-
-    // LiveData stream (legacy/Views)
-    override val allCoordinates: LiveData<List<Coordinate>> =
-        coordinateDao.getAllCoordinates().map { rows -> rows.map { it.toDomain() } }
 
     // Flow stream (preferred for coroutines/Compose)
     override val allCoordinatesFlow: Flow<List<Coordinate>> =
