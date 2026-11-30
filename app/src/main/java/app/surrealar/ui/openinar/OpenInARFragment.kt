@@ -4326,7 +4326,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             "\nFloat32 spacing at this local magnitude: %.6g authored units. Original vertex precision may differ; extra decimals do not establish accuracy.",spacing)
             else "\nLocal magnitude exceeds finite float32 representation."
         val text=String.format(java.util.Locale.US,
-            "Model-local X: %.6f\\nY: %.6f\\nZ: %.6f\\nTriangle: %d\\nSnap displacement: %.3f m\\n\\nThese are authored model coordinates, not surveyed coordinates.",
+            "Model-local X: %.6f\nY: %.6f\nZ: %.6f\nTriangle: %d\nSnap displacement: %.3f m\n\nThese are authored model coordinates, not surveyed coordinates.",
             hit.local.x,hit.local.y,hit.local.z,hit.triangleIndex,hit.snapDisplacementM) + precisionNote
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Model reference").setMessage(text)
             .setPositiveButton("Copy XYZ"){_,_->
