@@ -52,6 +52,10 @@ TAP_MODELS = (138, 629)
 class DeviceGone(RuntimeError): pass
 class AppGone(RuntimeError): pass
 class ArDidNotOpen(RuntimeError): pass
+class ArLost(RuntimeError):
+    """AR was open and stopped being open part-way through a soak."""
+    def __init__(self, msg, ar_minutes):
+        super().__init__(msg); self.ar_minutes = ar_minutes
 
 def adb(*args, timeout=60, check=False):
     p = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout)
@@ -221,9 +225,24 @@ def bm_ar_soak(run_dir, minutes=30, interval=30, log=print):
     """Continuous AR with periodic sampling."""
     cold_start(run_dir, "cold1"); time.sleep(10)
     open_ar(15)
+    pid0 = app_pid()
     end = time.time() + minutes * 60
     n = 0
     while time.time() < end:
+        # Guard, added after the first 120-min attempt was invalidated: Play Protect
+        # force-stopped the sideloaded APK at t+35 min (killDueToPackageUpdate) and the
+        # system restarted MainActivity on Home. Sampling carried on against a new pid
+        # that was never in AR, so 85 of 120 minutes were silently not an AR soak.
+        # A soak that stops being an AR soak must stop, not keep writing rows.
+        pid = app_pid()
+        if pid != pid0:
+            raise ArLost(f"pid changed {pid0} -> {pid} at t+{n*interval}s "
+                         f"(process restarted; check logcat for killDueToPackageUpdate)",
+                         round(n * interval / 60.0, 1))
+        thr = thread_count()
+        if thr < AR_MIN_THREADS:
+            raise ArLost(f"threads fell to {thr} (< {AR_MIN_THREADS}) at t+{n*interval}s "
+                         f"- AR is no longer open", round(n * interval / 60.0, 1))
         r = snapshot(run_dir, f"soak_t{n}")
         if n % 10 == 0:
             log(f"  t+{n*interval}s PSS={r['total_pss_kb']} native={r['native_heap_kb']} thr={r['threads']}")
@@ -326,6 +345,10 @@ def run_task(task_id, deadline, manifest, repeat_tag=""):
         rec.update(status="COMPLETED", result=extra)
     except ArDidNotOpen as e:
         rec.update(status="FAILED", reason=f"AR did not open: {e}")
+    except ArLost as e:
+        rec.update(status="PARTIALLY_COMPLETED",
+                   reason=f"AR lost mid-soak: {e}",
+                   result={"usable_ar_minutes": e.ar_minutes})
     except AppGone as e:
         rec.update(status="FAILED", reason=f"app died: {e}")
     except DeviceGone as e:

@@ -15,8 +15,8 @@ omitted. Statuses follow §7 of the brief.
 | D3 | Cold start × 5, three builds | `COMPLETED` | medians 1306 / 1272 / 1347 ms (base/fix/largeheap); pooled sd 35 ms — no build difference |
 | D4 | Idle memory, three builds | `COMPLETED_WITH_FINDINGS` | ~25 MB sample-to-sample variance; not a usable discriminator |
 | D5 | AR enter/leave A/B, repeats | `COMPLETED_WITH_FINDINGS` | **3 reps/arm**, 01:20–03:19 after B-1 was resolved. Native growth −84 % (27.3 → 4.3 MB/5 cycles), ranges non-overlapping; threads unchanged (p = 1.000); **PSS not measurable** and the earlier −46 % claim withdrawn — `ar-memory-leak.md` |
-| D6 | AR continuous soak | `SKIPPED` | unblocked at 01:20 when B-1 was resolved, but the remaining device time went to the D5 repeats, which the brief ranks P1 |
-| D7 | Navigation soak | `SKIPPED` | as D6 |
+| D6 | AR continuous soak | `PARTIALLY_COMPLETED` | 120 min requested, **34.9 min of verified AR obtained** (03:28–04:03). Play Protect force-stopped the sideloaded APK (`killDueToPackageUpdate`) and the harness kept sampling a restarted process on Home for a further 84.5 min — reported `COMPLETED in 121.4 min`, which was wrong. **New finding N-12: native heap +21–22 MB/h inside one AR session.** The 84.5 min tail is a valid non-AR soak. Harness now aborts on AR loss — `ar-soak.md` |
+| D7 | Navigation soak | `FAILED` | started 05:28:57, stopped 05:40 after 5 samples. **No sample is usable:** Play Protect's dialog held the foreground, so the navigation taps never reached the app and the samples measure a trimmed background process (PSS 163 → 124 MB, threads 82 → 75, both *falling*). Recorded `FAILED` rather than partial because nothing in it can be quoted. The remaining window went to D16 instead |
 | D8 | Non-AR soak segment 1 (15 min) | `COMPLETED` | flat after warm-up |
 | D9 | Non-AR soak segment 2 | `COMPLETED_WITH_FINDINGS` | ran 50.6 min (00:26–01:17), not the planned 3.4 h — the device was needed for D5. 42.8 min usable after excluding my own AR interference; no meaningful growth outside AR — `continuous-soak.md` |
 | D10 | File-descriptor sampling | `COMPLETED` | parallel `run-as` sampler ran alongside D9 (`fd_soak.csv`); the main script records 0 without `run-as` |
@@ -24,6 +24,7 @@ omitted. Statuses follow §7 of the brief.
 | D12 | Model import / loading benchmarks | `SKIPPED` | import workflow off-limits; tablet holds real field data. (A realistic 300 k-triangle asset *was* on the device — the APK's test anchor — and was benchmarked on the desktop instead: H12.) |
 | D13 | Multi-model stress | `SKIPPED` | depends on D12 |
 | D14 | Frame timing under tracking | `SKIPPED` | needs a moving tablet |
+| D16 | AR soak replication (30 min) | `RUNNING` | started 05:42, due ~06:15. Replicates N-12's +22 MB/h on a second AR session, with the new AR-loss guard active. Chosen over re-running D7: it replicates a *new* finding rather than re-measuring a quiet screen |
 | D15 | On-device geometry retained-size | `DEFERRED` | gates recommendation 5. No longer blocked on D12: `pin.glb` is already on the device, but reaching the geometry path needs AR navigation (B-1) |
 
 ## Desktop benchmarks

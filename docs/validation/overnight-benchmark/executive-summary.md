@@ -18,8 +18,12 @@ withdrawn: PSS cannot resolve an effect this size on this device.) Separately, t
 (the user's model library holds only a 12-triangle cube): indexing and picking are fast and exact up to a million
 triangles, and the **memory budget is ~2× too conservative**, refusing models it could comfortably
 hold. The UI-automation blocker that had cost roughly half the device programme **was solved at 01:20**,
-which let the A/B repeats run; the AR and navigation soaks were unblocked but still not run for lack
-of device time, and everything missing is named.
+which let the A/B repeats run. The AR soak then ran and produced the session's **last and most
+consequential finding: the fix does not stop everything.** Staying inside a single AR session grows
+native heap by **+21 to +22 MB/h** with threads flat (**N-12**) — a rate over time, invisible to
+every enter/leave benchmark here, and present on the fixed build. It rests on one 34.9-minute run
+and is unattributed, because Play Protect killed the sideloaded APK 35 minutes into a 120-minute
+soak; the navigation soak then failed outright for the same reason. Everything missing is named.
 
 ## What was found
 
@@ -36,6 +40,12 @@ of device time, and everything missing is named.
 | N-9 | List/bounds/nearest queries are O(n), ~1 s at 50 k records | Medium | Forward-looking; device has 6 records |
 | N-10 | CI fetches Robolectric's runtime jar per run, no cache or fallback | Medium | Pre-existing; fails CI non-deterministically |
 | N-11 | "Mesh too large" message quotes 200 k/300 k; device ceiling is 114 k/172 k | Low | Pre-existing; documented, not fixed |
+| N-12 | **Native heap +21–22 MB/h while staying in one AR session** — threads flat, present on the fixed build | Medium* | One 34.9-min run; unattributed; **no plateau test** |
+
+\* N-12's severity is provisional. If growth plateaus as ARCore's caches fill it is Low; if it is
+unbounded it is High, because continuous AR use is the normal field workflow rather than an edge
+case. Deciding that needs 2–4 uninterrupted hours and is the single highest-value next measurement
+(`ar-soak.md`).
 
 ## Summary comparison — the three builds
 
@@ -107,8 +117,17 @@ exactly with a brute-force scan, including one 500 km from its origin.
 roughly 13,000× headroom — with exactly correct fix counts, and **zero exceptions** on a stream
 that was 93 % malformed.
 
-**12. Leaks outside AR?** Map screen retains ~1.75 threads per visit (Maps SDK). A 4.5-hour non-AR
-soak with the receiver live was run; see `continuous-soak.md`.
+**12. Leaks outside AR?** **No meaningful growth outside AR**, now over **~124 usable minutes from
+two independent runs** — +1.33 ±4.05 MB/h PSS over 39.6 min, and +3.54 ±1.76 MB/h over an
+independent 84.5 min window, intervals overlapping on both PSS and native heap. The map screen
+retains ~1.75 threads per visit (Maps SDK). **Not the 4.5 hours the brief asked for** — an earlier
+draft of this line claimed 4.5 hours, which was never true and is corrected here. Open for
+multi-hour runs; see `continuous-soak.md`.
+
+**12b. And *inside* AR, over time?** **Yes — this is N-12, and it is the session's last finding.**
+Native heap grows **+21 to +22 MB/h** across 34.9 min of continuous AR on the *fixed* build, with
+threads flat. Outside AR the same application grows ~1.7–3.5 MB/h. Whatever grows, grows in AR, and
+the Filament fix does not stop it. One run, unattributed, no plateau test (`ar-soak.md`).
 
 **13. What to prioritise.** (a) Report N-2 to Google and evaluate session reuse on its own branch
 with field validation. (b) Confirm N-3 on-device, then re-derive the budget constant. (c) Leave the
