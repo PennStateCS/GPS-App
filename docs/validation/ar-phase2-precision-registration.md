@@ -28,13 +28,14 @@
 - Corrupt records remain visible and deletable, including files with malformed names; deletion validates a basename and refuses path traversal.
 - Added coverage for a 100-record collection with 16 KiB payloads, lazy selected-record loading, deterministic tie ordering, malformed-name cleanup and an 8 MiB record.
 
-## Phase 2B2 implementation in progress
+## Phase 2B2 — background archive processing
 
 - Archive capture snapshots the controller's pair membership and referenced coordinate records on the main thread, then builds the JSON on `Dispatchers.Default`.
 - Archive restoration parses/reads on IO and performs validation and controller reconstruction on `Dispatchers.Default`; it rechecks model hash/revision, anchor and reference inputs before replacing the live session.
 - History creation uses the same snapshot/background-serialization pattern. In-flight guards prevent repeated save, export or restore work, and the model file is rehashed after computation before publishing results.
 - Long archive loops and file hashing have cooperative cancellation checkpoints; added a regression for cancelled serialization.
 - Added a regression that mutating the live controller after snapshot creation does not change the archive payload and that snapshot membership cannot be cleared through the exposed list.
+- First CI run on `ba96f328c82c8b6bb948fc8aa15100d0d067dca4` (`46520524415`): Android unit tests passed; GeoKit JVM tests, ABI check, and standalone consumer passed. Android lint found a single `SuspiciousIndentation` error in `RegistrationArchive.kt`, which has been corrected; lint and APK assembly need rerun.
 
 ## Test results
 
@@ -50,9 +51,10 @@ No tablet benchmarking, Android runtime capture, or field-survey validation has 
 ## GitHub Actions
 
 - Run `46518817851` on commit `dd0b312093026a76d241baf5c21d5b9cc1a96748`: GeoKit tests, ABI checks and published-consumer checks passed; Android unit tests passed. Android lint and debug APK assembly were still running at the time of this update.
+- Run `46520524415` on commit `ba96f328c82c8b6bb948fc8aa15100d0d067dca4`: Android unit tests and GeoKit/JVM checks passed; lint failed on one indentation diagnostic, corrected locally. Debug APK assembly did not run because CI stopped after lint.
 
 ## Commits
 
 - `db8916917549cf2aee86ecff5c39fac6d40ebdb5` — Phase 2 roadmap and Phase 2A geometry feedback.
 - Phase 2B1 implementation commit: `dd0b312093026a76d241baf5c21d5b9cc1a96748`.
-- Phase 2B2 implementation commit: pending.
+- Phase 2B2 implementation commit: `ba96f328c82c8b6bb948fc8aa15100d0d067dca4`.

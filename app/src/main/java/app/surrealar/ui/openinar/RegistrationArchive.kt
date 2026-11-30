@@ -136,7 +136,7 @@ internal object RegistrationArchive {
                 .put("enforce",criteria.enforce))
             put("assumptions","Relative weights; exact source features; independent isotropic target errors; excludes systematic error and AR drift")
             fun sigma(s:RegistrationQuality.Sigma)=point(s.east,s.north,s.up)
-        fun details(s:RegistrationQuality.Solution?):Any=s?.let {
+            fun details(s:RegistrationQuality.Solution?):Any=s?.let {
                 JSONObject().put("failures",JSONArray(it.failures))
                     .put("heldOut",JSONArray().apply { for(h in it.heldOut){checkpoint();put(JSONObject()
                         .put("id",h.id).put("residualM",h.residualM ?: JSONObject.NULL)
