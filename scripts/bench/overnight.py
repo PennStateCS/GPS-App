@@ -33,7 +33,7 @@ MANIFEST = os.path.join(OUT, "manifest.json")
 # fullscreen app. Quick Actions on Home is used in preference to the drawer: one tap, and it
 # does not depend on drawer animation timing.
 TAP_AR_QUICK = (2331, 1069)     # Home > Quick Actions > Open AR
-TAP_MAP_QUICK = (2115, 1069)    # Home > Quick Actions > Open Map
+TAP_MAP_QUICK = (2115, 1069)    # Home > Quick Actions > Open Map (unused; recorded for future use)
 TAP_MENU = (62, 49)             # hamburger
 TAP_AR = (203, 538)             # drawer > Augmented Reality
 TAP_MAP = (121, 453)

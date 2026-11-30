@@ -86,7 +86,7 @@ def build(kind: str, tris: int):
 def write_glb(path, pos, nrm, idx):
     vcount, icount = len(pos), len(idx)
     u32 = vcount > 65535
-    ifmt, icomp, isize = ("<I", 5125, 4) if u32 else ("<H", 5123, 2)
+    ifmt, icomp = ("<I", 5125) if u32 else ("<H", 5123)
 
     pos_b = b"".join(struct.pack("<3f", *p) for p in pos)
     nrm_b = b"".join(struct.pack("<3f", *n) for n in nrm)
