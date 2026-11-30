@@ -1,9 +1,33 @@
-# Overnight benchmark — working state and continuation
+# Overnight benchmark
 
 **Start 2026-11-29 23:25 EST. Hard deadline 2026-11-30 08:00 EST.** Window 8.6 h.
 
-This file is the resume point. If the session that produced it is gone, read this first: it
-records what is settled, what is running, and what to do next, so nothing has to be rediscovered.
+Index and resume point. If the session that produced this is gone, read this first: it records what
+is settled, what is running, and what to do next, so nothing has to be rediscovered.
+
+## Read in this order
+
+| Document | What it covers |
+|---|---|
+| [`executive-summary.md`](executive-summary.md) | **Start here.** Findings, answers to the research questions, what was not done |
+| [`recommendations.md`](recommendations.md) | What to do next, ordered, including four things explicitly *not* to do |
+| [`defect-register.md`](defect-register.md) | N-1…N-9 with severity, evidence and status |
+| [`blockers.md`](blockers.md) | B-1 device AR automation: every approach tried and what would unblock it |
+| [`manual-validation-required.md`](manual-validation-required.md) | What needs a person, a moving tablet, or hardware not available |
+| [`environment.md`](environment.md) | Device, builds, APK hashes, toolchain, measurement caveats |
+| [`ar-memory-leak.md`](ar-memory-leak.md) | The leak end to end: causes, the fix, what it recovers |
+| [`thread-retention.md`](thread-retention.md) | Thread attribution by JDWP/JDI, with a per-group classification |
+| [`geometry-index-performance.md`](geometry-index-performance.md) | Indexing, picking, snapping, concurrency; findings G-1…G-3 |
+| [`model-capacity.md`](model-capacity.md) | Exact admission ceiling for this tablet, and the `largeHeap` arithmetic |
+| [`glb-robustness.md`](glb-robustness.md) | 22 malformed-GLB fixtures and how the reader handles them |
+| [`gnss-performance.md`](gnss-performance.md) | Parse/fuse throughput and behaviour on a 93 %-malformed stream |
+| [`geokit-performance.md`](geokit-performance.md) | UTM and geodesic throughput with accuracy assertions |
+| [`database-performance.md`](database-performance.md) | Query latency from 100 to 50,000 records |
+| [`continuous-soak.md`](continuous-soak.md) | Long non-AR soak with the receiver live |
+| [`execution-manifest.md`](execution-manifest.md) | Generated task statuses |
+
+Harnesses live in `scripts/bench/`; benchmark tests are gated on environment variables so ordinary
+runs and CI skip them.
 
 ## Ground truth already established (do not re-derive)
 
