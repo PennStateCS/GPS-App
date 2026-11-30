@@ -118,6 +118,16 @@ public class ObservationSession(
     /** Current capture state; starts at [State.Idle]. */
     public val state: StateFlow<State> = _state.asStateFlow()
 
+    /** Counts actual session exclusions, after upstream host filters. Stable reason tokens;
+     * one primary reason per rejected fix. Read on the session's owning thread.
+     * Retained after completion or cancellation, reset on the next start.
+     */
+    public val rejectionCounts: Map<String, Long> get() = rejected.toMap()
+    private val rejected = linkedMapOf<String, Long>()
+    private fun reject(reason: String) {
+        rejected[reason] = (rejected[reason] ?: 0L) + 1L
+    }
+
     private var job: Job? = null
 
     /*
@@ -159,6 +169,7 @@ public class ObservationSession(
         val startMonoMs = monotonicNowMs()
         fun elapsedSec(): Int = ((monotonicNowMs() - startMonoMs) / 1_000L).toInt()
         resetQualitySnapshot()
+        rejected.clear()
 
         /*
          * RunningStats keeps the mean and spread of each ECEF axis without storing
@@ -231,7 +242,7 @@ public class ObservationSession(
                      * - Differential/RTK correction age is still valid.
                      * - Ellipsoidal height exists so the fix can be converted to ECEF.
                      */
-                    val admitted = CaptureAdmission.rejection(fix,policy) == null
+                    val rejection = CaptureAdmission.rejection(fix,policy)
                     // Skew-tolerant (see FixFreshnessGate): tablet clock vs GNSS time no longer matters.
                     val freshFix = freshness.isFresh(fix)
                     // A tablet clock step (e.g. network time sync) would make every later fix look
@@ -241,7 +252,11 @@ public class ObservationSession(
                         freshness = FixFreshnessGate(maxAgeMs = policy.maxFixAgeSec * 1_000L)
                         consecutiveStale = 0
                     }
-                    admitted && freshFix
+                    when {
+                        rejection != null -> { reject(rejection.name); false }
+                        !freshFix -> { reject("STALE"); false }
+                        else -> true
+                    }
                 }
                 .filter { fix ->
                     // Last check before the accumulators change: the host commits its admission and the averaging
@@ -253,6 +268,7 @@ public class ObservationSession(
                         averaged = true
                         xs.push(x); ys.push(y); zs.push(z)
                     }
+                    if (!ok || !averaged) reject("HOST_ADMISSION")
                     ok && averaged
                 }
                 .onEach { fix ->
@@ -287,8 +303,16 @@ public class ObservationSession(
                     lastHAccReported = reported && h != null
                     lastVAccReported = reported && v != null
                     lastVAcc = v
-                    lastHorizontalOrigin = if (lastHAccReported) origins?.horizontalAccuracy ?: MeasurementOrigin.UNKNOWN else null
-                    lastVerticalOrigin = if (lastVAccReported) origins?.verticalAccuracy ?: MeasurementOrigin.UNKNOWN else null
+                    lastHorizontalOrigin = when {
+                        h == null -> null
+                        lastHAccReported -> origins?.horizontalAccuracy ?: MeasurementOrigin.UNKNOWN
+                        else -> MeasurementOrigin.DERIVED_MIXED
+                    }
+                    lastVerticalOrigin = when {
+                        v == null -> null
+                        lastVAccReported -> origins?.verticalAccuracy ?: MeasurementOrigin.UNKNOWN
+                        else -> MeasurementOrigin.DERIVED_MIXED
+                    }
                     lastDiffAge = fix.diffAgeS
                     lastCorrectionStationId = fix.correctionStationId
                     (fix.geoidSeparationM ?: fix.altMslM?.let { fix.altEllipsoidalM!! - it })

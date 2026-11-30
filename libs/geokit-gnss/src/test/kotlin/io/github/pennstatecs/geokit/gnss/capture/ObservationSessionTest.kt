@@ -189,6 +189,12 @@ class ObservationSessionTest {
         assertFalse("DOP x UERE is an estimate", estimated.hAccReported)
         assertFalse(estimated.vAccReported)
         assertTrue(estimated.hAccM != null)
+        assertEquals(io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.DERIVED_MIXED,
+            estimated.measurementSummary!!.lastHorizontalAccuracy)
+        assertEquals(io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.DERIVED_MIXED,
+            estimated.measurementSummary!!.lastVerticalAccuracy)
+        assertEquals(io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.UNKNOWN,
+            reported.measurementSummary!!.lastHorizontalAccuracy)
     }
 
     @Test
@@ -352,5 +358,27 @@ class ObservationSessionTest {
         assertEquals(1,s.geoidNmea)
         assertEquals(1,s.geoidPlatform)
         assertEquals(platform,s.lastHorizontalAccuracy)
+    }
+
+    @Test fun actualRejectionCountsAreExclusiveAndResetOnRestart() = runTest {
+        val fixes=MutableSharedFlow<Fix>(extraBufferCapacity=16)
+        var refuse=true
+        val session=ObservationSession(backgroundScope,fixes,policy(0,100,1),
+            admit={ _,average -> if(refuse) false else { average();true } })
+        session.start();runCurrent()
+        fixes.emit(validFix(rtk=RtkStatus.FLOAT))
+        fixes.emit(validFix().copy(diffAgeS=100.0))
+        fixes.emit(validFix(alt=null))
+        fixes.emit(validFix())
+        runCurrent()
+        assertEquals(mapOf("RTK" to 1L,"CORRECTIONS" to 1L,"HEIGHT" to 1L,
+            "HOST_ADMISSION" to 1L),session.rejectionCounts)
+        refuse=false
+        fixes.emit(validFix());runCurrent()
+        assertTrue(session.state.value is ObservationSession.State.Complete)
+        assertEquals(4L,session.rejectionCounts.values.sum())
+        session.start();runCurrent()
+        assertTrue(session.rejectionCounts.isEmpty())
+        session.cancel()
     }
 }
