@@ -29,10 +29,18 @@ OUT = os.environ.get("BENCH_OUT") or os.path.join(ROOT, "_out")
 MANIFEST = os.path.join(OUT, "manifest.json")
 
 # Drawer tap targets (landscape 2960x1848). Confirmed by observed effect.
-# No system status bar on this device, so the app content sits ~75 px higher than a stock
-# fullscreen app. Quick Actions on Home is used in preference to the drawer: one tap, and it
-# does not depend on drawer animation timing.
-TAP_AR_QUICK = (2331, 1069)     # Home > Quick Actions > Open AR
+#
+# The device runs Samsung DeX: the app's task sits in a root task named "Desk" with
+# mWindowingMode=freeform, so by default it occupies a ~1601x1201 window at (679,257) and every
+# absolute coordinate is wrong. maximize() resizes the task to the full display before any tap,
+# which makes the coordinates below valid. A fresh task (after force-stop/am start, or a
+# reinstall) reverts to the small window, so maximize() must run after EVERY app start.
+#
+# Quick Actions on Home is used in preference to the drawer: one tap, and it does not depend on
+# drawer animation timing.
+DISPLAY_W, DISPLAY_H = 2960, 1848
+TAP_AR_QUICK = (2332, 1221)     # Home > Quick Actions > Open AR (verified maximised, 2026-11-30)
+TAP_AR_QUICK_LEGACY = (2331, 1069)  # pre-maximise calibration, kept as a fallback candidate
 TAP_MAP_QUICK = (2115, 1069)    # Home > Quick Actions > Open Map (unused; recorded for future use)
 TAP_MENU = (62, 49)             # hamburger
 TAP_AR = (203, 538)             # drawer > Augmented Reality
@@ -123,9 +131,33 @@ def cold_start(run_dir, label):
     out = sh(f"am start -W -n {PKG}/{ACTIVITY}", timeout=90)
     m = re.search(r"TotalTime:\s*([0-9]+)", out)
     ms = int(m.group(1)) if m else ""
+    maximize()   # a fresh task is freeform-windowed; taps are meaningless until this runs
     with open(os.path.join(run_dir, "startup.csv"), "a", encoding="utf-8") as fh:
         fh.write(f"{label},{ms}\n")
     return ms
+
+def app_task_id():
+    """The app's task id inside the DeX 'Desk' root task, or None."""
+    out = sh("dumpsys activity activities")
+    m = re.search(r"Task\{\w+ #(\d+) type=standard A=\d+:" + re.escape(PKG), out)
+    return m.group(1) if m else None
+
+def maximize(settle=2.5):
+    """Resize the app's freeform task to fill the display so absolute taps are valid.
+
+    Returns True if the task now covers the display. Safe to call when already maximised.
+    """
+    tid = app_task_id()
+    if not tid:
+        return False
+    sh(f"am task resize {tid} 0 0 {DISPLAY_W} {DISPLAY_H}")
+    time.sleep(settle)
+    out = sh("dumpsys activity activities")
+    m = re.search(re.escape(PKG) + r"[\s\S]{0,400}?mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)", out)
+    if not m:
+        return False
+    l, t, r, b = (int(g) for g in m.groups())
+    return (l, t, r, b) == (0, 0, DISPLAY_W, DISPLAY_H)
 
 AR_MIN_THREADS = 150   # AR open is ~180-210 threads; idle app is ~86
 
@@ -142,9 +174,11 @@ def open_ar(settle=14, verify=True):
     each known candidate and verify by thread count after each. Raises ArDidNotOpen if none work,
     so a missed tap fails the task instead of producing a run with no AR in it.
     """
+    maximize()   # taps are only valid against a maximised window
     candidates = [
-        ("quick_nostatus", TAP_AR_QUICK),
-        ("quick_status",  (TAP_AR_QUICK[0], TAP_AR_QUICK[1] + 68)),
+        ("quick_maximised", TAP_AR_QUICK),
+        ("quick_legacy",   TAP_AR_QUICK_LEGACY),
+        ("quick_status",  (TAP_AR_QUICK_LEGACY[0], TAP_AR_QUICK_LEGACY[1] + 68)),
         ("drawer_nostatus", None),
         ("drawer_status", None),
     ]
