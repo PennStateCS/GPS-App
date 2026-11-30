@@ -325,7 +325,7 @@ object GnssToolbarStateMapper {
         preferLatLon: Boolean = false,
         /** The active provider is NMEA replay (even before its first fix). */
         replayActive: Boolean = false,
-        /** Stabilised correction health from [app.surrealar.gnss.status.CorrectionHealthTracker] (external live fixes). */
+        /** Stabilised correction health from [io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeMonitor] (external live fixes). */
         correctionHealth: CorrectionAgeState = CorrectionAgeState.OK,
         /** RS4 / RS4 Pro position reference (external only); null = not applicable. */
         reference: GnssStatusInterpreter.Reference? = null,
