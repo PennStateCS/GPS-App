@@ -136,4 +136,30 @@ class PointsCsvExporterTest {
             PointsCsvExporter.build(listOf(internal, point("UNC")), convert = convert(CoordinateSystemSettings())).lines()[0],
             withExt[0])
     }
+
+    @Test fun `invalid geographic position is not exported as a measurement`() {
+        val settings = CoordinateSystemSettings()
+        val p = point("bad")
+        val valid = convert(settings)(p)
+        val csv = PointsCsvExporter.build(listOf(p)) { valid.copy(latDeg = Double.NaN) }
+        assertTrue(csv.lines()[1].startsWith("bad,,,,,unavailable:"))
+        assertTrue(!csv.contains("NaN"))
+    }
+
+    @Test fun `invalid projected position is not exported as a measurement`() {
+        val settings = CoordinateSystemSettings(HorizontalSystem.UTM, unit = LinearUnit.METERS)
+        val p = point("bad")
+        val valid = convert(settings)(p)
+        val csv = PointsCsvExporter.build(listOf(p)) { valid.copy(easting = Double.POSITIVE_INFINITY) }
+        assertTrue(csv.lines()[1].startsWith("bad,,,,,unavailable:"))
+        assertTrue(!csv.contains("Infinity"))
+    }
+
+    @Test fun `nonfinite elevation is blank without losing horizontal position`() {
+        val p = point("P")
+        val valid = convert(CoordinateSystemSettings())(p)
+        val row = PointsCsvExporter.build(listOf(p)) { valid.copy(height = Double.NaN) }.lines()[1].split(",")
+        assertEquals("", row[3])
+        assertTrue(row[1].isNotBlank() && row[2].isNotBlank())
+    }
 }

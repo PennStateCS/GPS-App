@@ -60,4 +60,11 @@ class ProviderMappingTest {
         assertEquals(90.0, back.modelYawDeg!!, 1e-9)
         assertEquals(1.5, back.modelVerticalOffsetM!!, 1e-9)
     }
+
+    @Test fun sharedProviderParserPreservesRoomAndDomainSemantics() {
+        for (token in listOf("external", "external_gnss", "model_embedded", " RS2_TCP ", "external-bt", "fused", "garbage")) {
+            assertEquals(token, app.surrealar.data.local.db.Converters.toProvider(token), roundTripProvider(token))
+        }
+        assertEquals(Provider.OTHER, roundTripProvider(""))
+    }
 }

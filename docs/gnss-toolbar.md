@@ -15,7 +15,7 @@ FixSwitchboard.currentFix / sky ─┐
 settings (source, coordinates,   │   combine → sample(250 ms) → convert + map (Dispatchers.Default)
   receiver, capture limits)      ├─▶ ToolbarPipeline ──────────────────────────────▶ ToolbarFrame ──▶ GnssToolbarRenderer
 ReceiverConnectionController     │     • last-fix memory (lost-fix display)              │
-  .liveSource (kind+transition)  │     • CorrectionHealthTracker (hysteresis)            └──▶ GnssStatusSheet (while open)
+  .liveSource (kind+transition)  │     • CorrectionAgeMonitor (hysteresis)            └──▶ GnssStatusSheet (while open)
 ReceiverTiltMonitor.status       │     • GnssToolbarStateMapper + GnssStatusInterpreter         + battery / device info /
   (RS4 position reference)       │                                                               corrections / tilt /
 link state, 1 s tick ────────────┘                                                               DiagnosticsService
@@ -79,7 +79,7 @@ An external fix counts only when `ReceiverConnectionController.liveSource` attri
 receiver (`LiveSourceKind.EXTERNAL`); otherwise the toolbar shows the transition instead. Unattributed fixes are not
 remembered for the lost-fix display.
 
-## Correction-health warnings (`CorrectionHealthTracker`)
+## Correction-health warnings (`CorrectionAgeMonitor`)
 
 Existing rules only:
 
@@ -96,7 +96,7 @@ entered only when the age is **2 s below** the threshold being left (or an age i
 **continuously for 3 s**. The tracker resets on a source / receiver change or a receiver switch. Device GNSS and
 replay never show correction warnings.
 
-**Who owns what:** the toolbar pipeline owns the one `CorrectionHealthTracker` (hysteresis). The GNSS Status report
+**Who owns what:** the toolbar pipeline owns the one `CorrectionAgeMonitor` (hysteresis). The GNSS Status report
 reads the toolbar's own frames, and Home Field Status consumes the same stabilised state
 (`HomeToolbarCorrection`), so all three show the same aging / stale / unavailable warning. Home uses it only when the
 frame was computed for the same selected source, receiver (profile + host:port) and live provider; otherwise (for at
@@ -104,7 +104,7 @@ most one 250 ms sample after a source or receiver change, or when the toolbar ha
 its raw rule (stale at > 15 s, no hysteresis), so a previous receiver's warning is never applied to a new receiver.
 
 **Recovery:** by design a warning persists for ≥ 3 s after the live age is fine again. While it is held only by the
-hysteresis (`CorrectionHealthTracker.recovering`), Home's RTK chip reads "RTK 1.0s · recovering" (caution) next to
+hysteresis (`CorrectionAgeMonitor.recovering`), Home's RTK chip reads "RTK 1.0s · recovering" (caution) next to
 the warning, so the live age and the warning never read as a contradiction. The report keeps the live age row.
 
 ## Shared interpretation (`GnssStatusInterpreter`)
