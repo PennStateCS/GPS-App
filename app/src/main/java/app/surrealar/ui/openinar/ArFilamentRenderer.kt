@@ -251,10 +251,14 @@ class ArFilamentRenderer {
             try {
                 geometryBuildSemaphore.withPermit {
                     if (!initialized || anchorAssets[key] !== cached) return@withPermit
-                    // Reserve a conservative worst-case allowance before reading and building.
-                    val limits = GeometryIndexBudget.limits(geometryBudget)
-                    val reservation = GeometryIndexBudget.estimate(limits.first, limits.second)
-                    if (!admitGeometry(key, reservation, allowEviction = true)) {
+                    // Do not evict useful indexes for a hypothetical worst case. Bound the build
+                    // by the currently free retained budget, including BVH construction scratch.
+                    val occupied = anchorAssets.values.sumOf { it.indexBytes }
+                    val available = (geometryBudget - occupied - geometryReservation).coerceAtLeast(0L)
+                    val limits = GeometryIndexBudget.buildLimits(available)
+                    val reservation = GeometryIndexBudget.buildEstimate(limits.first, limits.second)
+                    if (limits.first == 0 || limits.second == 0 ||
+                        !admitGeometry(key, reservation, allowEviction = false)) {
                         cached.geometryAvailability = ModelGeometryAvailability.MEMORY_LIMIT
                         return@withPermit
                     }
