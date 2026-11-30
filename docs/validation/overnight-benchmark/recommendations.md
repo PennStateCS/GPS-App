@@ -9,8 +9,11 @@ recommendation built on a single sample is not mistaken for one built on a repea
 on AR teardown. Rests on a **source-verified ownership defect**, not on the benchmark:
 `AssetLoader.destroy()` demonstrably frees only the loader, and the gltfio 1.81.0 AAR exposes
 `UbershaderProvider.destroy()`/`destroyMaterials()` precisely because the caller owns them. The
-measured −57 % native / −46 % PSS is a **single unrepeated run** and should be treated as
-supporting evidence only. Low risk: it adds a release to an existing teardown sequence in the
+benchmark now agrees: over **three repetitions per arm**, native heap growth across five AR cycles
+falls from 27.3 MB to 4.3 MB (**−84 %**) with non-overlapping ranges, and thread growth is unchanged
+as predicted. Two caveats worth carrying into review — the earlier **−46 % PSS figure is withdrawn**
+(PSS cannot resolve this effect on this device), and the comparison spans the whole branch rather
+than this commit alone. Low risk: it adds a release to an existing teardown sequence in the
 documented order, and the full suite is green apart from a known flake.
 
 ## Do next, in this order

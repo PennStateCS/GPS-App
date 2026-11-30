@@ -1,15 +1,31 @@
 # Manual validation required
 
-Everything here needs a person, a moving tablet, or hardware/assets that were not available. None
-of it can be closed by rerunning a script.
+What is left to validate, and what each item actually needs. Most of it needs a person, a moving
+tablet, or hardware and assets that were not available. Two items need only uninterrupted device
+time and are called out as such, so they are not mistaken for things requiring a human.
 
-## Needs one physical interaction on the tablet (then much becomes automatable)
+## No longer required — B-1 was resolved
 
-**Exit Samsung DeX.** This single action unblocks the AR enter/leave A/B repeats, the AR soak and
-the navigation soak — roughly half the planned device programme (blocker B-1). The existing tap
-coordinates were verified working in fullscreen with the status bar present; nothing else needs to
-change. Alternatively, add the AR deep link (recommendation 3), which removes the dependency on
-window mode permanently.
+An earlier version of this document asked for one physical interaction: *exit Samsung DeX*. **That
+is no longer needed, and the diagnosis behind it was wrong.** The cause was not DeX as such but that
+the app's task ran `mode=freeform` inside a DeX `Desk` root task at `Rect(679, 257 - 2280, 1458)`,
+while the tap coordinates assumed the full 2960×1848 display. Resizing the task from the host
+(`am task resize <id> 0 0 2960 1848`) before driving the UI fixes it completely, with no interaction
+at all — see `blockers.md`. The AR A/B repeats ran afterwards.
+
+The AR deep link (recommendation 3) is still worth adding: it would remove the dependency on window
+geometry altogether rather than compensating for it.
+
+## Needs uninterrupted device time (no person required)
+
+- **A multi-hour non-AR soak.** The soak yielded 42.8 usable minutes, not the planned 3.4 hours,
+  because the tablet was needed for the AR A/B repeats and because my own AR testing contaminated
+  its final samples (`continuous-soak.md`). That window shows no growth outside AR, but a leak slow
+  enough to matter across a working day would not be visible in it. **Research question 12 is
+  answered for ~40 minutes only.**
+- **The AR continuous soak (D6) and the navigation soak (D7).** Both were unblocked when B-1 was
+  resolved, but neither was run: the remaining device time went to the P1 A/B repeats. They are now
+  ordinary scripted runs.
 
 ## Needs a moving tablet and a real scene
 
@@ -73,5 +89,5 @@ against the library, but never through the app.
   sandbox, canonical resolution detects both escapes, and hard links (the one case canonical
   comparison cannot detect) are refused by the platform. What remains is an **instrumented
   (`androidTest`) run of `ModelFileCleaner` and `ModelOrphanSweeper` against real storage**; it was
-  not attempted because installing a test APK restarts the app process and would have ended the
-  continuous soak then in flight.
+  not attempted while the continuous soak was in flight, because installing a test APK restarts the
+  app process. The soak ended at 01:17, so that obstacle is gone; what remained was device time.

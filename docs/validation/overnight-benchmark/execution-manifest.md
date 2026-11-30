@@ -14,12 +14,12 @@ omitted. Statuses follow §7 of the brief.
 | D2 | Schema compatibility check across builds | `COMPLETED` | all builds schema 15; data preserved every install |
 | D3 | Cold start × 5, three builds | `COMPLETED` | medians 1306 / 1272 / 1347 ms (base/fix/largeheap); pooled sd 35 ms — no build difference |
 | D4 | Idle memory, three builds | `COMPLETED_WITH_FINDINGS` | ~25 MB sample-to-sample variance; not a usable discriminator |
-| D5 | AR enter/leave A/B, repeats | `BLOCKED` | **B-1**; one single-run measurement survives, provisional |
-| D6 | AR continuous soak | `BLOCKED` | B-1 |
-| D7 | Navigation soak | `BLOCKED` | B-1 |
+| D5 | AR enter/leave A/B, repeats | `COMPLETED_WITH_FINDINGS` | **3 reps/arm**, 01:20–03:19 after B-1 was resolved. Native growth −84 % (27.3 → 4.3 MB/5 cycles), ranges non-overlapping; threads unchanged (p = 1.000); **PSS not measurable** and the earlier −46 % claim withdrawn — `ar-memory-leak.md` |
+| D6 | AR continuous soak | `SKIPPED` | unblocked at 01:20 when B-1 was resolved, but the remaining device time went to the D5 repeats, which the brief ranks P1 |
+| D7 | Navigation soak | `SKIPPED` | as D6 |
 | D8 | Non-AR soak segment 1 (15 min) | `COMPLETED` | flat after warm-up |
-| D9 | Non-AR soak segment 2 (3.4 h) | `RUNNING` | ends ~04:00; appended at 07:30 |
-| D10 | File-descriptor sampling | `RUNNING` | parallel sampler; main script records 0 without `run-as` |
+| D9 | Non-AR soak segment 2 | `COMPLETED_WITH_FINDINGS` | ran 50.6 min (00:26–01:17), not the planned 3.4 h — the device was needed for D5. 42.8 min usable after excluding my own AR interference; no meaningful growth outside AR — `continuous-soak.md` |
+| D10 | File-descriptor sampling | `COMPLETED` | parallel `run-as` sampler ran alongside D9 (`fd_soak.csv`); the main script records 0 without `run-as` |
 | D11 | `largeHeap` behavioural comparison | `PARTIALLY_COMPLETED` | committed Dalvik heap 77.2–77.4 MB with the flag vs 77.2–79.1 MB without — indistinguishable; cap not reachable without model loading |
 | D12 | Model import / loading benchmarks | `SKIPPED` | import workflow off-limits; tablet holds real field data. (A realistic 300 k-triangle asset *was* on the device — the APK's test anchor — and was benchmarked on the desktop instead: H12.) |
 | D13 | Multi-model stress | `SKIPPED` | depends on D12 |
@@ -49,7 +49,7 @@ omitted. Statuses follow §7 of the brief.
 |---|---|---|---|
 | R1 | Thread owner attribution (JDWP/JDI) | `COMPLETED` | N-2 attributed to ARCore |
 | R2 | Filament material provider ownership | `COMPLETED` | N-1 found and fixed, `1b24c48e` |
-| R3 | Material provider before/after measurement | `PARTIALLY_COMPLETED` | single run; repeats blocked by B-1 |
+| R3 | Material provider before/after measurement | `COMPLETED_WITH_FINDINGS` | 3 reps/arm; isolating this commit from the rest of the branch is still single-run (needs the intermediate build) |
 | R4 | Session-overlap hypothesis | `COMPLETED` | no effect measured |
 | R5 | `startVpsCheck` future hypothesis | `COMPLETED` | confirmed in code, dismissed as cause |
 | R6 | ARCore session reuse experiment | `DEFERRED` | needs field validation of anchoring |
@@ -62,4 +62,5 @@ omitted. Statuses follow §7 of the brief.
 
 | id | Status | Impact |
 |---|---|---|
-| B-1 | `BLOCKED` | Device AR navigation (DeX windowing + unstable layout). Cost D5, D6, D7. Fifteen approaches recorded in `blockers.md`. |
+| B-1 | `RESOLVED` 01:20 | Device AR navigation. Root cause: the app's task ran `mode=freeform` inside a DeX `Desk` root task, so absolute taps missed. Fixed by `am task resize`. Fifteen approaches recorded in `blockers.md`. |
+| B-2 | `WORKED AROUND` 03:10 | `adb install` wedges indefinitely on this host (streamed install); device idle, 201 GB free, no dexopt, no staging dir, while `adb shell` stayed responsive. **Cost ~1.5 h of the window and one matrix attempt** (D5's first run of three pairs); rep 3 was re-run successfully afterwards. Push + on-device `pm install -r` takes ~3 s; harnesses patched (`scripts/bench/lib_install.sh`). |

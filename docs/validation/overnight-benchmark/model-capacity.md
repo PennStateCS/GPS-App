@@ -1,7 +1,10 @@
 # Model capacity on this tablet
 
-Status: **COMPLETED_WITH_FINDINGS** for the geometry/admission half; **BLOCKED** for the rendering
-and interaction half (see `blockers.md` B-1 — no model could be loaded into the app).
+Status: **COMPLETED_WITH_FINDINGS** for the geometry/admission half; **NOT MEASURED** for the
+rendering and interaction half. The reason is not blocker B-1 (now resolved) but task D12: the model
+import workflow was off-limits because the tablet holds the user's real field data, so no model was
+ever loaded through the app. Benchmarked instead on the desktop, including the APK's own
+300,000-triangle `pin.glb` (H12).
 
 Answers the brief's "Model Capacity" acceptance questions as far as the evidence allows, and says
 plainly where it does not.

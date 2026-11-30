@@ -1,19 +1,27 @@
 # AR screen resource retention
 
-Status: **COMPLETED_WITH_FINDINGS** for root cause; **PARTIALLY_COMPLETED** for before/after
-quantification (see `blockers.md` B-1).
+Status: **COMPLETED_WITH_FINDINGS**. Root cause found and fixed; the before/after comparison is
+confirmed over **three repetitions per arm** (B-1, which had blocked it, was resolved at 01:20).
 
 Answers research questions 1–4 of the brief.
 
 ## 1. What is retained per AR visit
 
-Measured before any fix, five identical enter/leave cycles, with no decay over two minutes idle:
+Five identical enter/leave cycles, with no decay over two minutes idle. Two independent datasets
+exist: the early exploratory runs, and the three `main` runs of the repeat matrix.
 
-| | per 5 cycles | per visit |
-|---|---:|---:|
-| threads | +23 to +26 | ~5 |
-| native heap | +26 to +33 MB | ~6 MB |
-| total PSS | +55 to +75 MB | ~12 MB |
+| | early runs | repeat matrix, `main` (n = 3) | per visit |
+|---|---|---|---|
+| threads | +23 to +26 | +21 to +24 | ~4–5 |
+| native heap | +26 to +33 MB | +23.9 to +29.5 MB | ~5–6 MB |
+| total PSS | +55 to +75 MB | **−4.2 to +39.8 MB** | **not measurable** |
+
+**Native heap and thread retention reproduce; PSS does not.** The two native ranges overlap and the
+two thread ranges overlap, so those are the solid figures. The early "+55 to +75 MB PSS" did **not**
+reproduce — across three repeats PSS growth ranged from −4.2 to +39.8 MB on the same build — so the
+once-published "~12 MB PSS per visit" is withdrawn as unestablished. Total PSS on this device
+carries ~25 MB of idle variance (`environment.md`) and cannot resolve a per-visit effect of this
+size. Use native heap.
 
 A **single long AR session is stable** — 8+ minutes settling ~60 MB below its entry peak with flat
 graphics and thread count, no thermal throttling. The problem is re-entering AR, not running it.
@@ -56,31 +64,69 @@ tracks it in `NativeResourceTracker` as `MATERIAL_PROVIDER`, and releases it aft
 and before the engine — matching Filament's own `ModelViewer` order — attempting `destroy()` even
 if `destroyMaterials()` throws, so the native object is never stranded.
 
-Five AR cycles, identical protocol:
+### Confirmed over three repetitions per arm
 
-| build | PSS growth | native growth | thread growth |
-|---|---:|---:|---:|
-| `main` 4f54f60c | 73.2 MB | 32.7 MB | 26 |
-| branch 2c3b4586 | 55.4 MB | 25.8 MB | 23 |
-| **+ provider fix** | **30.2 MB** | **11.0 MB** | **22** |
+B-1 was resolved at 01:20 and the repeat matrix then ran to completion: **three runs per arm**, arms
+alternating, five AR enter/leave cycles per run, identical protocol. Reproduce with
+`scripts/bench/abstat.py`.
 
-**Native −57 %, PSS −46 %, threads unchanged** — exactly the signature predicted: a Filament
-native-memory fix should not touch an ARCore thread leak.
+| metric | `base` median | base range | **`fix`** median | fix range | ranges overlap? |
+|---|---:|---|---:|---|---|
+| **native heap growth** | 27.3 MB | 23.9 – 29.5 | **4.3 MB** | 2.4 – 5.4 | **no** |
+| total PSS growth | 19.6 MB | −4.2 – 39.8 | −7.9 MB | −14.0 – 9.0 | yes |
+| thread growth | 22 | 21 – 24 | 22 | 20 – 24 | yes |
 
-**Does the magnitude make sense?** A rough check, since the measurement was not repeated. The
-per-visit native reduction implied by the figures above is ~3 MB (15 MB over five cycles). The
-arm64-v8a `libgltfio-jni.so` in the 1.81.0 AAR is **2.80 MB** in total, and the ubershader material
-package is embedded inside it — so one provider's worth of material definitions is bounded by
-roughly that, before the parsed in-memory structures a provider builds on construction. A ~3 MB
-per-visit native saving is therefore the right order of magnitude for exactly one leaked
-`UbershaderProvider` per AR visit. Corroboration, not proof — and it says nothing about the GPU-side
-shader programs, which would appear under graphics rather than native heap.
+Per run, native: base **27.3 / 29.5 / 23.9** MB; fix **4.3 / 5.4 / 2.4** MB.
 
-> **This is a single run and must be treated as provisional.** The repeat matrix was blocked by B-1
-> before any repetition completed. Given ~25 MB of idle variance observed elsewhere, a single
-> measurement of a ~25 MB difference is suggestive, not conclusive. The fix is justified
-> independently of the benchmark — it corrects a real ownership defect verified against the Filament
-> source — and the measurement was only ever confirmation.
+**Native heap growth falls by 84 %** — 27.3 → 4.3 MB per five cycles, a factor of 6.3 — and the two
+arms' ranges never come within 18 MB of one another. That reproduced in all three pairs.
+
+**Thread growth is unchanged**: identical medians, Mann-Whitney p = 1.000. This is precisely the
+prediction the experiment existed to test — a Filament native-memory fix must not touch an ARCore
+thread leak — and it holds.
+
+### What the matrix compares, which is not quite the fix alone
+
+`base` is `main` `e565a5a5` and `fix` is `1b24c48e`, so **the measured difference spans the whole
+branch**, not the material-provider commit by itself. It is the improvement a user moving from
+`main` onto this branch would actually see. Isolating the provider commit's own share needs the
+intermediate build (the branch *without* the fix), and that was measured only in the earlier single
+run, which put it at 25.8 → 11.0 MB native out of a 32.7 → 11.0 MB total — most of the effect, but
+on one sample per arm. **The provider commit's individual contribution is therefore still
+single-run; the end-to-end figure is the one with three repetitions behind it.**
+
+### A withdrawn claim
+
+**The previously published "PSS −46 %" is withdrawn.** With repeats, PSS growth varies by ~44 MB
+*within the base arm alone* (−4.2 to +39.8 MB), the arms' ranges overlap almost completely, and the
+Mann-Whitney p is 0.200. The single-run numbers behind −46 % were two draws from overlapping
+distributions. **Total PSS cannot resolve an effect of this size on this device** — the ~25 MB idle
+variance already recorded in `environment.md` should have warned of that sooner. Native heap, from
+the very same runs, resolves it cleanly. The corrected headline is **native −84 %, PSS not
+measurable, threads unchanged**.
+
+### Significance is not claimed, and cannot be at this sample size
+
+With n = 3 per arm the smallest attainable two-sided Mann-Whitney p is **0.100**. The native result
+hits exactly that floor, so the test is saturated — no effect, however large, could score better
+here. The evidence is the non-overlap, the 6.3× ratio and the consistency across all three pairs,
+not a p-value. Reporting one as though it had cleared 0.05 would be false.
+
+**Does the magnitude make sense?** The per-visit native reduction implied above is ~4.6 MB (23 MB
+over five cycles). The arm64-v8a `libgltfio-jni.so` in the 1.81.0 AAR is **2.80 MB**, with the
+ubershader material package embedded in it, and the structures a provider parses into memory on
+construction exceed their on-disk size. So ~4.6 MB per visit is the right order of magnitude for
+exactly one leaked `UbershaderProvider` per AR visit. Corroboration, not proof — and it says nothing
+about GPU-side shader programs, which would appear under graphics rather than native heap.
+
+### A caveat found the hard way
+
+The first matrix attempt yielded only two pairs. The runner left the app resident at ~537 MB between
+cells, so after four cells the tablet was under 1 GB free of 11.4 GB with 1.5 GB swapped, `adb
+install` wedged (B-2), and one runner process took 59 minutes to exit. **`base2`'s negative PSS
+growth was measured under that pressure.** The harnesses now reclaim memory between cells
+(`scripts/bench/lib_install.sh`). Rep 3 ran with ~7 GB free throughout and its native figures fall
+inside the ranges from the unguarded runs — reassuring for native, and no help whatever for PSS.
 
 Regression: **clean**. A full re-run on the fix branch gives **2374 tests, 0 failures, 4 skipped**,
 with `lintDebug`, `assembleDebug` and the libraries (including `checkKotlinAbi`) all green. An
@@ -126,9 +172,11 @@ defect.
 
 ## 6. Remaining unexplained
 
-After the provider fix, roughly 11 MB of native growth per five cycles remains unattributed. It is
-not the gRPC executor (four idle threads), and it is not Filament's engine or loaders (their threads
-and objects are released). Candidates not investigated: camera HAL buffers (`MTC_vio`,
+After the provider fix, **~4.3 MB of native growth per five cycles** (about 0.9 MB per visit)
+remains unattributed — the `fix` arm's median across three repeats, with a range of 2.4–5.4 MB. An
+earlier single run put this residue at ~11 MB; the repeats show it is substantially smaller, so that
+figure is superseded. It is not the gRPC executor (four idle threads), and it is not Filament's
+engine or loaders (their threads and objects are released). Candidates not investigated: camera HAL buffers (`MTC_vio`,
 `CameraDeviceExecutor` survive), ARCore native allocations outside the Java heap, and driver-side
 graphics allocations invisible to `dumpsys`. This needs native heap profiling (`heapprofd`), which
 was not available in this session.

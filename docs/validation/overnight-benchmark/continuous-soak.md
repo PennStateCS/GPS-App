@@ -1,7 +1,7 @@
 # Continuous non-AR soak with the receiver live
 
-Status: **segment 1 COMPLETED** (15 min); **segment 2 RUNNING** (3.4 h, started 00:26, ends ~04:00).
-Final figures are appended by the 07:30 pass.
+Status: **segment 1 COMPLETED** (15 min); **segment 2 COMPLETED_WITH_FINDINGS** (50.6 min,
+00:26–01:17, of which 42.8 min are usable). Quantified below.
 
 The AR soak and navigation soak were blocked (B-1). This one needs no screen taps, so it ran: the
 app foregrounded on Home with the Emlid RS2+ streaming ~45 NMEA sentences/s, sampled every 60 s.
@@ -46,8 +46,51 @@ nowhere near working hard.
   reflect a windowed surface and are not comparable with the fullscreen AR measurements elsewhere.
   The growth question — the point of this soak — is unaffected.
 
-## Segment 2
+## Segment 2 — 50.6 minutes, quantified
 
-3.4 hours at the same cadence, restarted at 00:26 after segment 1 was interrupted to make one more
-attempt at the AR blocker. Segment 1's data is retained in `gnss_soak_part1.csv` rather than
-discarded; the two are not concatenated because the process was restarted between them.
+Restarted at 00:26 after segment 1 was interrupted for another attempt at the AR blocker. It ran
+until 01:17, when the device was needed for the AR A/B matrix (B-1 had just been resolved).
+**It did not run the planned 3.4 hours** — a non-AR soak and an AR benchmark cannot share one
+tablet, and the matrix was the higher-priority task.
+
+### The dataset had to be cleaned before it could be read
+
+99 samples were written. The last 15 are **contaminated by my own AR testing** — the B-1
+verification taps began around 01:10, and the worst sample reads **708 MB PSS and 180 threads**
+against a baseline of ~270 MB and ~96 threads. A naive regression over all 99 samples gives
+**+289.7 MB/hour**, which is an artefact of my own interference, not a leak. Quoting that number
+would have been the single worst error available in this directory.
+
+A hard cut at `2026-11-30T06:10:00Z` (01:10 EST), *before any interaction*, leaves 84 samples
+spanning 42.8 min. Excluding a 3-minute warm-up leaves **n = 78 over 39.6 min**. Two samplers wrote
+the same file at offset times; samples are keyed on `uptime_s` and all 84 keys are distinct, so the
+series is denser rather than duplicated.
+
+### Result — linear regression with 95 % CI on the slope
+
+| metric | slope / hour | 95 % CI | observed range | significant? |
+|---|---:|---:|---|---|
+| total PSS | +1.33 MB | ±4.05 | 264–279 MB | **no** |
+| native heap | +2.61 MB | ±2.33 | 79–88 MB | yes |
+| java heap | −1.11 MB | ±1.57 | 44–51 MB | **no** |
+| graphics | −1.33 MB | ±1.07 | 63–66 MB | yes, but **negative** |
+| threads | +1.89 | ±0.37 | 95–97 | yes |
+
+**Reading: no meaningful growth outside the AR screen.** PSS and java heap show no trend at all. The
+three "significant" slopes are significant only because the scatter is so small, and all three are
+trivial in magnitude: native moves ~1.9 MB and threads ~1.4 across the entire window, and graphics
+trends *downward*, which is the opposite of a leak. Extrapolating a +2.6 MB/h native slope from a
+40-minute window out to a working day would be unsound, and nothing here supports doing so.
+
+Set against the AR screen, which retains ~28 MB of native heap per five visits
+(`ar-memory-leak.md`), the non-AR application is quiet.
+
+### Honesty note
+
+This is 40 usable minutes, not the 3.4 hours the brief asked for, and the shortfall is mine to own:
+I ran AR tests on the same device while the soak was still collecting. Segment 1's data is kept
+separately in `gnss_soak_part1.csv`; the two are not concatenated because the process was restarted
+between them. **Research question 12 is answered for ~40 minutes and remains open for multi-hour
+runs** — recorded in `manual-validation-required.md`.
+
+Reproduce with `scripts/bench/soakstat.py <gnss_soak.csv>`.

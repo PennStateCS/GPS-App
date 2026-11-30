@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib_install.sh"
 # Non-AR device comparison across APKs: cold start, idle memory and heap configuration.
 #
 # Needs no screen taps, so it works even when UI automation is blocked. Reports the
@@ -16,7 +17,8 @@ hdr="arm,rep,cold_ms,idle_pss_kb,idle_native_kb,idle_java_kb,dalvik_heap_size_kb
 for spec in "$@"; do
   label="${spec%%=*}"; apk="${spec#*=}"
   echo "=== $label: installing"
-  adb install -r "$(cygpath -w "$apk" 2>/dev/null || echo "$apk")" >/dev/null 2>&1 || { echo "  install failed"; continue; }
+  reclaim_memory "$PKG" >/dev/null 2>&1
+  install_apk "$apk" >/dev/null 2>&1 || { echo "  install failed"; continue; }
   sleep 4
   for r in $(seq 1 "$REPS"); do
     adb shell am force-stop $PKG >/dev/null 2>&1; sleep 2
