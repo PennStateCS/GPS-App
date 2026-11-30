@@ -1,11 +1,10 @@
 package app.surrealar.ui.models.readiness
 
-import io.github.pennstatecs.geokit.ar.model.PlacementResolution
-
 import app.surrealar.domain.model.Model
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
 import io.github.pennstatecs.geokit.ar.model.Vec3
 import kotlin.math.cos
 import kotlin.math.sin
@@ -48,11 +47,11 @@ class ArPlacementPreview(
         const val NORMALIZE_THRESHOLD_M = io.github.pennstatecs.geokit.ar.model.ModelTransform.NORMALIZE_HALF_EXTENT_M
 
         /**
-         * The placement AR uses for [link], through the renderer's own [app.surrealar.ui.openinar.PlacementResolution]
+         * The placement AR uses for [link], through the renderer's own [PlacementResolution]
          * (per-point override → model default → hard default, invalid stored values sanitised, saved moves included).
          * No link = the default CENTER preset with the model's default scale / yaw.
          */
-        fun placementFor(link: LinkFacts?, model: Model?): ModelPlacement = app.surrealar.ui.openinar.PlacementResolution.resolve(
+        fun placementFor(link: LinkFacts?, model: Model?): ModelPlacement = PlacementResolution.resolve(
             scale = link?.scale, defaultScale = model?.defaultScale,
             yawDeg = link?.yawDeg, defaultYawDeg = model?.defaultYawDeg,
             pitchDeg = link?.pitchDeg, rollDeg = link?.rollDeg,
