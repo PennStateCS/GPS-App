@@ -1,0 +1,78 @@
+# Recommendations
+
+Ordered by value for effort, from the evidence in this directory. Each says what it rests on, so a
+recommendation built on a single sample is not mistaken for one built on a repeated measurement.
+
+## Merge now
+
+**1. `fix/filament-material-provider-leak` (`1b24c48e`).** Destroys the Filament material provider
+on AR teardown. Rests on a **source-verified ownership defect**, not on the benchmark:
+`AssetLoader.destroy()` demonstrably frees only the loader, and the gltfio 1.81.0 AAR exposes
+`UbershaderProvider.destroy()`/`destroyMaterials()` precisely because the caller owns them. The
+measured −57 % native / −46 % PSS is a **single unrepeated run** and should be treated as
+supporting evidence only. Low risk: it adds a release to an existing teardown sequence in the
+documented order, and the full suite is green apart from a known flake.
+
+## Do next, in this order
+
+**2. Report N-2 to Google.** ARCore's Geospatial gRPC client is handed an
+`Executors.newFixedThreadPool(4)` that `Session.close()` never shuts down. Evidence is specific
+enough to be actionable upstream: `com.google.geo.ar.lib.ArcoreGrpcClient.t2Channel`, Play Services
+for AR 1.57.262640293, pool orphaned with zero referrers after close. Nothing in this application
+can fix it.
+
+**3. Add a deep link to open the AR screen.** `am start -n …/.MainActivity -e screen ar` or similar,
+debug-only if preferred. This is a small change that would have prevented the blocker that cost
+half the device programme, and it makes every future AR benchmark reproducible regardless of window
+mode. Highest value-per-line of anything in this list.
+
+**4. Evaluate ARCore session reuse on its own branch.** Hold one `Session` for the host Activity and
+`pause()`/`resume()` across visits. It is the only remedy for N-2, but it changes AR session
+lifecycle and the behaviour most at risk is anchoring and tracking — so it needs field validation,
+not a memory counter. **Do not bundle it with anything else.**
+
+**5. Confirm N-3 on-device before changing the geometry budget.** Instrument retained index bytes on
+the tablet for two or three model tiers. If ART agrees with the desktop ~2× over-estimate, re-derive
+the per-triangle constant from measurement and keep an explicit documented margin. **Do not simply
+raise the budget**: the estimate is what protects a 256 MiB heap, and erring the other way causes
+OOM rather than a refused index.
+
+## Worth doing, low urgency
+
+**6. `startVpsCheck()` hygiene (N-6).** Hold the future and cancel it in `onDestroyView`, following
+the existing `pendingTerrainAnchors` pattern. It is not the leak; it is a retained request and a
+captured fragment.
+
+**7. Instrument ARCore session lifecycle (N-7).** Log close-start and close-complete with session
+ids. Nothing currently records when an async close finishes, which is why overlap with the next
+construction could be neither demonstrated nor excluded.
+
+**8. A `NativeResourceTracker` invariant test.** Assert that every resource marked created is
+released on teardown. This is the class of defect N-1 belonged to, and such a test would have
+caught it. More valuable than a test for the specific provider.
+
+## Explicitly do *not* do
+
+**Do not enable `largeHeap`.** It would raise the admission ceiling from 171,685 to the full
+300,000-triangle cap, but correcting the ~2× pessimistic estimate (item 5) achieves a comparable
+increase without doubling the heap the app asks the system for — which costs more on smaller
+devices. Fix the estimate first, then re-ask.
+
+**Do not parallelise geometry index construction.** Four concurrent builds measured 0.18–0.59× the
+throughput of four sequential ones. The existing single-permit `geometryBuildSemaphore` is correct.
+
+**Do not optimise the coordinate layer.** UTM forward is 859 ns with 96 nm round-trip error;
+geodesic distance is 5 µs and exactly symmetric. Effort spent there buys nothing.
+
+**Do not touch the database yet.** The queries are O(n) and reach ~1 s at 50,000 records, but the
+device holds **6**. Revisit when real jobs approach a few thousand points, and prefer a paged list
+query over restructuring the deliberately-full-scan bounds query, whose comment correctly explains
+that mixed-datum rows cannot be filtered safely in SQL.
+
+## Still unknown
+
+Whether the material-provider fix holds up across repeated runs; whether session reuse actually
+stops the thread growth; what the ~11 MB of per-five-cycle native growth remaining after the fix
+is; and everything requiring a model loaded into the running app — multi-model capacity, frame
+timing, time to first usable frame, and whether a refused geometry index is communicated clearly to
+a surveyor.
