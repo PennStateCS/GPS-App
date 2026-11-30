@@ -34,6 +34,12 @@ maximised at the time.
 | `am task resize <id> 0 0 2960 1848` | task id not discoverable from `dumpsys` output |
 | Computing taps as fractions of the window frame | `dumpsys window windows` did not expose a frame for the activity |
 | `uiautomator dump` | unusable — "could not get idle state"; the 45 Hz NMEA stream keeps the UI permanently animating |
+| `am start --windowingMode 1` | the app failed to start at all |
+| `monkey -c LAUNCHER` | still opened windowed; app then died |
+| `cmd statusbar click-tile …DesktopModeTile` | no effect |
+| Tapping the window's maximise control at a fixed coordinate | worked **once**, not reproducibly — the window moves |
+| Window-relative taps from `dumpsys window windows` | the frame was found once (`[679,257][2280,1458]`) but the extraction was not reproducible across dumps |
+| Window-relative taps from `dumpsys activity activities` `mBounds` | reported `0,0 → 2960,1848` (fullscreen) while a screenshot simultaneously showed the app windowed — the two sources disagree, so neither can be trusted to place a tap |
 
 ### What would unblock it
 
