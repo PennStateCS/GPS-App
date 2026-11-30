@@ -39,7 +39,7 @@ enum class ExternalReceiverProfile(
      * users measure to. Null when unknown (the user enters it on the Receiver page). Vendor values
      * come from the receiver library (Emlid: geokit-receiver-emlid's EmlidReachModel).
      */
-    val phaseCenterOffsetM: Double?,
+    val emlidModel: EmlidReachModel?,
     /** What the receiver reports beyond NMEA (drives which status UI is shown). */
     val capabilities: ReceiverCapabilities,
     /**
@@ -58,7 +58,7 @@ enum class ExternalReceiverProfile(
         vendor = ReceiverVendor.GENERIC,
         // Could be anything: assume single-frequency rather than survey grade.
         accuracyClass = AccuracyClass.SINGLE_FREQUENCY,
-        phaseCenterOffsetM = null,
+        emlidModel = null,
         capabilities = ReceiverCapabilities.NONE,
         extraParsers = { emptyMap() },
     ),
@@ -70,7 +70,7 @@ enum class ExternalReceiverProfile(
         hint = null,
         vendor = ReceiverVendor.EMLID,
         accuracyClass = AccuracyClass.SURVEY_MULTIBAND,
-        phaseCenterOffsetM = EmlidReachModel.RS2_PLUS.phaseCenterOffsetM,   // 134 mm
+        emlidModel = EmlidReachModel.RS2_PLUS,   // 134 mm
         capabilities = ReceiverCapabilities.ALL,
         extraParsers = ::emlidParsers,
     ),
@@ -82,7 +82,7 @@ enum class ExternalReceiverProfile(
         hint = "Configure Emlid Flow → Position Streaming 1 as a TCP server with NMEA format.",
         vendor = ReceiverVendor.EMLID,
         accuracyClass = AccuracyClass.SURVEY_MULTIBAND,
-        phaseCenterOffsetM = EmlidReachModel.RS4.phaseCenterOffsetM,        // 95 mm (L1)
+        emlidModel = EmlidReachModel.RS4,        // 95 mm (L1)
         capabilities = ReceiverCapabilities.ALL,
         extraParsers = ::emlidParsers,
     ),
@@ -94,12 +94,17 @@ enum class ExternalReceiverProfile(
         hint = "Configure Emlid Flow → Position Streaming 1 as a TCP server with NMEA format.",
         vendor = ReceiverVendor.EMLID,
         accuracyClass = AccuracyClass.SURVEY_MULTIBAND,
-        phaseCenterOffsetM = EmlidReachModel.RS4_PRO.phaseCenterOffsetM,    // unknown (null): user enters it
+        emlidModel = EmlidReachModel.RS4_PRO,    // unknown (null): user enters it
         capabilities = ReceiverCapabilities.ALL,
         extraParsers = ::emlidParsers,
     );
 
+    val phaseCenterOffsetM: Double? get() = emlidModel?.phaseCenterOffsetM
+
     companion object {
+        fun fromEmlidModel(model: EmlidReachModel?): ExternalReceiverProfile? =
+            model?.let { m -> entries.firstOrNull { it.emlidModel == m } }
+
         val DEFAULT = REACH_RS2_PLUS
 
         /** Resolves a persisted [prefKey] back to a profile; unknown/blank → [DEFAULT]. */
