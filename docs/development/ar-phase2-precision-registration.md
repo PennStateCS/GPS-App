@@ -29,7 +29,7 @@ Improve control-point selection and correspondence reliability first (2A), then 
   - [x] A4 complete frame/model-revision consistency source audit; existing state/revision regressions cover the identified gates.
 - [ ] 2B — bounded/lazy calibration history; background archive processing; process-restorable registration session; explicit history transitions; storage lifecycle.
   - [x] B1 calibration history rows now retain only bounded summaries; selected records load on demand. Corrupt/malformed entries remain deletable, sorting is deterministic, list scans check cancellation, and tests cover 100 large records plus one maximum-size record.
-  - [ ] B2 archive capture/restore processing off the main thread with immutable snapshots, stale-result rejection and cancellation (implementation underway).
+  - [x] B2 archive capture/restore processing runs off the main thread from immutable snapshots, rechecks current model/session state before publication, and supports cooperative cancellation. Initial CI unit tests passed; lint found and identified a formatting issue fixed in the follow-up.
   - [ ] B3 persistent registration-session restoration.
   - [ ] B4 history state semantics and undo/redo events.
   - [ ] B5 registration storage lifecycle and privacy review.
@@ -54,4 +54,4 @@ Improve control-point selection and correspondence reliability first (2A), then 
 
 ## Remaining work and continuation point
 
-Phase 2A and B1 are implemented; B2 is in progress. Archive capture now snapshots the control session before background serialization, while restore validation runs on a worker and rechecks model/reference state before publication. Both flows have in-flight guards. Continue by checking CI and completing focused stale-result/cancellation coverage. Do not repeat the A1/A2 implementation already present in baseline.
+Phase 2A, B1, and B2 are implemented. On the first B2 CI run, all Android unit tests and GeoKit JVM/ABI/consumer checks passed; Android lint identified one suspicious-indentation error in the serializer, now corrected. Rerun CI to verify lint and debug APK assembly. Do not repeat the A1/A2 implementation already present in baseline.
