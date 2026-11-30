@@ -51,34 +51,49 @@ sampled rays, including the 500 km-offset model (`far`), which is the case most 
 float32 or precision trouble. A fast index that returned the wrong triangle would be useless for
 survey picking; it does not.
 
-## Finding G-1 — the geometry budget's cost model is 3–5× pessimistic
+## Finding G-1 — the geometry budget's cost model is ~2–2.5× pessimistic
 
 **Medium severity. Not a correctness defect; it needlessly limits model complexity.**
 
-`GeometryIndexBudget.estimate(v,t) = 1 MiB + 32·v + 96·t`. Against measured retained memory:
+`GeometryIndexBudget.estimate(v,t) = 1 MiB + 32·v + 96·t`, documented as covering "packed XYZ,
+faces, permutation and generous BVH/object overhead". So the honest comparison is against the mesh
+**plus** the index, not the index alone. Mesh cost is computed exactly from the shipped layout
+(`TriangleMesh` holds `DoubleArray` xyz and `IntArray` faces: 24 B/vertex + 12 B/triangle).
 
-| model | vertices | triangles | estimate | **measured** | over-estimate |
-|---|---:|---:|---:|---:|---:|
-| budget_a | 75,625 | 150,152 | 17.9 MB | **5.4 MB** | 3.3× |
-| very_large | 151,321 | 301,088 | 35.9 MB | **10.8 MB** | 3.3× |
-| extreme_b | 502,681 | 1,002,528 | 113.3 MB | **21.5 MB** | 5.3× |
+| model | vertices | triangles | mesh | index (measured) | total | estimate | over |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| medium | 25,600 | 50,562 | 1.2 MB | 1.3 MB | 2.4 MB | 6.4 MB | 2.6× |
+| medium_large | 50,625 | 100,352 | 2.3 MB | 2.5 MB | 4.8 MB | 11.7 MB | 2.4× |
+| budget_a | 75,625 | 150,152 | 3.4 MB | 5.3 MB | 8.7 MB | 17.1 MB | **2.0×** |
+| large | 101,124 | 200,978 | 4.6 MB | 5.3 MB | 9.9 MB | 22.5 MB | 2.3× |
+| very_large | 151,321 | 301,088 | 6.9 MB | 10.5 MB | 17.4 MB | 33.2 MB | 1.9× |
+| extreme_b | 502,681 | 1,002,528 | 23.0 MB | 21.0 MB | 44.0 MB | 108.1 MB | 2.5× |
 
-The practical consequence on the tablet: the budget is 32 MiB (256 MiB heap ÷ 8), so `buildLimits`
-admits about **171 k triangles**. The measurements say a 1 M-triangle index actually retains about
-**21.5 MB**, which fits inside that same 32 MiB budget with room to spare. The app is refusing
-models roughly 5× smaller than it could index.
+(Below ~10 k triangles the fixed 1 MiB term dominates and the ratio is meaningless — 184× at 18
+triangles. The ratio is only informative in the range the budget actually gates.)
+
+**An analytical cross-check corroborates the measurement.** `MeshSpatialIndex` retains an
+`IntArray(triangleCount)` permutation plus a node tree; with `leafSize = 16` that is ~2·⌈t/16⌉
+nodes, each a `Node` + `MeshBox` + two `MeshPoint` ≈ 160 B with object headers. For 1,002,528
+triangles that predicts ~125,316 nodes → **22.9 MB**, against **21.5 MB** measured. The agreement
+means the `Runtime`-delta measurement is sound rather than an artefact.
+
+**Practical consequence on the tablet.** The budget is 32 MiB (256 MiB heap ÷ 8), so `buildLimits`
+admits about **171 k triangles**. At the measured ~2× over-estimate, the real cost at that ceiling
+is roughly 9–10 MB against a 32 MiB budget. A model of roughly **350–400 k triangles** would fit
+the budget in reality while being refused today.
 
 **Caveats, which matter before anyone acts on this.** These are desktop JVM numbers. Android ART
-object layout, alignment and the absence of certain JIT optimisations can change retained size, and
-a `Runtime` used-bytes delta is an approximation rather than an exact retained-size measurement.
-The 96 bytes/triangle figure also looks like a deliberate safety margin rather than an error. So the
-right next step is to measure retained index size **on the device** before changing any constant —
-not to widen the budget on the strength of desktop numbers.
+object layout and alignment differ, and a `Runtime` used-bytes delta is an approximation. The
+96 B/triangle figure is plainly a deliberate safety margin rather than an arithmetic error, and the
+margin also absorbs the *transient* 72 B/triangle BVH scratch that `buildEstimate` adds separately.
+A 2× margin on a heap-protection estimate is defensible engineering, not obviously a bug.
 
-Recommended follow-up, in order: (1) instrument retained index bytes on-device for two or three
-tiers; (2) if the device confirms the ratio, re-derive the per-triangle constant from measurement
-and keep an explicit margin; (3) re-run this benchmark and the admission tests. Do not simply raise
-the budget — the estimate is what protects the heap.
+Recommended follow-up, in order: (1) instrument retained index bytes **on the device** for two or
+three tiers; (2) only if ART confirms the ratio, re-derive the per-triangle constant from
+measurement while keeping an explicit, documented margin; (3) re-run this benchmark and the
+admission tests. Do not simply raise the budget — the estimate is what protects a 256 MiB heap, and
+being wrong in the other direction causes OOM rather than a refused index.
 
 ## Not covered
 
