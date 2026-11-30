@@ -2,7 +2,7 @@ package app.surrealar.coords
 
 import io.github.pennstatecs.geokit.datum.CoordinateEpoch
 import io.github.pennstatecs.geokit.convert.GeodeticDatum
-import io.github.pennstatecs.geokit.convert.SourcePosition as GeoSourcePosition
+import io.github.pennstatecs.geokit.convert.SourcePosition
 import io.github.pennstatecs.geokit.geoid.Geoid18Grid
 import kotlinx.coroutines.launch
 
@@ -201,7 +201,7 @@ class CoordinateSystemService @Inject constructor(
     /** Live fix (always WGS84 on the feed — see [storedDatumEpsg]) → configured system. */
     fun convertFix(fix: Fix, s: CoordinateSystemSettings): ConvertedPosition =
         track(
-            GeoSourcePosition(
+            SourcePosition(
                 latDeg = fix.latDeg, lonDeg = fix.lonDeg,
                 ellipsoidalHeightM = fix.altEllipsoidalM?.takeIf { it.isFinite() }, receiverMslHeightM = fix.altMslM?.takeIf { it.isFinite() },
                 datum = GeodeticDatum.WGS84_ITRF2014,
@@ -224,11 +224,11 @@ class CoordinateSystemService @Inject constructor(
      * Converts and reports failures / zone changes to the COORD log (throttled, no positions). Only the
      * [live] fix feeds the zone/height state; stored-point conversions report failures only.
      */
-    private fun track(src: GeoSourcePosition, s: CoordinateSystemSettings, live: Boolean = false): ConvertedPosition =
+    private fun track(src: SourcePosition, s: CoordinateSystemSettings, live: Boolean = false): ConvertedPosition =
         trackDetailed(src, s, live).second
 
     /** [track] plus the conversion the position came from (for its elevation details: one calculation). */
-    private fun trackDetailed(src: GeoSourcePosition, s: CoordinateSystemSettings, live: Boolean = false):
+    private fun trackDetailed(src: SourcePosition, s: CoordinateSystemSettings, live: Boolean = false):
         Pair<CoordinateConverter.Detailed, ConvertedPosition> =
         try {
             val d = converter.convertDetailed(src, s)
@@ -248,7 +248,7 @@ class CoordinateSystemService @Inject constructor(
 
     /** Height parts of a live fix, for the Settings preview. */
     fun elevationOfFix(fix: Fix, s: CoordinateSystemSettings): ElevationDetail {
-        val src = GeoSourcePosition(
+        val src = SourcePosition(
             latDeg = fix.latDeg, lonDeg = fix.lonDeg,
             ellipsoidalHeightM = fix.altEllipsoidalM?.takeIf { it.isFinite() }, receiverMslHeightM = fix.altMslM?.takeIf { it.isFinite() },
             datum = GeodeticDatum.WGS84_ITRF2014, epochYear = CoordinateEpoch.fromEpochMillis(fix.timeUtc.toEpochMilli()).decimalYear,
@@ -270,7 +270,7 @@ class CoordinateSystemService @Inject constructor(
     fun convertWgs84(latDeg: Double, lonDeg: Double, ellipsoidalHeightM: Double?, epochMillis: Long,
                      receiverMslM: Double? = null): ConvertedPosition =
         track(
-            GeoSourcePosition(latDeg, lonDeg, ellipsoidalHeightM?.takeIf { it.isFinite() }, receiverMslM?.takeIf { it.isFinite() }, GeodeticDatum.WGS84_ITRF2014,
+            SourcePosition(latDeg, lonDeg, ellipsoidalHeightM?.takeIf { it.isFinite() }, receiverMslM?.takeIf { it.isFinite() }, GeodeticDatum.WGS84_ITRF2014,
                 epochYear = CoordinateEpoch.fromEpochMillis(epochMillis).decimalYear), settings,
         )
 
@@ -330,9 +330,3 @@ internal const val GEOID18_LOADING = "GEOID18 data is loading"
 
 internal fun storedEpochYear(c: Coordinate, s: CoordinateSystemSettings): Double =
     storedConversionEpoch(c.crsEpsg,c.coordinateEpoch,c.timestamp,s)
-
-/** Compatibility input for older callers and golden tests. */
-internal fun storedSourcePosition(c: Coordinate, s: CoordinateSystemSettings): SourcePosition =
-    SourcePosition(c.latitude,c.longitude,c.altitude,c.altitudeMsl,
-        isNad83 = StoredDatum.isNad83(c.crsEpsg), epochYear = storedEpochYear(c,s),
-        datum = StoredDatum.geodeticDatum(c.crsEpsg))
