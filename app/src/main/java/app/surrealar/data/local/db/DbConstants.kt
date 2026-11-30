@@ -47,15 +47,19 @@ object ProviderTokens {
      * accepted before the rename (`rs2-external`/`rs2-tcp` → external TCP, `rs2-bt` → Bluetooth);
      * anything unrecognised is [Provider.OTHER], as before.
      */
-    fun fromDomain(s: String?): Provider = when (s?.trim()?.lowercase(Locale.US)) {
+    fun fromDomain(s: String?): Provider = parse(s) ?: Provider.OTHER
+
+    /** Shared Room/domain parser; null and blank remain absent at the Room boundary. */
+    fun parse(s: String?): Provider? = when (s?.trim()?.lowercase(Locale.US)) {
+        null, "" -> null
         DbConstants.PROVIDER_FUSED, "internal", "internal_gps"                         -> Provider.INTERNAL
         DbConstants.PROVIDER_EXTERNAL_TCP, "external_tcp",
         DbConstants.PROVIDER_RS2_TCP, "rs2_tcp",
-        DbConstants.PROVIDER_RS2_EXTERNAL, "rs2_external"                              -> Provider.EXTERNAL_TCP
+        DbConstants.PROVIDER_RS2_EXTERNAL, "rs2_external", "external", "external_gnss"                              -> Provider.EXTERNAL_TCP
         DbConstants.PROVIDER_EXTERNAL_BT, "external_bt",
         DbConstants.PROVIDER_RS2_BT, "rs2_bt"                                          -> Provider.EXTERNAL_BT
         DbConstants.PROVIDER_REPLAY                                                    -> Provider.REPLAY
-        DbConstants.PROVIDER_MODEL                                                     -> Provider.MODEL
+        DbConstants.PROVIDER_MODEL, "model_embedded"                                   -> Provider.MODEL
         else                                                                           -> Provider.OTHER
     }
 

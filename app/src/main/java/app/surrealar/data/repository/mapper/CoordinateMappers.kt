@@ -4,11 +4,8 @@ import app.surrealar.data.local.db.ProviderTokens
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.domain.model.CorrectionSource
 import app.surrealar.domain.model.Coordinate
-import io.github.pennstatecs.geokit.gnss.model.Fix
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
-import java.util.Locale
-import java.util.UUID
 
 // ---------- Helpers: enum <-> domain string ----------
 
@@ -30,92 +27,10 @@ private fun corrEnumToDomainString(c: CorrectionSource?): String? = c?.name
  * captures produced ("Base Station 1116", "RTCM", "Station …") — means corrections were applied
  * from a source whose transport wasn't reported: [CorrectionSource.UNKNOWN], not null.
  */
-private fun corrDomainStringToEnum(s: String?): CorrectionSource? {
-    val v = s?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    return runCatching { CorrectionSource.valueOf(v.uppercase(Locale.US)) }.getOrNull()
-        ?: CorrectionSource.UNKNOWN
-}
+private fun corrDomainStringToEnum(s: String?): CorrectionSource? =
+    app.surrealar.data.local.db.Converters.toCorrectionSource(s)
 
 // ---------- Builders / Mappers ----------
-
-/**
- * Build a CoordinateEntity from a captured point + the latest Fix metadata.
- * Use when user creates a brand-new point from a live fix.
- *
- * Requires a real ellipsoidal height: the stored `altitude` column is non-nullable, and a missing
- * altitude must not be silently saved as `0.0` (that is indistinguishable from a true sea-level
- * measurement and corrupts AR/survey placement). Callers must gate on `fix.altEllipsoidalM != null`
- * before capture; passing a fix without it throws rather than fabricating a value.
- */
-fun toEntityFromFix(
-    id: String = UUID.randomUUID().toString(),
-    name: String,
-    icon: String,
-    color: Int,
-    note: String?,
-    fix: Fix
-): CoordinateEntity = CoordinateEntity(
-    id = id,
-    name = name,
-    latitude = fix.latDeg,
-    longitude = fix.lonDeg,
-    altitude = requireNotNull(fix.altEllipsoidalM) {
-        "Cannot save a coordinate without ellipsoidal height; capture must wait for altitude " +
-            "instead of storing 0.0."
-    },
-    timestamp = fix.timeUtc.toEpochMilli(),
-    icon = icon,
-    color = color,
-
-    provider = fix.provider,
-    rtkStatus = fix.rtkStatus,
-    satsUsed = fix.satsUsed,
-    satsVisible = fix.satsVisible,
-    hdop = fix.hDop,
-    vDop = fix.vDop,
-    pDop = fix.pDop,
-    horizontalAccuracyM = fix.hAccM,
-    verticalAccuracyM = fix.vAccM,
-    correctionSource = null,                    // CorrectionSource enum not carried in Fix
-    correctionAgeS = fix.diffAgeS,
-    correctionStationId = fix.correctionStationId,
-    speedMps = fix.speedMps,
-    courseDeg = fix.courseDeg,
-    timestampSource = fix.timestampSource.name,
-    multipathIndex = fix.multipathIndex,
-
-    altitudeMsl = fix.altMslM,
-    geoidSeparationM = fix.geoidSeparationM,
-    crsEpsg = 4326,
-
-    easting = null,
-    northing = null,
-    utmZone = null,
-
-    note = note,
-    averagedSamples = null,
-    averageDurationMs = null,
-    stdLatM = fix.stdDevNorthM,
-    stdLonM = fix.stdDevEastM,
-    stdAltM = fix.stdDevUpM,
-
-    sourceDevice = null,
-    appVersion = null
-)
-
-/**
- * TEMP compatibility wrapper, in case other call sites still use the old name.
- * Prefer toEntityFromFix(...) to avoid confusion with the Coordinate extension.
- */
-@Deprecated("Use toEntityFromFix(...)")
-fun toEntity(
-    id: String = UUID.randomUUID().toString(),
-    name: String,
-    icon: String,
-    color: Int,
-    note: String?,
-    fix: Fix
-): CoordinateEntity = toEntityFromFix(id, name, icon, color, note, fix)
 
 /** Map a DB row back to the domain Coordinate. */
 fun CoordinateEntity.toDomain(): Coordinate = Coordinate(
