@@ -26,7 +26,7 @@ is settled, what is running, and what to do next, so nothing has to be rediscove
 | [`database-performance.md`](database-performance.md) | Query latency from 100 to 50,000 records |
 | [`ar-soak.md`](ar-soak.md) | **Growth inside one AR session (N-12)**, and why the 2 h soak yielded 35 min |
 | [`continuous-soak.md`](continuous-soak.md) | Long non-AR soak with the receiver live |
-| [`execution-manifest.md`](execution-manifest.md) | Generated task statuses |
+| [`execution-manifest.md`](execution-manifest.md) | Generated task statuses, and the **07:29 teardown check** (build, user data, assets removed) |
 
 Harnesses live in `scripts/bench/`; benchmark tests are gated on environment variables so ordinary
 runs and CI skip them (verified: each reports `tests="1" skipped="1"` when unset).
@@ -154,3 +154,10 @@ the UI from ever going idle), so tap targets are fixed coordinates confirmed by 
 Preserve all user data. No `main` merges. No app-data clear, no factory reset. Disposable benchmark
 assets must be labelled and removed at the end. Restore the tablet to a validated build before
 08:00. Never report an unexecuted benchmark as completed.
+
+**All of these held, and were checked rather than assumed** — see `execution-manifest.md`
+§ Teardown for the 07:29 verification: device on `main` `e565a5a5`, **6 coordinates / 2 models /
+schema 15 intact**, benchmark APKs removed from `/data/local/tmp`, nothing of the tablet's own
+touched, `main` never merged into. The one gap: the tablet's *pre-session* build was never recorded,
+so "restored to a validated build" means it is on the CI-green merge base, not that it was returned
+to a measured starting state.

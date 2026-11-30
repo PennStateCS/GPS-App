@@ -229,10 +229,13 @@ def bm_ar_soak(run_dir, minutes=30, interval=30, log=print):
     end = time.time() + minutes * 60
     n = 0
     while time.time() < end:
-        # Guard, added after the first 120-min attempt was invalidated: Play Protect
-        # force-stopped the sideloaded APK at t+35 min (killDueToPackageUpdate) and the
-        # system restarted MainActivity on Home. Sampling carried on against a new pid
-        # that was never in AR, so 85 of 120 minutes were silently not an AR soak.
+        # Guard, added after the first 120-min attempt was invalidated: at t+35 min
+        # something outside this harness replaced the package, which killed the process
+        # (killDueToPackageUpdate), and the system restarted MainActivity on Home.
+        # Sampling carried on against a new pid that was never in AR, so 85 of 120
+        # minutes were silently not an AR soak. The cause was never established -- do
+        # not read one into this comment; see docs/validation/overnight-benchmark/
+        # ar-soak.md, which withdraws an earlier claim that Play Protect did it.
         # A soak that stops being an AR soak must stop, not keep writing rows.
         pid = app_pid()
         if pid != pid0:
