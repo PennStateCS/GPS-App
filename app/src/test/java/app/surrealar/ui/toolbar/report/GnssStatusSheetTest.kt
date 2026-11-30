@@ -6,7 +6,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.surrealar.R
 import app.surrealar.gnss.diagnostics.DiagnosticData
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.receiver.selection.LiveSourceState
 import app.surrealar.receiver.selection.ReceiverSelectionState
 import app.surrealar.receiver.tilt.TiltStatus
@@ -95,7 +95,7 @@ class GnssStatusSheetTest {
     }
 
     @Test fun `warning headline, coordinate toggle and receiver settings`() {
-        val deps = FakeGnssStatusDeps(frames = MutableStateFlow(GnssReportFixtures.frame(ReceiverUiFixtures.fix(diffAge = 20.0), corr = CorrectionHealth.STALE)))
+        val deps = FakeGnssStatusDeps(frames = MutableStateFlow(GnssReportFixtures.frame(ReceiverUiFixtures.fix(diffAge = 20.0), corr = CorrectionAgeState.STALE)))
         val (_, sheet) = open(deps)
         val root = sheet.requireView()
         assertEquals("Corrections stale", root.findViewById<TextView>(R.id.gnss_report_headline).text.toString())

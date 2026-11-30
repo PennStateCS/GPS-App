@@ -1,7 +1,7 @@
 package app.surrealar.ui.toolbar
 
 import app.surrealar.domain.model.LocationSourceType
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.receiver.selection.LiveSourceKind
 import app.surrealar.receiver.selection.ReceiverTarget
 import app.surrealar.receiver.selection.SourceTransition
@@ -38,19 +38,19 @@ class ToolbarPipelineStatusTest {
 
     @Test fun `correction stage - immediate entry, held exit, reset on receiver change`() {
         val stage = ToolbarPipeline.CorrectionHealthStage()
-        assertEquals(CorrectionHealth.OK, stage.update(inputs(fix(1.0)), 0))
-        assertEquals(CorrectionHealth.STALE, stage.update(inputs(fix(16.0)), 250))
-        assertEquals(CorrectionHealth.STALE, stage.update(inputs(fix(1.0)), 500))
-        assertEquals("another receiver starts clean", CorrectionHealth.OK, stage.update(inputs(fix(1.0), key = "rs4@b"), 750))
-        assertEquals(CorrectionHealth.STALE, stage.update(inputs(fix(16.0), key = "rs4@b"), 1_000))
-        assertEquals("unattributed fix: not applicable", CorrectionHealth.OK,
+        assertEquals(CorrectionAgeState.OK, stage.update(inputs(fix(1.0)), 0))
+        assertEquals(CorrectionAgeState.STALE, stage.update(inputs(fix(16.0)), 250))
+        assertEquals(CorrectionAgeState.STALE, stage.update(inputs(fix(1.0)), 500))
+        assertEquals("another receiver starts clean", CorrectionAgeState.OK, stage.update(inputs(fix(1.0), key = "rs4@b"), 750))
+        assertEquals(CorrectionAgeState.STALE, stage.update(inputs(fix(16.0), key = "rs4@b"), 1_000))
+        assertEquals("unattributed fix: not applicable", CorrectionAgeState.OK,
             stage.update(inputs(fix(16.0), key = "rs4@b", live = ToolbarLiveSource(LiveSourceKind.NONE, SourceTransition.Switching(target))), 1_250))
     }
 
     @Test fun `correction stage follows the capture aging limit`() {
         val stage = ToolbarPipeline.CorrectionHealthStage()
-        assertEquals(CorrectionHealth.OK, stage.update(inputs(fix(7.0)), 0))
-        assertEquals(CorrectionHealth.AGING, stage.update(inputs(fix(7.0)).copy(correctionAgingS = 5.0), 250))
+        assertEquals(CorrectionAgeState.OK, stage.update(inputs(fix(7.0)), 0))
+        assertEquals(CorrectionAgeState.AGING, stage.update(inputs(fix(7.0)).copy(correctionAgingS = 5.0), 250))
     }
 
     @Test fun `memory - unattributed external fixes are not remembered, a switch forgets`() {

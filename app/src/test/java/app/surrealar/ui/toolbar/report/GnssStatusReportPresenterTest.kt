@@ -1,7 +1,7 @@
 package app.surrealar.ui.toolbar.report
 
 import app.surrealar.domain.model.LocationSourceType
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.receiver.selection.LiveSourceKind
 import app.surrealar.receiver.selection.LiveSourceState
 import app.surrealar.receiver.selection.SourceTransition
@@ -73,16 +73,16 @@ class GnssStatusReportPresenterTest {
 
     @Test fun `correction warnings and the shared headline`() {
         val stale = GnssStatusReportPresenter.build(GnssReportFixtures.inputs(GnssReportFixtures.frame(
-            ReceiverUiFixtures.fix(diffAge = 20.0), corr = CorrectionHealth.STALE)))
+            ReceiverUiFixtures.fix(diffAge = 20.0), corr = CorrectionAgeState.STALE)))
         assertEquals("Corrections stale", stale.headline)
         assertEquals(ReportLevel.WARNING, stale.level)
         assertEquals(ReportLevel.WARNING, row(stale, "corrections", "Health")!!.level)
         assertEquals("20.0 s", value(stale, "corrections", "Correction age"))
         // Home agrees (raw rule): same headline from the Home mapper for the same inputs
         assertEquals("Corrections stale", GnssStatusReportPresenter.homeStatus(GnssReportFixtures.inputs(GnssReportFixtures.frame(
-            ReceiverUiFixtures.fix(diffAge = 20.0), corr = CorrectionHealth.STALE)))!!.headline)
+            ReceiverUiFixtures.fix(diffAge = 20.0), corr = CorrectionAgeState.STALE)))!!.headline)
         val aging = GnssStatusReportPresenter.build(GnssReportFixtures.inputs(GnssReportFixtures.frame(
-            ReceiverUiFixtures.fix(diffAge = 11.0), corr = CorrectionHealth.AGING)))
+            ReceiverUiFixtures.fix(diffAge = 11.0), corr = CorrectionAgeState.AGING)))
         assertEquals("Corrections aging", aging.headline)
         assertEquals("Aging above 10 s · stale above 15 s", value(aging, "corrections", "Limits"))
     }
@@ -128,7 +128,7 @@ class GnssStatusReportPresenterTest {
 
     @Test fun `copy status - readable snapshot with timestamp, never the receiver address`() {
         val r = GnssStatusReportPresenter.build(GnssReportFixtures.inputs(GnssReportFixtures.frame(
-            ReceiverUiFixtures.fix(diffAge = 20.0), corr = CorrectionHealth.STALE)))
+            ReceiverUiFixtures.fix(diffAge = 20.0), corr = CorrectionAgeState.STALE)))
         val text = GnssStatusReportPresenter.snapshotText(r, "2026-11-25 12:00:00 EST")
         println(text)
         listOf("Time: 2026-11-25 12:00:00 EST", "Status: Corrections stale", "Warnings: Corrections stale",

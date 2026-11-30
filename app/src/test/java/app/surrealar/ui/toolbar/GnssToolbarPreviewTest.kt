@@ -7,7 +7,7 @@ import android.graphics.Color
 import android.view.View
 import androidx.appcompat.view.ContextThemeWrapper
 import app.surrealar.R
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.gnss.status.GnssStatusInterpreter.Warning
 import app.surrealar.ui.settings.categories.ControllerHost
 import app.surrealar.ui.settings.receiver.ReceiverUiFixtures
@@ -92,7 +92,7 @@ class GnssToolbarPreviewTest {
     private fun renderReport(theme: String) {
         try {
             GnssStatusDeps.override = FakeGnssStatusDeps(
-                frames = MutableStateFlow(GnssReportFixtures.frame(ReceiverUiFixtures.fix(diffAge = 11.4), corr = CorrectionHealth.AGING)),
+                frames = MutableStateFlow(GnssReportFixtures.frame(ReceiverUiFixtures.fix(diffAge = 11.4), corr = CorrectionAgeState.AGING)),
                 tilt = MutableStateFlow(app.surrealar.receiver.tilt.TiltStatus.NONE.copy(applicable = true)))
             val host = ControllerHost()
             for (w in listOf(411, 900)) {
