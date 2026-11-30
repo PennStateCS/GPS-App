@@ -19,13 +19,38 @@ import java.security.MessageDigest
 internal object RegistrationArchive {
     const val VERSION = 1
     private const val MAX_BYTES = 8L*1024*1024
-    fun sha256(file: File): String {
+    internal data class CapturedPair(
+        val pairing:ControlPointCorrespondenceManager.Pairing,
+        val reference:CoordinateEntity,
+        val epochGapDays:Double
+    )
+    internal data class CaptureInput(
+        val anchor:CoordinateEntity,
+        val modelId:String,
+        val hash:String,
+        val placement:ModelPlacement,
+        val scale:Float,
+        val result:RegistrationAssessment.Result,
+        val pairs:List<CapturedPair>
+    )
+
+    /** Main-thread boundary: copy mutable session membership into immutable archive inputs. */
+    fun snapshot(anchor:CoordinateEntity,modelId:String,hash:String,controller:SurveyReferenceController,
+        p:ModelPlacement,scale:Float,result:RegistrationAssessment.Result):CaptureInput {
+        val pairs=controller.manager.snapshot().map { pairing ->
+            val reference=requireNotNull(controller.reference(pairing.referenceId))
+            CapturedPair(pairing,reference.copy(),controller.epochGapDays(reference))
+        }.toList()
+        return CaptureInput(anchor.copy(),modelId,hash,p,scale,result,
+            java.util.Collections.unmodifiableList(pairs))
+    }
+    fun sha256(file: File,checkpoint:()->Unit = {}): String {
         val length=file.length(); val modified=file.lastModified()
         require(file.isFile)
         val digest=MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
             val buf=ByteArray(128*1024)
-            while(true){ val n=input.read(buf); if(n<0)break; digest.update(buf,0,n) }
+            while(true){ checkpoint();val n=input.read(buf); if(n<0)break; digest.update(buf,0,n) }
         }
         require(file.length()==length && file.lastModified()==modified) { "Model changed while hashing" }
         return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -46,47 +71,60 @@ internal object RegistrationArchive {
         put("originOffset",point(p.originOffsetXM.toDouble(),p.originOffsetYM.toDouble(),p.originOffsetZM.toDouble()))
         put("moveEnu",point(p.moveEastM.toDouble(),p.moveNorthM.toDouble(),p.moveUpM.toDouble()))
     }
-    private fun report(r:ResidualReport?):Any = r?.let {
+    private fun report(r:ResidualReport?,checkpoint:()->Unit):Any = r?.let {
         JSONObject().put("horizontalRmsM",it.horizontalRmsM).put("verticalRmsM",it.verticalRmsM)
             .put("spatialRmsM",it.spatialRmsM).put("maxSpatialM",it.maxSpatialM)
-            .put("points",JSONArray().apply { for(v in it.residuals) put(JSONObject().put("id",v.id)
-                .put("enu",point(v.delta.eastM,v.delta.northM,v.delta.upM)).put("spatialM",v.spatialM)) })
+            .put("points",JSONArray().apply { for(v in it.residuals) { checkpoint();put(JSONObject().put("id",v.id)
+                .put("enu",point(v.delta.eastM,v.delta.northM,v.delta.upM)).put("spatialM",v.spatialM)) } })
     } ?: JSONObject.NULL
-    private fun solution(f:CalibrationFit?,check:ResidualReport?,p:ModelPlacement):Any=f?.let {
+    private fun solution(f:CalibrationFit?,check:ResidualReport?,p:ModelPlacement,checkpoint:()->Unit):Any=f?.let {
         val t=it.transform;val d=RegistrationComposition.delta(p,t)
         JSONObject().put("headingClockwiseDeg",t.headingDeg)
             .put("translationEnu",point(t.translation.eastM,t.translation.northM,t.translation.upM))
             .put("rendererMoveEnu",point(d.eastM.toDouble(),d.northM.toDouble(),d.upM.toDouble()))
-            .put("rendererYawDelta",d.yawDeg.toDouble()).put("fit",report(it.fitResiduals)).put("check",report(check))
+            .put("rendererYawDelta",d.yawDeg.toDouble()).put("fit",report(it.fitResiduals,checkpoint)).put("check",report(check,checkpoint))
     } ?: JSONObject.NULL
     fun capture(anchor:CoordinateEntity,modelId:String,hash:String,controller:SurveyReferenceController,
-        p:ModelPlacement,scale:Float,result:RegistrationAssessment.Result):JSONObject = JSONObject().apply {
+        p:ModelPlacement,scale:Float,result:RegistrationAssessment.Result):JSONObject =
+        capture(snapshot(anchor,modelId,hash,controller,p,scale,result))
+
+    /** Pure serialization; safe on a worker after [snapshot] has run on the owning thread. */
+    fun capture(input:CaptureInput,checkpoint:()->Unit = {}):JSONObject = JSONObject().apply {
+        val anchor=input.anchor
+        val modelId=input.modelId
+        val hash=input.hash
+        val p=input.placement
+        val scale=input.scale
+        val result=input.result
         require(hash.matches(Regex("[0-9a-f]{64}")))
         put("version",VERSION);put("createdAtMs",System.currentTimeMillis());put("modelId",modelId)
         put("modelSha256",hash);put("anchor",provenance(anchor));put("frame","anchor ENU metres; ellipsoidal height")
         put("epochPolicy","static-site approximation <= 7 days; no propagation")
         put("status","calculated_not_applied");put("placement",placement(p));put("globalScale",scale.toDouble())
         put("appVersion",app.surrealar.BuildConfig.VERSION_NAME)
-        put("pairs",JSONArray().apply { for(pair in controller.manager.snapshot()) {
-            val ref=requireNotNull(controller.reference(pair.referenceId))
+        put("pairs",JSONArray().apply { for(captured in input.pairs) {
+            checkpoint()
+            val pair=captured.pairing
+            val ref=captured.reference
             put(JSONObject().put("reference",provenance(ref)).put("name",ref.name)
                 .put("local",point(pair.local.x,pair.local.y,pair.local.z))
                 .put("targetEnu",point(pair.target.eastM,pair.target.northM,pair.target.upM))
                 .put("role",pair.role.name).put("weight",pair.weight).put("snap",pair.snap.name)
                 .put("triangle",pair.triangleIndex).put("snapDisplacementM",pair.snapDisplacementM)
-                .put("epochGapDays",controller.epochGapDays(ref)))
+                .put("epochGapDays",captured.epochGapDays))
         } })
-        put("fitBefore",report(result.assessment.fitBefore));put("checkBefore",report(result.assessment.checkBefore))
-        put("translation",solution(result.translation,result.assessment.translationCheck,p))
-        put("heading",solution(result.heading,result.assessment.headingCheck,p))
+        put("fitBefore",report(result.assessment.fitBefore,checkpoint));put("checkBefore",report(result.assessment.checkBefore,checkpoint))
+        put("translation",solution(result.translation,result.assessment.translationCheck,p,checkpoint))
+        put("heading",solution(result.heading,result.assessment.headingCheck,p,checkpoint))
         put("headingUnavailable",result.headingUnavailable ?: JSONObject.NULL)
-        fun geometry(g:ControlGeometry?):Any=g?.let { JSONObject().put("rmsRadiusM",it.rmsRadiusM)
+        fun geometry(g:ControlGeometry?):Any=g?.let { checkpoint();JSONObject().put("rmsRadiusM",it.rmsRadiusM)
             .put("majorSpreadM",it.majorSpreadM).put("minorSpreadM",it.minorSpreadM) } ?: JSONObject.NULL
         put("sourceGeometry",geometry(result.sourceGeometry));put("targetGeometry",geometry(result.targetGeometry))
         put("minimumHeadingRadiusM",result.minimumHeadingRadiusM)
         put("horizontalScaleDiscrepancyPpm",result.horizontalScaleDiscrepancyPpm ?: JSONObject.NULL)
         put("scaleDisplacementAt100SourceM",result.scaleDisplacementM(100.0) ?: JSONObject.NULL)
         put("scaleDisplacementAt1000SourceM",result.scaleDisplacementM(1000.0) ?: JSONObject.NULL)
+        result.assessment.warnings.forEach { checkpoint() }
         put("warnings",JSONArray(result.assessment.warnings))
         val q=result.quality
         val criteria=q.criteria
@@ -98,39 +136,42 @@ internal object RegistrationArchive {
                 .put("enforce",criteria.enforce))
             put("assumptions","Relative weights; exact source features; independent isotropic target errors; excludes systematic error and AR drift")
             fun sigma(s:RegistrationQuality.Sigma)=point(s.east,s.north,s.up)
-            fun details(s:RegistrationQuality.Solution?):Any=s?.let {
+        fun details(s:RegistrationQuality.Solution?):Any=s?.let {
                 JSONObject().put("failures",JSONArray(it.failures))
-                    .put("heldOut",JSONArray().apply { for(h in it.heldOut)put(JSONObject()
+                    .put("heldOut",JSONArray().apply { for(h in it.heldOut){checkpoint();put(JSONObject()
                         .put("id",h.id).put("residualM",h.residualM ?: JSONObject.NULL)
-                        .put("reason",h.reason ?: JSONObject.NULL)) })
+                        .put("reason",h.reason ?: JSONObject.NULL))} })
                     .put("uncertainty",it.uncertainty?.let { u -> JSONObject()
                         .put("anchorSigmaEnu",sigma(u.anchor)).put("centroidSigmaEnu",sigma(u.centroid))
                         .put("headingSigmaDeg",u.headingDeg ?: JSONObject.NULL)
                         .put("centredCovariance",JSONArray(u.covariance.centredParameterCovariance().toList()))
-                        .put("samples",JSONArray().apply { for(sample in u.samples)
-                            put(JSONObject().put("id",sample.id).put("sigmaEnu",sigma(sample.sigma))) })
+                        .put("samples",JSONArray().apply { for(sample in u.samples){checkpoint()
+                            put(JSONObject().put("id",sample.id).put("sigmaEnu",sigma(sample.sigma))) }})
                     } ?: JSONObject.NULL)
             } ?: JSONObject.NULL
             put("translation",details(q.translation));put("heading",details(q.heading))
             put("robustUnavailable",q.robustUnavailable ?: JSONObject.NULL)
             put("robust",q.robust?.let { robust -> JSONObject()
-                .put("solution",solution(robust.fit,robust.check,p))
+                .put("solution",solution(robust.fit,robust.check,p,checkpoint))
                 .put("converged",robust.converged).put("iterations",robust.iterations)
-                .put("multipliers",JSONObject(robust.multipliers))
+                .put("multipliers",JSONObject().apply { robust.multipliers.forEach { (id,multiplier)->checkpoint();put(id,multiplier) } })
                 .put("failures",JSONArray(robust.failures)) } ?: JSONObject.NULL)
         })
     }
     /** Validate every reference before publishing a new session. Recompute targets, never trust archived ENU. */
     fun restore(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String,revision:String,
-        altitudeMode:String,points:List<CoordinateEntity>):SurveyReferenceController {
+        altitudeMode:String,points:List<CoordinateEntity>,checkpoint:()->Unit = {}):SurveyReferenceController {
         require(record.getInt("version")==VERSION) { "Unsupported archive version" }
         require(record.getString("modelId")==modelId && record.getString("modelSha256")==hash) { "Model revision changed" }
         require(record.getJSONObject("anchor").toString()==provenance(anchor).toString()) { "Anchor provenance changed" }
+        val pointById=HashMap<String,CoordinateEntity>(points.size)
+        points.forEach { checkpoint();pointById.putIfAbsent(it.id,it) }
         val c=SurveyReferenceController(anchor,revision,altitudeMode)
         val pairs=record.getJSONArray("pairs");require(pairs.length() in 1..10000)
         for(i in 0 until pairs.length()) {
+            checkpoint()
             val row=pairs.getJSONObject(i);val saved=row.getJSONObject("reference")
-            val ref=points.firstOrNull { it.id==saved.getString("id") } ?: throw IllegalArgumentException("Reference deleted")
+            val ref=pointById[saved.getString("id")] ?: throw IllegalArgumentException("Reference deleted")
             require(saved.toString()==provenance(ref).toString()) { "Reference provenance changed" }
             val a=row.getJSONArray("local");val local=MeshPoint(a.getDouble(0),a.getDouble(1),a.getDouble(2))
             require(row.getDouble("weight")==1.0) { "Unsupported archived weight" }
@@ -156,10 +197,11 @@ internal object RegistrationArchive {
         // an ambiguous record. Rejections surface as IllegalArgumentException, like the rest.
         return BoundedJson.parseObject(AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_BYTES.toInt())
     }
-    fun csv(record:JSONObject):String=buildString {
+    fun csv(record:JSONObject,checkpoint:()->Unit = {}):String=buildString {
         appendLine("reference_id,role,stage,east_m,north_m,up_m,spatial_m")
         val pairs=record.getJSONArray("pairs")
         val roles=(0 until pairs.length()).associate { i ->
+            checkpoint()
             val p=pairs.getJSONObject(i);p.getJSONObject("reference").getString("id") to p.getString("role") }
         fun quote(s:String):String {
             val safe=if(s.firstOrNull() in listOf('=','+','-','@','\t','\r')) "'$s" else s
@@ -168,6 +210,7 @@ internal object RegistrationArchive {
         fun rows(stage:String,r:JSONObject?) {
             val a=r?.optJSONArray("points") ?: return
             for(i in 0 until a.length()) {
+                checkpoint()
                 val v=a.getJSONObject(i);val id=v.getString("id");val enu=v.getJSONArray("enu")
                 appendLine(listOf(quote(id),quote(roles[id].orEmpty()),stage,enu.getDouble(0),enu.getDouble(1),enu.getDouble(2),v.getDouble("spatialM")).joinToString(","))
             }

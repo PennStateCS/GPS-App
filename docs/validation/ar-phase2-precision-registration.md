@@ -28,18 +28,31 @@
 - Corrupt records remain visible and deletable, including files with malformed names; deletion validates a basename and refuses path traversal.
 - Added coverage for a 100-record collection with 16 KiB payloads, lazy selected-record loading, deterministic tie ordering, malformed-name cleanup and an 8 MiB record.
 
+## Phase 2B2 implementation in progress
+
+- Archive capture snapshots the controller's pair membership and referenced coordinate records on the main thread, then builds the JSON on `Dispatchers.Default`.
+- Archive restoration parses/reads on IO and performs validation and controller reconstruction on `Dispatchers.Default`; it rechecks model hash/revision, anchor and reference inputs before replacing the live session.
+- History creation uses the same snapshot/background-serialization pattern. In-flight guards prevent repeated save, export or restore work, and the model file is rehashed after computation before publishing results.
+- Long archive loops and file hashing have cooperative cancellation checkpoints; added a regression for cancelled serialization.
+- Added a regression that mutating the live controller after snapshot creation does not change the archive payload and that snapshot membership cannot be cleared through the exposed list.
+
 ## Test results
 
 - `git diff --check`: passed.
 - Targeted command `./gradlew :app:testDebugUnitTest --tests 'app.surrealar.ui.openinar.GeometryIndexBudgetTest' --tests 'app.surrealar.ui.openinar.ModelPickTest' --tests 'app.surrealar.ui.openinar.ControlPointCorrespondenceManagerTest'`: blocked before Gradle startup because the Gradle 9.6.0 distribution is not cached and `services.gradle.org` is unreachable from this environment. No test result is claimed.
 - A standalone arithmetic check of `GeometryIndexBudget.buildLimits`' formula confirmed effective caps scale with available budget (8 MiB → 25,845 vertices / 38,767 triangles; 48 MiB → 173,531 / 260,297). This is a formula sanity check, not a substitute for the unit test.
-- B1 tests have not executed locally for the same Gradle distribution download blocker. CI will be checked on the updated draft PR.
+- B1 tests could not execute locally for the same Gradle distribution download blocker; the full Android unit-test step subsequently passed on CI run `46518817851`.
 
 ## Device/field validation
 
 No tablet benchmarking, Android runtime capture, or field-survey validation has been performed for this branch. Physical tablet work remains with the independent benchmark effort.
 
+## GitHub Actions
+
+- Run `46518817851` on commit `dd0b312093026a76d241baf5c21d5b9cc1a96748`: GeoKit tests, ABI checks and published-consumer checks passed; Android unit tests passed. Android lint and debug APK assembly were still running at the time of this update.
+
 ## Commits
 
 - `db8916917549cf2aee86ecff5c39fac6d40ebdb5` — Phase 2 roadmap and Phase 2A geometry feedback.
-- Phase 2B1 implementation commit: pending.
+- Phase 2B1 implementation commit: `dd0b312093026a76d241baf5c21d5b9cc1a96748`.
+- Phase 2B2 implementation commit: pending.

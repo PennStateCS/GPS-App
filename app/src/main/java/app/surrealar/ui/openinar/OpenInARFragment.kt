@@ -3555,35 +3555,51 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private fun archiveRegistration(id:String, action:Int) {
-        val ctx=context?.applicationContext ?: return
-        val controller=surveyReferences ?: run { showMoveMessage("Pair control points first");return }
-        val item=moveItem(id) ?: return
-        val path=item.modelFilePath ?: return
-        val modelId=item.modelId ?: return
+        if(registrationArchiveInFlight){showMoveMessage("Calibration archive operation is already running");return}
+        registrationArchiveInFlight=true
+        val ctx=context?.applicationContext ?: run { registrationArchiveInFlight=false;return }
+        val controller=surveyReferences ?: run { registrationArchiveInFlight=false;showMoveMessage("Pair control points first");return }
+        val item=moveItem(id) ?: run { registrationArchiveInFlight=false;return }
+        val path=item.modelFilePath ?: run { registrationArchiveInFlight=false;return }
+        val modelId=item.modelId ?: run { registrationArchiveInFlight=false;return }
         val placement=effectivePlacement(item)
         val scale=arModelScale
         val pairs=controller.manager.snapshot()
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val result=try { calculateRegistrationOffThread(id,controller)?.second }
+                val operationJob=coroutineContext[Job]
+                val calculation=try { calculateRegistrationOffThread(id,controller) }
                     catch (_:IllegalArgumentException) { null }
+                val result=calculation?.second
+                val calculationSnapshot=calculation?.first
                 if(result==null || result.fitCount==0){showMoveMessage("Calculate a valid registration first");return@launch}
-                val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
+                val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
                 if(hash!=filamentRenderer?.indexedModelFingerprint(id,path)){showMoveMessage("Model bytes changed; reopen AR");return@launch}
                 val latest=moveItem(id)
-                if(latest==null || !currentControlSession(id,controller) || effectivePlacement(latest)!=placement ||
+                if(latest==null || calculationSnapshot==null || !registrationStillMatches(id,controller,calculationSnapshot) ||
+                    !currentControlSession(id,controller) || effectivePlacement(latest)!=placement ||
                     arModelScale!=scale || controller.manager.snapshot()!=pairs ||
                     latest.modelId!=modelId || latest.modelFilePath!=path) {
                     showMoveMessage("Registration changed; recalculate");return@launch
                 }
-                val record=RegistrationArchive.capture(latest.coordinate,modelId,hash,controller,placement,scale,result)
+                val captureInput=RegistrationArchive.snapshot(latest.coordinate,modelId,hash,controller,placement,scale,result)
+                val record=withContext(Dispatchers.Default){RegistrationArchive.capture(captureInput){operationJob?.ensureActive()}}
+                val afterCapture=moveItem(id)
+                val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
+                if(afterCapture==null || !registrationStillMatches(id,controller,calculationSnapshot) ||
+                    !currentControlSession(id,controller) || currentFileHash!=hash ||
+                    effectivePlacement(afterCapture)!=placement || arModelScale!=scale ||
+                    controller.manager.snapshot()!=pairs || afterCapture.modelId!=modelId ||
+                    afterCapture.modelFilePath!=path || hash!=filamentRenderer?.indexedModelFingerprint(id,path)) {
+                    showMoveMessage("Registration changed while preparing the archive; retry");return@launch
+                }
                 val file=withContext(Dispatchers.IO) {
                     if(action==0){RegistrationArchive.save(ctx,id,record);null}
                     else {
                         val dir=java.io.File(ctx.cacheDir,"registration_exports").apply{mkdirs()}
                         dir.listFiles()?.filter { System.currentTimeMillis()-it.lastModified()>86400000L }?.forEach{it.delete()}
                         java.io.File.createTempFile("registration-",if(action==1)".json" else ".csv",dir).apply {
-                            writeText(if(action==1)record.toString(2) else RegistrationArchive.csv(record))
+                            writeText(if(action==1)record.toString(2) else RegistrationArchive.csv(record){operationJob?.ensureActive()})
                         }
                     }
                 }
@@ -3602,6 +3618,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 }
             } catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(_:Exception){showMoveMessage("Calibration save/export failed")}
+            finally { registrationArchiveInFlight=false }
         }
     }
 
@@ -3617,18 +3634,34 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setMessage("Replaces current control pairs only. The stored solution will not be applied; recalculate against the current model placement.")
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton("Restore") { _,_ ->
+                if(registrationRestoreInFlight){showMoveMessage("Calibration restore is already running");return@setPositiveButton}
+                registrationRestoreInFlight=true
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
+                        val operationJob=coroutineContext[Job]
                         val (record,hash)=withContext(Dispatchers.IO){
-                            (historyRecord ?: RegistrationArchive.load(ctx.applicationContext,id)) to RegistrationArchive.sha256(java.io.File(path))
+                            (historyRecord ?: RegistrationArchive.load(ctx.applicationContext,id)) to
+                                RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}
                         }
                         val latest=moveItem(id)
                         if(hash!=filamentRenderer?.indexedModelFingerprint(id,path)){showMoveMessage("Model bytes changed; reopen AR");return@launch}
                         if(latest==null || moveTargetId!=id || moveSession.isConfirming ||
                             registrationRevision(id)!=revision || latest.modelId!=modelId ||
                             !hasLiveStoredAnchor(id)) {showMoveMessage("Current tracked model changed");return@launch}
-                        val restored=RegistrationArchive.restore(record,latest.coordinate,modelId,hash,revision,
-                            altitudeMode,lastDbItems.map{it.coordinate})
+                        val restoreAnchor=latest.coordinate.copy()
+                        val referenceSnapshot=lastDbItems.map{it.coordinate.copy()}
+                        val restoreAltitudeMode=altitudeMode
+                        val restored=withContext(Dispatchers.Default){RegistrationArchive.restore(record,
+                            restoreAnchor,modelId,hash,revision,restoreAltitudeMode,referenceSnapshot){operationJob?.ensureActive()}}
+                        val latestAfter=moveItem(id)
+                        val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
+                        if(latestAfter==null || moveTargetId!=id || moveSession.isConfirming ||
+                            registrationRevision(id)!=revision || latestAfter.modelId!=modelId ||
+                            latestAfter.coordinate!=restoreAnchor || lastDbItems.map{it.coordinate}!=referenceSnapshot ||
+                            altitudeMode!=restoreAltitudeMode || currentFileHash!=hash ||
+                            hash!=filamentRenderer?.indexedModelFingerprint(id,path) || !hasLiveStoredAnchor(id)) {
+                            showMoveMessage("Model or references changed while restoring; try again");return@launch
+                        }
                         surveyReferences=restored
                         app.surrealar.util.ArSessionDiagnostics.registrationArchiveRestored=true
                         showMoveMessage("Control pairs restored; calculate registration again")
@@ -3636,7 +3669,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     catch(_:Exception){
                         app.surrealar.util.ArSessionDiagnostics.registrationRestoreRejected=true
                         showMoveMessage("Cannot restore: missing archive, changed model/reference, or invalid record")
-                    }
+                    } finally { registrationRestoreInFlight=false }
                 }
             }.show()
     }
@@ -3688,6 +3721,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private var registrationCriteria = RegistrationQuality.Criteria()
+    private var registrationArchiveInFlight = false
+    private var registrationRestoreInFlight = false
 
     private fun showRegistrationCriteria() {
         val id=moveTargetId ?: return
@@ -4025,10 +4060,18 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 val modelId=item.modelId ?: run {dialog.dismiss();return@setOnClickListener}
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
-                        val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
+                        val operationJob=coroutineContext[Job]
+                        val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
                         if(registrationPreviewDialog!==dialog || !current() || hash!=filamentRenderer?.indexedModelFingerprint(id,path)){dialog.dismiss();showMoveMessage("Model or registration changed; correction not applied");return@launch}
-                        val record=RegistrationArchive.capture(item.coordinate,modelId,hash,controller,
+                        val captureItem=moveItem(id) ?: run {dialog.dismiss();return@launch}
+                        val captureInput=RegistrationArchive.snapshot(captureItem.coordinate,modelId,hash,controller,
                             proposal.originalPlacement,proposal.scale,result)
+                        val record=withContext(Dispatchers.Default){RegistrationArchive.capture(captureInput){operationJob?.ensureActive()}}
+                        val finalHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
+                        if(registrationPreviewDialog!==dialog || !current() || finalHash!=hash ||
+                            finalHash!=filamentRenderer?.indexedModelFingerprint(id,path)) {
+                            dialog.dismiss();showMoveMessage("Model or registration changed while preparing history; correction not applied");return@launch
+                        }
                         record.put("eventAtMs",System.currentTimeMillis()).put("selectedSolution",name)
                             .put("status","verified_pending_application")
                             .put("verificationMaxDifferenceM",verification.maximumDifferenceM)

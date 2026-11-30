@@ -84,8 +84,8 @@ internal object RegistrationHistory {
     private fun readRecord(f:File):JSONObject = BoundedJson.parseObject(
         AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_RECORD_CHARS)
 
-    private fun isSafeFileToken(token:String):Boolean = token.isNotBlank() && token.length<=128 &&
-        token != "." && token != ".." && token.all { it.isLetterOrDigit() || it=='-' || it=='_' }
+    private fun isSafeFileToken(token:String):Boolean = token.length<=128 &&
+        token != "." && token != ".." && token.all { it.isLetterOrDigit() || it=='-' || it=='_' || it=='.' }
     @Synchronized fun delete(ctx:Context,id:String,token:String) {
         require(isSafeFileToken(token))
         AtomicFile(File(dir(ctx,id),"$token.json")).delete()
