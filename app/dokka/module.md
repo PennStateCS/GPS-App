@@ -206,7 +206,7 @@ coordinate records that link to a model.
 # Package app.surrealar.ui.settings
 
 The settings UI: `SettingsFragment` plus its category list (`SettingsCategory`,
-`SettingsCategoryAdapter`) and the developer `SelfTestDisplay`. It edits values through the settings
+`SettingsCategoryAdapter`). It edits values through the settings
 repositories (DataStore-backed) only — it holds no settings state of its own and writes nothing to Room.
 `SettingsFragment` is the host (category list, selection, two-pane layout, document launchers); each
 category's UI is a controller in `app.surrealar.ui.settings.categories`.
