@@ -2,7 +2,7 @@ package app.surrealar.ui.toolbar
 
 import app.surrealar.coords.ConvertedPosition
 import app.surrealar.domain.model.LocationSourceType
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.gnss.status.CorrectionHealthTracker
 import app.surrealar.gnss.status.GnssStatusInterpreter
 import app.surrealar.receiver.selection.SourceTransition
@@ -149,7 +149,7 @@ object ToolbarPipeline {
         /** The current warning is held only by hysteresis (see [CorrectionHealthTracker.recovering]). */
         val recovering: Boolean get() = tracker?.recovering == true
 
-        fun update(i: ToolbarInputs, now: Long): CorrectionHealth {
+        fun update(i: ToolbarInputs, now: Long): CorrectionAgeState {
             val t = tracker?.takeIf { it.agingS == i.correctionAgingS.coerceAtMost(it.staleS) }
                 ?: CorrectionHealthTracker(i.correctionAgingS).also { tracker = it }
             val k = "${i.source}|${i.receiverKey}"

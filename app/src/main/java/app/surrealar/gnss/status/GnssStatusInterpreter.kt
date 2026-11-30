@@ -1,16 +1,13 @@
 package app.surrealar.gnss.status
 
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
+
+
 import io.github.pennstatecs.geokit.gnss.capture.EpochReference
 import app.surrealar.settings.model.CompensatedOutputSetting
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 
-/**
- * Correction health of a live external fix, as the status UI words it. [io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState.OK] means "nothing to warn about" (also
- * when corrections do not apply, e.g. device GNSS): the UI never shows a permanent "Corrections OK".
- *
- * geokit-gnss's CorrectionAgeState (same constants and ranks). Ordered by severity (rank): a more severe state is entered at once, a less severe one only after the
- * hysteresis in [CorrectionHealthTracker].
- */
+
 typealias CorrectionHealth = io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 
 /**
@@ -80,7 +77,7 @@ object GnssStatusInterpreter {
         val hAccM: Double?,
         /** [hAccM] is an estimate (DOP × UERE), not receiver-reported: never counts as verified. */
         val hAccEstimated: Boolean,
-        val corrections: CorrectionHealth,
+        val corrections: CorrectionAgeState,
         /** RS4 / RS4 Pro only; null = not applicable. */
         val reference: Reference? = null,
         /** The receiver's vertical accuracy is an invalid marker (e.g. Emlid 999 m). */
@@ -98,8 +95,8 @@ object GnssStatusInterpreter {
     fun interpret(i: Inputs): Interpretation {
         val warnings = buildList {
             when (i.corrections) {
-                CorrectionHealth.STALE -> add(Warning.CORRECTIONS_STALE)
-                CorrectionHealth.UNAVAILABLE -> add(Warning.CORRECTIONS_UNAVAILABLE)
+                CorrectionAgeState.STALE -> add(Warning.CORRECTIONS_STALE)
+                CorrectionAgeState.UNAVAILABLE -> add(Warning.CORRECTIONS_UNAVAILABLE)
                 else -> Unit
             }
             when (i.reference) {
@@ -107,7 +104,7 @@ object GnssStatusInterpreter {
                 Reference.UNCONFIRMED -> add(Warning.REFERENCE_UNCONFIRMED)
                 else -> Unit
             }
-            if (i.corrections == CorrectionHealth.AGING) add(Warning.CORRECTIONS_AGING)
+            if (i.corrections == CorrectionAgeState.AGING) add(Warning.CORRECTIONS_AGING)
             if (i.vAccInvalid) add(Warning.VERTICAL_INVALID)
         }
         return Interpretation(quality(i.rtkStatus, i.hAccM, i.hAccEstimated), warnings.sortedBy { it.ordinal })
@@ -122,8 +119,8 @@ object GnssStatusInterpreter {
      * Raw (un-stabilised) staleness: a reported age above [STALE_CORRECTION_S]. Home's fallback when no toolbar frame
      * for the same live fix stream is available (normally Home uses the toolbar's stabilised health).
      */
-    fun rawStale(correctionAgeS: Double?): CorrectionHealth =
-        if (correctionAgeS != null && correctionAgeS > STALE_CORRECTION_S) CorrectionHealth.STALE else CorrectionHealth.OK
+    fun rawStale(correctionAgeS: Double?): CorrectionAgeState =
+        if (correctionAgeS != null && correctionAgeS > STALE_CORRECTION_S) CorrectionAgeState.STALE else CorrectionAgeState.OK
 
     /**
      * RS4 / RS4 Pro position reference from the tilt monitor's state; null when not applicable (other receivers,

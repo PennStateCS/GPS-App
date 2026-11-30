@@ -3,7 +3,7 @@ package app.surrealar.ui.toolbar.report
 import app.surrealar.coords.CoordinateFormat
 import app.surrealar.domain.model.LocationSourceType
 import app.surrealar.gnss.diagnostics.DiagnosticData
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.gnss.status.GnssStatusInterpreter
 import app.surrealar.receiver.selection.LiveSourceKind
 import app.surrealar.receiver.selection.LiveSourceState
@@ -242,13 +242,13 @@ object GnssStatusReportPresenter {
         val rows = mutableListOf<ReportRow>()
         rows += when {
             fix == null -> ReportRow("Health", "Unknown (no live position)")
-            else -> when (s?.correctionHealth ?: CorrectionHealth.OK) {
-                CorrectionHealth.OK -> ReportRow("Health", if (age != null) "Within limits" else "No correction age reported")
-                CorrectionHealth.AGING -> ReportRow("Health", "Corrections aging",
+            else -> when (s?.correctionHealth ?: CorrectionAgeState.OK) {
+                CorrectionAgeState.OK -> ReportRow("Health", if (age != null) "Within limits" else "No correction age reported")
+                CorrectionAgeState.AGING -> ReportRow("Health", "Corrections aging",
                     note = "Older than ${trim(agingS)} s: captures that require fresh corrections stop accepting fixes", level = ReportLevel.CAUTION)
-                CorrectionHealth.STALE -> ReportRow("Health", "Corrections stale",
+                CorrectionAgeState.STALE -> ReportRow("Health", "Corrections stale",
                     note = "Older than ${trim(staleS)} s: RTK accuracy is no longer assured", level = ReportLevel.WARNING)
-                CorrectionHealth.UNAVAILABLE -> ReportRow("Health", "Corrections unavailable",
+                CorrectionAgeState.UNAVAILABLE -> ReportRow("Health", "Corrections unavailable",
                     note = "The receiver stopped applying corrections", level = ReportLevel.WARNING)
             }
         }
