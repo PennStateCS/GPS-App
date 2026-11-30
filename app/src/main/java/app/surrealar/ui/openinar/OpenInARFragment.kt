@@ -3901,18 +3901,20 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 if (candidate == null) { showMoveMessage("Correction blocked by placement locks or numeric limits"); return@setItems }
                 val proposal = RegistrationPreview(originalMove,candidate,original,basePlacement(item)+candidate,
                     scale,pairs,fit.fitResiduals,check)
-                showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings+failures,q.criteria,result)
+                showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings+failures,q.criteria,result,
+                    requiresAdvisoryAcknowledgment = !q.criteria.enforce && failures.isNotEmpty())
             }.setNegativeButton(android.R.string.cancel,null).show()
     }
 
     private fun showRegistrationPreview(id: String, controller: SurveyReferenceController, name: String,
         proposal: RegistrationPreview, warnings: List<String>, criteria: RegistrationQuality.Criteria,
-        result: RegistrationAssessment.Result) {
+        result: RegistrationAssessment.Result, requiresAdvisoryAcknowledgment: Boolean) {
         val ctx = context ?: return
         if (registrationPreviewDialog != null) { showMoveMessage("A registration preview is already open"); return }
         var corrected = true
         var applied = false
         var applying = false
+        var acknowledged = !requiresAdvisoryAcknowledgment
         fun current(requireSubmission: Boolean = true): Boolean {
             val item = moveItem(id) ?: return false
             return registrationCriteria==criteria && currentControlSession(id,controller) &&
@@ -3968,6 +3970,19 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 val item = moveItem(id) ?: run { dialog.dismiss(); return@setOnClickListener }
                 val path = item.modelFilePath ?: run { dialog.dismiss(); return@setOnClickListener }
                 if(applying)return@setOnClickListener
+                if (!acknowledged) {
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                        .setTitle("Advisory criteria not met")
+                        .setMessage("This solution fails one or more acceptance criteria. Applying it does not establish survey accuracy. Review the warnings before continuing." + warningText)
+                        .setNegativeButton("Cancel",null)
+                        .setPositiveButton("Acknowledge and continue") { _,_ ->
+                            if(registrationPreviewDialog === dialog) {
+                                acknowledged = true
+                                dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+                            }
+                        }.show()
+                    return@setOnClickListener
+                }
                 val verification = try {
                     val resolution = filamentRenderer?.correspondenceResolution(id,path,controller.modelRevision,
                         controller.frameId,proposal.candidatePlacement,proposal.scale,controller.origin,controller.origin)
@@ -3997,6 +4012,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             .put("verificationMaxDifferenceM",verification.maximumDifferenceM)
                             .put("verificationCount",verification.count)
                             .put("warnings",org.json.JSONArray(warnings))
+                            .put("advisoryCriteriaAcknowledged",requiresAdvisoryAcknowledgment && acknowledged)
                         fun movement(m:ModelMove)=org.json.JSONArray().put(m.eastM.toDouble())
                             .put(m.northM.toDouble()).put(m.upM.toDouble()).put(m.yawDeg.toDouble())
                         record.put("sessionMoveBefore",movement(proposal.original))
@@ -4298,9 +4314,16 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             ?:run{showMoveMessage("No requested snap within 25 cm; try a closer feature or Surface mode");return}
         val ctx=context?:return
         val capturedRevision=registrationRevision(id)
+        // Interpolated/node-transformed positions need not themselves be stored float32 vertices.
+        // Report spacing at the local magnitude, not a bound on the authored mesh error.
+        val spacing = maxOf(Math.ulp(hit.local.x.toFloat()),Math.ulp(hit.local.y.toFloat()),
+            Math.ulp(hit.local.z.toFloat())).toDouble()
+        val precisionNote = if(spacing.isFinite()) String.format(java.util.Locale.US,
+            "\nFloat32 spacing at this local magnitude: %.6g authored units. Original vertex precision may differ; extra decimals do not establish accuracy.",spacing)
+            else "\nLocal magnitude exceeds finite float32 representation."
         val text=String.format(java.util.Locale.US,
             "Model-local X: %.6f\\nY: %.6f\\nZ: %.6f\\nTriangle: %d\\nSnap displacement: %.3f m\\n\\nThese are authored model coordinates, not surveyed coordinates.",
-            hit.local.x,hit.local.y,hit.local.z,hit.triangleIndex,hit.snapDisplacementM)
+            hit.local.x,hit.local.y,hit.local.z,hit.triangleIndex,hit.snapDisplacementM) + precisionNote
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Model reference").setMessage(text)
             .setPositiveButton("Copy XYZ"){_,_->
                 val clipboard=ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
