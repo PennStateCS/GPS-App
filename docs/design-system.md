@@ -328,7 +328,7 @@ items under [Remaining / device-only](#remaining--device-only).
 | `ui/models/ModelDiagnosticsDialogFragment.kt` | white verdict text | ✅ p2 verdict tone container + on-container |
 | `ui/viewpoints/SimpleCoordinatesAdapter.kt` | avatar `#BDBDBD` + white (1.9:1); legacy accent `md_primary_40` | ✅ p2 surfaceContainerHighest + onSurfaceVariant; colorPrimary |
 | `ui/development/DevelopmentFragment.kt` | 13 raw sizes, 7 fixed status colours | ✅ p2 type-scale styles, `StatusTone` |
-| `ui/settings/SelfTestDisplay.kt` | holo colours (2.4–3.4:1) | ✅ p2 returns `StatusTone` (pure, tested) |
+| `ui/settings/SelfTestDisplay.kt` (since removed) | holo colours (2.4–3.4:1) | ✅ p2 returned `StatusTone` (pure, tested); class removed with the Emlid self-test models |
 | `ui/openinar/PinInspectBottomSheet.kt` | FLOAT blue / DGPS orange (inconsistent) | ✅ p2 same roles as everywhere (FLOAT warning, DGPS info) |
 | `ui/openinar/OpenInARFragment.kt` | `android.R.color.white` toggles / Single | ✅ p2 `ar_overlay_text`; test-cube marker colour is stored data (F) |
 | `ui/openinar/CoordinateLabelOverlay.kt`, `OffScreenPinIndicatorOverlay.kt` | `0xCC111111`, cyan, white, `#CCCCCC`; 11/9/8 dp | ✅ p2 named `ar_overlay_*`; 12 sp (scales with font) |

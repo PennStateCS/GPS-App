@@ -70,11 +70,12 @@ storage rounding). "It has no Android imports" is not a reason to move code into
   (`ExternalReceiverProfile.extraParsers`) and its diagnostics read the vendor view. `geokit-gnss` never
   names a vendor sentence.
 - **Mechanism in GeoKit, values in the app.** The app keeps field-tuned values in thin adapters over library
-  mechanisms: `CorrectionHealthTracker` (15 s stale, capture aging limit, 2 s / 3 s recovery) over
-  `CorrectionAgeMonitor`; `CaptureHeightGate` (log wording) over `HeightAdmission`; `CaptureReferenceGate` (Emlid
-  evidence) over `OccupationReferenceGate`; `GroundSnapper` (3 cm, 15 frames) over `GroundHeightHysteresis`;
-  `NmeaLineClassifier` (sentence buckets incl. Emlid names) over `NmeaFraming`. `CorrectionHealth` and
-  `EpochReference` are typealiases of the library enums.
+  mechanisms: `CorrectionMonitorPolicy.newCorrectionAgeMonitor` (15 s stale, capture aging limit, 2 s / 3 s
+  recovery) over `CorrectionAgeMonitor`; `CaptureHeightGate` (log wording) over `HeightAdmission`;
+  `CaptureReferenceGate` (Emlid evidence) over `OccupationReferenceGate`; `GroundSnapper` (3 cm, 15 frames) over
+  `GroundHeightHysteresis`; `NmeaLineClassifier` (sentence buckets incl. Emlid names) over `NmeaFraming`.
+  `CorrectionAgeState` and `EpochReference` are used directly from the libraries; the app typealiases that
+  once wrapped them have been removed.
 - **Logging.** The app installs `AndroidGnssLogger` and passes `DiagnosticsLinkLog`; libraries that don't
   log return results (`Result`/sealed types with reasons) and the app writes the log lines.
 

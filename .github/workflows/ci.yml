@@ -112,6 +112,21 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      # The module sets no lint baseline, so a lint error is fatal. This catches the class of
+      # defect an APK build cannot: NewApi calls that compile against compileSdk but throw
+      # NoSuchMethodError on a minSdk device.
+      - name: Android lint
+        run: ./gradlew :app:lintDebug
+
+      - name: Upload lint report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-lint-report
+          path: app/build/reports/lint-results-debug.*
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug
 
