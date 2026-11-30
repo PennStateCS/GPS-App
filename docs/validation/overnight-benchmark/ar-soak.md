@@ -1,9 +1,10 @@
 # Continuous AR soak — growth *inside* a single AR session
 
 Status: **`PARTIALLY_COMPLETED`.** 120 minutes were requested; **34.9 minutes of genuine
-continuous AR were obtained**, then the process was killed by Google Play Protect and the run
-silently continued against a restarted process that was never in AR. Both segments are analysed
-below, each labelled by what it actually measured.
+continuous AR were obtained**, then something outside the harness replaced the package, killing the
+process, and the run silently continued against a restarted process that was never in AR. Both
+segments are analysed below, each labelled by what it actually measured — and by which build it
+actually ran, which also turned out not to be what was installed.
 
 This is the first measurement in this directory of what happens while a user *stays* in AR.
 Everything else about the leak (`ar-memory-leak.md`) measures enter/leave cycles.
@@ -29,11 +30,51 @@ Segment A is the AR soak. Segment B is an accidental second non-AR soak, and is 
 04:03:12.819 I wm_restart_activity: [0,102057714,221,app.surrealar/.MainActivity]
 ```
 
-**Google Play Protect scanned the APK that had been sideloaded 36 minutes earlier and force-stopped
-it.** The dialog it raised was *"This app is unknown to Play Protect. To protect yourself and
-others, send it to Google for a security check."* The system then restarted `MainActivity`, which
-comes up on Home — not in AR. No crash, no ANR, no low-memory kill: `dumpsys dropbox` holds no
-crash, ANR or lowmem entry for the package.
+**Something replaced the package, and it was not this harness.** `killDueToPackageUpdate` is the
+ordinary kernel of `pm install -r`: Android kills the running process when a package is replaced.
+It appears 7 times in this session's log, and 5 of those line up exactly with installs the harness
+itself performed. **The one at 04:03:12 does not** — the harness's last install was at 03:27:25 and
+it ran nothing else until 05:28. The system then restarted `MainActivity`, which comes up on Home,
+not in AR.
+
+What is **not** established is the mechanism. Play Protect had raised its dialog at 03:02 and took
+focus at 04:03:12.331, immediately after the kill, and it had asked to upload the sideloaded APK —
+so it is the obvious suspect. But focus passing to a dialog already sitting in the task stack is
+exactly what happens when the foreground app dies, so the correlation is also what a coincidence
+would look like. **An earlier draft of this document asserted that Play Protect force-stopped the
+app. That was an overreach and is withdrawn**; the package was replaced by something outside this
+harness, and which process did it is unknown.
+
+What is ruled out: no crash, no ANR, no low-memory kill — `dumpsys dropbox` holds no crash, ANR or
+lowmem entry for the package at any time this session.
+
+### The build actually under test changed, unnoticed
+
+The same event has a second consequence, found only by checksumming the installed APK at 05:50:
+
+| | |
+|---|---|
+| harness's last install (03:27:25) | `apk_fix.apk`, md5 `451419cc…`, 74,601,674 B — still on the device as the pushed `bench_install.apk` |
+| **actually installed at 05:50** | **`apk_base.apk`**, md5 `dd9853f1…`, 73,730,434 B — byte-identical to `main` |
+
+So the device **silently reverted to `main`** at some point after 03:27. A package replacement kills
+the process, which gives a clean way to date each segment's build:
+
+| segment | pid stable throughout? | build | basis |
+|---|---|---|---|
+| A — the AR soak | yes, 28741 | **fix `1b24c48e`** | installed 03:27:25; no replacement until 04:03:12, after A ended |
+| B — non-AR tail | yes, 720 | **unknown** | a replacement at 04:03:12 preceded it; `/data/app` is unreadable without root, so what it installed cannot be recovered |
+| D16 — see §5 | yes, 25237 | **`main` `e565a5a5`** | `main` is installed now and no replacement occurred during the run |
+
+**Segment A, which carries N-12, is on the fixed build — that much is solid.** Segment B's build is
+genuinely unknown and is reported as such; it affects nothing, because segment B's conclusion
+(no growth outside AR) agrees with D9 on either build.
+
+The methodological lesson is sharper than the finding: **this session checksummed the installed APK
+once, at the end, and only then discovered the build under test was not the one installed.** Every
+long device run should verify the installed artefact's hash at both ends. Had the revert happened
+20 minutes earlier, N-12 would have been attributed to the wrong build with nothing in the logs
+contradicting it.
 
 **This dialog was answered "Don't send."** It offered to upload this application to Google;
 that is not a decision a benchmark run gets to make about unreleased software, and declining is

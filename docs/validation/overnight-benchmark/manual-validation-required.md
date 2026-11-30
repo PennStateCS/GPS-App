@@ -34,9 +34,19 @@ geometry altogether rather than compensating for it.
 
 ### Play Protect will interrupt a sideloaded benchmark — read before the next device run
 
-Google Play Protect scanned the APK sideloaded at 03:27 and **force-stopped the app at 04:03**
-(`killDueToPackageUpdate`), ending the AR soak 35 minutes into 120 and then failing D7 outright by
-holding the foreground with its dialog. It asks *"send it to Google for a security check."*
+Two separate things happened; keep them apart.
+
+**Observed directly:** Play Protect's dialog held the foreground during D7, so the navigation taps
+never reached the app and the run failed. That is not an inference — `PlayProtectDialogsActivity`
+was the resumed activity when checked. It asks *"send it to Google for a security check."*
+
+**Not established:** that Play Protect also ended the AR soak. The package *was* replaced at 04:03
+by something outside the harness, which killed the process. Play Protect's dialog took focus
+immediately afterwards and is the obvious suspect, but that is also what a coincidence looks like,
+since focus passes to whatever is next in the stack when the foreground app dies.
+`ar-soak.md` §1 has the evidence. **A related effect is confirmed and matters more: the device
+silently reverted from the installed fix build to `main`.** Checksum the installed APK before *and*
+after any long run.
 
 **That dialog was answered "Don't send,"** and it should stay answered that way by whoever runs this
 next: it offers to upload this unreleased application to Google, which is not a benchmark's decision

@@ -315,7 +315,7 @@ constants rather than the limit in force, so both need doing.
 |---|---|
 | Severity | **Medium**, pending a plateau test — would be High if growth proves unbounded |
 | Component | Unknown — ARCore, Filament, or the app's own AR path; not attributed |
-| On `main`? | Yes, **and on the fix branch** — `1b24c48e` does not address it |
+| On `main`? | **Measured on the fix branch** (`1b24c48e`) — so `1b24c48e` does not address it. **Not yet measured on `main`**; D16 is running there to settle it (see `ar-soak.md` §5). Expected to be present on both, since threads are flat and the Filament fix is unrelated — but expected is not measured |
 | User impact | ~22 MB native heap per hour of continuous AR use, the normal field workflow |
 
 **Finding.** Over 34.9 min of verified continuous AR on the *fixed* build, native heap rose

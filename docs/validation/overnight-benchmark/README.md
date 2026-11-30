@@ -143,8 +143,8 @@ the UI from ever going idle), so tap targets are fixed coordinates confirmed by 
    12-triangle cube in the user's model library, so nothing realistic had ever been measured through
    the normal model path.
 3. **P3 soak** — non-AR soak done twice (~124 usable min, `continuous-soak.md`); **AR soak
-   partially done** — 34.9 of 120 min, killed by Play Protect, and it produced N-12
-   (`ar-soak.md`); **navigation soak FAILED** — the Play Protect dialog held the foreground.
+   partially done** — 34.9 of 120 min, ended by an unexplained package replacement, and it produced
+   N-12 (`ar-soak.md`); **navigation soak FAILED** — Play Protect's dialog held the foreground.
 4. **P4/P5** — largeHeap comparison, GeoKit/db/GNSS baselines.
 
 ## Rules in force

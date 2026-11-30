@@ -22,8 +22,10 @@ which let the A/B repeats run. The AR soak then ran and produced the session's *
 consequential finding: the fix does not stop everything.** Staying inside a single AR session grows
 native heap by **+21 to +22 MB/h** with threads flat (**N-12**) — a rate over time, invisible to
 every enter/leave benchmark here, and present on the fixed build. It rests on one 34.9-minute run
-and is unattributed, because Play Protect killed the sideloaded APK 35 minutes into a 120-minute
-soak; the navigation soak then failed outright for the same reason. Everything missing is named.
+and is unattributed, because something outside the harness replaced the package 35 minutes into a
+120-minute soak and the run carried on sampling a restarted process; the navigation soak then failed
+outright because Play Protect's dialog held the foreground. The device also **silently reverted to
+`main`** at some point afterwards, discovered only by checksumming the installed APK at the end. Everything missing is named.
 
 ## What was found
 
