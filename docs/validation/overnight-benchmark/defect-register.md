@@ -63,13 +63,14 @@ fix — the fix arm's median across three repeats, range 2.4–5.4 MB. An earlie
 
 **Root cause.** `com.google.geo.ar.lib.ArcoreGrpcClient.t2Channel` is handed an
 `Executors.newFixedThreadPool(4)`. `Session.close()` disposes the channel but never shuts the
-executor down; keep-alive is 0, so workers never exit. After close the pool has zero referrers —
+executor down; keep-alive is 0, so workers never exit. After close its only referrers are its own
+worker threads and a `FinalizerReference`, so nothing can call `shutdown()` —
 unreachable and unstoppable from app code.
 
 **Evidence.** JDWP/JDI referrer walk; see `thread-retention.md`.
 
 **Correction.** None possible in this application. Remedy is ARCore `Session` reuse across visits
-(untested, risks anchoring correctness) plus an upstream report to Google.
+(untested, risks anchoring correctness). **Reported upstream: [google-ar/arcore-android-sdk#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808)** (2026-11-30, open, no maintainer response yet).
 
 ---
 

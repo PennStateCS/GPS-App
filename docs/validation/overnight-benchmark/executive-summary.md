@@ -79,8 +79,9 @@ rather than filled in: those samples were taken at a different point in app warm
 **1–2. What is retained per AR visit, and who owns it?** ~4–5 threads and ~5–6 MB native heap,
 permanently (no decay over two minutes). A per-visit *PSS* figure was previously given as ~12 MB and
 is **withdrawn** — across three repeats on one build PSS growth ranged from −4.2 to +39.8 MB. Threads: ARCore's `ArcoreGrpcClient.t2Channel` is handed a
-`newFixedThreadPool(4)` that `Session.close()` never shuts down; after close it has zero referrers,
-so it is unreachable *and* unstoppable. Memory: the undestroyed Filament material provider.
+`newFixedThreadPool(4)` that `Session.close()` never shuts down; after close its only referrers are
+its own workers and a `FinalizerReference`, so it is unreachable *and* unstoppable. Now filed
+upstream as [google-ar/arcore-android-sdk#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808). Memory: the undestroyed Filament material provider.
 
 **3. How much can application-level correction eliminate?** **Native heap growth 27.3 → 4.3 MB per
 five cycles, −84 %**, confirmed over three repetitions per arm with non-overlapping ranges
@@ -140,8 +141,9 @@ models, on-device geometry measurement, CSV/backup benchmarks, `heapprofd` nativ
 Every number here came from a command that ran. Where a measurement is a single sample it says so;
 where a conclusion is inferred rather than measured it says so.
 
-**Eight self-corrections are recorded rather than quietly amended.** Five were found by re-checking
-this directory against its own raw data, and three by finishing work that had been blocked:
+**Nine self-corrections are recorded rather than quietly amended.** Five were found by re-checking
+this directory against its own raw data, three by finishing work that had been blocked, and one by
+reading our own upstream bug report back against these documents:
 
 1. **Geometry over-estimate.** First stated as 3–5×; it is ~2–2.5× when compared correctly (G-1).
 2. **A run reported as completed that contained no AR at all.** The runner could not yet tell a
@@ -175,6 +177,15 @@ this directory against its own raw data, and three by finishing work that had be
    overlapping almost entirely. Total PSS cannot resolve an effect of this size on this tablet; the
    surviving claim is native heap −84 % with non-overlapping ranges. The same repeats also shrank
    the unattributed post-fix residue from ~11 MB to ~4.3 MB per five cycles.
+
+9. **"The pool has zero referrers after close"** — stated flatly in four summary documents, and
+   wrong as written. Its referrers are its own worker threads plus a `FinalizerReference`; what is
+   true is that **no referrer survives that could call `shutdown()`**, which is what makes it
+   unstoppable. `thread-retention.md` always carried the precise form and the summaries dropped the
+   qualifier. Caught by reading the filed ARCore issue
+   ([google-ar/arcore-android-sdk#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808))
+   back against this directory — the kind of claim an ARCore engineer would check first, so the
+   imprecision mattered.
 
 Corrections 7 and 8 are the ones that matter most, because both replace a dramatic number with an
 undramatic one. The honest summary of this work is that **one real memory defect was found, fixed

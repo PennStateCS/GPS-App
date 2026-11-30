@@ -18,11 +18,14 @@ documented order, and the full suite is green apart from a known flake.
 
 ## Do next, in this order
 
-**2. Report N-2 to Google.** ARCore's Geospatial gRPC client is handed an
-`Executors.newFixedThreadPool(4)` that `Session.close()` never shuts down. Evidence is specific
-enough to be actionable upstream: `com.google.geo.ar.lib.ArcoreGrpcClient.t2Channel`, Play Services
-for AR 1.57.262640293, pool orphaned with zero referrers after close. Nothing in this application
-can fix it.
+**2. Report N-2 to Google — DONE.** Filed as [google-ar/arcore-android-sdk#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808)
+on 2026-11-30: open, labelled `bug`, zero comments and no maintainer response yet. It carries
+`com.google.geo.ar.lib.ArcoreGrpcClient.t2Channel`, Play Services for AR 1.57.262640293, SDK 1.57.0,
+SM-X940 / Android 17 / build `CP2A.260605.016.X940XXU1AZH3`, the observed pool names
+(`pool-17/26/33/39/45`, 4 workers each over five visits), the JDWP/JDI referrer-walk method, and
+reproduction steps. After close the pool's only referrers are its own workers and a
+`FinalizerReference`, so nothing in this application can fix it. **Nothing further is owed here
+until Google responds**; watch the issue rather than re-investigating.
 
 **3. Add a deep link to open the AR screen.** `am start -n …/.MainActivity -e screen ar` or similar,
 debug-only if preferred. This is a small change that would have prevented the blocker that cost
