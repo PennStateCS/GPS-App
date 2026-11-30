@@ -9,6 +9,8 @@ import app.surrealar.settings.model.LinearUnit
 import app.surrealar.settings.model.OutputDatum
 import app.surrealar.settings.model.VerticalReference
 import io.github.pennstatecs.geokit.convert.GeodeticDatum
+import io.github.pennstatecs.geokit.convert.transformTo
+import io.github.pennstatecs.geokit.datum.CoordinateEpoch
 import io.github.pennstatecs.geokit.convert.GeoidLookup
 import io.github.pennstatecs.geokit.datum.Itrf2014ToNad83
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
@@ -16,7 +18,6 @@ import io.github.pennstatecs.geokit.geoid.Geoid18Grid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -126,36 +127,36 @@ class StoredEpochAndFrameTest {
         }
     }
 
-    @Test fun `Maps and AR plotting keeps ITRF2020 points as they are`() {
-        val c = point(crs = 9989)
-        assertSame(c, StoredDatum.toWgs84(c))
+    @Test fun `plotting transforms ITRF2020 at the recorded epoch`() {
+        val c = point(crs = 9989, epoch = 2020.5)
+        val expected = GeodeticDatum.ITRF2020.transformTo(GeodeticDatum.WGS84_ITRF2014,
+            GeodeticPosition(c.latitude,c.longitude,c.altitude), CoordinateEpoch(2020.5))
+        assertEquals(expected, StoredDatum.plot(c))
     }
 
-    @Test fun `plotting transforms both stored representations identically at the capture time`() {
+    @Test fun `plotting transforms both stored representations identically at the recorded epoch`() {
         for (epsg in listOf(6318, 6319)) {
             val c = point(crs = epsg, epoch = 2020.5)
-            val entity = CoordinateEntity(c.id, c.name, c.latitude, c.longitude, c.altitude, c.timestamp,
-                c.icon, c.color, crsEpsg = epsg, coordinateEpoch = c.coordinateEpoch)
-            val expected = Itrf2014ToNad83.inverse(GeodeticPosition(c.latitude, c.longitude, c.altitude), legacy)
-            val domainResult = StoredDatum.toWgs84(c)
-            val entityResult = StoredDatum.toWgs84(entity)
-            val outputEpsg = if (epsg == 6318) 4326 else 4979
-            assertEquals(expected.latDeg, domainResult.latitude, 0.0)
-            assertEquals(expected.lonDeg, domainResult.longitude, 0.0)
-            assertEquals(expected.heightM, domainResult.altitude, 0.0)
-            assertEquals(outputEpsg, domainResult.crsEpsg)
-            assertEquals(domainResult.latitude, entityResult.latitude, 0.0)
-            assertEquals(domainResult.longitude, entityResult.longitude, 0.0)
-            assertEquals(domainResult.altitude, entityResult.altitude, 0.0)
-            assertEquals(outputEpsg, entityResult.crsEpsg)
-            assertEquals(c.coordinateEpoch, entityResult.coordinateEpoch)
+            val entity = CoordinateEntity(c.id,c.name,c.latitude,c.longitude,c.altitude,c.timestamp,
+                c.icon,c.color,crsEpsg=epsg,coordinateEpoch=c.coordinateEpoch)
+            val expected = Itrf2014ToNad83.inverse(GeodeticPosition(c.latitude,c.longitude,c.altitude),2020.5)
+            assertEquals(expected,StoredDatum.plot(c))
+            assertEquals(expected,StoredDatum.plot(entity))
+            val fallback = Itrf2014ToNad83.inverse(GeodeticPosition(c.latitude,c.longitude,c.altitude),legacy)
+            assertEquals(fallback,StoredDatum.plot(c.copy(coordinateEpoch=null)))
+            assertEquals(fallback,StoredDatum.plot(c.copy(coordinateEpoch=Double.NaN)))
         }
-        for (epsg in listOf(null, 4326, 4979, 9989, 9990, 12345)) {
-            val c = point(crs = epsg)
-            val entity = CoordinateEntity(c.id, c.name, c.latitude, c.longitude, c.altitude, c.timestamp,
-                c.icon, c.color, crsEpsg = epsg)
-            assertSame(c, StoredDatum.toWgs84(c))
-            assertSame(entity, StoredDatum.toWgs84(entity))
+        for (epsg in listOf(null,4326,4979,12345)) {
+            val c=point(crs=epsg)
+            assertEquals(GeodeticPosition(c.latitude,c.longitude,c.altitude),StoredDatum.plot(c))
         }
+    }
+
+    @Test fun `unknown height remains unknown when plotting a transformed point`() {
+        val c=point(crs=6319,epoch=2020.5).copy(altitude=Double.NaN)
+        val result=StoredDatum.plot(c)
+        assertTrue(result.latDeg.isFinite())
+        assertTrue(result.lonDeg.isFinite())
+        assertTrue(result.heightM.isNaN())
     }
 }
