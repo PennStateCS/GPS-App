@@ -134,10 +134,10 @@ class SettingsLocalDataSourceTest {
         assertEquals("emlid_rs2", ds.externalReceiverProfileRaw.first())
     }
 
-    @Test fun `coordinate display and coordinate system setters round trip`() = runBlocking {
-        ds.setDefaultCoordinateNamePrefix("PT-")
-        ds.setAutoIncrementCoordinateNames(!SettingsDefaults.coordinateDisplay.autoIncrementNames)
-        ds.setShowAccuracyIndicators(!SettingsDefaults.coordinateDisplay.showAccuracyIndicators)
+    @Test fun `coordinate display keys and coordinate system round trip`() = runBlocking {
+        ds.editAll { it[SettingsKeys.DEFAULT_COORDINATE_NAME_PREFIX] = "PT-" }
+        ds.editAll { it[SettingsKeys.AUTO_INCREMENT_COORDINATE_NAMES] = !SettingsDefaults.coordinateDisplay.autoIncrementNames }
+        ds.editAll { it[SettingsKeys.SHOW_ACCURACY_INDICATORS] = !SettingsDefaults.coordinateDisplay.showAccuracyIndicators }
         ds.setCoordinateSystem("spcs", "nad83_2011", "us_ft", "navd88", "nad83")
 
         assertEquals("PT-", ds.defaultCoordinateNamePrefix.first())
@@ -171,14 +171,14 @@ class SettingsLocalDataSourceTest {
         assertEquals(null, ds.coordSpcs2022Zone.first())
     }
 
-    @Test fun `gnss capture setters round trip`() = runBlocking {
-        ds.setGnssCaptureRtkStatus("float")
-        ds.setGnssCaptureMinDurationSec(11)
-        ds.setGnssCaptureMaxDurationSec(222)
-        ds.setGnssCaptureMinSamples(33)
-        ds.setGnssCaptureMaxFixAgeSec(4)
-        ds.setGnssCaptureMaxDiffAgeSec(55)
-        ds.setGnssCapturePreset("custom")
+    @Test fun `gnss capture keys round trip`() = runBlocking {
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_RTK_STATUS] = "float" }
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_MIN_DURATION_SEC] = 11 }
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_MAX_DURATION_SEC] = 222 }
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_MIN_SAMPLES] = 33 }
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_MAX_FIX_AGE_SEC] = 4 }
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_MAX_DIFF_AGE_SEC] = 55 }
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_PRESET] = "custom" }
 
         assertEquals("float", ds.gnssCaptureRtkStatus.first())
         assertEquals(11, ds.gnssCaptureMinDurationSec.first())
@@ -189,19 +189,19 @@ class SettingsLocalDataSourceTest {
         assertEquals("custom", ds.gnssCapturePreset.first())
     }
 
-    @Test fun `precision target is stored only when positive and removed otherwise`() = runBlocking {
-        ds.setGnssCapturePrecisionTargetM(0.02)
+    @Test fun `precision target raw key can be written and removed`() = runBlocking {
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M] = 0.02 }
         assertEquals(0.02, ds.gnssCapturePrecisionTargetM.first()!!, 0.0)
 
-        ds.setGnssCapturePrecisionTargetM(0.0)
+        ds.editAll { it.remove(SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M) }
         assertNull(ds.gnssCapturePrecisionTargetM.first())
         assertNull(dataStore.data.first()[SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M])
 
-        ds.setGnssCapturePrecisionTargetM(0.05)
-        ds.setGnssCapturePrecisionTargetM(null)
+        ds.editAll { it[SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M] = 0.05 }
+        ds.editAll { it.remove(SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M) }
         assertNull(dataStore.data.first()[SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M])
 
-        ds.setGnssCapturePrecisionTargetM(-1.0)
+        ds.editAll { it.remove(SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M) }
         assertNull(dataStore.data.first()[SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M])
     }
 

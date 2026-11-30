@@ -283,18 +283,8 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
         prefs.remove(SettingsKeys.EXTERNAL_TCP_HOST); prefs.remove(SettingsKeys.EXTERNAL_TCP_PORT); prefs.remove(SettingsKeys.EXTERNAL_TCP_NAME) } }
 
     // Coordinate display setters
-    suspend fun setDefaultCoordinateNamePrefix(prefix: String) { dataStore.edit { it[SettingsKeys.DEFAULT_COORDINATE_NAME_PREFIX] = prefix } }
-    suspend fun setAutoIncrementCoordinateNames(enabled: Boolean) { dataStore.edit { it[SettingsKeys.AUTO_INCREMENT_COORDINATE_NAMES] = enabled } }
-    suspend fun setShowAccuracyIndicators(enabled: Boolean) { dataStore.edit { it[SettingsKeys.SHOW_ACCURACY_INDICATORS] = enabled } }
 
     // GNSS capture averaging policy setters
-    suspend fun setGnssCaptureRtkStatus(v: String)      { dataStore.edit { it[SettingsKeys.GNSS_CAPTURE_RTK_STATUS]       = v } }
-    suspend fun setGnssCaptureMinDurationSec(v: Int)    { dataStore.edit { it[SettingsKeys.GNSS_CAPTURE_MIN_DURATION_SEC]  = v } }
-    suspend fun setGnssCaptureMaxDurationSec(v: Int)    { dataStore.edit { it[SettingsKeys.GNSS_CAPTURE_MAX_DURATION_SEC]  = v } }
-    suspend fun setGnssCaptureMinSamples(v: Int)        { dataStore.edit { it[SettingsKeys.GNSS_CAPTURE_MIN_SAMPLES]       = v } }
-    suspend fun setGnssCaptureMaxFixAgeSec(v: Int)      { dataStore.edit { it[SettingsKeys.GNSS_CAPTURE_MAX_FIX_AGE_SEC]   = v } }
-    suspend fun setGnssCaptureMaxDiffAgeSec(v: Int)     { dataStore.edit { it[SettingsKeys.GNSS_CAPTURE_MAX_DIFF_AGE_SEC]  = v } }
-    suspend fun setGnssCapturePreset(v: String)         { dataStore.edit { it[SettingsKeys.GNSS_CAPTURE_PRESET]           = v } }
     /**
      * Writes the coordinate system in one edit; [nsrs2022Preview] null leaves the preview key untouched. The
      * SPCS2022 zone key is written only with [writeSpcs2022Zone] (null [spcs2022Zone] then removes it).
@@ -316,7 +306,6 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
             }
         }
     }
-    suspend fun setGnssCapturePrecisionTargetM(v: Double?) { dataStore.edit { prefs -> if (v != null && v > 0.0) { prefs[SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M] = v } else { prefs.remove(SettingsKeys.GNSS_CAPTURE_PRECISION_TARGET_M) } } }
 
     // AR Display setters
     suspend fun setArAltitudeMode(v: String)            { dataStore.edit { it[SettingsKeys.AR_ALTITUDE_MODE]          = v } }
