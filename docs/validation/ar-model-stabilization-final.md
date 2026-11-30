@@ -11,6 +11,68 @@ Living document. Updated as the audit proceeds; committed at checkpoints.
 | Audit opened | 2026-11-29 |
 | Host | Windows 11 Education 26200, JDK 21.0.1, Gradle 9.6.0, AGP 9.5.1, Kotlin 2.4.21 |
 
+## 0. Executive summary
+
+**The branch as delivered was not merge-ready, and not marginally so: it did not compile.** Four
+independent failures had to be cleared in sequence before any judgement about its content was even
+possible — two unrelated compilation errors, a failing data-compatibility test, and 20 lint errors
+that would crash model deletion on a `minSdk` device. All four are fixed here. The root cause of all
+four is D-13: this branch has never run CI, because `ci.yml` does not fire on feature-branch pushes
+and no pull request exists.
+
+**The content itself, once it compiles, is good work.** The numerically sensitive changes hold up
+under independent checking rather than merely passing their own tests: `ModelTransform.nudge` is
+bit-identical to the inline flip it replaces, the BVH precomputation preserves exact centroid keys
+and bounding boxes, `HeadingMath.normalize360` and `ResidualComparison.distanceM` are the same
+expressions, the antimeridian refactor is equivalent across every boundary case I could construct,
+and `GeographicBounds` carries the same parameter order as the type it replaced. The branch also
+resolves both deferred findings from the previous audit (DF-1 and DF-2) and most of its
+carried-forward list, and its own new tests are well-aimed rather than coverage padding. It is
+binary compatible: four additive API members, nothing removed or changed.
+
+**After remediation:** 4235 tests, 0 failures, 8 pre-existing skips; `assembleDebug`, `lintDebug`
+(0 errors) and `checkKotlinAbi` across all five modules all pass.
+
+**Confidence and limitations.** High confidence in the host-verifiable work: compilation, tests,
+lint, ABI, and the numerical equivalences, each checked against the source rather than inferred from
+a passing test. **No confidence either way** about field behaviour — nothing on this branch was run
+on a device or emulator, and the changes most likely to matter in the field are precisely the ones
+automated tests cannot reach (ARCore tracking, Filament submission refusal, real heap pressure during
+geometry builds, and anything involving an external receiver). Desktop JVM timings in §5 are not
+tablet performance, and no benchmark was run for the BVH change — it was verified for correctness
+only.
+
+**Behaviour changes an owner should know about before merging**, all deliberate and defensible but
+none purely internal: ITRF2020 points are now transformed (~1.4 mm) rather than plotted as stored;
+legacy unrecognised `correctionSource` values now read as `UNKNOWN` instead of `null`, changing how
+already-captured points are described; an oversized geometry index is now **refused** rather than
+evicting other models' indexes, which changes the failure mode a surveyor meets on a multi-model
+site; and `glb`/`gltf` files are now classified `MESH_MODEL` instead of `OTHER`.
+
+### Merge recommendation
+
+**Ready to merge after the specified manual validation below.** Not "ready to merge": three of the
+four behaviour changes above are only verifiable on hardware, and the geometry change deliberately
+swaps one failure mode for another whose field acceptability is a judgement, not a test result.
+Not "not ready": nothing is known-broken, every confirmed defect is fixed, and the remaining open
+items (D-10, a missing regression test; D-13, a CI process gap) do not block correctness.
+
+The specified validation, in priority order:
+
+1. On the tablet, a multi-model site: confirm an on-demand geometry build still succeeds for real
+   models under a real heap, and that a refusal (`MEMORY_LIMIT`) is an acceptable outcome where
+   eviction used to happen silently. This is the one change with a deliberate behaviour trade-off.
+2. On the tablet, delete a model and a thumbnail, and let the orphan sweeper run, against real
+   storage — the deletion path was rewritten twice (once by the branch, once here).
+3. With an external receiver, run a capture and read the new session-exclusion suffix: confirm the
+   reasons are accurate and not noisy.
+4. Confirm the new CI `lintDebug` step passes on the Linux runner, via a dispatched run or a PR.
+5. Registration against surveyed control, to see whether the scale-discrepancy ppm tracks reality.
+   This can follow the merge; the diagnostic is advisory and corrects nothing automatically.
+
+Items 1–3 exercise this branch's own changes and should precede merging. Item 5 is field research
+and does not block.
+
 ## 1. Premise corrections
 
 Three statements in the task description did not match the repository. Recorded because they
@@ -243,6 +305,36 @@ assembled".
 
 The libraries job was already adequate: `test jacocoTestReport checkKotlinAbi`, then a local publish
 and the standalone `consumer-check`.
+
+### D-13 — High — the branch never ran CI at all *(reported; needs an owner decision)*
+
+This is the structural reason the preceding findings could accumulate. `ci.yml` triggers on
+`push` **only for `main`**, plus `pull_request` and `workflow_dispatch`:
+
+```yaml
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+```
+
+No pull request exists for `feature/ar-model-stabilization-final` (`gh pr list --head … --state all`
+is empty), and the repository's run history shows no run for this branch. So across 34 commits
+nothing ever compiled it, ran its tests, or linted it — which is exactly how a tip that fails to
+compile for two independent reasons, fails a data-compatibility test, and carries 20 crash-level
+lint errors came to be tagged as the last confirmed HEAD.
+
+Pushing the remediation commits does **not** change this: the push above triggered no CI.
+
+Options, in increasing cost: open a draft PR, which makes `pull_request` fire on every later push and
+is the smallest change that gives this branch continuous coverage; or add feature branches (or a
+`feature/**` glob) to the `push` trigger; or dispatch the workflow manually per checkpoint. The first
+is the usual answer, but opening a PR is an owner decision and was not part of this task, so none was
+opened.
+
+Note also that the `lintDebug` step added for D-12 has **not** been exercised in CI — only locally on
+Windows. A dispatched run or a PR would confirm it behaves on the Linux runner.
 
 ### D-10 — Low — a safety invariant lost its regression test *(open)*
 
