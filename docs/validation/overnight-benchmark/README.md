@@ -1,0 +1,84 @@
+# Overnight benchmark — working state and continuation
+
+**Start 2026-11-29 23:25 EST. Hard deadline 2026-11-30 08:00 EST.** Window 8.6 h.
+
+This file is the resume point. If the session that produced it is gone, read this first: it
+records what is settled, what is running, and what to do next, so nothing has to be rediscovered.
+
+## Ground truth already established (do not re-derive)
+
+| Fact | Value | How |
+|---|---|---|
+| Device | Samsung SM-X940, Android 17 / SDK 37, arm64-v8a, 8 cores, 11.2 GiB RAM | `getprop`, `/proc/meminfo` |
+| Java heap cap | **256 MiB** (`heapgrowthlimit`), no `largeHeap` in the manifest | verified |
+| Geometry budget | **32 MiB** = heap/8, capped 64 MiB → admits ~114 k verts / 171 k tris empty | computed from shipped constants |
+| Receiver | Emlid Reach RS2+, RTK Fix, ~45 NMEA/s, streaming throughout | live |
+| Existing user data | 6 coordinates, 2 models (12-triangle test cube ×2) — **must survive** | inventoried |
+| Schema | 15 on every build under test; no migration risk when swapping APKs | diffed |
+
+## The AR leak — settled findings
+
+Leaving the AR screen retains resources permanently (no decay over 2 min idle).
+
+**Threads — attributed, measured.** ARCore's Geospatial gRPC client
+(`com.google.geo.ar.lib.ArcoreGrpcClient.t2Channel`, channel to `arcore.googleapis.com`) is handed a
+`newFixedThreadPool(4)`. `Session.close()` tears down the channel but never calls `shutdown()` on
+that executor; keep-alive is 0 so the workers never exit, and after close the pool has **zero
+referrers** — it is unreachable and unstoppable from app code. Exactly one new pool per AR visit.
+Attributed over JDWP/JDI by walking referrers (the app build is debuggable); the root-only ANR trace
+was not needed. **No application-level fix exists for this.** Remedy would be ARCore `Session` reuse
+across visits, plus a report to Google.
+
+**Memory — partly fixed.** `AssetLoader` does not own the `MaterialProvider` handed to its
+constructor (`AssetLoader.destroy()` calls only `nDestroyAssetLoader`; verified against the gltfio
+1.81.0 AAR, where `UbershaderProvider` exposes `destroy()`, `destroyMaterials()` and
+`getNativeObject()`). The app built it inline and never destroyed it, leaking its materials and
+native object once per renderer. Fixed on `fix/filament-material-provider-leak` (`1b24c48e`).
+
+First measurement, 5 AR cycles, identical protocol:
+
+| build | PSS growth | native growth | thread growth |
+|---|---|---|---|
+| `main` 4f54f60c | 73.2 MB | 32.7 MB | 26 |
+| branch 2c3b4586 | 55.4 MB | 25.8 MB | 23 |
+| **+ provider fix** | **30.2 MB** | **11.0 MB** | **22** |
+
+Native −57 %, PSS −46 %, threads unchanged as predicted. **Single run — repeats in progress.**
+Do not quote these as final until the repeat runs agree.
+
+**Dismissed:** fast re-entry (3 s vs 10 s gap) does not worsen the leak — +5 threads/cycle either
+way. `startVpsCheck()` does discard its future and the callback captures the fragment
+(`OpenInARFragment.kt:510`), but the leaked executors have no referrers after close, so it is not the
+cause; worth fixing as hygiene only. The 8-thread `pool-18` group is once-per-process, not
+per-session. Pool numbering advancing ~6/session is partly the app's socket.io scheduler churning,
+which is not a leak.
+
+**Open:** ~12 MB PSS/cycle was never fully attributed. The provider fix accounts for roughly half.
+The remainder is unexplained.
+
+## Tooling
+
+- `scripts/device-memory-bench.sh` — single labelled snapshot, shell. Validated: EGL+GL mtrack sums
+  exactly to the App Summary Graphics figure.
+- `scripts/bench/overnight.py` — **resumable runner**. `--list`, `--run <ids>`, `--repeat <tag>`,
+  `--deadline HH:MM`. Writes `manifest.json` after every task; a task that does not finish is
+  recorded `FAILED` / `TIME_LIMIT_REACHED` / `SKIPPED`, never `COMPLETED`. Re-running skips tasks
+  already completed. Raw output goes to `$BENCH_OUT` (scratch, outside the repo).
+
+Set `BENCH_OUT` to a scratch directory before running. Device taps assume landscape 2960×1848 and
+the navigation drawer; `uiautomator dump` does **not** work on this app (the 45 Hz GNSS stream keeps
+the UI from ever going idle), so tap targets are fixed coordinates confirmed by observed effect.
+
+## Order of work (priority from the brief)
+
+1. **P1 leak** — repeat the A/B to confirm the provider fix beyond noise. *In progress.*
+2. **P2 large models / geometry** — needs a synthetic GLB generator; the tablet has only a
+   12-triangle cube, so nothing realistic has ever been measured.
+3. **P3 soak** — continuous AR and navigation soak.
+4. **P4/P5** — largeHeap comparison, GeoKit/db/GNSS baselines.
+
+## Rules in force
+
+Preserve all user data. No `main` merges. No app-data clear, no factory reset. Disposable benchmark
+assets must be labelled and removed at the end. Restore the tablet to a validated build before
+08:00. Never report an unexecuted benchmark as completed.
