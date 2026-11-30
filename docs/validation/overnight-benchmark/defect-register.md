@@ -61,7 +61,7 @@ unreachable and unstoppable from app code.
 
 ---
 
-## N-3 — Geometry budget cost model ~2–2.5× pessimistic — **Confirmed (desktop), action deferred**
+## N-3 — Geometry budget cost model ~2–2.5× pessimistic — **Confirmed (desktop, synthetic *and* real geometry), action deferred**
 
 | | |
 |---|---|
