@@ -66,11 +66,10 @@ public object ModelTransform {
      * The outermost translation in anchor-frame (East-Up-South) metres: the placement nudge plus the
      * "move model" shift (east = +X, up = +Y, north = −Z; see [ArFrames]).
      */
-    public fun nudge(offsets: PlacementOffsets, placement: ModelPlacement): Vec3 = Vec3(
-        offsets.nudge.x + placement.moveEastM,
-        offsets.nudge.y + placement.moveUpM,
-        offsets.nudge.z - placement.moveNorthM,
-    )
+    public fun nudge(offsets: PlacementOffsets, placement: ModelPlacement): Vec3 {
+        val (x,y,z) = ArFrames.enuToAnchor(placement.moveEastM,placement.moveNorthM,placement.moveUpM)
+        return Vec3(offsets.nudge.x+x,offsets.nudge.y+y,offsets.nudge.z+z)
+    }
 
     /**
      * `T(nudge) · Ry(yaw) · Rx(pitch) · Rz(roll) · cm`. Returns [cm] itself (same instance) when there

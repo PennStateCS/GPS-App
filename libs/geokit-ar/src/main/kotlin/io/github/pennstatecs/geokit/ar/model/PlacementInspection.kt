@@ -27,8 +27,14 @@ public object PlacementInspection {
         minimumToleranceM: Double, toleranceFraction: Double): Result {
         require(minimumToleranceM.isFinite() && minimumToleranceM >= 0 &&
             toleranceFraction.isFinite() && toleranceFraction >= 0)
+        require(bottomM.isFinite() && topM.isFinite() && topM >= bottomM && verticalOffsetM.isFinite()) {
+            "Invalid placement extent"
+        }
         val height = topM-bottomM
         val tolerance = maxOf(minimumToleranceM,toleranceFraction*height)
+        require(height.isFinite() && tolerance.isFinite() && (verticalOffsetM-bottomM).isFinite()) {
+            "Placement extent overflow"
+        }
         val contact = when {
             abs(bottomM)<=tolerance -> Contact.ON_REFERENCE
             bottomM<0 -> Contact.BELOW_REFERENCE

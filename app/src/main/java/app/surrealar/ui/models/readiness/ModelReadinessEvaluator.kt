@@ -52,7 +52,7 @@ object ModelReadinessEvaluator : ReadinessRules {
         validation(facts)?.let { checks += it }
 
         val bounds = facts.renderedBounds ?: facts.gltf.bounds
-        if (bounds == null) {
+        if (bounds == null || !validBounds(bounds)) {
             checks += ReadinessCheck(
                 "geometry", "Geometry", CheckStatus.FAIL, "Couldn't read the model's geometry.",
                 fix = "Re-export the model as a glTF 2.0 / GLB file with its meshes included.",
@@ -84,6 +84,12 @@ object ModelReadinessEvaluator : ReadinessRules {
     }
 
     // ------------------------------------------------------------------ geometry helpers
+
+    private fun validBounds(b: Bounds): Boolean {
+        val lo=b.min; val hi=b.max
+        return listOf(lo.x,lo.y,lo.z,hi.x,hi.y,hi.z,b.size.x,b.size.y,b.size.z).all { it.isFinite() } &&
+            lo.x<=hi.x && lo.y<=hi.y && lo.z<=hi.z
+    }
 
     private class Geo(b: Bounds) {
         val mb: ModelBounds = b
@@ -200,20 +206,38 @@ object ModelReadinessEvaluator : ReadinessRules {
         val all = links.map { placementCheck(facts, geo, it, named) }
         if (all.size <= MAX_PLACEMENT_CHECKS) return all
         val rest = all.drop(MAX_PLACEMENT_CHECKS)
+        val invalid = rest.count { it.status == CheckStatus.FAIL }
         val bad = rest.count { it.status == CheckStatus.WARN }
-        val detail = if (bad == 0) "${plural(rest.size, "more point")}: the model sits on each."
-        else "${plural(rest.size, "more point")}: the model sinks or floats at $bad of them."
+        val detail = when {
+            invalid > 0 -> "${plural(rest.size, "more point")}: invalid placement at $invalid; sinks or floats at $bad."
+            bad > 0 -> "${plural(rest.size, "more point")}: the model sinks or floats at $bad of them."
+            else -> "${plural(rest.size, "more point")}: the model sits on each."
+        }
         return all.take(MAX_PLACEMENT_CHECKS) + ReadinessCheck(
-            "placement", "Placement at other points", if (bad == 0) CheckStatus.PASS else CheckStatus.WARN, detail,
-            fix = if (bad == 0) null else "Use Bottom Center placement on those points.",
+            "placement", "Placement at other points", when {
+                invalid > 0 -> CheckStatus.FAIL
+                bad > 0 -> CheckStatus.WARN
+                else -> CheckStatus.PASS
+            }, detail,
+            fix = when {
+                invalid > 0 -> "Review the invalid model placement values."
+                bad > 0 -> "Use Bottom Center placement on those points."
+                else -> null
+            },
         )
     }
 
     private fun placementCheck(facts: ModelFacts, geo: Geo, link: LinkFacts?, named: Boolean): ReadinessCheck {
-        val p = place(facts, geo, link)
-        val inspection = PlacementInspection.inspect(p.bottom,p.top,p.verticalOffset,
-            PLACEMENT_TOLERANCE_MIN_M,PLACEMENT_TOLERANCE_FRACTION)
         val title = if (named) "Placement at ${q(link!!.coordinateName)}" else "Placement"
+        val p = try { place(facts, geo, link) } catch (_:IllegalArgumentException) {
+            return ReadinessCheck("placement",title,CheckStatus.FAIL,"Invalid model placement geometry.")
+        }
+        val inspection = try {
+            PlacementInspection.inspect(p.bottom,p.top,p.verticalOffset,
+                PLACEMENT_TOLERANCE_MIN_M,PLACEMENT_TOLERANCE_FRACTION)
+        } catch (_:IllegalArgumentException) {
+            return ReadinessCheck("placement",title,CheckStatus.FAIL,"Invalid or non-finite model placement geometry.")
+        }
         val lead = when {
             link == null -> "With the default Center placement it "
             named -> "At ${q(link.coordinateName)} it "

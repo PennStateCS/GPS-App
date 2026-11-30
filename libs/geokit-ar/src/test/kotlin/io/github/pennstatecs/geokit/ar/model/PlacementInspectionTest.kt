@@ -21,4 +21,15 @@ class PlacementInspectionTest {
         assertTrue(PlacementInspection.isFlat(10.0,5.0,.1,1.0,.15))
         assertFalse(PlacementInspection.isFlat(10.0,.1,.1,1.0,.15))
     }
+
+    @Test fun rejectsInvalidOrOverflowingGeometry() {
+        val bad=listOf(Double.NaN to 1.0,Double.NEGATIVE_INFINITY to 1.0,
+            2.0 to 1.0,-Double.MAX_VALUE to Double.MAX_VALUE)
+        for ((bottom,top) in bad) assertTrue(runCatching {
+            PlacementInspection.inspect(bottom,top,0.0,.02,.02)
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            PlacementInspection.inspect(0.0,1.0,Double.NaN,.02,.02)
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
 }
