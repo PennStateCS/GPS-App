@@ -30,7 +30,7 @@ Improve control-point selection and correspondence reliability first (2A), then 
 - [ ] 2B — bounded/lazy calibration history; background archive processing; process-restorable registration session; explicit history transitions; storage lifecycle.
   - [x] B1 calibration history rows now retain only bounded summaries; selected records load on demand. Corrupt/malformed entries remain deletable, sorting is deterministic, list scans check cancellation, and tests cover 100 large records plus one maximum-size record.
   - [x] B2 archive capture/restore processing runs off the main thread from immutable snapshots, rechecks current model/session state before publication, and supports cooperative cancellation. Initial CI unit tests passed; lint found and identified a formatting issue fixed in the follow-up.
-  - [ ] B3 persistent registration-session restoration.
+  - [ ] B3 private draft checkpoints restore control pairs and roles with explicit confirmation. Session placement and undo recovery remain open. Criteria already persist per anchor.
   - [ ] B4 history state semantics and undo/redo events.
   - [ ] B5 registration storage lifecycle and privacy review.
 - [ ] 2C — honest uncertainty and robust-fit reporting; network geometry diagnostics; independent check-point assessment; independent numerical validation.
@@ -55,3 +55,5 @@ Improve control-point selection and correspondence reliability first (2A), then 
 ## Remaining work and continuation point
 
 Phase 2A, B1, and B2 are implemented. On the first B2 CI run, all Android unit tests and GeoKit JVM/ABI/consumer checks passed; Android lint identified one suspicious-indentation error in the serializer, now corrected. Rerun CI to verify lint and debug APK assembly. Do not repeat the A1/A2 implementation already present in baseline.
+
+CI run [46522288181](https://github.com/PennStateCS/GPS-App/actions/runs/46522288181) passed Android unit tests, lint, debug APK assembly, and GeoKit JVM, ABI and consumer checks on `50c8e3c`. This predates the draft checkpoint work.

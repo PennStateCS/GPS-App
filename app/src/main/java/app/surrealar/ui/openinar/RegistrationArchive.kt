@@ -37,13 +37,15 @@ internal object RegistrationArchive {
     /** Main-thread boundary: copy mutable session membership into immutable archive inputs. */
     fun snapshot(anchor:CoordinateEntity,modelId:String,hash:String,controller:SurveyReferenceController,
         p:ModelPlacement,scale:Float,result:RegistrationAssessment.Result):CaptureInput {
-        val pairs=controller.manager.snapshot().map { pairing ->
-            val reference=requireNotNull(controller.reference(pairing.referenceId))
-            CapturedPair(pairing,reference.copy(),controller.epochGapDays(reference))
-        }.toList()
-        return CaptureInput(anchor.copy(),modelId,hash,p,scale,result,
-            java.util.Collections.unmodifiableList(pairs))
+        return CaptureInput(anchor.copy(),modelId,hash,p,scale,result,snapshotPairs(controller))
     }
+
+    fun snapshotPairs(controller: SurveyReferenceController): List<CapturedPair> =
+        java.util.Collections.unmodifiableList(controller.manager.snapshot().map { pairing ->
+            val reference = requireNotNull(controller.reference(pairing.referenceId))
+            CapturedPair(pairing, reference.copy(), controller.epochGapDays(reference))
+        })
+
     fun sha256(file: File,checkpoint:()->Unit = {}): String {
         val length=file.length(); val modified=file.lastModified()
         require(file.isFile)
@@ -102,17 +104,7 @@ internal object RegistrationArchive {
         put("epochPolicy","static-site approximation <= 7 days; no propagation")
         put("status","calculated_not_applied");put("placement",placement(p));put("globalScale",scale.toDouble())
         put("appVersion",app.surrealar.BuildConfig.VERSION_NAME)
-        put("pairs",JSONArray().apply { for(captured in input.pairs) {
-            checkpoint()
-            val pair=captured.pairing
-            val ref=captured.reference
-            put(JSONObject().put("reference",provenance(ref)).put("name",ref.name)
-                .put("local",point(pair.local.x,pair.local.y,pair.local.z))
-                .put("targetEnu",point(pair.target.eastM,pair.target.northM,pair.target.upM))
-                .put("role",pair.role.name).put("weight",pair.weight).put("snap",pair.snap.name)
-                .put("triangle",pair.triangleIndex).put("snapDisplacementM",pair.snapDisplacementM)
-                .put("epochGapDays",captured.epochGapDays))
-        } })
+        put("pairs", encodePairs(input.pairs, checkpoint))
         put("fitBefore",report(result.assessment.fitBefore,checkpoint));put("checkBefore",report(result.assessment.checkBefore,checkpoint))
         put("translation",solution(result.translation,result.assessment.translationCheck,p,checkpoint))
         put("heading",solution(result.heading,result.assessment.headingCheck,p,checkpoint))
@@ -158,6 +150,26 @@ internal object RegistrationArchive {
                 .put("failures",JSONArray(robust.failures)) } ?: JSONObject.NULL)
         })
     }
+    private fun encodePairs(pairs: List<CapturedPair>, checkpoint: () -> Unit = {}): JSONArray =
+        JSONArray().apply {
+            for(captured in pairs) {
+                checkpoint()
+                val pair=captured.pairing
+                val ref=captured.reference
+                put(JSONObject().put("reference",provenance(ref)).put("name",ref.name)
+                    .put("local",point(pair.local.x,pair.local.y,pair.local.z))
+                    .put("targetEnu",point(pair.target.eastM,pair.target.northM,pair.target.upM))
+                    .put("role",pair.role.name).put("weight",pair.weight).put("snap",pair.snap.name)
+                    .put("triangle",pair.triangleIndex).put("snapDisplacementM",pair.snapDisplacementM)
+                    .put("epochGapDays",captured.epochGapDays))
+            }
+        }
+
+    fun draft(anchor: CoordinateEntity, modelId: String, hash: String, pairs: List<CapturedPair>): JSONObject =
+        JSONObject().put("version", VERSION).put("kind", "registration_draft")
+            .put("modelId", modelId).put("modelSha256", hash)
+            .put("anchor", provenance(anchor)).put("pairs", encodePairs(pairs))
+
     /** Validate every reference before publishing a new session. Recompute targets, never trust archived ENU. */
     fun restore(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String,revision:String,
         altitudeMode:String,points:List<CoordinateEntity>,checkpoint:()->Unit = {}):SurveyReferenceController {
