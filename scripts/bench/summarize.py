@@ -33,8 +33,6 @@ def reduce_ar_run(rows):
         return None if a is None or b is None else b - a
     ins = [by[k] for k in by if k.startswith("ar_in")]
     peak = max((i(r["total_pss_kb"]) or 0) for r in ins) if ins else None
-    starts = []
-    sp = None
     return {
         "cycles": len(outs),
         "pss_growth_kb": g("total_pss_kb"),
