@@ -7,13 +7,14 @@ import io.github.pennstatecs.geokit.validation.LatLonValidation
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
 
 /** WGS84 visualization queries, not common-epoch survey certification. Unknown CRS codes
- * and contradictory explicit frame metadata are excluded; legacy null frame on known CRS
- * remains eligible. No stored record is rewritten.
+ * (non-null unsupported codes) and contradictory explicit frame metadata are excluded.
+ * A null CRS with no explicit frame uses the historical WGS84 display fallback only;
+ * no survey provenance is inferred and no stored record is rewritten.
  */
 internal object CoordinateSpatialQueries {
     private fun position(row: CoordinateEntity): GeodeticPosition? {
-        if (StoredDatum.knownDatum(row.crsEpsg) == null ||
-            (row.sourceFrame != null && !StoredDatum.hasConsistentFrame(row.crsEpsg,row.sourceFrame))) return null
+        if (row.crsEpsg != null && StoredDatum.knownDatum(row.crsEpsg) == null) return null
+        if (row.sourceFrame != null && !StoredDatum.hasConsistentFrame(row.crsEpsg,row.sourceFrame)) return null
         if (!LatLonValidation.isValidLatitude(row.latitude) ||
             !LatLonValidation.isValidLongitude(row.longitude)) return null
         return try {

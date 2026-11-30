@@ -47,6 +47,9 @@ class CaptureViewModel @Inject constructor(
 ) : ViewModel() {
 
     private var session: ObservationSession? = null
+
+    /** Actual exclusions after upstream height/reference gates, read on the main thread. */
+    fun sessionRejectionCounts(): Map<String, Long> = session?.rejectionCounts.orEmpty()
     private var sessionForwardJob: Job? = null
 
     /**
