@@ -90,7 +90,7 @@ class DataHealthChecker @Inject constructor(
             if (!latOk || !lonOk) {
                 issues += HealthIssue(HealthSeverity.ERROR, "Coordinate position",
                     "$tag has out-of-range lat/lon (${c.latitude}, ${c.longitude})")
-            } else if (abs(c.latitude) < NULL_ISLAND_EPS && abs(c.longitude) < NULL_ISLAND_EPS) {
+            } else if (LatLonValidation.isNullIsland(c.latitude,c.longitude)) {
                 issues += HealthIssue(HealthSeverity.ERROR, "Coordinate position",
                     "$tag is at 0,0 (null island)")
             }
@@ -221,11 +221,12 @@ class DataHealthChecker @Inject constructor(
                 issues += HealthIssue(HealthSeverity.WARNING, "Model thumbnail",
                     "$tag thumbnail is missing on disk: ${m.thumbnailFilePath}")
             }
-            if (m.defaultScale <= 0.0 || m.defaultScale > SUSPICIOUS_SCALE) {
+            if (!m.defaultScale.isFinite() || m.defaultScale <= 0.0 || m.defaultScale > SUSPICIOUS_SCALE) {
                 issues += HealthIssue(HealthSeverity.WARNING, "Model placement",
                     "$tag has a suspicious defaultScale (${m.defaultScale})")
             }
-            if (abs(m.originOffsetXM) > SUSPICIOUS_OFFSET_M ||
+            if (listOf(m.originOffsetXM,m.originOffsetYM,m.originOffsetZM).any { !it.isFinite() } ||
+                abs(m.originOffsetXM) > SUSPICIOUS_OFFSET_M ||
                 abs(m.originOffsetYM) > SUSPICIOUS_OFFSET_M ||
                 abs(m.originOffsetZM) > SUSPICIOUS_OFFSET_M) {
                 issues += HealthIssue(HealthSeverity.WARNING, "Model placement",
@@ -238,7 +239,6 @@ class DataHealthChecker @Inject constructor(
     }
 
     private companion object {
-        const val NULL_ISLAND_EPS = 1e-7
         const val FUTURE_SKEW_MS = 24L * 60 * 60 * 1000   // 1 day clock-skew allowance
         const val SUSPICIOUS_ACCURACY_M = 50.0
         const val GEOID_TOLERANCE_M = 1.0                 // h = H + N agreement tolerance
