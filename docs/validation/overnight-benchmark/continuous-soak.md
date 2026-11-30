@@ -99,10 +99,16 @@ Reproduce with `scripts/bench/soakstat.py <gnss_soak.csv>`.
 
 ## Corroboration — an independent 84.5-minute window
 
-The AR soak (`ar-soak.md`) was killed by Play Protect at 04:03 and the harness went on sampling a
-restarted process that sat on Home until 05:28. That accident produced **84.5 min of non-AR data
+The AR soak (`ar-soak.md`) ended at 04:03 when something outside the harness replaced the package,
+and the harness went on sampling the restarted process, which sat on Home until 05:28. That accident produced **84.5 min of non-AR data
 from a different process, on a different screen, with the device untouched throughout** — free of
 the interference that cost segment 2 most of its samples.
+
+One caveat on this window: **which build it ran is unknown.** The package was replaced at 04:03
+immediately before it, and the device was later found reverted to `main`, so this window is either
+`main` or the fix branch and the logs cannot say which (`ar-soak.md` §1). It does not affect the
+conclusion — segment 2 and this window agree, and neither build changes behaviour outside AR, where
+the Filament fix has nothing to do.
 
 | metric | segment 2 (39.6 min, n = 78) | accidental window (84.5 min, n = 168) | agree? |
 |---|---:|---:|---|
