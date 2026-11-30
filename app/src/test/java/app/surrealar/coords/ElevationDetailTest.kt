@@ -1,5 +1,7 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import io.github.pennstatecs.geokit.geoid.Geoid2022TimeDependent
 
 import io.github.pennstatecs.geokit.geoid.TimeDependentGeoid
@@ -48,7 +50,7 @@ class ElevationDetailTest {
 
     private val millis = LocalDate.of(2026, 11, 20).atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
     private val epoch = Itrf2014ToNad83.decimalYear(millis)
-    private val src = SourcePosition(41.3477, -76.0226, 390.0, 421.5, isNad83 = false, epochYear = epoch)
+    private val src = SourcePosition(41.3477, -76.0226, 390.0, 421.5, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = epoch)
 
     private fun settings(v: VerticalReference, preview: Boolean = false, unit: LinearUnit = LinearUnit.METERS) =
         CoordinateSystemSettings(vertical = v, nsrs2022Preview = preview, unit = unit)

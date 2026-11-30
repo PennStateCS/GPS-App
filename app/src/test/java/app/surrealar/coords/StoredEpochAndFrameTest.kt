@@ -1,5 +1,7 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.validCoordinateEpochOrNull
 import app.surrealar.data.local.entity.CoordinateEntity
@@ -55,8 +57,8 @@ class StoredEpochAndFrameTest {
         assertEquals(2020.5, storedEpochYear(point(epoch = 2020.5), itrf2020Out), 0.0)
         // The converter path does not throw for a damaged epoch.
         val converter = CoordinateConverter({ _, _ -> null }) { null }
-        val p = converter.convert(storedSourcePosition(point(epoch = Double.NaN), itrf2020Out), itrf2020Out)
-        val good = converter.convert(storedSourcePosition(point(epoch = null), itrf2020Out), itrf2020Out)
+        val p = converter.convert(storedGeoSourcePosition(point(epoch = Double.NaN), itrf2020Out), itrf2020Out)
+        val good = converter.convert(storedGeoSourcePosition(point(epoch = null), itrf2020Out), itrf2020Out)
         assertEquals(good, p)
         assertEquals(legacy, p.epochYear!!, 0.0)
     }
@@ -76,15 +78,6 @@ class StoredEpochAndFrameTest {
         assertEquals("WGS84", StoredDatum.label(null))
     }
 
-    @Test fun `source datum defaults from isNad83 and contradictions are rejected`() {
-        assertEquals(GeodeticDatum.NAD83_2011, SourcePosition(1.0, 2.0, null, null, isNad83 = true, epochYear = 2020.0).datum)
-        assertEquals(GeodeticDatum.WGS84_ITRF2014, SourcePosition(1.0, 2.0, null, null, isNad83 = false, epochYear = 2020.0).datum)
-        try {
-            SourcePosition(1.0, 2.0, null, null, isNad83 = true, epochYear = 2020.0, datum = GeodeticDatum.ITRF2020)
-            fail("contradiction accepted")
-        } catch (expected: IllegalArgumentException) { }
-    }
-
     @Test fun `an ITRF2020 point converts from ITRF2020 at its coordinate epoch, not as WGS84`() {
         val c = point(crs = 9989, epoch = 2025.5)
         val geoid = Geoid18Grid.fromClasspath()
@@ -95,7 +88,7 @@ class StoredEpochAndFrameTest {
             CoordinateSystemSettings(datum = OutputDatum.NAD83_2011, unit = LinearUnit.METERS, vertical = VerticalReference.NAVD88_GEOID18),
             CoordinateSystemSettings(HorizontalSystem.UTM, datum = OutputDatum.ITRF2020, unit = LinearUnit.METERS),
         )) {
-            val src = storedSourcePosition(c, s)
+            val src = storedGeoSourcePosition(c, s)
             assertEquals(GeodeticDatum.ITRF2020, src.datum)
             assertEquals("coordinate epoch used for an ITRF2020 source", 2025.5, src.epochYear, 0.0)
             val p = converter.convert(src, s)
@@ -107,10 +100,10 @@ class StoredEpochAndFrameTest {
             assertEquals(expected.eastingM, p.easting)
         }
         // ITRF2020 out of an ITRF2020 point is the stored numbers (no shift); WGS84 out differs by the Helmert (mm).
-        val same = converter.convert(storedSourcePosition(c, itrf2020Out), itrf2020Out)
+        val same = converter.convert(storedGeoSourcePosition(c, itrf2020Out), itrf2020Out)
         assertEquals(c.latitude, same.latDeg, 0.0)
         assertEquals(c.longitude, same.lonDeg, 0.0)
-        val wgs = converter.convert(storedSourcePosition(c, CoordinateSystemSettings()), CoordinateSystemSettings())
+        val wgs = converter.convert(storedGeoSourcePosition(c, CoordinateSystemSettings()), CoordinateSystemSettings())
         assertNotEquals(c.latitude, wgs.latDeg, 0.0)
         assertTrue("mm-level frame difference", kotlin.math.abs(wgs.latDeg - c.latitude) * 111_000 < 0.01)
     }
@@ -119,10 +112,10 @@ class StoredEpochAndFrameTest {
         for (crs in listOf(null, 4326, 4979, 6318, 6319)) {
             for (s in listOf(CoordinateSystemSettings(), itrf2020Out, CoordinateSystemSettings(datum = OutputDatum.NAD83_2011))) {
                 val c = point(crs = crs, epoch = 2024.0)
-                val src = storedSourcePosition(c, s)
+                val src = storedGeoSourcePosition(c, s)
                 val expectedEpoch = if (s.effectiveDatum == OutputDatum.ITRF2020) 2024.0 else legacy
                 assertEquals(SourcePosition(c.latitude, c.longitude, c.altitude, null,
-                    isNad83 = crs == 6318 || crs == 6319, epochYear = expectedEpoch), src)
+                    datum = if (crs == 6318 || crs == 6319) GeodeticDatum.NAD83_2011 else GeodeticDatum.WGS84_ITRF2014, epochYear = expectedEpoch), src)
             }
         }
     }

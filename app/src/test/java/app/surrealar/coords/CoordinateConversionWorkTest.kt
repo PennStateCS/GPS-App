@@ -1,5 +1,9 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.HorizontalSystem
 import app.surrealar.settings.model.VerticalReference
@@ -30,7 +34,7 @@ class CoordinateConversionWorkTest {
     private val converter = CoordinateConverter({ lat, lon -> geoid18Lookups++; grid.undulation(lat, lon) }) { id ->
         if (id == GeoidModelId.EGM2008) countingEgm else null
     }
-    private val src = SourcePosition(41.3477, -76.0226, 390.0, 423.0, isNad83 = false, epochYear = 2026.886)
+    private val src = SourcePosition(41.3477, -76.0226, 390.0, 423.0, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886)
 
     private fun measure(vertical: VerticalReference): Pair<Int, Int> {
         geoid18Lookups = 0; egmLookups = 0

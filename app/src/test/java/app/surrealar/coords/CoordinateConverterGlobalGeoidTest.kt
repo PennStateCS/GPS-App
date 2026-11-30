@@ -1,5 +1,9 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.HorizontalSystem
@@ -54,7 +58,7 @@ class CoordinateConverterGlobalGeoidTest {
     )
 
     private fun wgs(lat: Double, lon: Double, h: Double?, msl: Double? = null, epoch: Double = 2026.886) =
-        SourcePosition(lat, lon, h, msl, isNad83 = false, epochYear = epoch)
+        SourcePosition(lat, lon, h, msl, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = epoch)
 
     private fun n(model: GeoidModel, lat: Double, lon: Double): Double =
         (model.undulation(lat, lon) as GeoidResult.Value).undulationM
@@ -85,7 +89,7 @@ class CoordinateConverterGlobalGeoidTest {
         val nad = GeodeticPosition(40.0, -77.5, 150.0)
         val w = (FrameTransformationRegistry.DEFAULT.find(ReferenceFrame.NAD83_2011, ReferenceFrame.WGS84_AS_ITRF2014,
             CoordinateEpoch(epoch)) as FrameTransformationLookup.Available).apply(nad)
-        val p = converter.convert(SourcePosition(nad.latDeg, nad.lonDeg, nad.heightM, null, isNad83 = true, epochYear = epoch),
+        val p = converter.convert(SourcePosition(nad.latDeg, nad.lonDeg, nad.heightM, null, datum = GeodeticDatum.NAD83_2011, epochYear = epoch),
             CoordinateSystemSettings(vertical = VerticalReference.EGM2008))
         assertEquals(w.heightM - n(egm2008, w.latDeg, w.lonDeg), p.height!!, 0.0)
     }
@@ -119,7 +123,7 @@ class CoordinateConverterGlobalGeoidTest {
         assertEquals(424.0, rcvr.height!!, 0.0)
         // EGM height is computed from h only: the receiver H does not enter it.
         val a = converter.convert(src, CoordinateSystemSettings(vertical = VerticalReference.EGM2008))
-        val b = converter.convert(src.copy(receiverMslM = 999.0), CoordinateSystemSettings(vertical = VerticalReference.EGM2008))
+        val b = converter.convert(src.copy(receiverMslHeightM = 999.0), CoordinateSystemSettings(vertical = VerticalReference.EGM2008))
         assertEquals(a.height!!, b.height!!, 0.0)
         assertNotEquals(424.0 - n(egm2008, 41.3477, -76.0226), a.height!!, 1e-6)
         assertEquals("only the two EGM2008 conversions asked a global model", listOf(GeoidModelId.EGM2008, GeoidModelId.EGM2008), asked)
@@ -192,14 +196,14 @@ class CoordinateConverterGlobalGeoidTest {
     @Test fun `an injected registry without a verified datum path is not silently replaced`() {
         val disconnected = CoordinateConverter({ _, _ -> null }, { egm96 }, { null },
             FrameTransformationRegistry(emptyList()))
-        val src = SourcePosition(41.3477, -76.0226, 390.0, null, isNad83 = true, epochYear = 2026.886)
+        val src = SourcePosition(41.3477, -76.0226, 390.0, null, datum = GeodeticDatum.NAD83_2011, epochYear = 2026.886)
         val horizontal = CoordinateSystemSettings(datum = OutputDatum.WGS84)
         val global = CoordinateSystemSettings(datum = OutputDatum.NAD83_2011, vertical = VerticalReference.EGM96)
         assertTrue(runCatching { disconnected.convert(src, horizontal) }.exceptionOrNull() is IllegalStateException)
         assertTrue(runCatching { disconnected.convert(src, global) }.exceptionOrNull() is IllegalStateException)
         val elevation = CoordinateSystemSettings(datum = OutputDatum.NAD83_2011, vertical = VerticalReference.NAVD88_GEOID18)
         val displayed = disconnected.convert(src, elevation)
-        val wgsSource = src.copy(isNad83 = false, datum = io.github.pennstatecs.geokit.convert.GeodeticDatum.WGS84_ITRF2014)
+        val wgsSource = src.copy(datum = io.github.pennstatecs.geokit.convert.GeodeticDatum.WGS84_ITRF2014)
         assertTrue(runCatching { disconnected.elevation(wgsSource, elevation, displayed) }.exceptionOrNull() is IllegalStateException)
     }
 }

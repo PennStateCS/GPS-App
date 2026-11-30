@@ -1,5 +1,9 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.VerticalReference
 import io.github.pennstatecs.geokit.datum.FrameTransformationRegistry
@@ -22,7 +26,7 @@ class ReceiverHeightNoDoubleCorrectionTest {
     private val converter = CoordinateConverter({ _, _ -> geoid18N }, { null }, { null }, FrameTransformationRegistry.DEFAULT)
     private val epoch = Itrf2014ToNad83.decimalYear(LocalDate.of(2026, 11, 25).atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli())
 
-    private fun src(h: Double, receiverH: Double?) = SourcePosition(41.3477, -76.0226, h, receiverH, isNad83 = true, epochYear = epoch)
+    private fun src(h: Double, receiverH: Double?) = SourcePosition(41.3477, -76.0226, h, receiverH, datum = GeodeticDatum.NAD83_2011, epochYear = epoch)
 
     @Test
     fun `GEOID18 H depends only on h, not on the receiver's H`() {

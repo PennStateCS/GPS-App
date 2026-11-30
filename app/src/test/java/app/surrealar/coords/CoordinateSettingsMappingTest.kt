@@ -1,5 +1,7 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.HorizontalSystem
 import app.surrealar.settings.model.LinearUnit
@@ -49,8 +51,8 @@ class CoordinateSettingsMappingTest {
     }
 
     @Test fun `source datum flag maps`() {
-        assertEquals(GeodeticDatum.NAD83_2011, SourcePosition(1.0, 2.0, null, null, isNad83 = true, epochYear = 2026.0).toGeoSource().datum)
-        val w = SourcePosition(1.0, 2.0, 3.0, 4.0, isNad83 = false, epochYear = 2026.5).toGeoSource()
+        assertEquals(GeodeticDatum.NAD83_2011, SourcePosition(1.0, 2.0, null, null, datum = GeodeticDatum.NAD83_2011, epochYear = 2026.0).datum)
+        val w = SourcePosition(1.0, 2.0, 3.0, 4.0, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.5)
         assertEquals(GeodeticDatum.WGS84_ITRF2014, w.datum)
         assertEquals(3.0, w.ellipsoidalHeightM!!, 0.0); assertEquals(4.0, w.receiverMslHeightM!!, 0.0)
         assertEquals(2026.5, w.epochYear, 0.0)
@@ -58,7 +60,7 @@ class CoordinateSettingsMappingTest {
 
     @Test fun `result keeps the app labels and reason strings`() {
         val conv = CoordinateConverter { _, _ -> null }
-        val src = SourcePosition(41.3477, -76.0226, 390.0, null, isNad83 = false, epochYear = 2026.886)
+        val src = SourcePosition(41.3477, -76.0226, 390.0, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886)
         val msl = conv.convert(src, CoordinateSystemSettings())
         assertEquals("H rcvr", msl.verticalLabel)
         assertEquals(HeightUnavailableReason.NO_RECEIVER_MSL.description, msl.heightUnavailableReason)

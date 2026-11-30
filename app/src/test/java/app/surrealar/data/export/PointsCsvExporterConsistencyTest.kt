@@ -1,8 +1,10 @@
 package app.surrealar.data.export
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
 import app.surrealar.coords.ConvertedPosition
 import app.surrealar.coords.CoordinateConverter
-import app.surrealar.coords.SourcePosition
+import io.github.pennstatecs.geokit.convert.SourcePosition
 import app.surrealar.coords.Spcs2022ZoneLookup
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.settings.model.CoordinateSystemSettings
@@ -45,7 +47,7 @@ class PointsCsvExporterConsistencyTest {
             })
         return { p, s ->
             current = p.name
-            c.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, isNad83 = false, epochYear = 2026.886), s)
+            c.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886), s)
         }
     }
 

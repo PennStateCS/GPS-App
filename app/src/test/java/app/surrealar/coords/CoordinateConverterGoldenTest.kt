@@ -1,5 +1,9 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.HorizontalSystem
 import app.surrealar.settings.model.LinearUnit
@@ -91,7 +95,7 @@ class CoordinateConverterGoldenTest {
     private val datumUnits = legacyDatums.flatMap { d -> LinearUnit.entries.map { d to it } }
 
     private fun source(p: Pt, v: Variant) =
-        SourcePosition(p.lat, p.lon, v.h(p), v.msl, isNad83 = v.nad, epochYear = v.epoch)
+        SourcePosition(p.lat, p.lon, v.h(p), v.msl, datum = if (v.nad) GeodeticDatum.NAD83_2011 else GeodeticDatum.WGS84_ITRF2014, epochYear = v.epoch)
 
     private fun settings(h: Pair<HorizontalSystem, Int>, d: OutputDatum, u: LinearUnit, vr: VerticalReference) =
         CoordinateSystemSettings(horizontal = h.first, spcsZoneEpsg = h.second, datum = d, unit = u, vertical = vr)
