@@ -3,7 +3,8 @@ package app.surrealar.ui.toolbar
 import app.surrealar.coords.ConvertedPosition
 import app.surrealar.domain.model.LocationSourceType
 import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
-import app.surrealar.gnss.status.CorrectionHealthTracker
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeMonitor
+import app.surrealar.gnss.status.newCorrectionAgeMonitor
 import app.surrealar.gnss.status.GnssStatusInterpreter
 import app.surrealar.receiver.selection.SourceTransition
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
@@ -139,19 +140,19 @@ object ToolbarPipeline {
     private data class Step(val memory: FixMemory?, val frame: ToolbarFrame?)
 
     /**
-     * Owns the [CorrectionHealthTracker] for one pipeline collection: recreated when the aging threshold (capture
+     * Owns the [CorrectionAgeMonitor] for one pipeline collection: recreated when the aging threshold (capture
      * setting) changes, reset when the selected source or receiver changes or a receiver switch starts.
      */
     internal class CorrectionHealthStage {
-        private var tracker: CorrectionHealthTracker? = null
+        private var tracker: CorrectionAgeMonitor? = null
         private var key: String? = null
 
-        /** The current warning is held only by hysteresis (see [CorrectionHealthTracker.recovering]). */
+        /** The current warning is held only by hysteresis (see [CorrectionAgeMonitor.recovering]). */
         val recovering: Boolean get() = tracker?.recovering == true
 
         fun update(i: ToolbarInputs, now: Long): CorrectionAgeState {
             val t = tracker?.takeIf { it.agingS == i.correctionAgingS.coerceAtMost(it.staleS) }
-                ?: CorrectionHealthTracker(i.correctionAgingS).also { tracker = it }
+                ?: newCorrectionAgeMonitor(i.correctionAgingS).also { tracker = it }
             val k = "${i.source}|${i.receiverKey}"
             if (k != key || i.live?.transition is SourceTransition.Switching) { t.reset(); key = k }
             val fix = i.fix

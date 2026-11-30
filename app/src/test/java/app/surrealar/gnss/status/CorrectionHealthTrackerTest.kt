@@ -11,7 +11,7 @@ import org.junit.Test
 /** Correction-health hysteresis for the compact toolbar (aging = capture limit 10 s, stale = 15 s, margin 2 s, hold 3 s). */
 class CorrectionHealthTrackerTest {
 
-    private val t = CorrectionHealthTracker(agingS = 10.0)
+    private val t = newCorrectionAgeMonitor(agingS = 10.0)
     private fun at(ms: Long, age: Double?, rtk: RtkStatus = RtkStatus.FIX) = t.update(true, age, rtk, ms)
 
     @Test fun `quiet below the aging limit`() {
@@ -75,7 +75,7 @@ class CorrectionHealthTrackerTest {
 
     @Test fun `a short custom limit (1-2 s) can still clear aging (review M1)`() {
         for (limit in listOf(1.0, 2.0)) {
-            val short = CorrectionHealthTracker(agingS = limit)
+            val short = newCorrectionAgeMonitor(agingS = limit)
             assertEquals(CorrectionAgeState.AGING, short.update(true, limit + 0.5, RtkStatus.FIX, 0))
             short.update(true, 0.2, RtkStatus.FIX, 1_000)
             assertEquals("limit $limit s clears after the hold", CorrectionAgeState.OK, short.update(true, 0.2, RtkStatus.FIX, 5_000))
@@ -83,7 +83,7 @@ class CorrectionHealthTrackerTest {
     }
 
     @Test fun `aging threshold is capped at stale and invalid ages are not reported`() {
-        val capped = CorrectionHealthTracker(agingS = 30.0)
+        val capped = newCorrectionAgeMonitor(agingS = 30.0)
         assertEquals(15.0, capped.agingS, 0.0)
         assertEquals(CorrectionAgeState.STALE, capped.update(true, 16.0, RtkStatus.FIX, 0))
         assertEquals(CorrectionAgeState.OK, at(0, Double.NaN))
@@ -91,12 +91,12 @@ class CorrectionHealthTrackerTest {
     }
 
     @Test fun `a stricter capture preset (5 s) ages earlier`() {
-        val strict = CorrectionHealthTracker(agingS = 5.0)
+        val strict = newCorrectionAgeMonitor(agingS = 5.0)
         assertEquals(CorrectionAgeState.AGING, strict.update(true, 5.5, RtkStatus.FIX, 0))
     }
 
     @Test fun `recovering is true only while a warning is held by hysteresis after the raw age improved`() {
-        val tr = CorrectionHealthTracker(agingS = 10.0)
+        val tr = newCorrectionAgeMonitor(agingS = 10.0)
         assertEquals(CorrectionAgeState.STALE, tr.update(true, 20.0, RtkStatus.FIX, 0))
         assertFalse("raw stale: not recovering", tr.recovering)
         assertEquals(CorrectionAgeState.STALE, tr.update(true, 1.0, RtkStatus.FIX, 250))
@@ -106,7 +106,7 @@ class CorrectionHealthTrackerTest {
     }
 
     @Test fun `rapid correction changes - worse shows at once, better waits, recovering follows`() {
-        val tr = CorrectionHealthTracker(agingS = 10.0)
+        val tr = newCorrectionAgeMonitor(agingS = 10.0)
         tr.update(true, 1.0, RtkStatus.FIX, 0)
         assertEquals(CorrectionAgeState.AGING, tr.update(true, 11.0, RtkStatus.FIX, 100))
         assertEquals(CorrectionAgeState.STALE, tr.update(true, 16.0, RtkStatus.FIX, 200))
@@ -117,7 +117,7 @@ class CorrectionHealthTrackerTest {
     }
 
     @Test fun `receiver switch (reset) and disconnect (not applicable) clear recovering`() {
-        val tr = CorrectionHealthTracker(agingS = 10.0)
+        val tr = newCorrectionAgeMonitor(agingS = 10.0)
         tr.update(true, 20.0, RtkStatus.FIX, 0); tr.update(true, 1.0, RtkStatus.FIX, 100)
         assertTrue(tr.recovering)
         tr.update(false, null, RtkStatus.NONE, 200)
@@ -125,6 +125,6 @@ class CorrectionHealthTrackerTest {
         tr.update(true, 20.0, RtkStatus.FIX, 300); tr.update(true, 1.0, RtkStatus.FIX, 400)
         tr.reset()
         assertFalse("switch", tr.recovering)
-        assertEquals(CorrectionAgeState.OK, tr.current)
+        assertEquals(CorrectionAgeState.OK, tr.state)
     }
 }

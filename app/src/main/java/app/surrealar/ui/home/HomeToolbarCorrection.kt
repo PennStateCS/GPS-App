@@ -9,7 +9,7 @@ import io.github.pennstatecs.geokit.gnss.model.Provider
 
 /**
  * The toolbar pipeline's stabilised correction state, tagged with what it was computed for, so Home can use it only
- * for the same live fix stream (the toolbar owns the one [app.surrealar.gnss.status.CorrectionHealthTracker]; Home
+ * for the same live fix stream (the toolbar owns the one [io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeMonitor]; Home
  * never runs a second one).
  *
  * The toolbar samples its inputs (250 ms) and Home collects the fix directly, so for a moment the two can describe
