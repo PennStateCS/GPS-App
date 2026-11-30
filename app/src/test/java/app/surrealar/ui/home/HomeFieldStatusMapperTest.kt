@@ -1,6 +1,6 @@
 package app.surrealar.ui.home
 
-import app.surrealar.receiver.tilt.EpochReference
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
 import app.surrealar.settings.model.CompensatedOutputSetting
 import app.surrealar.ui.home.HomeFieldStatusMapper.Action
 import app.surrealar.ui.home.HomeFieldStatusMapper.PositionReference
