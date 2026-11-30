@@ -3,12 +3,10 @@ package app.surrealar.data.local.dao
 import androidx.lifecycle.LiveData
 import androidx.room.*
 import app.surrealar.data.local.entity.CoordinateEntity
-import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Room access to the `coordinates` table. Reads return [CoordinateEntity] rows (or projections such
- * as [RtkStatusCount]); mapping to domain `Coordinate` happens in the repository, not here. Observed
+ * Room access to the `coordinates` table. Reads return [CoordinateEntity] rows; mapping to domain `Coordinate` happens in the repository, not here. Observed
  * queries (`LiveData`/`Flow`) emit on every table change. Note the bulk and delete operations
  * (`deleteByIds`, etc.) — they are unconditional, so callers own the confirm/undo policy.
  */
@@ -63,12 +61,6 @@ interface CoordinateDao {
     fun observeAll(): Flow<List<CoordinateEntity>>
 
     // --- Targeted retrieval ---
-    @Query("SELECT * FROM coordinates ORDER BY timestamp DESC LIMIT :limit")
-    suspend fun getRecent(limit: Int): List<CoordinateEntity>
-
-    @Query("SELECT * FROM coordinates WHERE timestamp BETWEEN :startMs AND :endMs ORDER BY timestamp DESC")
-    suspend fun getBetween(startMs: Long, endMs: Long): List<CoordinateEntity>
-
     /** WGS84 plotting bounds, including antimeridian-crossing boxes. Returns original rows.
      * Full scan is intentional until a normalized spatial index exists: filtering raw mixed-datum
      * coordinates in SQL can exclude valid candidates before transformation.
@@ -95,19 +87,6 @@ interface CoordinateDao {
     @Query("SELECT COUNT(*) FROM coordinates")
     fun observeCoordinateCount(): Flow<Int>
 
-    @Query("DELETE FROM coordinates WHERE timestamp < :olderThanMs")
-    suspend fun deleteOlderThan(olderThanMs: Long)
-
-    // --- Enum-typed filters (updated) ---
-    @Query("SELECT * FROM coordinates WHERE rtkStatus = :rtk ORDER BY timestamp DESC")
-    suspend fun getByRtkStatus(rtk: RtkStatus): List<CoordinateEntity>
-
-    @Query("SELECT * FROM coordinates WHERE hdop IS NULL OR hdop <= :maxHdop ORDER BY timestamp DESC")
-    suspend fun getWithMaxHdop(maxHdop: Double): List<CoordinateEntity>
-
-    @Query("SELECT rtkStatus AS status, COUNT(*) AS count FROM coordinates GROUP BY rtkStatus")
-    suspend fun countByRtkStatus(): List<RtkStatusCount>
-
     /**
      * Returns the number of coordinates linked to [modelId], via the explicit modelId column
      * (v10+) or the legacy icon = "model:<id>" convention.
@@ -115,21 +94,9 @@ interface CoordinateDao {
     @Query("SELECT COUNT(*) FROM coordinates WHERE modelId = :modelId OR icon = 'model:' || :modelId")
     suspend fun countByModelId(modelId: String): Int
 
-    @Query("SELECT * FROM coordinates WHERE name LIKE '%' || :query || '%' ORDER BY timestamp DESC")
-    suspend fun searchByName(query: String): List<CoordinateEntity>
-
-    @Query("SELECT * FROM coordinates WHERE horizontalAccuracyM IS NOT NULL AND horizontalAccuracyM <= :maxAccuracyM ORDER BY timestamp DESC")
-    suspend fun getWithMaxAccuracy(maxAccuracyM: Double): List<CoordinateEntity>
-
     @Update
     suspend fun updateAll(coordinates: List<CoordinateEntity>)
 
     @Query("DELETE FROM coordinates WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
 }
-
-/** Aggregate projection: how many stored coordinates have each [RtkStatus]. [status] is null for rows whose status was never recorded. */
-data class RtkStatusCount(
-    val status: RtkStatus?,   // now typed
-    val count: Int
-)
