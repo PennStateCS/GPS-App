@@ -34,8 +34,13 @@ Attributed by JDWP/JDI referrer walking (full detail in `thread-retention.md`). 
 `Executors.newFixedThreadPool(4)` belonging to
 `com.google.geo.ar.lib.ArcoreGrpcClient.t2Channel`, a managed channel to `arcore.googleapis.com`.
 `Session.close()` disposes the channel but never shuts the executor down; keep-alive is zero so the
-workers never exit, and after close the pool has **zero referrers** — unreachable and unstoppable
-from application code.
+workers never exit, and after close its **only referrers are its own worker threads and a
+`FinalizerReference`** — nothing remains that could call `shutdown()`, so it is unreachable and
+unstoppable from application code. (Earlier drafts here said "zero referrers", which is wrong as
+written; `thread-retention.md` always carried the precise form.)
+
+**Filed upstream** as [google-ar/arcore-android-sdk#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808) on 2026-11-30 —
+open, labelled `bug`, no maintainer response yet.
 
 Accounts for the **thread** growth. Four idle threads cannot account for ~12 MB, so this is not the
 memory story.
@@ -152,8 +157,10 @@ attempted:
    covers.
 2. B-1 removed the ability to measure whether it helped.
 
-Recommended as its own branch with field validation, and reported upstream to Google as an ARCore
-defect.
+Recommended as its own branch with field validation. The underlying ARCore defect is now reported
+upstream as [google-ar/arcore-android-sdk#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808), which notes
+session reuse as the likely avoidance but records it as **untested**, for exactly the anchoring
+reason above.
 
 ## 5. What was ruled out
 

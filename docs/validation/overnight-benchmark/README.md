@@ -69,7 +69,8 @@ that executor; keep-alive is 0 so the workers never exit, and after close the po
 referrers** — it is unreachable and unstoppable from app code. Exactly one new pool per AR visit.
 Attributed over JDWP/JDI by walking referrers (the app build is debuggable); the root-only ANR trace
 was not needed. **No application-level fix exists for this.** Remedy would be ARCore `Session` reuse
-across visits, plus a report to Google.
+across visits. **Now reported upstream:** [google-ar/arcore-android-sdk#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808)
+(2026-11-30, open, no maintainer response yet).
 
 **Memory — partly fixed.** `AssetLoader` does not own the `MaterialProvider` handed to its
 constructor (`AssetLoader.destroy()` calls only `nDestroyAssetLoader`; verified against the gltfio
