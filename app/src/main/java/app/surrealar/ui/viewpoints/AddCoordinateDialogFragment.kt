@@ -870,7 +870,11 @@ class AddCoordinateDialogFragment(
                 createdAt           = capturedTimestampMs,
                 updatedAt           = capturedTimestampMs
             )
-            if (persistIfValid(coordinate.withModelLocationProvenance())) dismissAllowingStateLoss()
+            // Clear the old measurement metadata first, then retain only the UTM snapshot
+            // computed from this replacement model location (not the previous observation).
+            val modelCoordinate = coordinate.withModelLocationProvenance().copy(
+                easting = utm?.eastingM, northing = utm?.northingM, utmZone = utm?.zoneLabel)
+            if (persistIfValid(modelCoordinate)) dismissAllowingStateLoss()
         }
     }
 
