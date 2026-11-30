@@ -35,12 +35,19 @@ binary compatible: four additive API members, nothing removed or changed.
 
 **Confidence and limitations.** High confidence in the host-verifiable work: compilation, tests,
 lint, ABI, and the numerical equivalences, each checked against the source rather than inferred from
-a passing test. **No confidence either way** about field behaviour — nothing on this branch was run
-on a device or emulator, and the changes most likely to matter in the field are precisely the ones
-automated tests cannot reach (ARCore tracking, Filament submission refusal, real heap pressure during
-geometry builds, and anything involving an external receiver). Desktop JVM timings in §5 are not
-tablet performance, and no benchmark was run for the BVH change — it was verified for correctness
-only.
+a passing test. CI has since confirmed the branch on a Linux runner (run `46343417798`, both jobs
+green). The branch was also built, installed and benchmarked on the physical tablet against `main`
+([device-memory-benchmark.md](device-memory-benchmark.md)): **no startup, steady-state, background or
+sustained-AR regression**, and a single long AR session is stable and does not throttle. That work
+also found a pre-existing AR teardown leak, equally present on `main`, recorded there as B-1 and
+deliberately left unfixed.
+
+**Still no confidence either way** about the things that need a moving tablet and real assets:
+ARCore tracking and anchor placement, Filament submission refusal, geometry builds under realistic
+model complexity, and any capture through the external receiver. The tablet holds only a
+12-triangle test cube and never tracked a scene, so none of those were exercised. Desktop JVM
+timings in §5 are not tablet performance, and no benchmark was run for the BVH change — it was
+verified for correctness and bit-identical keys only.
 
 **Behaviour changes an owner should know about before merging**, all deliberate and defensible but
 none purely internal: ITRF2020 points are now transformed (~1.4 mm) rather than plotted as stored;
@@ -62,16 +69,22 @@ The specified validation, in priority order:
 1. On the tablet, a multi-model site: confirm an on-demand geometry build still succeeds for real
    models under a real heap, and that a refusal (`MEMORY_LIMIT`) is an acceptable outcome where
    eviction used to happen silently. This is the one change with a deliberate behaviour trade-off.
+   *Partly addressed:* the device's real budget is now known — no `largeHeap`, 256 MiB growth limit,
+   so `capacity()` is **32 MiB**, admitting ~114 k vertices / 171 k triangles with an empty cache.
+   Still needs a model of realistic complexity; the tablet holds only a 12-triangle cube.
 2. On the tablet, delete a model and a thumbnail, and let the orphan sweeper run, against real
-   storage — the deletion path was rewritten twice (once by the branch, once here).
+   storage — the deletion path was rewritten twice (once by the branch, once here). **Still open.**
 3. With an external receiver, run a capture and read the new session-exclusion suffix: confirm the
-   reasons are accurate and not noisy.
-4. Confirm the new CI `lintDebug` step passes on the Linux runner, via a dispatched run or a PR.
+   reasons are accurate and not noisy. **Still open** — the RS2+ was connected and streaming
+   throughout the benchmark run, so this is now easy to do; no capture was taken.
+4. ~~Confirm the new CI `lintDebug` step passes on the Linux runner.~~ **Done** — run
+   `46343417798` on `2c3b4586`: both jobs green, the `Android lint` step ran and succeeded.
 5. Registration against surveyed control, to see whether the scale-discrepancy ppm tracks reality.
    This can follow the merge; the diagnostic is advisory and corrects nothing automatically.
 
 Items 1–3 exercise this branch's own changes and should precede merging. Item 5 is field research
-and does not block.
+and does not block. The pre-existing AR teardown leak (benchmark B-1) is explicitly **not** a
+blocker: it is present on `main` to the same degree, and this branch measures marginally better.
 
 ## 1. Premise corrections
 
@@ -682,9 +695,19 @@ stabilization pass.
 
 ## 5b. Hardware validation checklist
 
-Everything below is **unverified** by this audit. No emulator or device run was performed on this
-branch; the host results are desktop JVM only (Windows 11, JDK 21.0.1) and must not be read as
-tablet performance.
+**Partly superseded.** This list was written before device work took place. The branch was
+subsequently built, installed and benchmarked on the physical tablet against `main` — see
+[device-memory-benchmark.md](device-memory-benchmark.md), which records the device, both commit
+hashes, the method and the raw numbers. That work covered process memory, startup, background and
+sustained-AR lifecycle, and found **no regression from this branch** (it did find a pre-existing AR
+teardown leak, documented there as B-1 and deliberately not fixed).
+
+What it did **not** cover is unchanged from the list below: nothing was measured with models of
+realistic complexity (the tablet holds only a 12-triangle test cube), and no AR placement, gesture
+interaction or tracked session took place, because the device was stationary. The desktop JVM
+timings in §5 remain desktop timings and are still not tablet performance.
+
+The remaining items below are therefore still open unless marked otherwise.
 
 Requires the field tablet:
 - ARCore session behaviour, geospatial anchor tracking and anchor rebuild.
