@@ -3830,9 +3830,17 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
         val warnings = assessment.warnings + if (epochWarning)
             listOf("Static-site epoch approximation; no epoch propagation") else emptyList()
+        val scaleDiagnostic = result.horizontalScaleDiscrepancyPpm?.let { ppm ->
+            fun displacement(distance: Double) = result.scaleDisplacementM(distance)?.let {
+                String.format(java.util.Locale.US,"%.4f m",it)
+            } ?: "unavailable"
+            String.format(java.util.Locale.US,
+                "Horizontal scale discrepancy (model / survey): %+.2f ppm. Hypothetical uniform-scale displacement at 100 m / 1 km from the model fit centroid: %s / %s. Not an error bound; scale is not corrected. Outside the control network, verify independent points.",
+                ppm,displacement(100.0),displacement(1000.0))
+        } ?: "Horizontal scale discrepancy unavailable: insufficient control spread."
         val message = listOf(
             "${result.fitCount} fit / ${result.checkCount} independent check (not fitted)",
-            geometry("Model",result.sourceGeometry),geometry("Survey",result.targetGeometry),
+            geometry("Model",result.sourceGeometry),geometry("Survey",result.targetGeometry),scaleDiagnostic,
             "Minimum heading RMS radius: ${result.minimumHeadingRadiusM} m in both frames",
             summary("Fit before",assessment.fitBefore),summary("Check before",assessment.checkBefore),
             solution("Translation only",result.translation,assessment.translationCheck),

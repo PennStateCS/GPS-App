@@ -22,4 +22,22 @@ class RegistrationAssessmentTest {
         assertNull(r.translation); assertNull(r.heading)
         assertEquals(0,r.fitCount)
     }
+
+    @Test fun scaleDiscrepancyVisibleEvenWhenRigidResidualPasses() {
+        val source=listOf(p(100.0,0.0),p(-100.0,0.0),p(0.0,100.0),p(0.0,-100.0))
+        val fit=source.mapIndexed { i,v -> ControlPoint("p$i",v,p(v.eastM/1.001,v.northM/1.001)) }
+        val check=listOf(ControlPoint("check",p(200.0,0.0),p(200.0/1.001,0.0)))
+        val result=RegistrationAssessment.calculate(fit,check,.1,RegistrationQuality.Criteria())
+        assertEquals(.0999000999000999,result.heading!!.fitResiduals.spatialRmsM,1e-12)
+        assertEquals(1000.0,result.horizontalScaleDiscrepancyPpm!!,1e-8)
+        assertEquals(.1998001998001998,result.scaleDisplacementM(200.0)!!,1e-12)
+        assertEquals(0.0,result.heading!!.transform.headingDeg,1e-9)
+        val withoutCheck=RegistrationAssessment.calculate(fit,emptyList(),.1,RegistrationQuality.Criteria())
+        assertEquals(result.horizontalScaleDiscrepancyPpm,withoutCheck.horizontalScaleDiscrepancyPpm)
+    }
+    @Test fun insufficientSpreadDoesNotInventScale() {
+        val result=RegistrationAssessment.calculate(listOf(ControlPoint("p",p(1.0,1.0),p(2.0,2.0))),emptyList(),.1,RegistrationQuality.Criteria())
+        assertNull(result.horizontalScaleDiscrepancyPpm)
+        assertNull(result.scaleDisplacementM(100.0))
+    }
 }

@@ -196,12 +196,14 @@ public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationAsses
 	public final fun getFitCount ()I
 	public final fun getHeading ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
 	public final fun getHeadingUnavailable ()Ljava/lang/String;
+	public final fun getHorizontalScaleDiscrepancyPpm ()Ljava/lang/Double;
 	public final fun getMinimumHeadingRadiusM ()D
 	public final fun getQuality ()Lio/github/pennstatecs/geokit/ar/calibration/RegistrationQuality$Result;
 	public final fun getSourceGeometry ()Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometry;
 	public final fun getTargetGeometry ()Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometry;
 	public final fun getTranslation ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
 	public fun hashCode ()I
+	public final fun scaleDisplacementM (D)Ljava/lang/Double;
 	public fun toString ()Ljava/lang/String;
 }
 
