@@ -1,5 +1,7 @@
 package app.surrealar.receiver.tilt
 
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
+
 import io.github.pennstatecs.geokit.receiver.emlid.nmea.EtcNotification
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidPositionReference
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltState

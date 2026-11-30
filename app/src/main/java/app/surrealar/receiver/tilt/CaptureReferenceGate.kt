@@ -1,5 +1,7 @@
 package app.surrealar.receiver.tilt
 
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
+
 import io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate
 import io.github.pennstatecs.geokit.gnss.capture.ReferenceEvidence
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidEpochReference

@@ -2,7 +2,7 @@ package app.surrealar.ui.home
 
 import app.surrealar.gnss.format.GnssStatusFormatter
 import app.surrealar.gnss.status.GnssStatusInterpreter
-import app.surrealar.receiver.tilt.EpochReference
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
 import app.surrealar.settings.model.CompensatedOutputSetting
 import app.surrealar.ui.home.HomeLiveSource.Link
 import app.surrealar.ui.home.HomeLiveSource.Live

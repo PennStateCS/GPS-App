@@ -184,12 +184,12 @@ class CaptureViewModel @Inject constructor(
      */
     val referenceWarning: StateFlow<String?> = _referenceWarning.asStateFlow()
 
-    private val _positionReference = MutableStateFlow<app.surrealar.receiver.tilt.EpochReference?>(null)
+    private val _positionReference = MutableStateFlow<io.github.pennstatecs.geokit.gnss.capture.EpochReference?>(null)
     /**
      * The position reference the running RS4 / RS4 Pro occupation is bound to (null: not bound yet, not an
      * RS4-class capture, or internal), for the capture dialog.
      */
-    val positionReference: StateFlow<app.surrealar.receiver.tilt.EpochReference?> = _positionReference.asStateFlow()
+    val positionReference: StateFlow<io.github.pennstatecs.geokit.gnss.capture.EpochReference?> = _positionReference.asStateFlow()
 
     private val _heightInvalidNow = MutableStateFlow(false)
     /** True while the latest epoch's vertical accuracy is an invalid marker (e.g. 999 m): epochs are not averaged. */
@@ -203,7 +203,7 @@ class CaptureViewModel @Inject constructor(
      * The position reference of the completed (or running) external occupation: POLE_TIP when the receiver
      * delivered tilt-compensated pole-tip positions, ANTENNA otherwise; null when not an RS4 / RS4 Pro capture.
      */
-    fun occupationPositionReference(): app.surrealar.receiver.tilt.EpochReference? = referenceGate?.bound
+    fun occupationPositionReference(): io.github.pennstatecs.geokit.gnss.capture.EpochReference? = referenceGate?.bound
 
     /**
      * The height to subtract from an external capture taken with [snap]'s settings. Receiver-compensated
@@ -212,7 +212,7 @@ class CaptureViewModel @Inject constructor(
      * offset (unchanged maths). Throws when the receiver settings could not be read.
      */
     fun externalAntennaOffsetM(snap: CaptureSettingsSnapshot?): Double {
-        if (occupationPositionReference() == app.surrealar.receiver.tilt.EpochReference.POLE_TIP) return 0.0
+        if (occupationPositionReference() == io.github.pennstatecs.geokit.gnss.capture.EpochReference.POLE_TIP) return 0.0
         return app.surrealar.settings.model.AntennaSetup.resolve(
             snap?.receiver ?: error("receiver settings unavailable"),
             app.surrealar.settings.model.ExternalReceiverProfile.fromLabel(snap?.externalProfileLabel)
@@ -227,7 +227,7 @@ class CaptureViewModel @Inject constructor(
      * schema change).
      */
     suspend fun externalCaptureMethod(default: String): String = when {
-        occupationPositionReference() == app.surrealar.receiver.tilt.EpochReference.POLE_TIP -> CAPTURE_METHOD_POLE_TIP
+        occupationPositionReference() == io.github.pennstatecs.geokit.gnss.capture.EpochReference.POLE_TIP -> CAPTURE_METHOD_POLE_TIP
         unconfirmedReferenceWarning() != null -> CAPTURE_METHOD_REFERENCE_UNCONFIRMED
         else -> default
     }
@@ -241,7 +241,7 @@ class CaptureViewModel @Inject constructor(
      */
     suspend fun unconfirmedReferenceWarning(): String? {
         val gate = referenceGate ?: return null
-        if (occupationPositionReference() == app.surrealar.receiver.tilt.EpochReference.POLE_TIP) return null
+        if (occupationPositionReference() == io.github.pennstatecs.geokit.gnss.capture.EpochReference.POLE_TIP) return null
         val snap = settingsAtStart()
         // Product decision (2026-11-25): only genuine uncertainty needs an acknowledgment. An unreadable profile counts
         // only once the stream itself showed an IMU receiver (Emlid ETC seen); a conventional RS2+ stream (no ETC)
@@ -621,7 +621,7 @@ class CaptureViewModel @Inject constructor(
         // Unreadable profile, or a profile without tilt: an ETC in the stream shows an IMU receiver, so the reference
         // is genuinely uncertain.
         if (profileKnown && !tiltProfile && !unknownProfileEtcSeen &&
-            c.reference != app.surrealar.receiver.tilt.EpochReference.NOT_APPLICABLE) {
+            c.reference != io.github.pennstatecs.geokit.gnss.capture.EpochReference.NOT_APPLICABLE) {
             unknownProfileEtcSeen = true
             _referenceWarning.value = PROFILE_MISMATCH_WARNING
             DiagnosticsLogger.w(DiagTags.CAPTURE, "Capture position reference unconfirmed: profile=${profile?.prefKey} has no tilt but ETC seen")
@@ -641,7 +641,7 @@ class CaptureViewModel @Inject constructor(
             is io.github.pennstatecs.geokit.gnss.capture.OccupationReferenceGate.Decision.Accept -> {
                 lastReferenceAdmitted = gate.lastAdmission?.let { ReferenceAdmission(fix, it, evidenceRevision) }   // committed in admitForAveraging
                 // RS2+ / generic (NOT_APPLICABLE) captures keep showing no tilt reference, as before.
-                if (c.reference != app.surrealar.receiver.tilt.EpochReference.NOT_APPLICABLE && _positionReference.value != gate.bound) {
+                if (c.reference != io.github.pennstatecs.geokit.gnss.capture.EpochReference.NOT_APPLICABLE && _positionReference.value != gate.bound) {
                     _positionReference.value = gate.bound
                     DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture position reference bound reference=${gate.bound} " +
                         "epoch=${c.reference} reason=${c.result?.reason} profile=${profile?.prefKey} output=${output.prefKey}")

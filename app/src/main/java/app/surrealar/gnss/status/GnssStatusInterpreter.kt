@@ -1,6 +1,6 @@
 package app.surrealar.gnss.status
 
-import app.surrealar.receiver.tilt.EpochReference
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
 import app.surrealar.settings.model.CompensatedOutputSetting
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 

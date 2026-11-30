@@ -9,7 +9,7 @@ import app.surrealar.receiver.selection.LiveSourceKind
 import app.surrealar.receiver.selection.LiveSourceState
 import app.surrealar.receiver.selection.ReceiverSelectionState
 import app.surrealar.receiver.selection.SourceTransition
-import app.surrealar.receiver.tilt.EpochReference
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
 import app.surrealar.receiver.tilt.TiltStatus
 import app.surrealar.receiver.tilt.TiltStatusText
 import app.surrealar.settings.model.ExternalReceiverSettings
