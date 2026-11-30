@@ -1,5 +1,9 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.geoid.Geoid2022TimeDependent
+
+import io.github.pennstatecs.geokit.geoid.TimeDependentGeoid
+
 import io.github.pennstatecs.geokit.geoid.Geoid2022Model
 import io.github.pennstatecs.geokit.geoid.GeoidAvailability
 import io.github.pennstatecs.geokit.geoid.GeoidModel

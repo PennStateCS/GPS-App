@@ -65,7 +65,7 @@ class PointsCsvExporterPhase2Test {
     @Test fun `GEOID2022 beta - header and System column name beta, dataset version and epoch, columns unchanged`() {
         val s = CoordinateSystemSettings(vertical = VerticalReference.GEOID2022, nsrs2022Preview = true)
         val c = CoordinateConverter({ _, _ -> null }, { null },
-            { app.surrealar.coords.Geoid2022TimeDependent(io.github.pennstatecs.geokit.geoid.Geoid2022Model.bundled()) },
+            { io.github.pennstatecs.geokit.geoid.Geoid2022TimeDependent(io.github.pennstatecs.geokit.geoid.Geoid2022Model.bundled()) },
             io.github.pennstatecs.geokit.datum.FrameTransformationRegistry.DEFAULT)
         val conv = { p: Coordinate ->
             c.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, isNad83 = false, epochYear = 2026.886), s)
