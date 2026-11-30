@@ -162,9 +162,10 @@ models, on-device geometry measurement, CSV/backup benchmarks, `heapprofd` nativ
 Every number here came from a command that ran. Where a measurement is a single sample it says so;
 where a conclusion is inferred rather than measured it says so.
 
-**Nine self-corrections are recorded rather than quietly amended.** Five were found by re-checking
-this directory against its own raw data, three by finishing work that had been blocked, and one by
-reading our own upstream bug report back against these documents:
+**Twelve self-corrections are recorded rather than quietly amended.** Five were found by
+re-checking this directory against its own raw data, three by finishing work that had been blocked,
+one by reading our own upstream bug report back against these documents, and three in the final
+hour by checking a `COMPLETED` status, and then an installed APK, against what was actually there:
 
 1. **Geometry over-estimate.** First stated as 3–5×; it is ~2–2.5× when compared correctly (G-1).
 2. **A run reported as completed that contained no AR at all.** The runner could not yet tell a
@@ -208,7 +209,34 @@ reading our own upstream bug report back against these documents:
    back against this directory — the kind of claim an ARCore engineer would check first, so the
    imprecision mattered.
 
-Corrections 7 and 8 are the ones that matter most, because both replace a dramatic number with an
-undramatic one. The honest summary of this work is that **one real memory defect was found, fixed
-and confirmed**, and that several of the larger figures first attached to it did not survive
-repetition.
+10. **A second run reported `COMPLETED` that was mostly not the test it claimed.** The 120-minute
+    AR soak reported `COMPLETED in 121.4 min`. It contained **34.9 minutes of AR**; the package was
+    replaced at 04:03, the process restarted on Home, and the harness sampled the new pid for a
+    further 84.5 minutes. This is correction 2 recurring in a different place — the runner had been
+    taught to verify AR *at launch* and still could not tell when AR *stopped*. It now re-checks pid
+    and thread count on every sample. Two instances of the same class of error in one session is the
+    strongest argument in this directory for not trusting a status line.
+11. **"Play Protect force-stopped the app" — asserted, then withdrawn within the hour.**
+    `killDueToPackageUpdate` is simply what Android logs when any `pm install -r` replaces a
+    package; it appears 7 times here and 5 match the harness's own installs. Something outside the
+    harness replaced the package at 04:03, but naming Play Protect as the cause was reading a
+    mechanism into a correlation. What Play Protect demonstrably *did* do — hold the foreground and
+    fail D7 — was observed directly and stands.
+12. **The build under test was not the build installed.** Checksumming the installed APK found the
+    device running `main` although the last harness install was the fix build. The device had
+    reverted silently. N-12 survives — pid continuity proves its 34.9 minutes ran on the fix build —
+    but **segment B's build is now simply unknown**, and had the revert come 20 minutes earlier the
+    finding would have been attributed to the wrong build with nothing in the logs to contradict it.
+    This directory hashed the installed artefact **once, at the end**. That is now a documented
+    requirement for both ends of every long run.
+
+Corrections 7 and 8 are the ones that matter most for the findings, because both replace a dramatic
+number with an undramatic one. Corrections 2, 10 and 12 matter most for the *method*: twice a run
+reported success while measuring something else, and once the artefact under test changed without
+notice. All three were caught by checking a claim against the raw data behind it, and nothing else
+would have caught them.
+
+The honest summary of this work is that **one real memory defect was found, fixed and confirmed**;
+that several of the larger figures first attached to it did not survive repetition; and that the
+last measurement of the night found **a second, unrelated growth (N-12) that the fix does not
+address** and that no benchmark here was shaped to see.
