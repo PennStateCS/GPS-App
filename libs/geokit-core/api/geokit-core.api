@@ -1258,6 +1258,7 @@ public final class io/github/pennstatecs/geokit/exchange/SurveyPointCsv {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/exchange/SurveyPointCsv;
 	public final fun decode (Ljava/lang/String;)Ljava/util/List;
 	public final fun encode (Ljava/util/List;)Ljava/lang/String;
+	public final fun quoteField (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/geoid/CompositeGeoidTileSource : io/github/pennstatecs/geokit/geoid/GeoidTileSource {

@@ -21,7 +21,7 @@ public object SurveyPointCsv {
         append("id,x,y,z,description\r\n")
         for (p in points) {
             append(listOf(p.id,plain(p.x),plain(p.y),p.z?.let(::plain) ?: "",p.description)
-                .joinToString(",") { quote(it) })
+                .joinToString(",") { quoteField(it) })
             append("\r\n")
         }
     }
@@ -49,7 +49,8 @@ public object SurveyPointCsv {
     private fun plain(v: Double): String =
         java.math.BigDecimal.valueOf(v).stripTrailingZeros().toPlainString().let { if ('.' in it) it else "$it.0" }
 
-    private fun quote(s: String): String =
+    /** Encode one literal CSV field; spreadsheet-specific policies remain the caller's responsibility. */
+    public fun quoteField(s: String): String =
         if(s.any{it==','||it=='"'||it=='\r'||it=='\n'}) "\"" + s.replace("\"","\"\"") + "\"" else s
 
     private fun parse(s: String): List<List<String>> {

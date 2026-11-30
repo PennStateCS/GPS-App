@@ -20,4 +20,15 @@ class CoordinateSpatialQueriesTest {
         assertNull(legacy.crsEpsg)
         assertNull(legacy.sourceFrame)
     }
+
+    @Test fun wrappedAndGlobalBoundsPreserveDatelineSemantics() {
+        val east=row("east",4326,lon=179.0)
+        val west=row("west",4326,lon=-179.0)
+        val seam=row("seam",4326,lon=180.0)
+        val other=row("other",4326,lon=0.0)
+        val rows=listOf(east,west,seam,other)
+        assertEquals(listOf(east,west,seam),CoordinateSpatialQueries.within(rows,40.0,170.0,42.0,-170.0))
+        assertEquals(rows,CoordinateSpatialQueries.within(rows,40.0,-180.0,42.0,180.0))
+        assertEquals(listOf(seam),CoordinateSpatialQueries.within(rows,40.0,180.0,42.0,-180.0))
+    }
 }
