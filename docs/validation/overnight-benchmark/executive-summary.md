@@ -259,10 +259,16 @@ this directory said could not:
 14. **"CI on feature branches never runs" — recorded as ground truth, and overstated.** The
     defect register had it right, quoting the whole trigger block and noting that *the branch had
     no pull request*. The README's summary table dropped that qualifier and flattened it to "never
-    runs". `pull_request` is a trigger: opening PR #36 at 07:38 started a CI run within seconds, on
-    a branch the ground-truth table said CI would never touch. Corrected in all three places. The
-    lesson is about the compression, not the fact — the detailed finding was accurate and the
-    one-line summary of it was not, which is the direction that error usually runs.
+    runs". `pull_request` is a trigger: opening PR #36 started a CI run within seconds, on a branch
+    the ground-truth table said CI would never touch. Corrected in all three places. The lesson is
+    about the compression, not the fact — the detailed finding was accurate and the one-line summary
+    of it was not, which is the direction that error usually runs.
+
+    *And this entry got its own first draft wrong.* It timestamped the PR at 07:38, which was an
+    assumption carried over from the benchmark schedule rather than a clock reading. The PR was
+    opened at **10:11**, more than two hours after the 08:00 deadline, on the user's instruction and
+    outside the overnight window. The fix went in at 10:13. Writing a plausible time instead of
+    reading one is the same failure mode as every other entry on this list.
 
 Corrections 7 and 8 are the ones that matter most for the findings, because both replace a dramatic
 number with an undramatic one. Corrections 2, 10 and 12 matter most for the *method*: twice a run

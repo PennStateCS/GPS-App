@@ -66,7 +66,7 @@ its arm tag is wrong and that the APK checksum, not the tag, identifies the buil
 | R7 | Path-safety tests for deletion containment | `COMPLETED` | 10 adversarial cases, all passing |
 | R8 | Full regression on the fix branch | `COMPLETED` | 2374 tests, 0 failures, 4 skipped; lint, assemble and `checkKotlinAbi` green |
 | R9 | Physical-storage validation of the cleaners | `PARTIALLY_COMPLETED` | filesystem premise validated on device (f2fs: symlinks creatable, hard links refused, canonical resolution escapes detected); cleaner code itself still JVM-only — `file-deletion-safety.md` |
-| R10 | CI status of the fix branch | `COMPLETED` | **green on `9d3d0690`** (run `46361840764`, both jobs). An earlier run failed on a Robolectric artifact download (**N-10**, 62/62 identical network stacks); D-13 confirmed from the workflow triggers, and **narrowed at 07:41**: `pull_request` is a trigger, so opening PR #36 started a run at once — D-13 is "a push to a feature branch runs nothing", not "CI never runs" |
+| R10 | CI status of the fix branch | `COMPLETED` | **green on `9d3d0690`** (run `46361840764`, both jobs). An earlier run failed on a Robolectric artifact download (**N-10**, 62/62 identical network stacks); D-13 confirmed from the workflow triggers, and **narrowed at 10:13**: `pull_request` is a trigger, so opening PR #36 started a run at once — D-13 is "a push to a feature branch runs nothing", not "CI never runs" |
 
 ## Blockers
 
@@ -92,6 +92,12 @@ benchmark assets removed. Verified rather than asserted:
 | Device health | thermal status **0** (AP 36.5 °C, battery 21.3 °C), battery 100 % on USB, `MemAvailable` 7.97 GiB, `adb` round-trip 146–207 ms |
 
 Two notes a reader should have:
+
+**The table above is the 07:29 state, and it is the last device reading in this directory.** The
+tablet was disconnected from `adb` some time after 07:33 and is no longer attached, so nothing here
+has been re-verified since. That is the expected end state rather than a problem: the app was
+force-stopped and confirmed not running, no benchmark or tracing process was left behind, and the
+restore had already completed. But no claim about the device should be read as current.
 
 **The reinstall was skipped on purpose.** The device was found on `main` already (see `environment.md`
 on the silent revert). Every `pm install -r` replaces the package, kills the process and re-triggers
