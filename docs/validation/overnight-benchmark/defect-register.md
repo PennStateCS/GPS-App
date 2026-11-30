@@ -201,6 +201,11 @@ Gradle cache.
 62 unrelated test classes, with an identical network stack and a passing pure-JVM job, is an
 infrastructure failure.
 
+**Confirmed by re-run.** Run `46361840764` on `9d3d0690` — the same branch, four commits later, with
+the N-1 fix unchanged — completed **green on both jobs**: `geokit libraries (JVM)` success,
+`Android app` success. Identical code path, different outcome, so the earlier failure was transient
+by demonstration rather than by argument. **The fix branch is CI-green.**
+
 **Correction available (not applied).** Add Robolectric's `android-all` jars to the Actions cache,
 or set `robolectric.offline=true` with a vendored dependency, or configure
 `robolectric.dependency.repo.url` to an internal mirror. Not applied here: it changes CI
@@ -219,3 +224,53 @@ on:
 
 A push to any branch other than `main` runs nothing, and the branch had no pull request, so no run
 was ever created. Both CI runs seen tonight were manual `workflow_dispatch` invocations.
+
+---
+
+## N-11 — The "mesh too large" message quotes a ceiling the device cannot reach — **Confirmed, not fixed**
+
+| | |
+|---|---|
+| Severity | **Low** (misleading message; no data or accuracy risk) |
+| Component | `ui/openinar/ModelGeometryAvailability.kt:10` |
+| On `main`? | **Yes** — pre-existing |
+| User impact | A user whose model is refused for exact selection is told a limit **1.75× larger** than the real one, so a model well under the stated limit is rejected with no explanation that fits. |
+| Surveying accuracy | None — exact selection is unavailable either way; only the explanation is wrong |
+
+**Root cause.** The message is a fixed string:
+
+```
+MESH_LIMIT("Exact selection is unavailable: mesh exceeds this device's indexing limit
+            (up to 200,000 vertices or 300,000 triangles)")
+```
+
+It says *"this device's"* but the figures are the library's compile-time constants
+(`MAX_VERTICES` / `MAX_TRIANGLES`). The limit actually applied is derived at runtime from the heap:
+`GeometryIndexBudget.buildLimits(available)`, which on this tablet yields **114,457 vertices /
+171,685 triangles** — the budget is `maxMemory()/8`, capped at 64 MiB, and this device's
+`heapgrowthlimit` is 256 MiB.
+
+| | vertices | triangles |
+|---|---:|---:|
+| Message claims | 200,000 | 300,000 |
+| Actually admitted (256 MiB heap) | **114,457** | **171,685** |
+| Heap required to admit the claimed ceiling | — | **432 MiB** |
+
+So the stated maximum is not reachable on any device with less than ~432 MiB of heap, and a model of
+(say) 250,000 triangles is refused while the message says 300,000 is allowed.
+
+**Reproduction.** Arithmetic from the shipped constants, verified independently in
+`model-capacity.md`: `buildEstimate(200_000, 300_000)` = 57,848,576 B = 55.2 MiB, against a 32 MiB
+capacity. Confirmed by the capacity benchmark, which admits 171,685 triangles and refuses more.
+
+**Correction (not applied).** Interpolate the figures actually in force — the `buildLimits` result
+for the current heap — into the message instead of the constants. This is **not** a one-line change:
+every `ModelGeometryAvailability` entry carries a fixed `message` string, so a per-device message
+means giving this entry a parameterised form. Deferred for the same reason as N-6: the AR path had
+already been changed for N-1 and had a clean regression recorded against it, and restructuring an
+enum for a Low-severity wording issue was not worth invalidating that at this point in the window.
+
+**Relationship to N-3.** This is the user-visible face of N-3. N-3 says the cost model is ~2–2.5×
+pessimistic; N-11 is the consequence a user actually meets. Re-deriving the budget constant (the
+N-3 recommendation) would narrow this gap but **not** close it — the message would still be quoting
+constants rather than the limit in force, so both need doing.
