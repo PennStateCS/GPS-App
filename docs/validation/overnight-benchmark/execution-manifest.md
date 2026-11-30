@@ -12,7 +12,7 @@ omitted. Statuses follow §7 of the brief.
 |---|---|---|---|
 | D1 | Environment capture (device, heap, thermal, receiver) | `COMPLETED` | `environment.md` |
 | D2 | Schema compatibility check across builds | `COMPLETED` | all builds schema 15; data preserved every install |
-| D3 | Cold start × 5, three builds | `COMPLETED` | 1272–1347 ms medians, ranges overlapping |
+| D3 | Cold start × 5, three builds | `COMPLETED` | medians 1306 / 1272 / 1347 ms (base/fix/largeheap); pooled sd 35 ms — no build difference |
 | D4 | Idle memory, three builds | `COMPLETED_WITH_FINDINGS` | ~25 MB sample-to-sample variance; not a usable discriminator |
 | D5 | AR enter/leave A/B, repeats | `BLOCKED` | **B-1**; one single-run measurement survives, provisional |
 | D6 | AR continuous soak | `BLOCKED` | B-1 |
@@ -20,7 +20,7 @@ omitted. Statuses follow §7 of the brief.
 | D8 | Non-AR soak segment 1 (15 min) | `COMPLETED` | flat after warm-up |
 | D9 | Non-AR soak segment 2 (3.4 h) | `RUNNING` | ends ~04:00; appended at 07:30 |
 | D10 | File-descriptor sampling | `RUNNING` | parallel sampler; main script records 0 without `run-as` |
-| D11 | `largeHeap` behavioural comparison | `PARTIALLY_COMPLETED` | APK built and installed; effect not observable without model loading |
+| D11 | `largeHeap` behavioural comparison | `PARTIALLY_COMPLETED` | committed Dalvik heap 77.2–77.4 MB with the flag vs 77.2–79.1 MB without — indistinguishable; cap not reachable without model loading |
 | D12 | Model import / loading benchmarks | `SKIPPED` | import workflow off-limits; tablet holds real field data |
 | D13 | Multi-model stress | `SKIPPED` | depends on D12 |
 | D14 | Frame timing under tracking | `SKIPPED` | needs a moving tablet |
@@ -55,9 +55,10 @@ omitted. Statuses follow §7 of the brief.
 | R7 | Path-safety tests for deletion containment | `COMPLETED` | 10 adversarial cases, all passing |
 | R8 | Full regression on the fix branch | `COMPLETED` | 2374 tests, 0 failures, 4 skipped; lint, assemble and `checkKotlinAbi` green |
 | R9 | Physical-storage validation of the cleaners | `DEFERRED` | needs device filesystem |
+| R10 | CI status of the fix branch | `COMPLETED_WITH_FINDINGS` | **N-10**: dispatched run failed on a Robolectric artifact download, 62/62 identical network stacks; D-13 confirmed from the workflow triggers |
 
 ## Blockers
 
 | id | Status | Impact |
 |---|---|---|
-| B-1 | `BLOCKED` | Device AR navigation (DeX windowing + unstable layout). Cost D5, D6, D7. Seventeen approaches recorded in `blockers.md`. |
+| B-1 | `BLOCKED` | Device AR navigation (DeX windowing + unstable layout). Cost D5, D6, D7. Fifteen approaches recorded in `blockers.md`. |

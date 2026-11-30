@@ -135,3 +135,87 @@ demonstrated. Worth instrumenting close-start/close-complete with session ids re
 Robolectric `ShadowActivityThread` NPE under full-suite load; passes in isolation, and the same
 suite passed 2363/0 earlier. Test-infrastructure flake, recorded so it is not mistaken for a
 regression from N-1.
+
+---
+
+## N-9 — Coordinate list, bounds and nearest queries are O(n) — **Confirmed (desktop), forward-looking**
+
+| | |
+|---|---|
+| Severity | **Medium** (scaling cliff; no present impact) |
+| Component | `data/local/db` coordinate DAO |
+| On `main`? | **Yes** — pre-existing |
+| User impact | None today (device holds **6** coordinates). At tens of thousands of points the coordinate list and map load take ~1 s, and `observeAll` re-pays it on every insert during a capture session. |
+| Surveying accuracy | **None** — this is latency only; no result changes |
+
+**Root cause.** `getAllCoordinatesList`, `observeAll`, `getWithinBBox` and `getNearest` are full
+scans. For `getWithinBBox` this is **deliberate and documented in the DAO**: filtering raw
+mixed-datum coordinates in SQL could exclude valid candidates before transformation. That is a
+correctness-over-speed decision and the right one; its cost is now quantified rather than unknown.
+
+**Evidence.** `DatabaseScaleBenchmark.kt`, 100 → 50,000 records. 10 k → 50 k is 5× the rows for
+8.3× the time; at 50,000 each query is ~1 s (`getNearest` worst at 1143 ms). Indexed paths stay
+flat — `getById` and `count` ~1 ms at every size — which confirms the primary-key index works and
+isolates the cost to the scans. Full table and curve shapes in `database-performance.md`.
+
+**Robolectric SQLite is not Android SQLite**, so the absolute times do not transfer; the linear
+shape, which is what identifies a full scan, does.
+
+**Correction (not applied, deliberately).** Do nothing while jobs are small. If large jobs become
+real: page the list query, then consider an indexed normalised-WGS84 shadow column for bounds
+queries, which would let SQL filter without the mixed-datum hazard. Measure on-device first.
+
+---
+
+## N-10 — CI's Android job fetches Robolectric's runtime jar over the network with no cache or fallback — **Confirmed, not fixed**
+
+| | |
+|---|---|
+| Severity | **Medium** (CI reliability; no runtime impact) |
+| Component | `.github/workflows/ci.yml`, Robolectric configuration |
+| On `main`? | **Yes** — pre-existing |
+| User impact | None at runtime. Blocks merges non-deterministically. |
+| Surveying accuracy | None |
+
+**Root cause.** Robolectric downloads its `android-all` runtime jar from Maven Central when the
+first Robolectric test class initialises. The workflow caches Gradle state but nothing pins or
+pre-fetches that artifact, and Robolectric has no offline fallback, so a single transient network
+error fails **every** Robolectric test class in the module.
+
+**Evidence.** Run `46360975754` (commit `ff6a90b5`): `2009 tests completed, 62 failed, 1 skipped`.
+All 62 failures are `classMethod FAILED` — failure during class initialisation, before any test
+body ran — and all 62 share one stack:
+
+```
+java.lang.AssertionError at MavenArtifactFetcher.java:129
+Caused by: java.util.concurrent.ExecutionException at AbstractFuture.java:168
+Caused by: java.io.IOException at HttpURLConnection.java:2028
+```
+
+Checked explicitly: 62 of 62 failures carry `MavenArtifactFetcher.java:129`, and no failure has any
+other root cause. The `geokit libraries (JVM)` job in the same run **passed** — those tests are pure
+JVM and use no Robolectric. The same suite passes locally, where the artifact is already in the
+Gradle cache.
+
+**This is not a code defect and not attributable to N-1.** A failure during class initialisation of
+62 unrelated test classes, with an identical network stack and a passing pure-JVM job, is an
+infrastructure failure.
+
+**Correction available (not applied).** Add Robolectric's `android-all` jars to the Actions cache,
+or set `robolectric.offline=true` with a vendored dependency, or configure
+`robolectric.dependency.repo.url` to an internal mirror. Not applied here: it changes CI
+configuration, which is outside the benchmark's scope and was frozen for the night.
+
+**Relationship to D-13.** The branch audit recorded D-13 — CI never ran on this feature branch.
+That is now confirmed from the workflow file rather than inferred: the triggers are
+
+```yaml
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+```
+
+A push to any branch other than `main` runs nothing, and the branch had no pull request, so no run
+was ever created. Both CI runs seen tonight were manual `workflow_dispatch` invocations.

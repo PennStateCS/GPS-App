@@ -32,6 +32,42 @@ blocked is named, with what would unblock it.
 | N-7 | No coordination between async session close and next construction | Suspected | No effect measured |
 | N-8 | `DataSettingsControllerTest` flaky under load | — | Test infra, not a product defect |
 | N-9 | List/bounds/nearest queries are O(n), ~1 s at 50 k records | Medium | Forward-looking; device has 6 records |
+| N-10 | CI fetches Robolectric's runtime jar per run, no cache or fallback | Medium | Pre-existing; fails CI non-deterministically |
+
+## Summary comparison — the three builds
+
+`fix` is the material-provider correction applied on top of the feature branch, so **the fix's own
+effect is the branch → fix column**; `main` is shown for context and is confounded with the
+branch's other changes.
+
+| Measure | `main` `e565a5a5` | branch `2c3b4586` | **fix** `1b24c48e` | `exp/large-heap` `33068729` | Verdict |
+|---|---:|---:|---:|---:|---|
+| AR PSS growth / 5 cycles | 73.2 MB | 55.4 MB | **30.2 MB** | n/m | **−46 %** vs branch — *single run* |
+| AR native growth / 5 cycles | 32.7 MB | 25.8 MB | **11.0 MB** | n/m | **−57 %** vs branch — *single run* |
+| AR thread growth / 5 cycles | 26 | 23 | 22 | n/m | unchanged — ARCore's, not ours (N-2) |
+| Cold start, median (D3) | 1306 ms *(n=4)* | — | 1272 ms *(n=5)* | 1347 ms *(n=5)* | **no difference** — pooled sd 35 ms |
+| Cold start, independent set | 1320 ms *(n=9)* | — | 1285 ms *(n=15)* | — | **no difference** — Mann-Whitney p = 0.28 |
+| Committed Dalvik heap, idle | *not comparable* | — | 77.2–79.1 MB | 77.2–77.4 MB | `largeHeap` changed **nothing** |
+| Unit tests | 2363 pass | 2363 pass | **2374 pass, 0 fail, 4 skip** | n/m | +10 new path-safety tests |
+| CI | n/m | n/m | see N-10 | n/m | blocked by a CI infrastructure defect |
+
+*n/m = not measured.* Every blank is a measurement that was not taken, not a zero.
+
+**Cold start is unaffected by either change.** Two independently collected datasets agree: the
+dedicated five-repeat measurement (medians 1306 / 1272 / 1347 ms, pooled sd 35 ms — the deltas are
+about one standard deviation) and the twenty-four cold starts captured incidentally before the AR
+cycles (1320 vs 1285 ms, Mann-Whitney p = 0.28). This is the *expected* result: the fix adds one
+object construction at renderer setup and one destroy call at teardown, neither on the startup path.
+The second dataset is usable even though some of those runs later failed their AR phase, because
+cold start is recorded by `am start` before any tap is attempted.
+
+**`largeHeap` is not worth shipping on this evidence.** The committed Dalvik heap was
+**77.2–77.4 MB with `largeHeap="true"` and 77.2–79.1 MB without it** — indistinguishable. The app
+never approaches the 256 MiB cap in a session with no model loaded, so the flag changes nothing
+measurable; and because `dumpsys meminfo` reports *committed* rather than maximum heap, this
+experiment could not confirm the cap moved at all. The `main` idle column is marked *not comparable*
+rather than filled in: those samples were taken at a different point in app warm-up (committed heap
+35.7–39.0 MB, 84 threads versus 86–92), so the difference is warm-up state, not build.
 
 ## Answers to the research questions
 
@@ -69,7 +105,7 @@ database alone until jobs grow past a few thousand points.
 
 **Blocker B-1 — device AR navigation.** The tablet is in Samsung DeX; `am start` opens the app in a
 freeform window and the status bar's presence shifts the layout ~75 px, so tap coordinates are
-unstable. Ten approaches were tried and are listed in `blockers.md`. This cost the AR A/B repeats,
+unstable. Fifteen approaches were tried and are listed in `blockers.md`. This cost the AR A/B repeats,
 the AR soak and the navigation soak. A reboot was deliberately not attempted — it would probably
 clear DeX, but a locked screen would have cost all remaining unattended device time.
 
