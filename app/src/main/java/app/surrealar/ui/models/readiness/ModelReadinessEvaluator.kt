@@ -1,9 +1,8 @@
 package app.surrealar.ui.models.readiness
 
-import io.github.pennstatecs.geokit.ar.model.PlacementResolution
-
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
 import io.github.pennstatecs.geokit.ar.model.Vec3
 import java.util.Locale
 import io.github.pennstatecs.geokit.ar.model.ModelTransform
@@ -106,7 +105,7 @@ object ModelReadinessEvaluator : ReadinessRules {
 
     /** The renderer's scale rule (PlacementResolution: invalid stored values → 1). */
     private fun scaleOf(facts: ModelFacts, link: LinkFacts?): Double =
-        app.surrealar.ui.openinar.PlacementResolution.scale(link?.scale, facts.defaultScale)
+        PlacementResolution.scale(link?.scale, facts.defaultScale)
 
     private fun effScale(facts: ModelFacts, geo: Geo, link: LinkFacts?) = geo.ns * scaleOf(facts, link)
 
@@ -192,7 +191,7 @@ object ModelReadinessEvaluator : ReadinessRules {
      */
     private fun place(facts: ModelFacts, geo: Geo, link: LinkFacts?): Placed {
         // Values as the renderer resolves them (PlacementResolution: invalid stored values sanitised the same way).
-        val f = app.surrealar.ui.openinar.PlacementResolution::finite
+        val f = PlacementResolution::finite
         val origin = ModelPlacementOrigin.from(link?.placementOrigin)
         val custom = Vec3(f(link?.originOffsetXM, null).toFloat(), f(link?.originOffsetYM, null).toFloat(), f(link?.originOffsetZM, null).toFloat())
         val vo = f(link?.verticalOffsetM, null)
