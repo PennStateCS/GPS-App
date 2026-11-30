@@ -1,5 +1,9 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import io.github.pennstatecs.geokit.geoid.Geoid18Grid
 import io.github.pennstatecs.geokit.projection.SpcsZones
 
@@ -32,7 +36,7 @@ class CoordinateSystemReferenceTest {
 
     @Test fun `WGS84 receiver point in PA North US feet with NAVD88`() {
         val conv = CoordinateConverter { lat, lon -> geoid.undulation(lat, lon) }
-        val src = SourcePosition(41.3477, -76.0226, 390.0, receiverMslM = 424.0, isNad83 = false, epochYear = 2026.886)
+        val src = SourcePosition(41.3477, -76.0226, 390.0, receiverMslHeightM = 424.0, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886)
         val out = conv.convert(src, CoordinateSystemSettings(
             horizontal = HorizontalSystem.STATE_PLANE, unit = LinearUnit.US_SURVEY_FEET,
             vertical = VerticalReference.NAVD88_GEOID18))
@@ -47,7 +51,7 @@ class CoordinateSystemReferenceTest {
 
     @Test fun `a NAD83 receiver point is not shifted again`() {
         val conv = CoordinateConverter { _, _ -> null }
-        val src = SourcePosition(41.3477, -76.0226, 390.0, null, isNad83 = true, epochYear = 2026.886)
+        val src = SourcePosition(41.3477, -76.0226, 390.0, null, datum = GeodeticDatum.NAD83_2011, epochYear = 2026.886)
         val out = conv.convert(src, CoordinateSystemSettings(horizontal = HorizontalSystem.STATE_PLANE))
         assertEquals(744_552.966, out.easting!!, 0.001)
         assertEquals(132_599.685, out.northing!!, 0.001)
@@ -55,7 +59,7 @@ class CoordinateSystemReferenceTest {
 
     @Test fun `defaults reproduce the old display - WGS84 lat lon, metres, receiver MSL`() {
         val conv = CoordinateConverter { _, _ -> null }
-        val src = SourcePosition(41.3477, -76.0226, 390.0, receiverMslM = 424.1, isNad83 = false, epochYear = 2026.886)
+        val src = SourcePosition(41.3477, -76.0226, 390.0, receiverMslHeightM = 424.1, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886)
         val out = conv.convert(src, CoordinateSystemSettings())
         assertEquals(41.3477, out.latDeg, 0.0)
         assertNull(out.easting)
@@ -65,7 +69,7 @@ class CoordinateSystemReferenceTest {
 
     @Test fun `NAVD88 outside coverage says why`() {
         val conv = CoordinateConverter { _, _ -> null }
-        val src = SourcePosition(61.2, -149.9, 100.0, null, isNad83 = false, epochYear = 2026.886)
+        val src = SourcePosition(61.2, -149.9, 100.0, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886)
         val out = conv.convert(src, CoordinateSystemSettings(vertical = VerticalReference.NAVD88_GEOID18))
         assertNull(out.height)
         assertEquals("outside GEOID18 coverage", out.heightUnavailableReason)

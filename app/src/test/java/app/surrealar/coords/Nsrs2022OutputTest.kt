@@ -1,5 +1,7 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import io.github.pennstatecs.geokit.geoid.Geoid2022TimeDependent
 
 import app.surrealar.data.export.PointsCsvExporter
@@ -51,7 +53,7 @@ class Nsrs2022OutputTest {
     )
 
     private fun src(p: DoubleArray, epoch: Double, datum: GeodeticDatum = GeodeticDatum.WGS84_ITRF2014) =
-        SourcePosition(p[0], p[1], p[2], p[2] - 30.0, isNad83 = datum == GeodeticDatum.NAD83_2011, epochYear = epoch, datum = datum)
+        SourcePosition(p[0], p[1], p[2], p[2] - 30.0, epochYear = epoch, datum = datum)
 
     private fun expectedFrame(s: SourcePosition, target: ReferenceFrame): GeodeticPosition =
         (beta.find(s.datum.frame, target, CoordinateEpoch(s.epochYear)) as FrameTransformationLookup.Available)
@@ -205,7 +207,7 @@ class Nsrs2022OutputTest {
             for (e in epochs) {
                 // The WGS84 (ITRF2014) position whose zone-frame coordinates at epoch e are NGS's point.
                 val w = (beta.find(z.frame!!, ReferenceFrame.WGS84_AS_ITRF2014, CoordinateEpoch(e)) as FrameTransformationLookup.Available).apply(framePos)
-                val out = converter.convert(SourcePosition(w.latDeg, w.lonDeg, w.heightM, null, isNad83 = false, epochYear = e), spcs(code))
+                val out = converter.convert(SourcePosition(w.latDeg, w.lonDeg, w.heightM, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = e), spcs(code))
                 assertEquals("$code $e N", row[4] as Double, out.northing!!, 0.0015)
                 assertEquals("$code $e E", row[5] as Double, out.easting!!, 0.0015)
             }
@@ -301,7 +303,7 @@ class Nsrs2022OutputTest {
         // Preview OFF: the saved beta choice is not used, the capture time as before.
         assertEquals(legacy, storedEpochYear(c, CoordinateSystemSettings(datum = OutputDatum.NATRF2022)), 0.0)
         assertEquals(legacy, storedEpochYear(c, spcs("421001").copy(nsrs2022Preview = false)), 0.0)
-        val out = converter.convert(storedSourcePosition(c, spcs("421001")), spcs("421001"))
+        val out = converter.convert(storedGeoSourcePosition(c, spcs("421001")), spcs("421001"))
         assertEquals(2025.5, out.epochYear!!, 0.0)
         assertTrue(CoordinateFormat.systemSummary(out).contains("NATRF2022 epoch 2025.500"))
     }
@@ -309,14 +311,14 @@ class Nsrs2022OutputTest {
     @Test fun `CSV - SPCS2022 keeps the PNEZD columns, the System column names zone, frame, epoch and beta`() {
         val c = Coordinate(id = "P1", name = "P1", latitude = 40.7934, longitude = -77.86, altitude = 350.0,
             timestamp = 1_795_000_000_000L, icon = "", color = 0, crsEpsg = 4979)
-        val conv = { p: Coordinate -> converter.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, isNad83 = false, epochYear = 2026.886), spcs("421003", v = VerticalReference.ELLIPSOIDAL)) }
+        val conv = { p: Coordinate -> converter.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886), spcs("421003", v = VerticalReference.ELLIPSOIDAL)) }
         val lines = PointsCsvExporter.build(listOf(c), conv).trim().lines()
         assertEquals("Point,Northing (m),Easting (m),Elevation (m h),Description,System", lines[0])
         assertEquals("SPCS2022 421003 (beta) · NATRF2022 epoch 2026.886 · m · h · EPP2022 beta 2025-06-16 · NGS beta zones 2026-05-14",
             lines[1].substringAfterLast(','))
         assertEquals(6, lines[1].split(",").size)
         val geo = PointsCsvExporter.build(listOf(c)) { p ->
-            converter.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, isNad83 = false, epochYear = 2026.886),
+            converter.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886),
                 CoordinateSystemSettings(datum = OutputDatum.NATRF2022, nsrs2022Preview = true))
         }.trim().lines()
         assertEquals("Point,Latitude,Longitude,Elevation (m H rcvr),Description,System", geo[0])

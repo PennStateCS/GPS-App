@@ -1,5 +1,9 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import io.github.pennstatecs.geokit.projection.SpcsZones
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.HorizontalSystem
@@ -17,7 +21,7 @@ class SpcsZoneSettingsTest {
 
     @Test fun `converter uses the selected zone and flags a point outside it`() {
         val conv = CoordinateConverter { _, _ -> null }
-        val src = SourcePosition(34.0522, -118.2437, 100.0, null, isNad83 = true, epochYear = 2026.9)
+        val src = SourcePosition(34.0522, -118.2437, 100.0, null, datum = GeodeticDatum.NAD83_2011, epochYear = 2026.9)
         val ca5 = SpcsZones.all.first { it.ngsZone == 405 }
         val ok = conv.convert(src, CoordinateSystemSettings(HorizontalSystem.STATE_PLANE, spcsZoneEpsg = ca5.epsg))
         val (e, n) = ca5.projection.forward(34.0522, -118.2437)

@@ -1,5 +1,9 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.LinearUnit
 import app.surrealar.settings.model.VerticalReference
@@ -83,7 +87,7 @@ class NonBlockingGeoidModelTest {
     @Test fun `converter shows the loading reason in place of the EGM height`() {
         val converter = CoordinateConverter({ _, _ -> null }) { id -> if (id == GeoidModelId.EGM96) model else null }
         val s = CoordinateSystemSettings(vertical = VerticalReference.EGM96, unit = LinearUnit.METERS)
-        val src = SourcePosition(40.0, -77.0, 100.0, null, isNad83 = false, epochYear = 2026.5)
+        val src = SourcePosition(40.0, -77.0, 100.0, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.5)
         val p = converter.convert(src, s)
         assertNull(p.height)
         assertEquals("EGM96 data is loading", p.heightUnavailableReason)

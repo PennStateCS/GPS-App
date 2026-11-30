@@ -1,7 +1,9 @@
 package app.surrealar.data.export
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
 import app.surrealar.coords.CoordinateConverter
-import app.surrealar.coords.SourcePosition
+import io.github.pennstatecs.geokit.convert.SourcePosition
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.HorizontalSystem
@@ -20,7 +22,7 @@ class PointsCsvExporterTest {
 
     private fun convert(s: CoordinateSystemSettings) = { c: Coordinate ->
         CoordinateConverter { _, _ -> -31.601 }.convert(
-            SourcePosition(c.latitude, c.longitude, c.altitude, null, isNad83 = true, epochYear = 2026.9), s)
+            SourcePosition(c.latitude, c.longitude, c.altitude, null, datum = GeodeticDatum.NAD83_2011, epochYear = 2026.9), s)
     }
 
     @Test fun `PNEZD in PA North US feet with NAVD88`() {

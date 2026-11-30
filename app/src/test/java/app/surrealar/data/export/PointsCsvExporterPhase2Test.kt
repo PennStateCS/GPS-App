@@ -1,7 +1,9 @@
 package app.surrealar.data.export
 
+import io.github.pennstatecs.geokit.convert.GeodeticDatum
+
 import app.surrealar.coords.CoordinateConverter
-import app.surrealar.coords.SourcePosition
+import io.github.pennstatecs.geokit.convert.SourcePosition
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.settings.model.CoordinateSystemSettings
 import app.surrealar.settings.model.HorizontalSystem
@@ -31,7 +33,7 @@ class PointsCsvExporterPhase2Test {
     }
 
     private fun convert(s: CoordinateSystemSettings) = { c: Coordinate ->
-        converter.convert(SourcePosition(c.latitude, c.longitude, c.altitude, null, isNad83 = false, epochYear = 2026.886), s)
+        converter.convert(SourcePosition(c.latitude, c.longitude, c.altitude, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886), s)
     }
 
     @Test fun `EGM2008 header and rows name the model, outside the bundled tiles the elevation is blank`() {
@@ -68,7 +70,7 @@ class PointsCsvExporterPhase2Test {
             { io.github.pennstatecs.geokit.geoid.Geoid2022TimeDependent(io.github.pennstatecs.geokit.geoid.Geoid2022Model.bundled()) },
             io.github.pennstatecs.geokit.datum.FrameTransformationRegistry.DEFAULT)
         val conv = { p: Coordinate ->
-            c.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, isNad83 = false, epochYear = 2026.886), s)
+            c.convert(SourcePosition(p.latitude, p.longitude, p.altitude, null, datum = GeodeticDatum.WGS84_ITRF2014, epochYear = 2026.886), s)
         }
         val lines = PointsCsvExporter.build(listOf(point("PA1"), point("MX1", 19.4326, -99.1332)), conv).trim().lines()
         assertEquals("Point,Latitude,Longitude,Elevation (m H GEOID2022 beta),Description,System", lines[0])

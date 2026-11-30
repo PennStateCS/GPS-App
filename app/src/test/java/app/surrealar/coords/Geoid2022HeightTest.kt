@@ -1,5 +1,7 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.convert.SourcePosition
+
 import io.github.pennstatecs.geokit.geoid.Geoid2022TimeDependent
 
 import app.surrealar.domain.model.Coordinate
@@ -66,7 +68,7 @@ class Geoid2022HeightTest {
     )
 
     private fun src(lat: Double, lon: Double, h: Double?, datum: GeodeticDatum = GeodeticDatum.WGS84_ITRF2014, e: Double = epoch) =
-        SourcePosition(lat, lon, h, 12.5, isNad83 = datum == GeodeticDatum.NAD83_2011, epochYear = e, datum = datum)
+        SourcePosition(lat, lon, h, 12.5, epochYear = e, datum = datum)
 
     /** h(ITRF2020) − N(GEOID2022, day) straight from geokit. */
     private fun expected(lat: Double, lon: Double, h: Double, datum: GeodeticDatum, e: Double, day: LocalDate): Double {
@@ -196,7 +198,7 @@ class Geoid2022HeightTest {
         assertEquals(2025.5, storedEpochYear(c, on), 0.0)
         assertEquals(Itrf2014ToNad83.decimalYear(ts), storedEpochYear(c, on.copy(nsrs2022Preview = false)), 0.0)
         assertEquals(Itrf2014ToNad83.decimalYear(ts), storedEpochYear(c, CoordinateSystemSettings()), 0.0)
-        val p = converter.convert(storedSourcePosition(c, on), on)
+        val p = converter.convert(storedGeoSourcePosition(c, on), on)
         assertEquals("GEOID2022 (beta beta_v0a) epoch 2025.500", p.heightModelNote)
         assertEquals(expected(41.3477, -76.0226, 390.0, GeodeticDatum.WGS84_ITRF2014, 2025.5, Geoid2022Epoch.utcDate(2025.5)), p.height!!, 0.0)
     }

@@ -12,7 +12,9 @@ class CoordinateInputValidationTest {
     private val converter = CoordinateConverter({ _, _ -> 30.0 }) { null }
 
     @Test fun `a NaN stored altitude converts as an unknown height`() {
-        val src = SourcePosition(41.0, -76.0, Double.NaN, Double.NaN, isNad83 = false, epochYear = 2026.0)
+        val c = app.surrealar.domain.model.Coordinate(id="legacy",name="legacy",latitude=41.0,longitude=-76.0,
+            altitude=Double.NaN,altitudeMsl=Double.NaN,timestamp=1767225600000L,icon="",color=0)
+        val src = storedGeoSourcePosition(c,CoordinateSystemSettings())
         for (v in listOf(VerticalReference.ELLIPSOIDAL, VerticalReference.NAVD88_GEOID18)) {
             val p = converter.convert(src, CoordinateSystemSettings(vertical = v))
             assertNull("$v", p.height)
