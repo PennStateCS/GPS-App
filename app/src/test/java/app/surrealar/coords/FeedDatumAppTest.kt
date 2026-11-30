@@ -8,7 +8,6 @@ import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import io.github.pennstatecs.geokit.gnss.model.TimestampSource
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Test
 import java.time.Instant
 
@@ -48,11 +47,11 @@ class FeedDatumAppTest {
         val stored = app.surrealar.domain.model.Coordinate(
             id = "p", name = "p", latitude = 41.3477, longitude = -76.0226, altitude = 360.0,
             timestamp = nadFix.timeUtc.toEpochMilli(), icon = "", color = 0, crsEpsg = StoredDatum.NAD83_2011_3D)
-        val plotted = StoredDatum.toWgs84(stored)
-        assertEquals(feed.latDeg, plotted.latitude, 1e-12)
-        assertEquals(feed.lonDeg, plotted.longitude, 1e-12)
-        assertEquals(StoredDatum.WGS84_3D, plotted.crsEpsg)
+        val plotted = StoredDatum.plot(stored)
+        assertEquals(feed.latDeg, plotted.latDeg, 1e-12)
+        assertEquals(feed.lonDeg, plotted.lonDeg, 1e-12)
+        assertEquals(feed.altEllipsoidalM!!, plotted.heightM, 1e-9)
         val wgs = stored.copy(crsEpsg = StoredDatum.WGS84_3D)
-        assert(StoredDatum.toWgs84(wgs) === wgs) { "WGS84 points are returned unchanged" }
+        assertEquals(io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition(wgs.latitude,wgs.longitude,wgs.altitude), StoredDatum.plot(wgs))
     }
 }
