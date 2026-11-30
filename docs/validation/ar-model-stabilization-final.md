@@ -74,9 +74,30 @@ The specified validation, in priority order:
    Still needs a model of realistic complexity; the tablet holds only a 12-triangle cube.
 2. On the tablet, delete a model and a thumbnail, and let the orphan sweeper run, against real
    storage — the deletion path was rewritten twice (once by the branch, once here). **Still open.**
-3. With an external receiver, run a capture and read the new session-exclusion suffix: confirm the
-   reasons are accurate and not noisy. **Still open** — the RS2+ was connected and streaming
-   throughout the benchmark run, so this is now easy to do; no capture was taken.
+3. ~~With an external receiver, run a capture and read the new session-exclusion suffix.~~
+   **Done for the accepted-fix path (2026-11-30); the rejection path could not be induced.**
+   A Quick topo capture was run on the tablet against the connected Emlid Reach RS2+ at RTK **Fix**
+   (25/25 sats, HDOP 0.7, base 1116): 25 fixes accepted in 5 s, spread H ±0.00 m / V ±0.01 m,
+   dialog reporting "Ready to save". The new counter agreed exactly with the pre-existing,
+   independently computed fix summary:
+
+   ```
+   Capture fix summary  capture=cap1 received=25 accepted=25 rejected=0
+   Capture completed    capture=cap1 mode=EXTERNAL samples=25 duration=5s rtk=FIX rejected=0/25
+   Session exclusions   capture=cap1 count=0
+   ```
+
+   So `ObservationSession.rejectionCounts` is wired correctly end to end, and the empty map renders
+   **no** suffix rather than clutter — the "not noisy" half of this item. The capture was cancelled,
+   not saved: the coordinate count is still 6.
+
+   What this could **not** check is reason *accuracy* under exclusions. The capture policy requires
+   Fix+ and the receiver was holding FIX, the highest tier, so no fix could be rejected for quality;
+   corrections, height and vertical accuracy were all valid too. Inducing a rejection would mean
+   degrading the receiver or switching the active source to internal GPS, neither of which was done
+   to a tablet mid-session on real field data. Reason accuracy remains covered by
+   `ObservationSessionTest.actualRejectionCountsAreExclusiveAndResetOnRestart`, which pins the exact
+   RTK / CORRECTIONS / HEIGHT / HOST_ADMISSION counts.
 4. ~~Confirm the new CI `lintDebug` step passes on the Linux runner.~~ **Done** — run
    `46343417798` on `2c3b4586`: both jobs green, the `Android lint` step ran and succeeded.
 5. Registration against surveyed control, to see whether the scale-discrepancy ppm tracks reality.
@@ -548,7 +569,10 @@ These were examined closely because they are numerically or safety sensitive.
 - **`ObservationSession.rejectionCounts` is consumed end to end** — stamped per rejection with one
   primary reason per fix, logged at session end (`CaptureViewModel:442`) and surfaced in the capture
   dialog (`sessionExcludedSuffix`), with `"STALE"` and `"HOST_ADMISSION"` distinguished from the
-  `CaptureAdmission.Rejection` enum names.
+  `CaptureAdmission.Rejection` enum names. **Confirmed on the tablet against a live Emlid RS2+ at
+  RTK Fix**: a 25-fix capture logged `Session exclusions … count=0`, agreeing exactly with the
+  independent `received=25 accepted=25 rejected=0` summary, and rendered no suffix. See the merge
+  recommendation, item 3, for what that run could and could not establish.
 - **`RenderSubmissionState`.** `pickFrame` is non-null only when the most recent `finish` had
   `submitted = true`; it is cleared at the top of every `beginTick` and `finish`. A `HOLD` keeps an
   already-projected overlay without exposing a pick frame and is bounded to one 30 Hz interval
