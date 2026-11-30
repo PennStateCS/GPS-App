@@ -57,7 +57,7 @@ repository as text while the CSVs stay outside it.
 | Receiver | Emlid Reach RS2+, RTK Fix, ~45 NMEA/s, streaming throughout | live |
 | Existing user data | 6 coordinates, 2 models (12-triangle test cube ×2) — **must survive** | inventoried |
 | Also on device | `files/debug_models/pin.glb`, **300,000 tris / 163,492 verts**, extracted from the APK by `TestAnchorController`; excluded from geometry indexing by `preflight` as a test asset | inspected |
-| CI on feature branches | **never runs** — `on: push` is `branches: [main]` only | workflow file (D-13, N-10) |
+| CI on feature branches | **a push runs nothing** (`on: push` is `branches: [ main ]` only); a **pull request does** run it, as does `workflow_dispatch` | workflow file (D-13, N-10) |
 | Schema | 15 on every build under test; no migration risk when swapping APKs | diffed |
 
 ## The AR leak — settled findings
