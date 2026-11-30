@@ -1,21 +1,17 @@
 package app.surrealar.data.local.dao
 
-import androidx.lifecycle.LiveData
 import androidx.room.*
 import app.surrealar.data.local.entity.CoordinateEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Room access to the `coordinates` table. Reads return [CoordinateEntity] rows; mapping to domain `Coordinate` happens in the repository, not here. Observed
- * queries (`LiveData`/`Flow`) emit on every table change. Note the bulk and delete operations
+ * queries (`Flow`) emit on every table change. Note the bulk and delete operations
  * (`deleteByIds`, etc.) — they are unconditional, so callers own the confirm/undo policy.
  */
 @Dao
 interface CoordinateDao {
     // --- Core retrieval ---
-    @Query("SELECT * FROM coordinates ORDER BY timestamp DESC")
-    fun getAllCoordinates(): LiveData<List<CoordinateEntity>>
-
     @Query("SELECT * FROM coordinates ORDER BY timestamp DESC")
     suspend fun getAllCoordinatesList(): List<CoordinateEntity>
 

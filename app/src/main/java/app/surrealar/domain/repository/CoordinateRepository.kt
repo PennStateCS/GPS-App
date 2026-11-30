@@ -1,6 +1,5 @@
 package app.surrealar.domain.repository
 
-import androidx.lifecycle.LiveData
 import app.surrealar.domain.model.Coordinate
 import kotlinx.coroutines.flow.Flow
 
@@ -19,7 +18,6 @@ import kotlinx.coroutines.flow.Flow
  */
 interface CoordinateRepository {
     // Observe streams
-    val allCoordinates: LiveData<List<Coordinate>>
     val allCoordinatesFlow: Flow<List<Coordinate>>
     val coordinateCountFlow: Flow<Int>
 
