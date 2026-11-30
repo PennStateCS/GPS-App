@@ -180,11 +180,12 @@ models, on-device geometry measurement, CSV/backup benchmarks, `heapprofd` nativ
 Every number here came from a command that ran. Where a measurement is a single sample it says so;
 where a conclusion is inferred rather than measured it says so.
 
-**Thirteen self-corrections are recorded rather than quietly amended.** Five were found by
+**Fourteen self-corrections are recorded rather than quietly amended.** Five were found by
 re-checking this directory against its own raw data, three by finishing work that had been blocked,
-one by reading our own upstream bug report back against these documents, and four in the final hour
-by checking a `COMPLETED` status, then an installed APK, then our own arithmetic, against what was
-actually there:
+one by reading our own upstream bug report back against these documents, four in the final hour by
+checking a `COMPLETED` status, then an installed APK, then our own arithmetic, against what was
+actually there — and the last one by opening the pull request and watching something happen that
+this directory said could not:
 
 1. **Geometry over-estimate.** First stated as 3–5×; it is ~2–2.5× when compared correctly (G-1).
 2. **A run reported as completed that contained no AR at all.** The runner could not yet tell a
@@ -255,6 +256,13 @@ actually there:
     min–max overstates it, and the regression is neither. The finding is unchanged, because the
     slope and the monotone bucket means were always the evidence; but the one sentence a reader
     would have quoted was wrong, and it was wrong in the direction that flattered the finding.
+14. **"CI on feature branches never runs" — recorded as ground truth, and overstated.** The
+    defect register had it right, quoting the whole trigger block and noting that *the branch had
+    no pull request*. The README's summary table dropped that qualifier and flattened it to "never
+    runs". `pull_request` is a trigger: opening PR #36 at 07:38 started a CI run within seconds, on
+    a branch the ground-truth table said CI would never touch. Corrected in all three places. The
+    lesson is about the compression, not the fact — the detailed finding was accurate and the
+    one-line summary of it was not, which is the direction that error usually runs.
 
 Corrections 7 and 8 are the ones that matter most for the findings, because both replace a dramatic
 number with an undramatic one. Corrections 2, 10 and 12 matter most for the *method*: twice a run
