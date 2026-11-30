@@ -470,13 +470,41 @@ host copies byte for byte). That copy is retained as a restorable backup.
 
 So the migration is verified against the actual field data, not against a synthetic fixture.
 
-### Not yet done on the device
+### Verified on the device itself (owner-approved install)
 
-Installing this branch's APK commits the tablet to v15 as soon as the app is next opened, and
-`AppDatabase` makes destructive fallback opt-in (default off), so a later v14 build — including `main` —
-would **fail to open the database** rather than downgrade. The tablet would be pinned to this branch's
-build until it merges, recoverable only from the backup above. That consequence is why the install was
-held for the owner's decision rather than taken as implied by "test on the device".
+The APK was rebuilt at `bdd1e492`, its signing certificate confirmed against the committed shared debug
+keystore (SHA-1 `873ea29eadbf4d8178175eb221500d64327e4076`, an exact match, so the install is an in-place
+update), and installed with `adb install -r` in 7.2 s. `firstInstallTime` stayed `2026-11-19 11:17:56`,
+confirming an update rather than a reinstall.
+
+**Room ran `MIGRATION_14_15` on the real field database, and the result is byte-for-byte what was
+predicted:**
+
+| | Before | After |
+|---|---|---|
+| `PRAGMA user_version` | 14 | **15** |
+| `coordinates` / `models` rows | 6 / 2 | **6 / 2** |
+| `coordinates` columns | 62 | **63**, `measurementSummaryJson` present |
+| 62 pre-existing columns (SHA-256) | `37ec91c4a8ecb69c` | **identical** |
+| `models` (SHA-256) | `056a1f8466fc1bef` | **identical** |
+| New column on existing rows | — | **NULL on all 6** |
+
+Both hashes equal the host-side trial's, so Room's migration produced exactly the same bytes as the
+hand-applied `ALTER TABLE`. Re-read after a full app run: still v15, still 6 and 2, 62 original columns
+still `37ec91c4a8ecb69c` — no drift from the app exercising the schema.
+
+**Runtime.** Two cold starts, 1220 ms and 1279 ms; process alive after each; `TOTAL PSS` 284 764 KB;
+**zero** FATAL/AndroidRuntime/ANR lines and no `IllegalStateException`, Room schema-mismatch or downgrade
+errors in logcat. These are two single-run observations, not a measured comparison against any other build.
+
+**Operational consequence to be aware of.** `AppDatabase` keeps destructive fallback opt-in (default off),
+so the tablet is now on schema 15 and a later v14 build — including current `main` — would **fail to open
+this database** rather than downgrade. The tablet is effectively pinned to this branch until it merges. The
+pre-migration copy of all three database files is retained on the host and is byte-size-verified against
+the device, so this is recoverable.
+
+**What the device did NOT verify.** Only install, migration, cold start and crash-freedom. No registration
+or AR workflow was exercised: that needs the GNSS receiver and surveyed control points below.
 
 ### Requires hardware this session does not have
 
