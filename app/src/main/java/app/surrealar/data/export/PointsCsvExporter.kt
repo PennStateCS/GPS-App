@@ -107,6 +107,9 @@ object PointsCsvExporter {
         // The configured system was not used (e.g. "SPCS2022 zone data is loading"): its fallback is never exported.
         p.systemNote != null -> p.systemNote
         layout.grid && (p.easting == null || p.northing == null) -> "no grid coordinates for this point"
+        layout.grid && (p.easting?.isFinite() != true || p.northing?.isFinite() != true) -> "non-finite grid coordinates"
+        !layout.grid && (!io.github.pennstatecs.geokit.validation.LatLonValidation.isValidLatitude(p.latDeg) ||
+            !io.github.pennstatecs.geokit.validation.LatLonValidation.isValidLongitude(p.lonDeg)) -> "invalid geographic coordinates"
         !layout.grid && (p.easting != null || p.northing != null) -> "converted to grid coordinates, file is latitude/longitude"
         p.unit != layout.unit -> "converted in ${p.unit.suffix}, file is ${layout.unit.suffix}"
         else -> null
@@ -139,7 +142,7 @@ object PointsCsvExporter {
                 xy = ","; elev = ""; system = UNAVAILABLE_PREFIX + reason
             } else {
                 val d = CoordinateFormat.linearDecimals(p.unit)
-                elev = p.height?.let { String.format(Locale.US, "%.${d}f", it) } ?: ""
+                elev = p.height?.takeIf { it.isFinite() }?.let { String.format(Locale.US, "%.${d}f", it) } ?: ""
                 xy = if (layout.grid) String.format(Locale.US, "%.${d}f,%.${d}f", p.northing, p.easting)
                     else String.format(Locale.US, "%.9f,%.9f", p.latDeg, p.lonDeg)
                 // Per row: UTM picks each point's own zone, and "outside zone" is per point, so a job that
@@ -183,7 +186,7 @@ object PointsCsvExporter {
      */
     internal fun csv(raw: String): String {
         val v = if (raw.isNotEmpty() && raw[0] in FORMULA_STARTS) "'$raw" else raw
-        return if (v.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + v.replace("\"", "\"\"") + "\"" else v
+        return io.github.pennstatecs.geokit.exchange.SurveyPointCsv.quoteField(v)
     }
 
     private val FORMULA_STARTS = charArrayOf('=', '+', '-', '@', '\t', '\r')
