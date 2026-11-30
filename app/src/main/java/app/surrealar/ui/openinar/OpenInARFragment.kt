@@ -616,7 +616,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             // Read one consistent snapshot: view matrix, proj matrix, model poses, and visible-keys
             // are all from the SAME GL frame (written atomically after collectGeoAnchors).
             val snapshot = arRenderSnapshot
-            appliedRenderSnapshot = null
+            renderSubmission.beginTick()
             val currentPoses    = snapshot?.modelPoses    ?: emptyList()
             val currentVisibleKeys = snapshot?.visibleKeys ?: emptySet()
             // Always pump asset loading / scene management so models load as soon as
@@ -634,18 +634,30 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             if (!hasModels && !choreoPrevHadModels) {
                 if ((choreographerFrameCount % 300L) == 0L)
                     DevLog.d(TAG) { "Choreographer#$choreographerFrameCount — modelPoses empty (no anchors tracking or no models)" }
+                renderSubmission.clear()
                 updateRegistrationOverlay(null)
                 return
             }
-            val vm = snapshot?.viewMatrix ?: run { updateRegistrationOverlay(null); return }
+            val vm = snapshot?.viewMatrix ?: run { renderSubmission.clear(); updateRegistrationOverlay(null); return }
             val pm = snapshot.projMatrix
             val submitted = filamentRenderer?.renderFrame(frameTimeNs, vm, pm, hideModels =
                 !ArTrackingVisibility.drawGeospatialModels(snapshot.cameraTracking, snapshot.earthTracking)) == true
-            if (submitted) {
-                appliedRenderSnapshot = snapshot
-                choreoPrevHadModels = hasModels
+            if (submitted) choreoPrevHadModels = hasModels
+            // A rejected submission can still have mutated the scene and pick matrices.
+            // Never expose those matrices with an older camera snapshot. Only the already
+            // projected overlay may be held, for one projection interval, on an identical frame.
+            val tracked = snapshot.cameraTracking && snapshot.earthTracking &&
+                arRenderSnapshot?.let { it.cameraTracking && it.earthTracking } == true &&
+                !shouldRebuildAnchors && geoAnchorsCreated && !coordSnapshots.anchorsOutdated()
+            val action = renderSubmission.finish(snapshot, submitted && tracked, tracked,
+                frameTimeNs, surfaceWidth, surfaceHeight)
+            when (action) {
+                RenderSubmissionState.OverlayAction.PROJECT -> updateRegistrationOverlay(appliedRenderSnapshot)
+                RenderSubmissionState.OverlayAction.HOLD -> {
+                    if (!canHoldRegistrationOverlay(snapshot)) updateRegistrationOverlay(null)
+                }
+                RenderSubmissionState.OverlayAction.CLEAR -> updateRegistrationOverlay(null)
             }
-            updateRegistrationOverlay(appliedRenderSnapshot)
         }
     }
 
@@ -676,8 +688,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val light: ArLighting.Estimate? = null
     )
     @Volatile private var arRenderSnapshot: ArRenderSnapshot? = null
-    // Main thread only: camera and poses consumed by the most recent renderer tick.
-    private var appliedRenderSnapshot: ArRenderSnapshot? = null
+    // Main thread only: picking requires a successful submission in the most recent tick.
+    private val renderSubmission = RenderSubmissionState<ArRenderSnapshot>()
+    private val appliedRenderSnapshot: ArRenderSnapshot? get() = renderSubmission.pickFrame
     /** GL thread: last light estimate copied off the Frame, refreshed only when ARCore's timestamp changes. */
     private var lastLightEstimate: ArLighting.Estimate? = null
     private var lastLightEstimateTs = Long.MIN_VALUE
@@ -1390,7 +1403,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     override fun onPause() {
         closeRegistrationPreview()
-        appliedRenderSnapshot = null
+        renderSubmission.clear()
         _binding?.registrationOverlay?.update(emptyList())
         super.onPause()
         runCatching {
@@ -1457,7 +1470,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         filamentRenderer?.destroy()
         filamentRenderer = null
         arRenderSnapshot  = null
-        appliedRenderSnapshot = null
+        renderSubmission.clear()
         depthOcclusionSampler.reset()
         pinScreenCache = emptyList()
         lastPostedLabels = emptyList()
@@ -3482,15 +3495,38 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
 
-    private fun hasLiveStoredAnchor(id: String): Boolean {
-        val snap = appliedRenderSnapshot ?: return false
+    /** Overlay hold is presentation-only, and must never make a skipped frame pickable. */
+    private fun canHoldRegistrationOverlay(snapshot: ArRenderSnapshot): Boolean {
+        val id = moveTargetId ?: return false
+        val controller = surveyReferences ?: return false
+        val key = registrationOverlayKey ?: return false
+        val item = moveItem(id) ?: return false
+        val path = item.modelFilePath ?: return false
+        return registrationOverlayEnabled && hasLiveTrackingAnchor(id) &&
+            filamentRenderer?.hasCurrentPose(id) == true &&
+            snapshot.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor && it.coordScale == arModelScale } &&
+            key == RegistrationOverlayKey(controller.modelRevision,controller.frameId,
+                previewRenderedPlacement ?: effectivePlacement(item),arModelScale,id,
+                controller.manager.snapshot(),registrationWarningM)
+    }
+
+    /** Live session validity, independent of a transient Filament submission refusal. */
+    private fun hasLiveTrackingAnchor(id: String): Boolean {
         val latest = arRenderSnapshot ?: return false
         val path = moveItem(id)?.modelFilePath ?: return false
-        return snap.cameraTracking && snap.earthTracking && latest.cameraTracking && latest.earthTracking &&
+        return latest.cameraTracking && latest.earthTracking &&
             geoAnchorsCreated && !coordSnapshots.anchorsOutdated() && !shouldRebuildAnchors &&
-            filamentRenderer?.hasCurrentPose(id) == true &&
-            snap.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor } &&
+            id in latest.visibleKeys &&
             latest.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor }
+    }
+
+    private fun hasLiveStoredAnchor(id: String): Boolean {
+        val snap = appliedRenderSnapshot ?: return false
+        val path = moveItem(id)?.modelFilePath ?: return false
+        return hasLiveTrackingAnchor(id) && snap.cameraTracking && snap.earthTracking &&
+            filamentRenderer?.hasCurrentPose(id) == true &&
+            id in snap.visibleKeys &&
+            snap.modelPoses.any { it.key == id && it.filePath == path && it.storedHeightAnchor }
     }
 
     private fun currentControlSession(id: String, controller: SurveyReferenceController): Boolean {
@@ -3869,9 +3905,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         var corrected = true
         var applied = false
         var applying = false
-        fun current(): Boolean {
+        fun current(requireSubmission: Boolean = true): Boolean {
             val item = moveItem(id) ?: return false
-            return registrationCriteria==criteria && currentControlSession(id,controller) && hasLiveStoredAnchor(id) &&
+            return registrationCriteria==criteria && currentControlSession(id,controller) &&
+                (if(requireSubmission) hasLiveStoredAnchor(id) else hasLiveTrackingAnchor(id)) &&
                 proposal.isCurrent(moveSession.sessionMove(id),effectivePlacement(item),arModelScale,controller.manager) &&
                 precisionMove.constrained(proposal.original,proposal.candidate) == proposal.candidate
         }
@@ -3905,7 +3942,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         dialog.setOnShowListener {
             dialog.window?.setGravity(android.view.Gravity.BOTTOM)
             dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
-                if (!current()) { dialog.dismiss(); showMoveMessage("Registration inputs changed; recalculate"); return@setOnClickListener }
+                if (!current(requireSubmission=false)) { dialog.dismiss(); showMoveMessage("Registration inputs changed; recalculate"); return@setOnClickListener }
                 corrected = !corrected
                 render(corrected)
                 dialog.setMessage((if (corrected) "Corrected preview" else "Original placement") +
@@ -3915,7 +3952,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).isEnabled = corrected
             }
             dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-                if (!corrected || !current()) { dialog.dismiss(); showMoveMessage("Registration inputs changed; recalculate"); return@setOnClickListener }
+                if (!corrected || !current(requireSubmission=false)) { dialog.dismiss(); showMoveMessage("Registration inputs changed; recalculate"); return@setOnClickListener }
+                if (!hasLiveStoredAnchor(id)) {
+                    dialog.setMessage("Waiting for a submitted renderer frame. Retry while tracking is active." + warningText)
+                    return@setOnClickListener
+                }
                 val item = moveItem(id) ?: run { dialog.dismiss(); return@setOnClickListener }
                 val path = item.modelFilePath ?: run { dialog.dismiss(); return@setOnClickListener }
                 if(applying)return@setOnClickListener
@@ -4004,7 +4045,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         viewLifecycleOwner.lifecycleScope.launch {
             while(registrationPreviewDialog===dialog){
                 kotlinx.coroutines.delay(250)
-                if(registrationPreviewDialog===dialog && !current()){
+                if(registrationPreviewDialog===dialog && !current(requireSubmission=false)){
                     closeRegistrationPreview();showMoveMessage("Preview invalidated; recalculate")
                 }
             }
