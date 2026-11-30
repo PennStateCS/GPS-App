@@ -4,7 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.surrealar.data.local.db.AppDatabase
 import app.surrealar.data.local.entity.ModelEntity
-import app.surrealar.domain.model.BoundingBox
+import io.github.pennstatecs.geokit.ellipsoid.GeographicBounds
 import app.surrealar.domain.model.FileType
 import app.surrealar.domain.model.Model
 import kotlinx.coroutines.flow.first
@@ -49,7 +49,7 @@ class ModelRepositoryImplRoomTest {
         thumbnailFileName = "$id.png", thumbnailFilePath = "/thumbs/$id.png",
         embeddedLatitude = 41.246813579246813, embeddedLongitude = -75.88112233445566, embeddedAltitudeM = 187.125,
         checksum = "sha256:00ff", isValid = false, validationErrors = listOf("missing texture", "quote \" and , comma"),
-        boundingBox = BoundingBox(minLat = 41.1, maxLat = 41.2, minLon = -76.2, maxLon = -76.1),
+        boundingBox = GeographicBounds(minLat = 41.1, maxLat = 41.2, minLon = -76.2, maxLon = -76.1),
         defaultScale = 0.001, defaultYawDeg = -12.5, originOffsetXM = 1.25, originOffsetYM = -2.5, originOffsetZM = 0.75,
         units = "mm",
     )
@@ -169,7 +169,7 @@ class ModelRepositoryImplRoomTest {
             "i.jpg" to FileType.IMAGE, "i.jpeg" to FileType.IMAGE, "i.png" to FileType.IMAGE,
             "i.tiff" to FileType.IMAGE, "i.tif" to FileType.IMAGE,
             "c.las" to FileType.POINT_CLOUD, "c.laz" to FileType.POINT_CLOUD,
-            "m.obj" to FileType.MESH_MODEL, "m.ply" to FileType.MESH_MODEL, "m.Stl" to FileType.MESH_MODEL,
+            "m.glb" to FileType.MESH_MODEL, "m.GLTF" to FileType.MESH_MODEL, "m.obj" to FileType.MESH_MODEL, "m.ply" to FileType.MESH_MODEL, "m.Stl" to FileType.MESH_MODEL,
             "d.pdf" to FileType.REPORT,
             "x.db" to FileType.DATABASE, "x.sqlite" to FileType.DATABASE, "x.sql" to FileType.DATABASE,
             "k.json" to FileType.CONFIGURATION, "k.xml" to FileType.CONFIGURATION,

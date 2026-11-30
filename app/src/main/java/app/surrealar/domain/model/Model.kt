@@ -1,5 +1,6 @@
 package app.surrealar.domain.model
 
+import io.github.pennstatecs.geokit.ellipsoid.GeographicBounds
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -48,7 +49,7 @@ data class Model(
     val projectId: String? = null,
     val surveyDate: Long? = null,
     val coordinateCount: Int? = null,
-    val boundingBox: BoundingBox? = null,
+    val boundingBox: GeographicBounds? = null,
 
     // File status and validation
     val isValid: Boolean = true,
@@ -144,21 +145,4 @@ enum class FileCategory {
     ARCHIVE,           // Historical data
     TEMP,              // Temporary files
     OTHER              // Miscellaneous
-}
-
-/**
- * Geographic lat/lon bounds of a model's footprint, with center/size helpers. A structurally
- * persisted app type is retained for JSON compatibility; calculations delegate to GeoKit.
- */
-data class BoundingBox(
-    val minLat: Double,
-    val maxLat: Double,
-    val minLon: Double,
-    val maxLon: Double
-) {
-    private fun geometry() = io.github.pennstatecs.geokit.ellipsoid.GeographicBounds(minLat,maxLat,minLon,maxLon)
-    fun getCenterLat(): Double = geometry().getCenterLat()
-    fun getCenterLon(): Double = geometry().getCenterLon()
-    fun getWidth(): Double = geometry().getWidth()
-    fun getHeight(): Double = geometry().getHeight()
 }

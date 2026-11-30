@@ -3,7 +3,7 @@ package app.surrealar.data.repository.impl
 import app.surrealar.data.files.ModelFileCleaner
 import app.surrealar.data.local.dao.ModelDao
 import app.surrealar.data.local.entity.ModelEntity
-import app.surrealar.domain.model.BoundingBox
+import io.github.pennstatecs.geokit.ellipsoid.GeographicBounds
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.model.FileType
 import app.surrealar.domain.repository.ModelRepository
@@ -28,7 +28,7 @@ class ModelRepositoryImpl @javax.inject.Inject constructor(private val modelDao:
             "dwg", "dxf" -> FileType.CAD_DRAWING
             "jpg", "jpeg", "png", "tiff", "tif" -> FileType.IMAGE
             "las", "laz" -> FileType.POINT_CLOUD
-            "obj", "ply", "stl" -> FileType.MESH_MODEL
+            "obj", "ply", "stl", "glb", "gltf" -> FileType.MESH_MODEL
             "pdf" -> FileType.REPORT
             "db", "sqlite", "sql" -> FileType.DATABASE
             "json", "xml", "cfg", "ini" -> FileType.CONFIGURATION
@@ -129,18 +129,18 @@ class ModelRepositoryImpl @javax.inject.Inject constructor(private val modelDao:
         }.getOrDefault(emptyList())
     }
 
-    private fun encodeBoundingBox(bb: BoundingBox?): String? = bb?.let {
+    private fun encodeBoundingBox(bb: GeographicBounds?): String? = bb?.let {
         JSONObject().apply {
             put("minLat", it.minLat); put("maxLat", it.maxLat)
             put("minLon", it.minLon); put("maxLon", it.maxLon)
         }.toString()
     }
 
-    private fun decodeBoundingBox(json: String?): BoundingBox? {
+    private fun decodeBoundingBox(json: String?): GeographicBounds? {
         if (json.isNullOrBlank()) return null
         return runCatching {
             val o = JSONObject(json)
-            BoundingBox(o.getDouble("minLat"), o.getDouble("maxLat"), o.getDouble("minLon"), o.getDouble("maxLon"))
+            GeographicBounds(o.getDouble("minLat"), o.getDouble("maxLat"), o.getDouble("minLon"), o.getDouble("maxLon"))
         }.getOrNull()
     }
 

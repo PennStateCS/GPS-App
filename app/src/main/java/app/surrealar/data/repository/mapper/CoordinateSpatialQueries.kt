@@ -3,6 +3,7 @@ package app.surrealar.data.repository.mapper
 import app.surrealar.coords.StoredDatum
 import app.surrealar.data.local.entity.CoordinateEntity
 import io.github.pennstatecs.geokit.ellipsoid.Geodesic
+import io.github.pennstatecs.geokit.ellipsoid.WrappedGeographicBounds
 import io.github.pennstatecs.geokit.validation.LatLonValidation
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
 
@@ -39,12 +40,12 @@ internal object CoordinateSpatialQueries {
         maxLat: Double, maxLon: Double): List<CoordinateEntity> {
         require(LatLonValidation.isValidLatitude(minLat) && LatLonValidation.isValidLatitude(maxLat) && minLat <= maxLat)
         require(LatLonValidation.isValidLongitude(minLon) && LatLonValidation.isValidLongitude(maxLon))
-        fun contains(lon: Double): Boolean =
-            if (minLon <= maxLon) lon in minLon..maxLon else lon >= minLon || lon <= maxLon
+        val global = minLon == -180.0 && maxLon == 180.0
+        fun canonical(lon: Double) = if (lon == 180.0) -180.0 else lon
+        val bounds = if (global) null else WrappedGeographicBounds(
+            minLat, canonical(minLon), maxLat, canonical(maxLon))
         return rows.filter { row -> position(row)?.let {
-            it.latDeg in minLat..maxLat && (contains(it.lonDeg) ||
-                (it.lonDeg == 180.0 && contains(-180.0)) ||
-                (it.lonDeg == -180.0 && contains(180.0)))
+            bounds?.contains(it.latDeg, it.lonDeg) ?: (it.latDeg in minLat..maxLat)
         } == true }
     }
 }
