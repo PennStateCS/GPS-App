@@ -3736,7 +3736,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         val detail = if(record==null) {
                             "This record is unreadable or was removed. You can delete it to free a history slot."
                         } else {
-                            "Historical event: ${e.status}\nRenderer agreement (m): ${e.verificationMaxDifferenceM?.toString() ?: "unknown"}"+
+                            val status = RegistrationHistory.displayStatus(e.token, record)
+                            val difference = record.optDouble("verificationMaxDifferenceM").takeIf { it.isFinite() }
+                            val outcome = if (status == RegistrationHistory.STATUS_INTERRUPTED)
+                                "\nThe application outcome was never confirmed." else ""
+                            "Historical event: $status\nRenderer agreement (m): ${difference ?: "unknown"}" + outcome +
                                 "\nThis is not proof of current placement or field accuracy. Restore control pairs only; recalculate before applying."
                         }
                         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
@@ -3746,8 +3750,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
                                     .setTitle("Delete this history entry?").setNegativeButton("Cancel",null)
                                     .setPositiveButton("Delete"){_,_->viewLifecycleOwner.lifecycleScope.launch {
-                                        withContext(Dispatchers.IO){RegistrationHistory.delete(ctx.applicationContext,id,e.token)}
-                                        if(moveTargetId==id)showRegistrationHistory()
+                                        try {
+                                            withContext(Dispatchers.IO){RegistrationHistory.delete(ctx.applicationContext,id,e.token)}
+                                            if(moveTargetId==id)showRegistrationHistory()
+                                        } catch (_: IllegalArgumentException) {
+                                            showMoveMessage("This application is still running")
+                                        }
                                     }}.show()
                             }
                             .setPositiveButton(if(record==null) "Close" else "Restore controls"){_,_->
@@ -4097,6 +4105,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).isEnabled=false
                 val modelId=item.modelId ?: run {dialog.dismiss();return@setOnClickListener}
                 viewLifecycleOwner.lifecycleScope.launch {
+                    var activeToken: String? = null
                     try {
                         val operationJob=coroutineContext[Job]
                         val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
@@ -4120,7 +4129,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             .put(m.northM.toDouble()).put(m.upM.toDouble()).put(m.yawDeg.toDouble())
                         record.put("sessionMoveBefore",movement(proposal.original))
                             .put("sessionMoveAfter",movement(proposal.candidate))
-                        val token=withContext(Dispatchers.IO){RegistrationHistory.append(ctx.applicationContext,id,record)}
+                        val token=withContext(Dispatchers.IO){
+                            RegistrationHistory.append(ctx.applicationContext,id,record).also { activeToken = it }
+                        }
                         // From here the pending record exists on disk. Every path that refuses the
                         // application must move it to a terminal rejected status, or it stays
                         // "pending" forever: indistinguishable from an interrupted apply, and
@@ -4162,7 +4173,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         }catch(e:kotlinx.coroutines.CancellationException){throw e}
                         catch(_:Exception){showMoveMessage("Registration applied; history finalization failed")}
                     }catch(e:kotlinx.coroutines.CancellationException){throw e}
-                    catch(_:Exception){dialog.dismiss();showMoveMessage("Could not record registration; correction not applied")}
+                    catch(_:Exception){dialog.dismiss();showMoveMessage("Could not confirm the registration history outcome")}
+                    finally { activeToken?.let(RegistrationHistory::applicationFinished) }
                 }
             }
         }

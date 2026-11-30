@@ -49,6 +49,18 @@ class RegistrationHistoryTest {
             RegistrationHistory.load(ctx,id,list[0].token).getString("status"))
     }
 
+    @Test fun unfinishedApplicationIsReportedAsInterruptedAfterItStops() {
+        val token = RegistrationHistory.append(ctx, id, pending())
+        assertEquals(RegistrationHistory.STATUS_PENDING, RegistrationHistory.list(ctx, id).single().status)
+        assertTrue(runCatching { RegistrationHistory.delete(ctx, id, token) }.isFailure)
+        RegistrationHistory.applicationFinished(token)
+
+        assertEquals(RegistrationHistory.STATUS_INTERRUPTED, RegistrationHistory.list(ctx, id).single().status)
+        assertEquals(RegistrationHistory.STATUS_PENDING, RegistrationHistory.load(ctx, id, token).getString("status"))
+        RegistrationHistory.delete(ctx, id, token)
+        assertTrue(RegistrationHistory.list(ctx, id).isEmpty())
+    }
+
     @Test fun markAppliedRecordsTheFinalVerification() {
         val token = RegistrationHistory.append(ctx, id, pending())
         RegistrationHistory.markApplied(ctx, id, token, 0.00042, 7)

@@ -31,7 +31,7 @@ Improve control-point selection and correspondence reliability first (2A), then 
   - [x] B1 calibration history rows now retain only bounded summaries; selected records load on demand. Corrupt/malformed entries remain deletable, sorting is deterministic, list scans check cancellation, and tests cover 100 large records plus one maximum-size record.
   - [x] B2 archive capture/restore processing runs off the main thread from immutable snapshots, rechecks current model/session state before publication, and supports cooperative cancellation. Initial CI unit tests passed; lint found and identified a formatting issue fixed in the follow-up.
   - [ ] B3 private draft checkpoints restore control pairs and roles with explicit confirmation. Session placement and undo recovery remain open. Criteria already persist per anchor.
-  - [ ] B4 history state semantics and undo/redo events.
+  - [ ] B4 history distinguishes active applications from interrupted attempts without rewriting older records. Undo, redo and saved placement events remain open.
   - [ ] B5 temporary share copies expire after 24 hours and are pruned at startup and before export. Failed or cancelled exports are cleaned up immediately. Archive and draft ownership and cleanup remain open.
 - [ ] 2C — honest uncertainty and robust-fit reporting; network geometry diagnostics; independent check-point assessment; independent numerical validation.
 - [ ] 2D — model georeference provenance; frame/epoch compatibility policy; GeoKit integration; complete archive provenance.
