@@ -81,6 +81,9 @@ internal object RegistrationArchive {
             .put("majorSpreadM",it.majorSpreadM).put("minorSpreadM",it.minorSpreadM) } ?: JSONObject.NULL
         put("sourceGeometry",geometry(result.sourceGeometry));put("targetGeometry",geometry(result.targetGeometry))
         put("minimumHeadingRadiusM",result.minimumHeadingRadiusM)
+        put("horizontalScaleDiscrepancyPpm",result.horizontalScaleDiscrepancyPpm ?: JSONObject.NULL)
+        put("scaleDisplacementAt100SourceM",result.scaleDisplacementM(100.0) ?: JSONObject.NULL)
+        put("scaleDisplacementAt1000SourceM",result.scaleDisplacementM(1000.0) ?: JSONObject.NULL)
         put("warnings",JSONArray(result.assessment.warnings))
         val q=result.quality
         val criteria=q.criteria

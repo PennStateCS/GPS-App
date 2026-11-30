@@ -19,7 +19,28 @@ public object RegistrationAssessment {
         val headingUnavailable: String?,
         val assessment: Assessment,
         val quality: RegistrationQuality.Result
-    )
+    ) {
+        /** Signed horizontal RMS spread discrepancy (model / survey minus one), in ppm.
+         * Not a fitted similarity transform or an accuracy estimate.
+         */
+        public val horizontalScaleDiscrepancyPpm: Double? get() {
+            val source = sourceGeometry?.rmsRadiusM ?: return null
+            val target = targetGeometry?.rmsRadiusM ?: return null
+            if (minOf(source,target) < minimumHeadingRadiusM) return null
+            return ((source-target)/target*1e6).takeIf { it.isFinite() }
+        }
+
+        /** Hypothetical uniform-scale displacement at a distance in source-model metres from
+         * the weighted fit centroid. Not a bound on error or field accuracy.
+         */
+        public fun scaleDisplacementM(sourceDistanceM: Double): Double? {
+            require(sourceDistanceM.isFinite() && sourceDistanceM >= 0)
+            horizontalScaleDiscrepancyPpm ?: return null
+            val source = sourceGeometry?.rmsRadiusM ?: return null
+            val target = targetGeometry?.rmsRadiusM ?: return null
+            return (kotlin.math.abs((source-target)/source)*sourceDistanceM).takeIf { it.isFinite() }
+        }
+    }
 
     public fun calculate(fit: List<ControlPoint>, check: List<ControlPoint>,
         minimumHeadingRadiusM: Double, criteria: RegistrationQuality.Criteria): Result {
