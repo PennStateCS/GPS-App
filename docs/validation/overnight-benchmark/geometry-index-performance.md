@@ -4,7 +4,10 @@ Status: **COMPLETED_WITH_FINDINGS** (2026-11-30 00:05 EST)
 
 Desktop JVM, against the real `geokit-models` code (`GlbMeshReader` → `MeshSpatialIndex`), over 14
 deterministic synthetic GLB models spanning 18 → 1,002,528 triangles. This is the first time the
-geometry pipeline has been measured at realistic sizes: the tablet holds only a 12-triangle cube.
+geometry pipeline has been measured at realistic sizes through the normal model path: the user's
+model library holds only a 12-triangle cube. (The APK does ship a 300,000-triangle test-anchor
+asset, `pin.glb`, but `preflight` excludes test assets from geometry indexing by design, so it
+never exercises this pipeline — see N-11.)
 
 - Generator: `scripts/bench/make_glb.py` (committed; the `.glb` outputs are not).
 - Harness: `GeometryBenchmark.kt` in `geokit-models` test sources, skipped unless

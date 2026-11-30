@@ -14,7 +14,7 @@ Geospatial gRPC executor, attributed by referrer-walking over JDWP and **not fix
 application**. The memory growth was a genuine application defect — the Filament material provider
 was never destroyed — which is **fixed**, with a provisional measurement of −57 % native and −46 %
 PSS growth. Separately, the geometry pipeline was benchmarked at realistic sizes for the first time
-(the tablet holds only a 12-triangle cube): indexing and picking are fast and exact up to a million
+(the user's model library holds only a 12-triangle cube): indexing and picking are fast and exact up to a million
 triangles, and the **memory budget is ~2× too conservative**, refusing models it could comfortably
 hold. Roughly half the planned device programme was lost to a UI-automation blocker; everything
 blocked is named, with what would unblock it.
@@ -33,6 +33,7 @@ blocked is named, with what would unblock it.
 | N-8 | `DataSettingsControllerTest` flaky under load | — | Test infra, not a product defect |
 | N-9 | List/bounds/nearest queries are O(n), ~1 s at 50 k records | Medium | Forward-looking; device has 6 records |
 | N-10 | CI fetches Robolectric's runtime jar per run, no cache or fallback | Medium | Pre-existing; fails CI non-deterministically |
+| N-11 | "Mesh too large" message quotes 200 k/300 k; device ceiling is 114 k/172 k | Low | Pre-existing; documented, not fixed |
 
 ## Summary comparison — the three builds
 
@@ -49,7 +50,7 @@ branch's other changes.
 | Cold start, independent set | 1320 ms *(n=9)* | — | 1285 ms *(n=15)* | — | **no difference** — Mann-Whitney p = 0.28 |
 | Committed Dalvik heap, idle | *not comparable* | — | 77.2–79.1 MB | 77.2–77.4 MB | `largeHeap` changed **nothing** |
 | Unit tests | 2363 pass | 2363 pass | **2374 pass, 0 fail, 4 skip** | n/m | +10 new path-safety tests |
-| CI | n/m | n/m | see N-10 | n/m | blocked by a CI infrastructure defect |
+| CI | n/m | n/m | **green, both jobs** | n/m | run `46361840764`; an earlier run hit N-10 |
 
 *n/m = not measured.* Every blank is a measurement that was not taken, not a zero.
 
@@ -115,8 +116,17 @@ models, on-device geometry measurement, CSV/backup benchmarks, `heapprofd` nativ
 ## Trustworthiness
 
 Every number here came from a command that ran. Where a measurement is a single sample it says so;
-where a conclusion is inferred rather than measured it says so. Two self-corrections are recorded
+where a conclusion is inferred rather than measured it says so. Four self-corrections are recorded
 rather than quietly amended: the geometry over-estimate was first stated as 3–5× and is ~2–2.5×
 when compared correctly, and the first AR run was recorded `COMPLETED` by a runner that could not
 yet tell a successful AR launch from a missed tap — that run contained no AR at all, the runner now
 fails such runs, and the bogus data is retained but disregarded.
+
+The other two were found while re-checking this directory against its own raw data. The count of
+B-1 attempts was published as both "seventeen" and "ten"; the table holds **fifteen** distinct
+approaches, one row having been a duplicate. And "the tablet holds only a 12-triangle cube",
+repeated in five places, was wrong as written: it is true of the user's **model library**, but the
+APK also ships `pin.glb` at **300,000 triangles**, extracted to internal storage as the AR
+test-anchor asset. It never reaches the geometry pipeline — `preflight` excludes test assets by
+design — so no measurement here changes, but the claim was broader than the evidence and is now
+stated precisely. Checking it is what surfaced N-11.

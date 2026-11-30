@@ -11,7 +11,7 @@ is settled, what is running, and what to do next, so nothing has to be rediscove
 |---|---|
 | [`executive-summary.md`](executive-summary.md) | **Start here.** Findings, answers to the research questions, what was not done |
 | [`recommendations.md`](recommendations.md) | What to do next, ordered, including four things explicitly *not* to do |
-| [`defect-register.md`](defect-register.md) | N-1…N-10 with severity, evidence and status |
+| [`defect-register.md`](defect-register.md) | N-1…N-11 with severity, evidence and status |
 | [`blockers.md`](blockers.md) | B-1 device AR automation: every approach tried and what would unblock it |
 | [`manual-validation-required.md`](manual-validation-required.md) | What needs a person, a moving tablet, or hardware not available |
 | [`environment.md`](environment.md) | Device, builds, APK hashes, toolchain, measurement caveats |
@@ -54,6 +54,7 @@ repository as text while the CSVs stay outside it.
 | Geometry budget | **32 MiB** = heap/8, capped 64 MiB → admits ~114 k verts / 171 k tris empty | computed from shipped constants |
 | Receiver | Emlid Reach RS2+, RTK Fix, ~45 NMEA/s, streaming throughout | live |
 | Existing user data | 6 coordinates, 2 models (12-triangle test cube ×2) — **must survive** | inventoried |
+| Also on device | `files/debug_models/pin.glb`, **300,000 tris / 163,492 verts**, extracted from the APK by `TestAnchorController`; excluded from geometry indexing by `preflight` as a test asset | inspected |
 | CI on feature branches | **never runs** — `on: push` is `branches: [main]` only | workflow file (D-13, N-10) |
 | Schema | 15 on every build under test; no migration risk when swapping APKs | diffed |
 
@@ -116,7 +117,8 @@ the UI from ever going idle), so tap targets are fixed coordinates confirmed by 
 
 1. **P1 leak** — root cause found and fixed; the confirming A/B repeat is **BLOCKED** (B-1).
 2. **P2 large models / geometry** — needs a synthetic GLB generator; the tablet has only a
-   12-triangle cube, so nothing realistic has ever been measured.
+   12-triangle cube in the user's model library, so nothing realistic had ever been measured through
+   the normal model path.
 3. **P3 soak** — continuous AR and navigation soak.
 4. **P4/P5** — largeHeap comparison, GeoKit/db/GNSS baselines.
 

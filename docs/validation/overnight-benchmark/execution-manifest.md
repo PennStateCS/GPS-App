@@ -55,7 +55,7 @@ omitted. Statuses follow §7 of the brief.
 | R7 | Path-safety tests for deletion containment | `COMPLETED` | 10 adversarial cases, all passing |
 | R8 | Full regression on the fix branch | `COMPLETED` | 2374 tests, 0 failures, 4 skipped; lint, assemble and `checkKotlinAbi` green |
 | R9 | Physical-storage validation of the cleaners | `PARTIALLY_COMPLETED` | filesystem premise validated on device (f2fs: symlinks creatable, hard links refused, canonical resolution escapes detected); cleaner code itself still JVM-only — `file-deletion-safety.md` |
-| R10 | CI status of the fix branch | `COMPLETED_WITH_FINDINGS` | **N-10**: dispatched run failed on a Robolectric artifact download, 62/62 identical network stacks; D-13 confirmed from the workflow triggers |
+| R10 | CI status of the fix branch | `COMPLETED` | **green on `9d3d0690`** (run `46361840764`, both jobs). An earlier run failed on a Robolectric artifact download (**N-10**, 62/62 identical network stacks); D-13 confirmed from the workflow triggers |
 
 ## Blockers
 

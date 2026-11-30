@@ -90,6 +90,11 @@ a flake under parallel load (recorded as N-8). The test count rose from 2363 bec
 path-safety tests; the four skips are the env-gated benchmarks, which correctly skip when their
 variables are unset.
 
+**CI: green.** Run `46361840764` on `9d3d0690` passed both jobs. An earlier dispatched run failed,
+but on a Robolectric artifact download rather than on anything in the fix — 62 of 62 failures were
+class-initialisation errors sharing one network stack, while the pure-JVM job in the same run
+passed. Recorded as **N-10**.
+
 ## 4. Does ARCore session reuse help?
 
 **Unknown — not tested.** It is the right remedy for cause (a) in principle: hold one `Session` for

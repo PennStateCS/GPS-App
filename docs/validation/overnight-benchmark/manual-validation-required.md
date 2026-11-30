@@ -27,7 +27,7 @@ window mode permanently.
 
 ## Needs models loaded into the app
 
-The tablet holds only a 12-triangle test cube, and the model import workflow is off-limits without
+The user's model library holds only a 12-triangle test cube, and the model import workflow is off-limits without
 scoped approval, so **nothing was imported**. Synthetic models were generated and benchmarked
 against the library, but never through the app.
 

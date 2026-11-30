@@ -3,7 +3,7 @@
 
 Produces valid glTF 2.0 binary files with a requested triangle budget, so geometry
 indexing, the memory budget and picking can be measured against realistic sizes.
-The tablet under test holds only a 12-triangle cube, so every large-model number
+The tablet's user model library holds only a 12-triangle cube, so every large-model number
 depends on this.
 
   python make_glb.py --out DIR --tris 50000 --kind grid
