@@ -151,7 +151,7 @@ object HomeFieldStatusMapper {
          * live age recovers, by design ([correctionRecovering]). Null = no matching toolbar frame: Home's raw stale
          * rule (age > 15 s, no hysteresis) only.
          */
-        val correctionHealth: app.surrealar.gnss.status.CorrectionHealth? = null,
+        val correctionHealth: app.surrealar.gnss.status.CorrectionAgeState? = null,
         /**
          * [correctionHealth]'s warning is held only by hysteresis: the live correction age has already recovered. The
          * RTK chip then says "recovering" next to the live age, so "Corrections stale" + "RTK 1.0s" never read as a
@@ -361,7 +361,7 @@ object HomeFieldStatusMapper {
             age > STALE_CORRECTION_S -> Chip("RTK stale", Severity.WARNING)
             // A correction warning still shown (hysteresis) while the live age is fine again: say so on the chip.
             i.correctionRecovering && i.correctionHealth != null &&
-                i.correctionHealth != app.surrealar.gnss.status.CorrectionHealth.OK ->
+                i.correctionHealth != app.surrealar.gnss.status.CorrectionAgeState.OK ->
                 Chip("RTK ${GnssStatusFormatter.formatAgeSeconds(age)} · recovering", Severity.CAUTION)
             else -> Chip("RTK ${GnssStatusFormatter.formatAgeSeconds(age)}")
         }

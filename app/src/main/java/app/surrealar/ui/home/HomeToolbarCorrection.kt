@@ -1,7 +1,7 @@
 package app.surrealar.ui.home
 
 import app.surrealar.domain.model.LocationSourceType
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.receiver.selection.LiveSourceKind
 import app.surrealar.ui.toolbar.ToolbarFrame
 import app.surrealar.ui.toolbar.ToolbarMapResult
@@ -20,7 +20,7 @@ import io.github.pennstatecs.geokit.gnss.model.Provider
  * falls back to its raw stale rule until the toolbar catches up (≤ one 250 ms sample).
  */
 data class HomeToolbarCorrection(
-    val health: CorrectionHealth,
+    val health: CorrectionAgeState,
     val recovering: Boolean,
     val source: LocationSourceType,
     val receiverKey: String,

@@ -1,6 +1,6 @@
 package app.surrealar.ui.toolbar
 
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.gnss.status.GnssStatusInterpreter
 
 /**
@@ -54,7 +54,7 @@ data class GnssToolbarState(
     /** Solution quality of a live external fix; null otherwise. */
     val quality: GnssStatusInterpreter.Quality? = null,
     /** Stabilised correction health (hysteresis), as the compact toolbar uses it. */
-    val correctionHealth: CorrectionHealth = CorrectionHealth.OK,
+    val correctionHealth: CorrectionAgeState = CorrectionAgeState.OK,
 ) {
     /** The compact toolbar's warning: the highest-priority one, or null (no permanent "OK"). */
     val primaryWarning: GnssStatusInterpreter.Warning? get() = warnings.firstOrNull()

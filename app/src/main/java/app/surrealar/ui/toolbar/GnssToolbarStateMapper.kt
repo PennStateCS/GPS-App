@@ -1,7 +1,7 @@
 package app.surrealar.ui.toolbar
 
 import app.surrealar.domain.model.LocationSourceType
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.gnss.status.GnssStatusInterpreter
 import app.surrealar.receiver.selection.LiveSourceKind
 import app.surrealar.receiver.selection.LiveSourceState
@@ -213,7 +213,7 @@ object GnssToolbarStateMapper {
                     altitudeDescription = "Last known " + shown.altitudeDescription.replaceFirstChar { it.lowercase() },
                     warnings = emptyList(),
                     quality = null,
-                    correctionHealth = CorrectionHealth.OK,
+                    correctionHealth = CorrectionAgeState.OK,
                 )
             }
         }
@@ -326,7 +326,7 @@ object GnssToolbarStateMapper {
         /** The active provider is NMEA replay (even before its first fix). */
         replayActive: Boolean = false,
         /** Stabilised correction health from [app.surrealar.gnss.status.CorrectionHealthTracker] (external live fixes). */
-        correctionHealth: CorrectionHealth = CorrectionHealth.OK,
+        correctionHealth: CorrectionAgeState = CorrectionAgeState.OK,
         /** RS4 / RS4 Pro position reference (external only); null = not applicable. */
         reference: GnssStatusInterpreter.Reference? = null,
         /** The receiver-selection core's live source (kind + transition); null = provider-based rules only. */
@@ -485,7 +485,7 @@ object GnssToolbarStateMapper {
                 accuracyHDescription = if (accuracyText != null && hAcc != null) accuracyDescription(hAcc, estimated) else null,
                 warnings = interp?.warnings.orEmpty(),
                 quality = interp?.quality,
-                correctionHealth = if (interp != null) correctionHealth else CorrectionHealth.OK,
+                correctionHealth = if (interp != null) correctionHealth else CorrectionAgeState.OK,
                 ageDescription = correctionAgeText?.let { ageDescription(fix.diffAgeS!!) },
                 coordDescription = (if (coordLabel == "NE") "Grid position " else "Position ") + latLonText.replace(" · ", ", "),
                 altitudeDescription = when {

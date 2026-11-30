@@ -1,5 +1,7 @@
 package app.surrealar.gnss.status
 
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
+
 import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeMonitor
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 
@@ -29,7 +31,7 @@ class CorrectionHealthTracker(
     val marginS: Double get() = monitor.marginS
     val holdMs: Long get() = monitor.holdMs
 
-    val current: CorrectionHealth get() = monitor.state
+    val current: CorrectionAgeState get() = monitor.state
 
     /** See [CorrectionAgeMonitor.recovering]: UIs showing the live age next to the warning say "recovering". */
     val recovering: Boolean get() = monitor.recovering
@@ -40,7 +42,7 @@ class CorrectionHealthTracker(
      * @param applicable a live fix from an external receiver (not device GNSS, not replay, not a stale/lost display)
      * @param ageS the fix's correction age (s); null / negative / NaN = not reported
      */
-    fun update(applicable: Boolean, ageS: Double?, rtkStatus: RtkStatus, nowMs: Long): CorrectionHealth =
+    fun update(applicable: Boolean, ageS: Double?, rtkStatus: RtkStatus, nowMs: Long): CorrectionAgeState =
         monitor.update(applicable, ageS, rtkStatus, nowMs)
 
     companion object {
