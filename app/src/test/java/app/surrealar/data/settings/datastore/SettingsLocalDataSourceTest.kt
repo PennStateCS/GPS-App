@@ -271,12 +271,12 @@ class SettingsLocalDataSourceTest {
     }
 
     @Test fun `stakeout setters store raw numeric values unsanitized`() = runBlocking {
-        ds.setStakeoutToleranceM(-3.0)
-        ds.setStakeoutWarningAccuracyM(Double.NaN)
-        ds.setStakeoutEnableHaptics(!SettingsDefaults.stakeout.enableHaptics)
-        ds.setStakeoutEnableAudio(!SettingsDefaults.stakeout.enableAudio)
-        ds.setStakeoutKeepScreenOn(!SettingsDefaults.stakeout.keepScreenOnDuringStakeout)
-        ds.setStakeoutCompassHeading(!SettingsDefaults.stakeout.guidanceUsesCompassHeading)
+        ds.editAll { it[SettingsKeys.STAKEOUT_TOLERANCE_M] = -3.0 }
+        ds.editAll { it[SettingsKeys.STAKEOUT_WARNING_ACCURACY_M] = Double.NaN }
+        ds.editAll { it[SettingsKeys.STAKEOUT_ENABLE_HAPTICS] = !SettingsDefaults.stakeout.enableHaptics }
+        ds.editAll { it[SettingsKeys.STAKEOUT_ENABLE_AUDIO] = !SettingsDefaults.stakeout.enableAudio }
+        ds.editAll { it[SettingsKeys.STAKEOUT_KEEP_SCREEN_ON] = !SettingsDefaults.stakeout.keepScreenOnDuringStakeout }
+        ds.editAll { it[SettingsKeys.STAKEOUT_COMPASS_HEADING] = !SettingsDefaults.stakeout.guidanceUsesCompassHeading }
 
         assertEquals(-3.0, ds.stakeoutToleranceMRaw.first()!!, 0.0)
         assertTrue(ds.stakeoutWarningAccuracyMRaw.first()!!.isNaN())
@@ -287,12 +287,12 @@ class SettingsLocalDataSourceTest {
     }
 
     @Test fun `map default setters round trip`() = runBlocking {
-        ds.setMapDefaultType("hybrid")
-        ds.setMapDefaultGridMode("utm")
-        ds.setMapDefaultLabelMode("name")
-        ds.setMapShowMyLocationDefault(!SettingsDefaults.map.showMyLocationByDefault)
-        ds.setMapToolsOpenDefault(!SettingsDefaults.map.keepMapToolsOpenByDefault)
-        ds.setMapDrawerExpandedDefault(!SettingsDefaults.map.mapPointsDrawerExpandedByDefault)
+        ds.editAll { it[SettingsKeys.MAP_DEFAULT_TYPE] = "hybrid" }
+        ds.editAll { it[SettingsKeys.MAP_DEFAULT_GRID_MODE] = "utm" }
+        ds.editAll { it[SettingsKeys.MAP_DEFAULT_LABEL_MODE] = "name" }
+        ds.editAll { it[SettingsKeys.MAP_SHOW_MY_LOCATION_DEFAULT] = !SettingsDefaults.map.showMyLocationByDefault }
+        ds.editAll { it[SettingsKeys.MAP_TOOLS_OPEN_DEFAULT] = !SettingsDefaults.map.keepMapToolsOpenByDefault }
+        ds.editAll { it[SettingsKeys.MAP_DRAWER_EXPANDED_DEFAULT] = !SettingsDefaults.map.mapPointsDrawerExpandedByDefault }
 
         assertEquals("hybrid", ds.mapDefaultTypeRaw.first())
         assertEquals("utm", ds.mapDefaultGridModeRaw.first())

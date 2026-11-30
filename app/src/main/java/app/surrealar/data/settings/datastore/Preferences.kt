@@ -335,18 +335,6 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
 
     // Stakeout guidance setters. Numeric values are stored as given; sanitization happens on read in
     // the repository (mirrors how an out-of-range TCP port is tolerated but sanitized on read).
-    suspend fun setStakeoutToleranceM(v: Double)        { dataStore.edit { it[SettingsKeys.STAKEOUT_TOLERANCE_M] = v } }
-    suspend fun setStakeoutWarningAccuracyM(v: Double)  { dataStore.edit { it[SettingsKeys.STAKEOUT_WARNING_ACCURACY_M] = v } }
-    suspend fun setStakeoutEnableHaptics(v: Boolean)    { dataStore.edit { it[SettingsKeys.STAKEOUT_ENABLE_HAPTICS] = v } }
-    suspend fun setStakeoutEnableAudio(v: Boolean)      { dataStore.edit { it[SettingsKeys.STAKEOUT_ENABLE_AUDIO] = v } }
-    suspend fun setStakeoutKeepScreenOn(v: Boolean)     { dataStore.edit { it[SettingsKeys.STAKEOUT_KEEP_SCREEN_ON] = v } }
-    suspend fun setStakeoutCompassHeading(v: Boolean)   { dataStore.edit { it[SettingsKeys.STAKEOUT_COMPASS_HEADING] = v } }
 
     // Map display defaults setters (enum-backed values stored as stable tokens, never enum.name).
-    suspend fun setMapDefaultType(token: String)        { dataStore.edit { it[SettingsKeys.MAP_DEFAULT_TYPE] = token } }
-    suspend fun setMapDefaultGridMode(token: String)    { dataStore.edit { it[SettingsKeys.MAP_DEFAULT_GRID_MODE] = token } }
-    suspend fun setMapDefaultLabelMode(token: String)   { dataStore.edit { it[SettingsKeys.MAP_DEFAULT_LABEL_MODE] = token } }
-    suspend fun setMapShowMyLocationDefault(v: Boolean) { dataStore.edit { it[SettingsKeys.MAP_SHOW_MY_LOCATION_DEFAULT] = v } }
-    suspend fun setMapToolsOpenDefault(v: Boolean)      { dataStore.edit { it[SettingsKeys.MAP_TOOLS_OPEN_DEFAULT] = v } }
-    suspend fun setMapDrawerExpandedDefault(v: Boolean) { dataStore.edit { it[SettingsKeys.MAP_DRAWER_EXPANDED_DEFAULT] = v } }
 }
