@@ -1,5 +1,7 @@
 package app.surrealar.coords
 
+import io.github.pennstatecs.geokit.geoid.TimeDependentGeoid
+
 import io.github.pennstatecs.geokit.convert.ConversionPipeline
 import io.github.pennstatecs.geokit.convert.GeoidLookup
 import io.github.pennstatecs.geokit.convert.HeightUnavailableReason
