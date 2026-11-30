@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.surrealar.data.local.entity.CoordinateEntity
@@ -29,8 +31,8 @@ class RegistrationArchiveTest {
     private fun record():JSONObject {
         val controller=SurveyReferenceController(anchor,"v1",AltitudePolicy.STORED)
         val local=MeshPoint(0.0,0.0,0.0)
-        controller.pair(ModelCorrespondenceGeometry.Selection(local,local,0,1.0,0.0,
-            ModelCorrespondenceGeometry.Snap.VERTEX),reference,ControlPointCorrespondenceManager.Role.FIT)
+        controller.pair(MeshSnapping.Selection(local,local,0,1.0,0.0,
+            MeshSnapping.Snap.VERTEX),reference,ControlPointCorrespondenceManager.Role.FIT)
         val identity=floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f)
         val result=RegistrationCalculation.calculate(controller.manager,
             ModelCoordinateResolution("v1",controller.frameId,identity,controller.origin,controller.origin))

@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.domain.model.FrameTokens
 import io.github.pennstatecs.geokit.gnss.model.Provider
@@ -13,8 +15,8 @@ class SurveyReferenceControllerTest {
         captureMethod="external_gnss",horizontalAccuracyM=.02,verticalAccuracyM=.03,
         sourceFrame=FrameTokens.WGS84_AS_ITRF2014,coordinateEpoch=2026.5)
     private val reference=anchor.copy(id="ref",name="Reference",altitude=2.0)
-    private val hit=ModelCorrespondenceGeometry.Selection(MeshPoint(1.0,2.0,3.0),
-        MeshPoint(99.0,99.0,99.0),0,1.0,0.0,ModelCorrespondenceGeometry.Snap.VERTEX)
+    private val hit=MeshSnapping.Selection(MeshPoint(1.0,2.0,3.0),
+        MeshPoint(99.0,99.0,99.0),0,1.0,0.0,MeshSnapping.Snap.VERTEX)
 
     @Test fun pairsSurveyHeightNotTrackingOrOrthometricHeight() {
         val c=SurveyReferenceController(anchor,"v1",AltitudePolicy.STORED)

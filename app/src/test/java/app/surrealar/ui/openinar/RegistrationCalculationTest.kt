@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import io.github.pennstatecs.geokit.ar.calibration.HeadingTransform
 import io.github.pennstatecs.geokit.local.LocalEnu
@@ -15,8 +17,8 @@ class RegistrationCalculationTest {
     private fun add(id:String,e:Double,n:Double,target:CalibrationPoint,
         role:ControlPointCorrespondenceManager.Role=ControlPointCorrespondenceManager.Role.FIT) {
         val local=MeshPoint(e,0.0,-n)
-        manager.add(id,ModelCorrespondenceGeometry.Selection(local,MeshPoint(999.0,999.0,999.0),
-            0,1.0,0.0,ModelCorrespondenceGeometry.Snap.VERTEX),target,"site",role)
+        manager.add(id,MeshSnapping.Selection(local,MeshPoint(999.0,999.0,999.0),
+            0,1.0,0.0,MeshSnapping.Snap.VERTEX),target,"site",role)
     }
 
     @Test fun translationOnlyAndCheckExcluded() {

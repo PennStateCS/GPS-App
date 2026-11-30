@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.calibration.PrecisionAlignment
+
 import io.github.pennstatecs.geokit.ar.model.ModelMove
 import org.junit.Assert.*
 import org.junit.Test

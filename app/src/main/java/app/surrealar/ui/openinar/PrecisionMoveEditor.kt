@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.calibration.PrecisionAlignment
+
 import io.github.pennstatecs.geokit.ar.model.ModelMove
 
 /** Per-edit-session constraints and bounded undo/redo; independent of Android and persistence. */

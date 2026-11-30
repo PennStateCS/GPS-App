@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import io.github.pennstatecs.geokit.ar.calibration.ControlPoint
 import io.github.pennstatecs.geokit.ar.calibration.ResidualComparison
@@ -25,7 +27,7 @@ internal class ControlPointCorrespondenceManager(
         val target: CalibrationPoint,
         val role: Role,
         val weight: Double,
-        val snap: ModelCorrespondenceGeometry.Snap,
+        val snap: MeshSnapping.Snap,
         val triangleIndex: Int,
         val snapDisplacementM: Double
     )
@@ -35,7 +37,7 @@ internal class ControlPointCorrespondenceManager(
     fun snapshot(): List<Pairing> = pairs.values.toList()
 
     /** Explicit replacement is required so an accidental repeated selection cannot overwrite a control. */
-    fun add(referenceId: String, selection: ModelCorrespondenceGeometry.Selection,
+    fun add(referenceId: String, selection: MeshSnapping.Selection,
         target: CalibrationPoint, targetFrame: String, role: Role = Role.FIT,
         weight: Double = 1.0, replace: Boolean = false,
         resolveSource: ((MeshPoint) -> CalibrationPoint)? = null) {

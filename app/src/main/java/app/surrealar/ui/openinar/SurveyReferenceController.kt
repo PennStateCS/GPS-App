@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.domain.model.FrameTokens
 import app.surrealar.coords.StoredDatum
@@ -47,7 +49,7 @@ internal class SurveyReferenceController(
         return null
     }
 
-    fun pair(selection: ModelCorrespondenceGeometry.Selection, reference: CoordinateEntity,
+    fun pair(selection: MeshSnapping.Selection, reference: CoordinateEntity,
         role: ControlPointCorrespondenceManager.Role, acknowledgeStaticEpoch: Boolean = false,
         resolveSource: ((io.github.pennstatecs.geokit.models.mesh.MeshPoint) -> CalibrationPoint)? = null) {
         require(issue(reference) == null) { issue(reference) ?: "Invalid reference" }
