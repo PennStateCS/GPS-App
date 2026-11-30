@@ -23,4 +23,15 @@ class MeasurementSummaryCodecTest {
         assertNull(MeasurementSummaryCodec.decode("{}",3))
         assertNull(MeasurementSummaryCodec.decode("x".repeat(2049),3))
     }
+
+    @Test fun derivedAndUnknownAccuracyOriginsSurviveSerialization() {
+        val derived=summary.copy(lastHorizontalAccuracy=MeasurementOrigin.DERIVED_MIXED,
+            lastVerticalAccuracy=MeasurementOrigin.UNKNOWN)
+        val encoded=MeasurementSummaryCodec.encode(derived)
+        assertEquals(derived,MeasurementSummaryCodec.decode(encoded,3))
+        val missing=summary.copy(lastHorizontalAccuracy=null,lastVerticalAccuracy=null)
+        assertEquals(missing,MeasurementSummaryCodec.decode(MeasurementSummaryCodec.encode(missing),3))
+        assertNull(MeasurementSummaryCodec.decode(encoded.replace("DERIVED_MIXED","unsupported"),3))
+    }
+
 }

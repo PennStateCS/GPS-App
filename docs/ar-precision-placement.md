@@ -85,8 +85,30 @@ this): fit 3D RMS, check 3D RMS, maximum check error, minimum check count, headi
 sigma, robust cutoff, and an `enforce` flag. Stored in SharedPreferences and loaded
 **all-or-nothing** — a record that is incomplete, unparseable or invalid is rejected outright, and
 the caller falls back to an *enforcing* policy and warns, so partial corruption can never silently
-relax the policy. `enforce` currently **defaults to false** (advisory): a solution failing every
-criterion can still be applied. That default is an open owner decision.
+relax the policy. `enforce` currently **defaults to false** (advisory). A solution that fails any
+advisory criterion requires explicit acknowledgement before application; acknowledgement is recorded
+in history and never bypasses renderer verification or stale-input checks. Enforced failures remain
+blocking. No new numerical acceptance threshold is introduced.
+
+## Scale discrepancy and coordinate resolution
+
+The weighted horizontal fit-control RMS radii in model and survey frames are compared as
+`(sourceRadius / targetRadius - 1) × 10^6` ppm. Independent check points do not enter this comparison.
+If either radius is below the existing heading spread floor, the diagnostic is unavailable.
+This is a spread-ratio indicator, not a least-squares similarity fit: picking errors, deformation,
+and survey error can also change the ratio.
+
+For a hypothetical uniform scale mismatch the displacement at source distance D from the weighted
+fit centroid is `D × abs(sourceRadius - targetRadius) / sourceRadius`. The dialog and archives
+report examples at 100 m and 1 km. A 1000 ppm discrepancy implies approximately 0.10 m and 1.00 m
+respectively under that assumption. These are not error bounds. Check independent points across
+the intended working area; a small residual inside the control network cannot establish accuracy
+outside it. Registration remains rigid and never adjusts scale automatically.
+
+Model-reference inspection displays float32 spacing at the picked local magnitude in authored
+units. For example, a value of 500000 stored as float32 has spacing 0.03125 units. Interpolated
+or node-transformed positions are not necessarily original float32 vertices; spacing at the
+displayed magnitude is not a bound on original mesh quantization or survey accuracy.
 
 ## Uncertainty — what it excludes
 
@@ -147,11 +169,28 @@ those moved, the result is discarded rather than offered; it is never silently a
 The AR overlay caches its camera-independent metric geometry behind an invalidation token: model
 revision, survey frame, placement, global scale, anchor id, the control pair set (which carries
 membership and fit/check roles) and the warning threshold. The previewed placement *is* the
-placement in the token, so preview state is covered. Screen projection is recomputed every tick.
+placement in the token, so preview state is covered. Screen projection is throttled to 30 Hz on submitted frames.
 **If you add an input that can move a marker, add it to the token** — and note that the cheap
 validity conditions (tracking loss, anchor rebuild, vanished pose) deliberately sit above the
 30 Hz throttle so a stale overlay still disappears immediately, while the expensive
 `currentControlSession` check sits below it, because it stats the model file.
+
+## Renderer submission and geometry admission
+
+Picking uses only a successfully submitted renderer frame. A skipped submission invalidates
+picking even if the last camera snapshot still exists, because scene/picking transforms may
+have changed. An already projected registration overlay can be held for at most one 33 ms
+projection interval on the identical frame and matching session/viewport; it is never
+reprojected with pending transforms. Tracking loss, anchor reconstruction and invalid inputs
+clear the overlay. Preview validity is separate from transient submission refusal, but applying
+a correction still requires a submitted frame and fresh residual verification.
+
+On-demand geometry builds reserve from currently free retained-index capacity, without
+speculative eviction. BVH construction uses a scratch allowance of 72 bytes per triangle for
+cached bounds/centroids. This is not a complete process memory bound: GLB parser allocations,
+Filament/native resources and concurrent eager preloads still require device profiling. A large
+index may be refused when free capacity is insufficient rather than evicting other models.
+Construction/query parity and allocation reduction must be benchmarked in validation.
 
 ## Calibration history semantics
 

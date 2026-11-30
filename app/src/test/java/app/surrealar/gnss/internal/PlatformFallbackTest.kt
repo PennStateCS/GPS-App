@@ -1,6 +1,9 @@
 package app.surrealar.gnss.internal
 
 import io.github.pennstatecs.geokit.gnss.model.Provider
+import io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin
+import io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance
+import io.github.pennstatecs.geokit.gnss.model.FixProvenance
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -119,4 +122,28 @@ class PlatformFallbackTest {
         assertNull(fix.courseDeg)
         assertNull(fix.satsVisible)
     }
+
+    @Test fun `platform enrichment preserves NMEA accuracy and tags only supplemented fields`() {
+        val primary=PlatformFallback.toFix(loc(),null,null).copy(hAccM=.03,vAccM=null,
+            provenance=FixProvenance(arrivalMonotonicMs=42L,measurements=MeasurementProvenance(
+                horizontalAccuracy=MeasurementOrigin.NMEA,ellipsoidalHeight=MeasurementOrigin.NMEA)))
+        val out=PlatformFallback.enrich(primary,loc().copy(vAccM=6.0))
+        assertEquals(.03,out.hAccM!!,0.0)
+        assertEquals(6.0,out.vAccM!!,0.0)
+        assertEquals(MeasurementOrigin.NMEA,out.provenance!!.measurements!!.horizontalAccuracy)
+        assertEquals(MeasurementOrigin.PLATFORM,out.provenance!!.measurements!!.verticalAccuracy)
+        assertEquals(MeasurementOrigin.NMEA,out.provenance!!.measurements!!.ellipsoidalHeight)
+        assertEquals(42L,out.provenance!!.arrivalMonotonicMs!!)
+        assertNull(out.provenance!!.sourceDatum)
+        assertNull(out.provenance!!.coordinateEpochYear)
+    }
+
+    @Test fun `platform fallback tags valid accuracy but not absent values`() {
+        val fix=PlatformFallback.toFix(loc(),null,null)
+        assertEquals(MeasurementOrigin.PLATFORM,fix.provenance!!.measurements!!.horizontalAccuracy)
+        assertNull(fix.provenance!!.measurements!!.verticalAccuracy)
+        val both=PlatformFallback.toFix(loc().copy(vAccM=6.0),null,null)
+        assertEquals(MeasurementOrigin.PLATFORM,both.provenance!!.measurements!!.verticalAccuracy)
+    }
+
 }
