@@ -20,6 +20,22 @@ internal object GeometryIndexBudget {
             (maxT * fraction).toInt().coerceAtLeast(1)
     }
 
+    // BVH construction caches nine doubles per triangle until the tree is complete.
+    fun buildEstimate(vertices: Int, triangles: Int): Long =
+        estimate(vertices, triangles) + 72L * triangles
+
+    /** Fit the build and retained geometry into the available allowance, without evictions. */
+    fun buildLimits(available: Long): Pair<Int, Int> {
+        if (available < buildEstimate(1,1)) return 0 to 0
+        val maxV = ModelGeometryAvailability.MAX_VERTICES
+        val maxT = ModelGeometryAvailability.MAX_TRIANGLES
+        val fraction = ((available - MIB).toDouble() /
+            (32L * maxV + 168L * maxT)).coerceIn(0.0,1.0)
+        val v = (maxV * fraction).toInt().coerceAtLeast(1)
+        val t = (maxT * fraction).toInt().coerceAtLeast(1)
+        return if (buildEstimate(v,t) <= available) v to t else 0 to 0
+    }
+
     data class Entry(val key: String, val bytes: Long, val lastUsed: Long, val protected: Boolean)
 
     /** Return a deterministic eviction plan, or null if the request cannot fit even after eviction. */

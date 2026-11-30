@@ -35,4 +35,17 @@ class GeometryIndexBudgetTest {
             GeometryIndexBudget.Entry("a", 10, 1, false))
         assertEquals(listOf("a"), GeometryIndexBudget.evictionPlan(20, 10, entries))
     }
+
+    @org.junit.Test fun onDemandBuildFitsWithoutEvictingExistingIndex() {
+        for (heapMiB in listOf(96L,128L,192L,256L,268L,281L,512L,1024L)) {
+            val capacity=GeometryIndexBudget.capacity(heapMiB*GeometryIndexBudget.MIB)
+            val existing=GeometryIndexBudget.Entry("existing",GeometryIndexBudget.MIB,0L,false)
+            val (v,t)=GeometryIndexBudget.buildLimits(capacity-existing.bytes)
+            org.junit.Assert.assertTrue(v>0 && t>0)
+            val reserve=GeometryIndexBudget.buildEstimate(v,t)
+            org.junit.Assert.assertEquals(emptyList<String>(),GeometryIndexBudget.evictionPlan(capacity,reserve,listOf(existing)))
+        }
+        org.junit.Assert.assertEquals(0 to 0,GeometryIndexBudget.buildLimits(0))
+        org.junit.Assert.assertEquals(0 to 0,GeometryIndexBudget.buildLimits(GeometryIndexBudget.MIB))
+    }
 }

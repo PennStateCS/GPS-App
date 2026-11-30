@@ -12,17 +12,25 @@ public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
     init { require(leafSize in 1..256) }
     private val order=IntArray(mesh.triangleCount){it}
     private class Node(val box:MeshBox,val start:Int,val end:Int,val left:Node?,val right:Node?)
-    private val root:Node?=if(order.isEmpty())null else build(0,order.size,leafSize)
-    private fun coordinate(p:MeshPoint,axis:Int)=when(axis){0->p.x;1->p.y;else->p.z}
-    private fun build(start:Int,end:Int,leaf:Int):Node {
+    // Scratch belongs only to construction; no per-comparison triangle allocations.
+    private val root:Node?=if(order.isEmpty())null else {
+        val geometry=DoubleArray(Math.multiplyExact(order.size,9))
+        for(i in order.indices){
+            val t=mesh.triangle(i)
+            val a=t.a;val b=t.b;val c=t.c;val k=i*9
+            geometry[k]=minOf(a.x,b.x,c.x);geometry[k+1]=minOf(a.y,b.y,c.y);geometry[k+2]=minOf(a.z,b.z,c.z)
+            geometry[k+3]=maxOf(a.x,b.x,c.x);geometry[k+4]=maxOf(a.y,b.y,c.y);geometry[k+5]=maxOf(a.z,b.z,c.z)
+            geometry[k+6]=a.x/3+b.x/3+c.x/3;geometry[k+7]=a.y/3+b.y/3+c.y/3;geometry[k+8]=a.z/3+b.z/3+c.z/3
+        }
+        build(0,order.size,leafSize,geometry)
+    }
+    private fun build(start:Int,end:Int,leaf:Int,geometry:DoubleArray):Node {
         var lx=Double.POSITIVE_INFINITY;var ly=lx;var lz=lx
         var hx=Double.NEGATIVE_INFINITY;var hy=hx;var hz=hx
         for(i in start until end){
-            val t=mesh.triangle(order[i])
-            for(p in listOf(t.a,t.b,t.c)){
-                lx=min(lx,p.x);ly=min(ly,p.y);lz=min(lz,p.z)
-                hx=max(hx,p.x);hy=max(hy,p.y);hz=max(hz,p.z)
-            }
+            val k=order[i]*9
+            lx=min(lx,geometry[k]);ly=min(ly,geometry[k+1]);lz=min(lz,geometry[k+2])
+            hx=max(hx,geometry[k+3]);hy=max(hy,geometry[k+4]);hz=max(hz,geometry[k+5])
         }
         val box=MeshBox(MeshPoint(lx,ly,lz),MeshPoint(hx,hy,hz))
         if(end-start<=leaf)return Node(box,start,end,null,null)
@@ -30,10 +38,7 @@ public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
         val axis=if(s.x>=s.y&&s.x>=s.z)0 else if(s.y>=s.z)1 else 2
         val mid=start+(end-start)/2
         // Partition in place; bounded iterations even when all centroids coincide.
-        fun key(i:Int):Double {
-            val t=mesh.triangle(i)
-            return coordinate(t.a,axis)/3+coordinate(t.b,axis)/3+coordinate(t.c,axis)/3
-        }
+        fun key(i:Int):Double = geometry[i*9+6+axis]
         var lo=start;var hi=end-1
         // Median quickselect with a bounded fallback to a balanced arbitrary partition.
         // Poor split quality changes performance, not the result of a query.
@@ -48,7 +53,7 @@ public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
             }
             if(mid<=j)hi=j else if(mid>=i)lo=i else {lo=mid;hi=mid}
         }
-        return Node(box,start,end,build(start,mid,leaf),build(mid,end,leaf))
+        return Node(box,start,end,build(start,mid,leaf,geometry),build(mid,end,leaf,geometry))
     }
 
     /** Nearest forward ray hit. Distance limit is inclusive; infinity means unbounded. */
