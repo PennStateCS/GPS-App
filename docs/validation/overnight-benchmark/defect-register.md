@@ -259,9 +259,28 @@ It says *"this device's"* but the figures are the library's compile-time constan
 So the stated maximum is not reachable on any device with less than ~432 MiB of heap, and a model of
 (say) 250,000 triangles is refused while the message says 300,000 is allowed.
 
-**Reproduction.** Arithmetic from the shipped constants, verified independently in
-`model-capacity.md`: `buildEstimate(200_000, 300_000)` = 57,848,576 B = 55.2 MiB, against a 32 MiB
-capacity. Confirmed by the capacity benchmark, which admits 171,685 triangles and refuses more.
+**Reproduction — demonstrated, not inferred.** The application's own test-anchor asset
+(`pin.glb`, 300,000 triangles / 163,492 vertices) was pulled from the tablet and passed to
+`GlbMeshReader.read` at each limit set in turn:
+
+| limits used | outcome |
+|---|---|
+| benchmark harness (4,000,000 / 6,000,000) | ADMITTED — 163,492 verts / 300,000 tris |
+| **library declared max (200,000 / 300,000)** | **ADMITTED** |
+| **this device, `buildLimits(32 MiB)` (114,457 / 171,685)** | **`IllegalArgumentException: "Mesh extraction budget exceeded"`** |
+| eager path (20,000 / 30,000) | `IllegalArgumentException: "Mesh extraction budget exceeded"` |
+
+So a model that the *advertised* ceiling admits is refused by the ceiling actually in force. The
+thrown message is matched verbatim by `extractionFailure()`, which maps it to **`MESH_LIMIT`** — the
+state whose text quotes the ceiling that just admitted it.
+
+Supporting arithmetic, verified independently in `model-capacity.md`:
+`buildEstimate(200_000, 300_000)` = 57,848,576 B = 55.2 MiB against a 32 MiB capacity; the capacity
+benchmark admits 171,685 triangles and refuses more.
+
+**No user impact from this asset specifically.** `pin.glb` is a test asset, and
+`preflight()`'s first branch returns `TEST_ASSET`, so it never enters the geometry path at all. The
+defect is the message any *user* model in that size range would produce.
 
 **Correction (not applied).** Interpolate the figures actually in force — the `buildLimits` result
 for the current heap — into the message instead of the constants. This is **not** a one-line change:
