@@ -4,8 +4,9 @@
 Emlid RS2+ streaming RTK Fix throughout. **Branches:** `fix/filament-material-provider-leak`
 (pushed), `exp/large-heap` (pushed). **`main` untouched at `e565a5a5`.**
 
-> Final soak results and the last cleanup steps are appended by the 07:30 pass; everything below is
-> settled.
+> All soak results are in, including N-12, which arrived last. What remains is the 07:30 cleanup
+> pass: restore the tablet to a validated build, verify user data intact, and confirm nothing is
+> still running. Everything below is settled.
 
 ## The one-paragraph version
 
@@ -33,7 +34,7 @@ outright because Play Protect's dialog held the foreground. The device also **si
 | # | Finding | Severity | Status |
 |---|---|---|---|
 | N-1 | Filament `MaterialProvider` never destroyed — leaks per AR visit | High | **Fixed** (`1b24c48e`) |
-| N-2 | ARCore Geospatial gRPC executor orphaned per session | Medium | Not fixable in-app; report upstream |
+| N-2 | ARCore Geospatial gRPC executor orphaned per session | Medium | Not fixable in-app; **reported upstream** ([#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808), open) |
 | N-3 | Geometry budget over-estimates cost ~2–2.5× | Medium | Documented; needs on-device confirmation |
 | N-4 | Surface snapping 8–25× slower on non-planar geometry | Low | Informational |
 | N-5 | Concurrent index construction is counterproductive | Low | Confirms existing design |
