@@ -42,7 +42,7 @@ repository as text while the CSVs stay outside it.
 | [`geometry-retained-memory.svg`](charts/geometry-retained-memory.svg) | retained index memory vs triangle count (finding G-1) |
 | [`database-latency.svg`](charts/database-latency.svg) | list and nearest queries turning linear (finding N-9) |
 | [`gnss-throughput.svg`](charts/gnss-throughput.svg) | NMEA throughput against a receiver producing ~45/s |
-| [`soak-memory.svg`](charts/soak-memory.svg), [`soak-threads.svg`](charts/soak-threads.svg) | the long non-AR soak |
+| [`soak-memory.svg`](charts/soak-memory.svg), [`soak-threads.svg`](charts/soak-threads.svg) | the non-AR soak, 84 samples over 43 min — **15 samples contaminated by my own AR testing are excluded**, as in `soakstat.py`; the x-axis is real elapsed minutes |
 | [`soak-part1-memory.svg`](charts/soak-part1-memory.svg) | soak segment 1 |
 
 ## Ground truth already established (do not re-derive)
