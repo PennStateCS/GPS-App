@@ -46,18 +46,39 @@ object ModelFileCleaner {
         }
     }
 
+    /**
+     * Symbolic-link test for [file]. `java.nio.file.Files.isSymbolicLink` needs API 26 and this
+     * module's `minSdk` is 24, so the check is done with [File] only: the parent is canonicalized
+     * first, so it contains no links of its own, and any remaining difference between the entry
+     * and its canonical form is therefore [file]'s own link.
+     */
+    private fun isLink(file: File): Boolean {
+        val parent = file.absoluteFile.parentFile ?: return false
+        val direct = File(parent.canonicalFile, file.name)
+        return direct.canonicalFile != direct
+    }
+
+    /**
+     * True when [child] sits strictly inside [root] — never equal to it, and never a sibling whose
+     * name merely starts with the root's (hence the separator). Canonical paths, so `..` segments
+     * and links are already resolved.
+     */
+    private fun strictlyInside(child: File, root: File): Boolean {
+        val rootPath = root.canonicalPath
+        val childPath = child.canonicalPath
+        return childPath != rootPath && childPath.startsWith(rootPath + File.separator)
+    }
+
     /** Refuse links anywhere in a bundle before deleting any of its files. */
     internal fun safeTree(target: File, root: File): List<File>? {
-        val rootPath = root.canonicalFile.toPath()
+        val canonicalRoot = root.canonicalFile
         val pending = java.util.ArrayDeque<File>()
         val files = ArrayList<File>()
         pending.add(target)
         while (pending.isNotEmpty()) {
             val file = pending.removeLast()
-            val path = file.toPath()
-            if (java.nio.file.Files.isSymbolicLink(path)) return null
-            val canonical = file.canonicalFile.toPath()
-            if (canonical == rootPath || !canonical.startsWith(rootPath)) return null
+            if (isLink(file)) return null
+            if (!strictlyInside(file, canonicalRoot)) return null
             files.add(file)
             if (file.isDirectory) {
                 val children = file.listFiles() ?: return null
@@ -68,10 +89,12 @@ object ModelFileCleaner {
     }
 
     internal fun deleteTree(target: File, root: File): Boolean {
-        val files = safeTree(target, root) ?: return false
+        val canonicalRoot = root.canonicalFile
+        val files = safeTree(target, canonicalRoot) ?: return false
+        // Re-check immediately before each unlink, and delete depth-first: a node is recorded
+        // before its children are queued, so reversing removes every descendant before its parent.
         for (file in files.asReversed()) {
-            if (java.nio.file.Files.isSymbolicLink(file.toPath()) ||
-                !file.canonicalFile.toPath().startsWith(root.canonicalFile.toPath())) return false
+            if (isLink(file) || !strictlyInside(file, canonicalRoot)) return false
             if (!file.delete()) return false
         }
         return true
@@ -84,13 +107,17 @@ object ModelFileCleaner {
      */
     fun deletionTarget(file: File, modelsRoot: File): File? {
         val root = modelsRoot.canonicalFile
-        val absolute = file.absoluteFile.toPath().normalize()
-        if (!absolute.startsWith(root.toPath()) || absolute == root.toPath()) return null
-        var cursor = absolute
-        while (cursor != root.toPath()) {
-            if (java.nio.file.Files.isSymbolicLink(cursor)) return null
-            cursor = cursor.parent ?: return null
+        // Canonical containment resolves `..` as well as links, so a path escaping the root — or
+        // the root itself — is refused here.
+        if (!strictlyInside(file, root)) return null
+        // Refuse a symbolic link anywhere between the file and the root, including one that points
+        // back inside the root (canonical containment alone would accept that).
+        var cursor: File? = file.absoluteFile
+        while (cursor != null && cursor.canonicalFile != root) {
+            if (isLink(cursor)) return null
+            cursor = cursor.parentFile
         }
+        if (cursor == null) return null // never reached modelsRoot
         val canonical = file.canonicalFile
         var child: File = canonical
         var parent: File? = canonical.parentFile
@@ -111,7 +138,9 @@ object ModelFileCleaner {
         try {
             val file = File(filePath)
             val target = deletionTarget(file, thumbnailsRoot) ?: return
-            if (target != file.canonicalFile || java.nio.file.Files.isSymbolicLink(file.toPath())) return
+            // Only a file sitting directly in the root: anything nested resolves to its parent
+            // folder instead, and must not take the folder with it.
+            if (target != file.canonicalFile || isLink(file)) return
             if (file.exists() && file.isFile) {
                 val deleted = file.delete()
                 if (!deleted) {
