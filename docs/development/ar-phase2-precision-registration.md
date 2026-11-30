@@ -29,7 +29,7 @@ Improve control-point selection and correspondence reliability first (2A), then 
   - [x] A4 complete frame/model-revision consistency source audit; existing state/revision regressions cover the identified gates.
 - [ ] 2B — bounded/lazy calibration history; background archive processing; process-restorable registration session; explicit history transitions; storage lifecycle.
   - [x] B1 calibration history rows now retain only bounded summaries; selected records load on demand. Corrupt/malformed entries remain deletable, sorting is deterministic, list scans check cancellation, and tests cover 100 large records plus one maximum-size record.
-  - [ ] B2 archive capture/restore processing off the main thread with immutable snapshots, stale-result rejection and cancellation.
+  - [ ] B2 archive capture/restore processing off the main thread with immutable snapshots, stale-result rejection and cancellation (implementation underway).
   - [ ] B3 persistent registration-session restoration.
   - [ ] B4 history state semantics and undo/redo events.
   - [ ] B5 registration storage lifecycle and privacy review.
@@ -54,4 +54,4 @@ Improve control-point selection and correspondence reliability first (2A), then 
 
 ## Remaining work and continuation point
 
-Phase 2A and B1 implementations are ready for CI validation. Next: move archive capture and restoration to background work using immutable snapshots. Do not repeat the A1/A2 implementation already present in baseline.
+Phase 2A and B1 are implemented; B2 is in progress. Archive capture now snapshots the control session before background serialization, while restore validation runs on a worker and rechecks model/reference state before publication. Both flows have in-flight guards. Continue by checking CI and completing focused stale-result/cancellation coverage. Do not repeat the A1/A2 implementation already present in baseline.

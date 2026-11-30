@@ -103,7 +103,7 @@ class RegistrationHistoryTest {
 
     @Test fun malformedFilenameCanBeDeletedWithoutAllowingPathTraversal() {
         dir().mkdirs()
-        val malformed=File(dir(),"not-a-uuid.json").apply { writeText("not json") }
+        val malformed=File(dir(),"not.a.uuid.json").apply { writeText("not json") }
         val row=RegistrationHistory.list(ctx,id).single()
         assertEquals(RegistrationHistory.STATUS_UNREADABLE,row.status)
         RegistrationHistory.delete(ctx,id,row.token)

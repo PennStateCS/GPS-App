@@ -61,6 +61,25 @@ class RegistrationArchiveTest {
         reject(points=listOf(reference.copy(altitude=303.0)))
         reject(record=JSONObject(saved.toString()).put("version",99))
     }
+    @Test fun captureSnapshotSurvivesLiveSessionMutation() {
+        val controller=SurveyReferenceController(anchor,"v1",AltitudePolicy.STORED)
+        val local=MeshPoint(0.0,0.0,0.0)
+        controller.pair(MeshSnapping.Selection(local,local,0,1.0,0.0,
+            MeshSnapping.Snap.VERTEX),reference,ControlPointCorrespondenceManager.Role.FIT)
+        val identity=floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f)
+        val result=RegistrationCalculation.calculate(controller.manager,
+            ModelCoordinateResolution("v1",controller.frameId,identity,controller.origin,controller.origin))
+        val input=RegistrationArchive.snapshot(anchor,"model",hash,controller,ModelPlacement(),1f,result)
+        controller.clear()
+        assertEquals(1,input.pairs.size)
+        assertEquals(1,RegistrationArchive.capture(input).getJSONArray("pairs").length())
+        assertTrue(runCatching {
+            (input.pairs as MutableList<RegistrationArchive.CapturedPair>).clear()
+        }.isFailure)
+        assertTrue(runCatching {
+            RegistrationArchive.capture(input){throw kotlinx.coroutines.CancellationException("cancel serialization")}
+        }.isFailure)
+    }
     @Test fun modelFingerprintDetectsSameSizeContentChanges() {
         val file=tmp.newFile("model.glb");file.writeText("abc")
         val first=RegistrationArchive.sha256(file)
