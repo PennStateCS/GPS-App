@@ -50,6 +50,27 @@ class RegistrationArchiveTest {
         assertTrue(RegistrationArchive.csv(loaded).contains("translation_fit"))
         assertTrue(RegistrationArchive.csv(loaded).contains("before_fit"))
     }
+    @Test fun privateDraftRestoresRolesAndCanBeCleared() = kotlinx.coroutines.runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val controller = SurveyReferenceController(anchor, "v1", AltitudePolicy.STORED)
+        val local = MeshPoint(0.0, 0.0, 0.0)
+        controller.pair(MeshSnapping.Selection(local, local, 0, 1.0, 0.0, MeshSnapping.Snap.VERTEX),
+            reference, ControlPointCorrespondenceManager.Role.CHECK)
+        RegistrationDraftStore.checkpoint(ctx, anchor, "model", hash, RegistrationArchive.snapshotPairs(controller))
+        val draft = RegistrationDraftStore.load(ctx, anchor.id)
+        assertFalse(draft.has("placement"))
+        assertFalse(draft.has("translation"))
+        val restored = RegistrationArchive.restore(draft, anchor, "model", hash, "v2",
+            AltitudePolicy.STORED, listOf(reference))
+        assertEquals(ControlPointCorrespondenceManager.Role.CHECK, restored.manager.snapshot().single().role)
+        assertTrue(runCatching {
+            RegistrationArchive.restore(draft, anchor, "model", "b".repeat(64), "v2",
+                AltitudePolicy.STORED, listOf(reference))
+        }.isFailure)
+        RegistrationDraftStore.checkpoint(ctx, anchor, "model", hash, emptyList())
+        assertTrue(runCatching { RegistrationDraftStore.load(ctx, anchor.id) }.isFailure)
+    }
+
     @Test fun changedModelReferenceOrSchemaRejected() {
         val saved=record()
         fun reject(record:JSONObject=saved, fingerprint:String=hash,points:List<CoordinateEntity> = listOf(reference)) {
