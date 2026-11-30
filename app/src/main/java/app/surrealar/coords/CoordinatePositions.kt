@@ -4,49 +4,6 @@ import app.surrealar.settings.model.HorizontalSystem
 import app.surrealar.settings.model.LinearUnit
 import app.surrealar.settings.model.OutputDatum
 import app.surrealar.settings.model.VerticalReference
-import io.github.pennstatecs.geokit.convert.GeodeticDatum
-
-/**
- * A measured position as stored/received, plus what is needed to convert it correctly: the app's
- * compatibility shape of GeoKit's [io.github.pennstatecs.geokit.convert.SourcePosition] ([toGeoSource]).
- * It is kept (rather than aliased) because its constructor and `copy` take the historical `isNad83` and
- * `receiverMslM` parameters used across the app and pinned by CoordinateConverterGoldenTest; [isNad83] is
- * redundant with [datum] and checked against it. New code can pass GeoKit's type straight to
- * [CoordinateConverter.convert].
- */
-data class SourcePosition(
-    val latDeg: Double,
-    val lonDeg: Double,
-    /** Ellipsoidal height in the source datum, metres (null = unknown). */
-    val ellipsoidalHeightM: Double?,
-    /** Receiver-reported MSL height, metres (for VerticalReference.RECEIVER_MSL). */
-    val receiverMslM: Double?,
-    /** True if lat/lon/height are NAD83(2011); false = WGS84/ITRF2014 (or ITRF2020, see [datum]). */
-    val isNad83: Boolean,
-    /** Observation epoch as a decimal year (ITRF ⇄ NAD83 is time-dependent). */
-    val epochYear: Double,
-    /**
-     * Datum of lat/lon/height. Defaults from [isNad83] (NAD83(2011) or WGS84 (ITRF2014)); stored points in
-     * ITRF2020 pass [GeodeticDatum.ITRF2020] so they are transformed, never read as WGS84.
-     */
-    val datum: GeodeticDatum = if (isNad83) GeodeticDatum.NAD83_2011 else GeodeticDatum.WGS84_ITRF2014,
-) {
-    init {
-        require(isNad83 == (datum == GeodeticDatum.NAD83_2011)) { "isNad83=$isNad83 contradicts datum $datum" }
-    }
-}
-
-/**
- * The app's source position as GeoKit's (field for field; [SourcePosition.isNad83] is implied by the datum). A
- * non-finite stored height (legacy NaN altitudes) is unknown, i.e. null: GeoKit rejects NaN heights.
- */
-fun SourcePosition.toGeoSource(): io.github.pennstatecs.geokit.convert.SourcePosition =
-    io.github.pennstatecs.geokit.convert.SourcePosition(
-        latDeg = latDeg, lonDeg = lonDeg,
-        ellipsoidalHeightM = ellipsoidalHeightM?.takeIf { it.isFinite() }, receiverMslHeightM = receiverMslM?.takeIf { it.isFinite() },
-        datum = datum,
-        epochYear = epochYear,
-    )
 
 /** A position expressed in the user's chosen coordinate system. Lengths are in [unit]. */
 data class ConvertedPosition(
