@@ -14,8 +14,6 @@
 
 package app.surrealar.ui.viewpoints
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.asLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.surrealar.domain.coordinates.CoordinateValidator
@@ -40,8 +38,7 @@ class CoordinatesViewModel @Inject constructor(
     private val repository: CoordinateRepository
 ) : ViewModel() {
 
-    // Presentation-only bridge for the existing View observers; persistence exposes Flow only.
-    val allCoordinates: LiveData<List<Coordinate>> by lazy { repository.allCoordinatesFlow.asLiveData() }
+    val allCoordinates = repository.allCoordinatesFlow
 
     /** Outcome of a save: [Saved], or why it wasn't ([Rejected] by validation, [Failed] in the database). */
     sealed interface SaveResult {

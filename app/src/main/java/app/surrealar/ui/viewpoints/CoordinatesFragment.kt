@@ -198,61 +198,66 @@ class CoordinatesFragment : Fragment() {
         }
 
         // Observe DB
-        viewModel.allCoordinates.observe(viewLifecycleOwner) { coordinates ->
-            try {
-                DevLog.d("CoordinatesFragment") { "Loaded ${coordinates.size} coordinates" }
-                adapter.submit(coordinates)
-                binding.emptyCoordinatesText.visibility =
-                    if (coordinates.isEmpty()) View.VISIBLE else View.GONE
-
-                if (coordinates.isEmpty()) {
-                    currentSelectionId = null
-                    adapter.setSelectedId(null)
-                    clearLastOpenedId()
-                    pendingDeleteSelectionReplacement = null
-                    return@observe
-                }
-
-                // If we have a pending selection from a deletion, prefer it
-                pendingDeleteSelectionReplacement?.let { desired ->
-                    if (coordinates.any { it.id == desired }) {
-                        currentSelectionId = desired
-                        saveLastOpenedId(desired)
-                    }
-                    pendingDeleteSelectionReplacement = null
-                }
-
-                if (currentSelectionId == null || coordinates.none { it.id == currentSelectionId }) {
-                    val stored = loadLastOpenedId()
-                    val target = if (stored != null && coordinates.any { it.id == stored }) stored else coordinates.first().id
-                    currentSelectionId = target
-                    saveLastOpenedId(target)
-                }
-                adapter.setSelectedId(currentSelectionId)
-
-                // Ensure selected item visible (initial load)
-                currentSelectionId?.let { idSel ->
-                    val pos = adapter.positionOf(idSel)
-                    if (pos >= 0) binding.pointsRecyclerView.post { binding.pointsRecyclerView.scrollToPosition(pos) }
-                }
-
-                // Always update the detail pane with the current selection
-                currentSelectionId?.let { id ->
-                    if (activity is CoordinatesActivity) {
-                        (activity as? CoordinatesActivity)?.showDetail(id)
-                    } else if (binding.root.findViewById<View>(R.id.coord_detail_container) != null) {
-                        if (!detailInitialized) {
-                            binding.root.findViewById<View>(R.id.coord_detail_container)?.postDelayed({
-                                if (isAdded) showEmbeddedDetail(id)
-                            }, 120)
-                            detailInitialized = true
-                        } else {
-                            showEmbeddedDetail(id)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                viewModel.allCoordinates.collect { coordinates ->
+                    try {
+                        DevLog.d("CoordinatesFragment") { "Loaded ${coordinates.size} coordinates" }
+                        adapter.submit(coordinates)
+                        binding.emptyCoordinatesText.visibility =
+                            if (coordinates.isEmpty()) View.VISIBLE else View.GONE
+        
+                        if (coordinates.isEmpty()) {
+                            currentSelectionId = null
+                            adapter.setSelectedId(null)
+                            clearLastOpenedId()
+                            pendingDeleteSelectionReplacement = null
+                            return@collect
                         }
+        
+                        // If we have a pending selection from a deletion, prefer it
+                        pendingDeleteSelectionReplacement?.let { desired ->
+                            if (coordinates.any { it.id == desired }) {
+                                currentSelectionId = desired
+                                saveLastOpenedId(desired)
+                            }
+                            pendingDeleteSelectionReplacement = null
+                        }
+        
+                        if (currentSelectionId == null || coordinates.none { it.id == currentSelectionId }) {
+                            val stored = loadLastOpenedId()
+                            val target = if (stored != null && coordinates.any { it.id == stored }) stored else coordinates.first().id
+                            currentSelectionId = target
+                            saveLastOpenedId(target)
+                        }
+                        adapter.setSelectedId(currentSelectionId)
+        
+                        // Ensure selected item visible (initial load)
+                        currentSelectionId?.let { idSel ->
+                            val pos = adapter.positionOf(idSel)
+                            if (pos >= 0) binding.pointsRecyclerView.post { binding.pointsRecyclerView.scrollToPosition(pos) }
+                        }
+        
+                        // Always update the detail pane with the current selection
+                        currentSelectionId?.let { id ->
+                            if (activity is CoordinatesActivity) {
+                                (activity as? CoordinatesActivity)?.showDetail(id)
+                            } else if (binding.root.findViewById<View>(R.id.coord_detail_container) != null) {
+                                if (!detailInitialized) {
+                                    binding.root.findViewById<View>(R.id.coord_detail_container)?.postDelayed({
+                                        if (isAdded) showEmbeddedDetail(id)
+                                    }, 120)
+                                    detailInitialized = true
+                                } else {
+                                    showEmbeddedDetail(id)
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        DiagnosticsLogger.e(DiagTags.COORD, "Coordinate list update failed count=${coordinates.size}", e)
                     }
                 }
-            } catch (e: Exception) {
-                DiagnosticsLogger.e(DiagTags.COORD, "Coordinate list update failed count=${coordinates.size}", e)
             }
         }
 
