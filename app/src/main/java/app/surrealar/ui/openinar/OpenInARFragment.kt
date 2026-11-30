@@ -4287,8 +4287,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if(availability!=ModelGeometryAvailability.READY){
             if(availability==ModelGeometryAvailability.INDEX_CAPACITY || availability==ModelGeometryAvailability.MEMORY_LIMIT){
                 renderer.requestGeometry(id,viewLifecycleOwner.lifecycleScope)
-                showMoveMessage(renderer.geometryAvailability(id).explanation)
-            }else showMoveMessage(availability.explanation)
+                showMoveMessage(renderer.geometryAvailabilityMessage(id))
+            }else showMoveMessage(renderer.geometryAvailabilityMessage(id))
             return
         }
         val distance=renderer.pickDistance(id,ray)

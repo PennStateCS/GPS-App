@@ -141,6 +141,8 @@ class ArFilamentRenderer {
         var everAddedToScene: Boolean = false,
         var pickIndex: MeshSnapping? = null,
         var geometryAvailability: ModelGeometryAvailability = ModelGeometryAvailability.NOT_READY,
+        /** Last effective on-demand cap, kept with a refusal so the UI can explain it accurately. */
+        var geometryLimitNote: String? = null,
         val indexedSha256: String? = null,
         var indexBytes: Long = 0,
         var indexLastUsed: Long = 0,
@@ -226,6 +228,23 @@ class ArFilamentRenderer {
         return ModelGeometryAvailability.READY
     }
 
+    /** Reason plus the actual device/free-budget cap from the most recent indexing attempt. */
+    internal fun geometryAvailabilityMessage(key: String): String {
+        val cached = anchorAssets[key]
+        val availability = geometryAvailability(key)
+        if (availability == ModelGeometryAvailability.NOT_READY) {
+            return when {
+                cached == null && key in loadingKeys -> "Model is still loading. Wait until loading completes before selecting a correspondence."
+                cached == null -> "Model is not loaded in the current renderer. Reopen AR and try again."
+                else -> "The model pose for the latest submitted frame is not ready. Wait for tracking and another rendered frame."
+            }
+        }
+        val note = cached?.geometryLimitNote
+        return if (note != null && availability != ModelGeometryAvailability.READY) {
+            "${availability.explanation}. $note"
+        } else availability.explanation
+    }
+
     /** Main thread: a selected model is protected from eager-index eviction. */
     internal fun protectGeometry(key: String?) {
         protectedGeometryKey = key
@@ -255,6 +274,7 @@ class ArFilamentRenderer {
         if (!initialized || cached.geometryAvailability !in setOf(ModelGeometryAvailability.INDEX_CAPACITY, ModelGeometryAvailability.MEMORY_LIMIT)) return
         val expectedHash = cached.indexedSha256 ?: return
         val path = cached.filePath ?: return
+        cached.geometryLimitNote = null
         cached.geometryAvailability = ModelGeometryAvailability.INDEX_BUILDING
         scope.launch(Dispatchers.Main) {
             try {
@@ -268,9 +288,11 @@ class ArFilamentRenderer {
                     val reservation = GeometryIndexBudget.buildEstimate(limits.first, limits.second)
                     if (limits.first == 0 || limits.second == 0 ||
                         !admitGeometry(key, reservation, allowEviction = false)) {
+                        cached.geometryLimitNote = "No additional geometry index can be built within the currently free retained-index budget. Existing indexes are retained until the renderer releases them."
                         cached.geometryAvailability = ModelGeometryAvailability.MEMORY_LIMIT
                         return@withPermit
                     }
+                    val effectiveLimitNote = "Current free budget permits at most ${limits.first} vertices and ${limits.second} triangles for an on-demand index. This is a conservative retained-JVM estimate, not a process-wide memory guarantee."
                     geometryReservation = reservation
                     val (geometry, state) = try { withContext(Dispatchers.Default) {
                         try {
@@ -304,8 +326,12 @@ class ArFilamentRenderer {
                         cached.pickIndex = geometry
                         cached.indexBytes = cost
                         cached.indexLastUsed = ++indexClock
+                        cached.geometryLimitNote = null
                         cached.geometryAvailability = ModelGeometryAvailability.READY
-                    } else cached.geometryAvailability = if (geometry == null) state else ModelGeometryAvailability.INDEX_CAPACITY
+                    } else {
+                        cached.geometryLimitNote = effectiveLimitNote
+                        cached.geometryAvailability = if (geometry == null) state else ModelGeometryAvailability.INDEX_CAPACITY
+                    }
                 }
             } finally {
                 if (anchorAssets[key] === cached && cached.geometryAvailability == ModelGeometryAvailability.INDEX_BUILDING)
