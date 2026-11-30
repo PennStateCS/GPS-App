@@ -19,6 +19,7 @@ is settled, what is running, and what to do next, so nothing has to be rediscove
 | [`thread-retention.md`](thread-retention.md) | Thread attribution by JDWP/JDI, with a per-group classification |
 | [`geometry-index-performance.md`](geometry-index-performance.md) | Indexing, picking, snapping, concurrency; findings G-1…G-3 |
 | [`model-capacity.md`](model-capacity.md) | Exact admission ceiling for this tablet, and the `largeHeap` arithmetic |
+| [`file-deletion-safety.md`](file-deletion-safety.md) | Deletion containment checked against the real f2fs filesystem (task R9) |
 | [`glb-robustness.md`](glb-robustness.md) | 22 malformed-GLB fixtures and how the reader handles them |
 | [`gnss-performance.md`](gnss-performance.md) | Parse/fuse throughput and behaviour on a 93 %-malformed stream |
 | [`geokit-performance.md`](geokit-performance.md) | UTM and geodesic throughput with accuracy assertions |

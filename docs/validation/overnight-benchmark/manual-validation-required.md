@@ -65,4 +65,13 @@ against the library, but never through the app.
 
 - **Model and thumbnail deletion against real device storage.** The logic was rewritten twice (once
   by the branch, once for the API-26 fix) and is now covered by ten adversarial path tests plus the
-  existing symlink tests, but it has still never run against the tablet's own filesystem.
+  existing symlink tests, but the cleaner itself has still never run against the tablet's own
+  filesystem.
+
+  **Partly closed overnight.** The *filesystem premise* was validated on the device — see
+  `file-deletion-safety.md`. On f2fs an app can create file and directory symlinks in its own
+  sandbox, canonical resolution detects both escapes, and hard links (the one case canonical
+  comparison cannot detect) are refused by the platform. What remains is an **instrumented
+  (`androidTest`) run of `ModelFileCleaner` and `ModelOrphanSweeper` against real storage**; it was
+  not attempted because installing a test APK restarts the app process and would have ended the
+  continuous soak then in flight.
