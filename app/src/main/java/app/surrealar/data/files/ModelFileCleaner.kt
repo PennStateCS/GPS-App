@@ -38,11 +38,42 @@ object ModelFileCleaner {
         return try {
             val target = deletionTarget(File(filePath), modelsRoot) ?: return false
             if (!target.exists()) return false
-            if (target.isDirectory) target.deleteRecursively() else target.delete()
+            deleteTree(target, modelsRoot)
         } catch (e: Exception) {
             DiagnosticsLogger.w(DiagTags.MODEL, "Model file deletion failed", e)
             false
         }
+    }
+
+    /** Refuse links anywhere in a bundle before deleting any of its files. */
+    internal fun safeTree(target: File, root: File): List<File>? {
+        val rootPath = root.canonicalFile.toPath()
+        val pending = java.util.ArrayDeque<File>()
+        val files = ArrayList<File>()
+        pending.add(target)
+        while (pending.isNotEmpty()) {
+            val file = pending.removeLast()
+            val path = file.toPath()
+            if (java.nio.file.Files.isSymbolicLink(path)) return null
+            val canonical = file.canonicalFile.toPath()
+            if (canonical == rootPath || !canonical.startsWith(rootPath)) return null
+            files.add(file)
+            if (file.isDirectory) {
+                val children = file.listFiles() ?: return null
+                children.forEach { pending.add(it) }
+            }
+        }
+        return files
+    }
+
+    internal fun deleteTree(target: File, root: File): Boolean {
+        val files = safeTree(target, root) ?: return false
+        for (file in files.asReversed()) {
+            if (java.nio.file.Files.isSymbolicLink(file.toPath()) ||
+                !file.canonicalFile.toPath().startsWith(root.canonicalFile.toPath())) return false
+            if (!file.delete()) return false
+        }
+        return true
     }
 
     /**
@@ -52,6 +83,13 @@ object ModelFileCleaner {
      */
     fun deletionTarget(file: File, modelsRoot: File): File? {
         val root = modelsRoot.canonicalFile
+        val absolute = file.absoluteFile.toPath().normalize()
+        if (!absolute.startsWith(root.toPath()) || absolute == root.toPath()) return null
+        var cursor = absolute
+        while (cursor != root.toPath()) {
+            if (java.nio.file.Files.isSymbolicLink(cursor)) return null
+            cursor = cursor.parent ?: return null
+        }
         val canonical = file.canonicalFile
         var child: File = canonical
         var parent: File? = canonical.parentFile

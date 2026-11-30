@@ -109,4 +109,20 @@ class ModelFileCleanerTest {
             File(System.getProperty("java.io.tmpdir"), "missing_${System.nanoTime()}.png").absolutePath
         )
     }
+
+    @Test fun nestedSymbolicLinkRefusesEntireBundle() {
+        val root = modelsRoot()
+        val bundle = File(root,"bundle").apply { mkdirs() }
+        val model = File(bundle,"model.gltf").apply { writeText("{}") }
+        val outside = tmp.newFolder("outside")
+        val valuable = File(outside,"keep.txt").apply { writeText("keep") }
+        try {
+            java.nio.file.Files.createSymbolicLink(File(bundle,"link").toPath(), outside.toPath())
+        } catch (e: Exception) {
+            org.junit.Assume.assumeNoException(e)
+        }
+        assertFalse(ModelFileCleaner.deleteModelFile(model.absolutePath,root))
+        assertTrue(model.exists())
+        assertTrue(valuable.exists())
+    }
 }

@@ -71,8 +71,9 @@ object ModelOrphanSweeper {
             // or deleted — deleteRecursively would otherwise remove the link target's contents.
             val target = runCatching { ModelFileCleaner.deletionTarget(entry, modelsRoot) }.getOrNull()
             if (target == null || target.name != entry.name) continue
-            if (nowMs - newestModified(entry) < minAgeMs) continue
-            val ok = if (entry.isDirectory) entry.deleteRecursively() else entry.delete()
+            val files = runCatching { ModelFileCleaner.safeTree(entry, modelsRoot) }.getOrNull() ?: continue
+            if (nowMs - (files.maxOfOrNull { it.lastModified() } ?: continue) < minAgeMs) continue
+            val ok = ModelFileCleaner.deleteTree(entry, modelsRoot)
             if (ok) removed += entry
         }
         return removed
@@ -105,11 +106,4 @@ object ModelOrphanSweeper {
         }
         return names
     }
-
-    private fun newestModified(entry: File): Long =
-        if (entry.isDirectory) {
-            entry.walkTopDown().maxOfOrNull { it.lastModified() } ?: entry.lastModified()
-        } else {
-            entry.lastModified()
-        }
 }
