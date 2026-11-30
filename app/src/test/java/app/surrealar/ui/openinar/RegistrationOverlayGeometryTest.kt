@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import io.github.pennstatecs.geokit.local.LocalEnu
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
@@ -18,8 +20,8 @@ class RegistrationOverlayGeometryTest {
         val manager=ControlPointCorrespondenceManager("v1","site")
         for((i,role) in ControlPointCorrespondenceManager.Role.entries.withIndex()) {
             val local=MeshPoint(i.toDouble(),0.0,0.0)
-            manager.add("p$i",ModelCorrespondenceGeometry.Selection(local,MeshPoint(999.0,999.0,999.0),
-                0,1.0,0.0,ModelCorrespondenceGeometry.Snap.VERTEX),
+            manager.add("p$i",MeshSnapping.Selection(local,MeshPoint(999.0,999.0,999.0),
+                0,1.0,0.0,MeshSnapping.Snap.VERTEX),
                 CalibrationPoint(i+0.2,0.0,0.0),"site",role)
         }
         fun resolve(m:FloatArray)=ModelCoordinateResolution("v1","site",m,origin,origin)

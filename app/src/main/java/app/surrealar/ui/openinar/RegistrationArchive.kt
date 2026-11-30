@@ -1,5 +1,8 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.calibration.RegistrationComposition
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import android.content.Context
 import android.util.AtomicFile
 import app.surrealar.data.local.entity.CoordinateEntity
@@ -131,8 +134,8 @@ internal object RegistrationArchive {
             require(saved.toString()==provenance(ref).toString()) { "Reference provenance changed" }
             val a=row.getJSONArray("local");val local=MeshPoint(a.getDouble(0),a.getDouble(1),a.getDouble(2))
             require(row.getDouble("weight")==1.0) { "Unsupported archived weight" }
-            c.pair(ModelCorrespondenceGeometry.Selection(local,local,row.getInt("triangle"),0.0,
-                row.getDouble("snapDisplacementM"),ModelCorrespondenceGeometry.Snap.valueOf(row.getString("snap"))),
+            c.pair(MeshSnapping.Selection(local,local,row.getInt("triangle"),0.0,
+                row.getDouble("snapDisplacementM"),MeshSnapping.Snap.valueOf(row.getString("snap"))),
                 ref,ControlPointCorrespondenceManager.Role.valueOf(row.getString("role")),acknowledgeStaticEpoch=true)
         }
         return c

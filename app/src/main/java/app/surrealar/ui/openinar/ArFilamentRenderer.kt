@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import app.surrealar.util.diagnostics.LogPrivacy
 import app.surrealar.util.diagnostics.DiagEvents
 import app.surrealar.util.diagnostics.DiagIds
@@ -137,7 +139,7 @@ class ArFilamentRenderer {
          * must not be re-submitted to [ResourceLoader.asyncBeginLoad].
          */
         var everAddedToScene: Boolean = false,
-        var pickIndex: ModelCorrespondenceGeometry? = null,
+        var pickIndex: MeshSnapping? = null,
         var geometryAvailability: ModelGeometryAvailability = ModelGeometryAvailability.NOT_READY,
         val indexedSha256: String? = null,
         var indexBytes: Long = 0,
@@ -310,11 +312,11 @@ class ArFilamentRenderer {
             .joinToString("") { "%02x".format(it.toInt() and 255) }
 
     private fun buildGeometry(bytes: ByteArray, vertices: Int, triangles: Int):
-        Pair<ModelCorrespondenceGeometry?, ModelGeometryAvailability> =
+        Pair<MeshSnapping?, ModelGeometryAvailability> =
         try {
             val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes, vertices, triangles)
             if (mesh.triangleCount == 0) null to ModelGeometryAvailability.EMPTY_GEOMETRY
-            else ModelCorrespondenceGeometry(mesh) to ModelGeometryAvailability.READY
+            else MeshSnapping(mesh) to ModelGeometryAvailability.READY
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: OutOfMemoryError) { null to ModelGeometryAvailability.INDEX_CAPACITY }
         catch (e: Exception) { null to ModelGeometryAvailability.extractionFailure(e) }
@@ -333,7 +335,7 @@ class ArFilamentRenderer {
 
     /** Exact correspondence only. No approximate fallback. Main thread, visible asset required. */
     internal fun pickCorrespondence(key:String,ray:io.github.pennstatecs.geokit.models.spatial.MeshRay,
-        snap:ModelCorrespondenceGeometry.Snap,maxSnapM:Double):ModelCorrespondenceGeometry.Selection? {
+        snap:MeshSnapping.Snap,maxSnapM:Double):MeshSnapping.Selection? {
         val cached=anchorAssets[key]?:return null
         if(!hasCurrentPose(key)||key !in worldBounds)return null
         val geometry=cached.pickIndex?:return null

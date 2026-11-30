@@ -1,5 +1,7 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import io.github.pennstatecs.geokit.ar.calibration.ControlPointCalibration
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
@@ -8,9 +10,9 @@ import org.junit.Test
 
 class ControlPointCorrespondenceManagerTest {
     private val manager = ControlPointCorrespondenceManager("model-v1", "site-enu")
-    private fun selection(x: Double) = ModelCorrespondenceGeometry.Selection(
+    private fun selection(x: Double) = MeshSnapping.Selection(
         MeshPoint(x, 0.0, 0.0), MeshPoint(999.0, 999.0, 999.0), 0,
-        1.0, 0.0, ModelCorrespondenceGeometry.Snap.VERTEX)
+        1.0, 0.0, MeshSnapping.Snap.VERTEX)
     private fun target(x: Double) = CalibrationPoint(x, 2.0, 3.0)
     private fun reject(action: () -> Unit) {
         try { action(); fail("Expected invalid input") } catch (_: IllegalArgumentException) {}

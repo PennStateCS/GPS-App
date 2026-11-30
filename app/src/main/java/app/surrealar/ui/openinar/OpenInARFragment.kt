@@ -1,5 +1,9 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.calibration.PrecisionAlignment
+import io.github.pennstatecs.geokit.ar.calibration.RegistrationComposition
+import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
+
 import io.github.pennstatecs.geokit.ar.calibration.RegistrationQuality
 import io.github.pennstatecs.geokit.ar.calibration.RegistrationAssessment
 
@@ -3383,7 +3387,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         dialog.show()
     }
 
-    private var correspondenceMode:ModelCorrespondenceGeometry.Snap?=null
+    private var correspondenceMode:MeshSnapping.Snap?=null
     private var surveyReferences: SurveyReferenceController? = null
     private var registrationOverlayEnabled = true
     private var registrationOverlayOptions = RegistrationOverlay.Options()
@@ -4179,7 +4183,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         return "$id:${item.modelId}:$path:${file.length()}:${file.lastModified()}:$indexed"
     }
 
-    private fun selectSurveyReference(id: String, hit: ModelCorrespondenceGeometry.Selection,
+    private fun selectSurveyReference(id: String, hit: MeshSnapping.Selection,
         capturedRevision: String) {
         if (moveTargetId != id || moveSession.isConfirming || _binding == null) return
         val ctx = context ?: return
@@ -4254,7 +4258,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private fun chooseCorrespondence(){
         val id=moveTargetId?:return
         val ctx=context?:return
-        val choices=ModelCorrespondenceGeometry.Snap.entries
+        val choices=MeshSnapping.Snap.entries
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Select a model reference")
             .setItems(arrayOf("Surface","Nearest triangle vertex","Nearest triangle edge","Triangle edge midpoint")){_,which->
@@ -4266,7 +4270,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             }.setNegativeButton(android.R.string.cancel,null).show()
     }
 
-    private fun captureCorrespondence(x:Float,y:Float,snapMode:ModelCorrespondenceGeometry.Snap){
+    private fun captureCorrespondence(x:Float,y:Float,snapMode:MeshSnapping.Snap){
         val id=moveTargetId?:return
         val snapshot=appliedRenderSnapshot?:run{showMoveMessage("Model frame not ready");return}
         val ray=correspondenceRay(x,y,snapshot)?:run{showMoveMessage("AR tracking unavailable");return}
