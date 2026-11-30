@@ -1,5 +1,7 @@
 package app.surrealar.receiver.tilt
 
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
+
 import app.surrealar.settings.model.CompensatedOutputSetting
 import app.surrealar.settings.model.ExternalReceiverProfile
 import io.github.pennstatecs.geokit.gnss.model.Fix
