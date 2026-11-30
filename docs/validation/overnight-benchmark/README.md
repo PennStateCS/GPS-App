@@ -75,7 +75,8 @@ across visits, plus a report to Google.
 constructor (`AssetLoader.destroy()` calls only `nDestroyAssetLoader`; verified against the gltfio
 1.81.0 AAR, where `UbershaderProvider` exposes `destroy()`, `destroyMaterials()` and
 `getNativeObject()`). The app built it inline and never destroyed it, leaking its materials and
-native object once per renderer. Fixed on `fix/filament-material-provider-leak` (`1b24c48e`).
+native object once per renderer. Fixed on `fix/filament-material-provider-leak` (`1b24c48e`). **Full regression clean (2374 tests,
+0 failures, 4 skipped) and CI green on both jobs** (run `46361840764`).
 
 First measurement, 5 AR cycles, identical protocol:
 
