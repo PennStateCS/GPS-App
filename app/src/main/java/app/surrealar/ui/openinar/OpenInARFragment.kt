@@ -3567,6 +3567,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val scale=arModelScale
         val pairs=controller.manager.snapshot()
         viewLifecycleOwner.lifecycleScope.launch {
+            var unsharedExport: File? = null
             try {
                 val operationJob=coroutineContext[Job]
                 val calculation=try { calculateRegistrationOffThread(id,controller) }
@@ -3597,11 +3598,13 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 val file=withContext(Dispatchers.IO) {
                     if(action==0){RegistrationArchive.save(ctx,id,record);null}
                     else {
-                        val dir=java.io.File(ctx.cacheDir,"registration_exports").apply{mkdirs()}
-                        dir.listFiles()?.filter { System.currentTimeMillis()-it.lastModified()>86400000L }?.forEach{it.delete()}
-                        java.io.File.createTempFile("registration-",if(action==1)".json" else ".csv",dir).apply {
-                            writeText(if(action==1)record.toString(2) else RegistrationArchive.csv(record){operationJob?.ensureActive()})
-                        }
+                        RegistrationExports.prune(ctx.cacheDir)
+                        RegistrationExports.create(ctx.cacheDir, if (action == 1) ".json" else ".csv")
+                            .also { export ->
+                                unsharedExport = export
+                                export.writeText(if (action == 1) record.toString(2)
+                                    else RegistrationArchive.csv(record) { operationJob?.ensureActive() })
+                            }
                     }
                 }
                 if(file==null){
@@ -3616,10 +3619,19 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     startActivity(android.content.Intent.createChooser(send,"Share calibration"))
+                    unsharedExport = null
                 }
             } catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(_:Exception){showMoveMessage("Calibration save/export failed")}
-            finally { registrationArchiveInFlight=false }
+            finally {
+                try {
+                    unsharedExport?.let { export ->
+                        withContext(NonCancellable + Dispatchers.IO) { export.delete() }
+                    }
+                } finally {
+                    registrationArchiveInFlight = false
+                }
+            }
         }
     }
 
