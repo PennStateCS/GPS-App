@@ -6,6 +6,15 @@ omitted. Statuses follow §7 of the brief.
 `scripts/bench/summarize.py --manifest` regenerates the machine-recorded portion from
 `manifest.json`; this file is the full picture, including work that did not go through the runner.
 
+**One machine record was corrected by hand, and it should be flagged rather than left to be
+noticed.** `manifest.json` recorded `ar_soak_120#fix1` as `COMPLETED`, because the runner verified
+AR only at launch and could not tell that AR had stopped (see D6). It now reads
+`PARTIALLY_COMPLETED` with the reason, `usable_ar_minutes: 34.9` and the build of each segment. The
+underlying CSV was **not** touched — every sample it wrote is still there, including the 84.5
+minutes that are not an AR soak. Two other entries gained reasons for the same purpose: D7's bare
+`app died: process gone` now says why the operator stopped it, and `ar_soak_30#fix2` records that
+its arm tag is wrong and that the APK checksum, not the tag, identifies the build.
+
 ## Device benchmarks
 
 | # | Benchmark | Status | Notes |
