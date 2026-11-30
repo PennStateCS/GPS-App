@@ -1,5 +1,7 @@
 package app.surrealar.ui.models.readiness
 
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
+
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 import io.github.pennstatecs.geokit.ar.model.Vec3

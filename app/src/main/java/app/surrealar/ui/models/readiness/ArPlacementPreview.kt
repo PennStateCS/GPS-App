@@ -1,5 +1,7 @@
 package app.surrealar.ui.models.readiness
 
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
+
 import app.surrealar.domain.model.Model
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement

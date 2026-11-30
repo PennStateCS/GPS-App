@@ -1,5 +1,7 @@
 package app.surrealar.ui.models.readiness
 
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
+
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.ModelEntity
 import app.surrealar.domain.model.FileType

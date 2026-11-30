@@ -1,11 +1,12 @@
 package app.surrealar.ui.openinar
 
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
+
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.ModelEntity
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 
-typealias PlacementResolution = io.github.pennstatecs.geokit.ar.model.PlacementResolution
 
 /**
  * Effective placement for the AR renderer ([PlacementResolution]). Returns identity when no model is linked.
