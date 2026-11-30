@@ -270,20 +270,37 @@ reporting, as the brief notes; `Gfx dev` is not reported at all on this build.
 
 | # | Finding | Severity | Status |
 |---|---|---|---|
-| B-1 | AR screen teardown retains ~5 threads and ~12 MB PSS per enter/leave cycle, permanently | High | **Pre-existing on `main`; not fixed — see below** |
+| B-1 | AR screen teardown retains ~5 threads and ~12 MB PSS per enter/leave cycle, permanently | High | **Pre-existing on `main`. Documented, not fixed — decided 2026-11-30** |
 | B-2 | Map screen retains ~1.75 threads per open/close cycle | Low | Pre-existing; Maps SDK |
 | B-3 | No startup, steady-state, background or sustained-AR regression from this branch | — | Verified |
 
-**On B-1 and the approval to fix it.** The investigation found that this is not the small
-application-level defect it first looked like. The app's AR teardown is demonstrably correct on every
-point I could check, Filament and ARCore's own worker pools are released, and the surviving threads
-are library-created executors tied to constructing an ARCore `Session` per screen visit. The fix that
-would actually address it is reusing one `Session` across visits — a change to AR session lifecycle
-whose main risk is to anchoring and tracking, which I cannot validate on a stationary desk and which
-no automated test in this repository covers. Applying it to a branch that is currently green and
-merge-recommended, verified only by memory counters, would trade a measurable-but-survivable leak for
-an unvalidated risk to placement correctness. It should be done on its own branch with field
-validation.
+### B-1: why it is documented rather than fixed
+
+Fixing it was authorised, and the investigation was carried through to the point of naming the
+cause. The outcome is that this is **not** the small application-level defect it first appeared to
+be:
+
+- The app's AR teardown is correct on every point that could be checked (listed above): Filament's
+  `JobSystem` and ARCore's `tango_pool_*` threads are released, listener registration is symmetric,
+  `onDestroyView` runs every cycle, and `session.close()` executes on an application-scoped
+  coroutine that is never cancelled.
+- The surviving threads are library-created `Executors` pools tied to constructing an ARCore
+  `Session` once per AR screen visit. No application code creates them.
+- The remedy is therefore to hold one `Session` for the host Activity and `pause()`/`resume()` it
+  across visits, rather than `close()`ing and recreating. That is a change to AR session lifecycle,
+  and the behaviour most at risk from it is anchoring and tracking correctness.
+
+**Decision (2026-11-30): document, do not fix.** Anchoring and tracking cannot be validated on a
+stationary desk — the tablet never tracked a scene during this work — and no automated test in this
+repository covers that behaviour. Applying an unvalidated lifecycle change to placement-critical
+code, on a branch that is otherwise green and merge-recommended, would trade a measurable but
+survivable leak for an unquantified risk to survey placement. The leak is pre-existing on `main`,
+so it is not a regression this branch introduces and does not block merging it.
+
+If it is picked up later, the reproduction is in §5: five AR enter/leave cycles with
+`scripts/device-memory-bench.sh snapshot` between each, watching `threads` and `native_heap_pss_kb`.
+A fix should hold those flat across cycles **and** be validated in the field for anchor placement,
+not by memory counters alone.
 
 ## 11. Assessment for extended surveying sessions
 
