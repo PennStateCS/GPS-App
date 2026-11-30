@@ -62,3 +62,5 @@ No tablet benchmarking, Android runtime capture, or field-survey validation has 
 CI run [46522288181](https://github.com/PennStateCS/GPS-App/actions/runs/46522288181) passed Android unit tests, lint, debug APK assembly, and GeoKit JVM, ABI and consumer checks on `50c8e3c`.
 
 The draft checkpoint regression covers role restoration, changed model hash rejection, and explicit clearing. The draft stores no placement correction or calculated solution. Draft validation is pending CI.
+
+CI run [46528434356](https://github.com/PennStateCS/GPS-App/actions/runs/46528434356) passed on the draft recovery commit `acbdca0`. The export cleanup follow-up removes unshared files after failure or cancellation and prunes expired share copies at startup and before export.
