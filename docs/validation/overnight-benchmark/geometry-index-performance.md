@@ -44,6 +44,8 @@ GC settling either side.
 of magnitude of triangle count, and p99 stays under ~10 µs except for the deliberately awkward
 `scatter` model (17.3 µs, many disjoint boxes). A 1,002,528-triangle model is queried as fast as a
 1,058-triangle one. Nothing here suggests picking is a bottleneck at any size the app would accept.
+(These are synthetic models; see G-4 for the real asset, which is 3–6× slower and still far inside
+a frame.)
 
 **Construction is fast and close to linear.** 312 ms for 1M triangles, ~50 ms at the current
 admission ceiling. The BVH precomputation reviewed earlier in `MeshSpatialIndex` is not a
@@ -152,6 +154,67 @@ This **validates an existing design decision**: `ArFilamentRenderer` serialises 
 behind `geometryBuildSemaphore` with a single permit. The measurements say that is not a
 conservative bottleneck to be relaxed later — parallelising it would make things worse. Worth
 recording so nobody "optimises" it.
+
+## Third stage: validation against the application's own asset
+
+Everything above used **synthetic** models from `make_glb.py`. That is a real weakness: synthetic
+grids are regular, axis-aligned and uniformly dense, which is the best case for a BVH. The APK
+turns out to ship a realistic model — `assets/model_images/pin.glb`, a Blender export at
+**300,000 triangles / 163,492 vertices** with 5.4 MiB of embedded PNG textures, which
+`TestAnchorController` extracts to internal storage as the AR test anchor. It was pulled from the
+tablet (byte-identical, sha256 `cf4524ca…`) and run through the same harness.
+
+| | real `pin.glb` | synthetic, same tri count | ratio |
+|---|---:|---:|---:|
+| triangles / vertices | 300,000 / 163,492 | 301,088 / 151,321 | — |
+| file bytes | 14,544,496 | 7,245,656 | 2.0× |
+| read | **115.8 ms** | 5.5 ms | **21×** |
+| index build | **244.3 ms** | 93.7 ms | 2.6× |
+| index retained | 10.5 MiB | 10.5 MiB | 1.00× |
+| build peak | 33.6 MiB | 45.0 MiB | 0.75× |
+| pick median | **9.3 µs** | 3.0 µs | **3.1×** |
+| pick p99 | **46.4 µs** | 7.5 µs | **6.2×** |
+| brute-force agreement | 12/12 exact | 12/12 exact | — |
+
+### Finding G-4 — synthetic grids understate real-asset picking cost by 3–6×
+
+The headline claim from the synthetic sweep — *picking is 2–4 µs at any triangle count* — is
+**insensitive to size but sensitive to geometry character**, and the synthetic figure is optimistic.
+On the real asset the median is 9.3 µs and the p99 is 46.4 µs.
+
+The synthetic data already contained the hint: `bench_scatter_60000`, the only deliberately
+irregular model, has a p99 of 17.3 µs against ~7 µs for every grid of comparable size. Irregular,
+clustered geometry produces a worse-balanced BVH and deeper traversal. The real asset is further
+along that same axis, and this mirrors **G-2**, where snapping cost tracked geometry shape rather
+than triangle count.
+
+**This does not change any conclusion about adequacy.** 46 µs at the p99 is still far inside a
+16.7 ms frame — roughly 350 picks per frame — so picking remains a non-issue for this application.
+What it changes is the *provenance* of the number: anything quoted from the synthetic sweep should
+be read as a lower bound, not as a prediction for field models.
+
+Read cost is the larger practical gap: **115.8 ms versus 5.5 ms**, mostly because the real file
+carries 5.4 MiB of embedded textures that the mesh reader must skip past, and its accessor layout is
+less trivial than a generated one. That is on the model-open path, not the picking path.
+
+### G-1 confirmed on real geometry
+
+The cost model's pessimism was measured on synthetic models only. `TriangleMesh` stores 24 B per
+vertex (`DoubleArray`) and 12 B per triangle (`IntArray`), so the true retained total is computable
+exactly rather than estimated:
+
+| | vertices | triangles | mesh | index | **actual** | estimate | ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| real `pin.glb` | 163,492 | 300,000 | 7.2 MiB | 10.5 MiB | **17.7 MiB** | 33.5 MiB | **1.89×** |
+| synthetic, same size | 151,321 | 301,088 | 6.9 MiB | 10.5 MiB | **17.4 MiB** | 33.2 MiB | **1.90×** |
+
+Across all fourteen synthetic models the ratio is **1.90–2.67× for anything at or above 50,000
+triangles** (median 2.46×), rising only for very small meshes where the formula's flat 1 MiB floor
+dominates — at 18 triangles the "ratio" is 184×, which reflects the floor, not pessimism. The real
+asset sits at the bottom of that band at 1.89×.
+
+So **G-1 holds on real geometry**: the published figure of ~2–2.5× is accurate, and it is not an
+artefact of synthetic models.
 
 ## Not covered
 

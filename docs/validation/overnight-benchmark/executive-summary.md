@@ -88,7 +88,9 @@ on a stationary desk.
 **6–7. Model capacity and geometry limits.** Exact admission ceiling on this tablet: **171,685
 triangles / 114,457 vertices** (32 MiB budget = 256 MiB heap ÷ 8). Measured real cost at that
 ceiling is 8.7 MB — about 3.7× headroom unused. Indexing a million triangles takes 312 ms and
-retains 21 MB; ray-cast picking is 2–4 µs median at *any* size; every one of 14 models agreed
+retains 21 MB; ray-cast picking is 2–4 µs median at *any* size on synthetic models — and **9.3 µs
+median / 46.4 µs p99 on the application's own 300,000-triangle asset**, which is the figure to
+quote (G-4); every one of 14 models agreed
 exactly with a brute-force scan, including one 500 km from its origin.
 
 **11. GNSS efficiency.** ~610,000 sentences/s steady state against a receiver producing ~45/s —
@@ -130,3 +132,11 @@ APK also ships `pin.glb` at **300,000 triangles**, extracted to internal storage
 test-anchor asset. It never reaches the geometry pipeline — `preflight` excludes test assets by
 design — so no measurement here changes, but the claim was broader than the evidence and is now
 stated precisely. Checking it is what surfaced N-11.
+
+A fourth correction, to a performance claim rather than a fact: *"ray-cast picking is 2–4 µs median
+at any size"* was measured on synthetic grids only. Re-running the harness against the
+application's own 300,000-triangle asset gives **9.3 µs median and 46.4 µs p99** — 3× and 6× the
+synthetic figures. The conclusion (picking is not a bottleneck) is unchanged, since 46 µs is ~350
+picks per frame, but the synthetic numbers are a lower bound and are now labelled as such
+(**G-4**). The same run confirmed G-1 on real geometry at 1.89×, so that finding was *not* a
+synthetic artefact.

@@ -21,10 +21,10 @@ omitted. Statuses follow §7 of the brief.
 | D9 | Non-AR soak segment 2 (3.4 h) | `RUNNING` | ends ~04:00; appended at 07:30 |
 | D10 | File-descriptor sampling | `RUNNING` | parallel sampler; main script records 0 without `run-as` |
 | D11 | `largeHeap` behavioural comparison | `PARTIALLY_COMPLETED` | committed Dalvik heap 77.2–77.4 MB with the flag vs 77.2–79.1 MB without — indistinguishable; cap not reachable without model loading |
-| D12 | Model import / loading benchmarks | `SKIPPED` | import workflow off-limits; tablet holds real field data |
+| D12 | Model import / loading benchmarks | `SKIPPED` | import workflow off-limits; tablet holds real field data. (A realistic 300 k-triangle asset *was* on the device — the APK's test anchor — and was benchmarked on the desktop instead: H12.) |
 | D13 | Multi-model stress | `SKIPPED` | depends on D12 |
 | D14 | Frame timing under tracking | `SKIPPED` | needs a moving tablet |
-| D15 | On-device geometry retained-size | `DEFERRED` | gates recommendation 5; needs D12 |
+| D15 | On-device geometry retained-size | `DEFERRED` | gates recommendation 5. No longer blocked on D12: `pin.glb` is already on the device, but reaching the geometry path needs AR navigation (B-1) |
 
 ## Desktop benchmarks
 
@@ -41,6 +41,7 @@ omitted. Statuses follow §7 of the brief.
 | H9 | State Plane / geoid / datum / ENU benchmarks | `SKIPPED` | H7 already showed the coordinate layer is not a bottleneck; deprioritised |
 | H10 | Logging overhead | `SKIPPED` | lower value than the work that displaced it |
 | H11 | JMH microbenchmarks | `SKIPPED` | warmed-loop timing adequate at the measured magnitudes |
+| H12 | Real-asset geometry validation (`pin.glb`, 300 k tris) | `COMPLETED_WITH_FINDINGS` | **G-4**; confirms G-1 on real geometry at 1.89× |
 
 ## Investigation and remediation
 
