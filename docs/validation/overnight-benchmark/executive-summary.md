@@ -12,12 +12,14 @@ Emlid RS2+ streaming RTK Fix throughout. **Branches:** `fix/filament-material-pr
 The AR leak has **two independent causes**, now separated. The thread growth is ARCore's own
 Geospatial gRPC executor, attributed by referrer-walking over JDWP and **not fixable from this
 application**. The memory growth was a genuine application defect — the Filament material provider
-was never destroyed — which is **fixed**, with a provisional measurement of −57 % native and −46 %
-PSS growth. Separately, the geometry pipeline was benchmarked at realistic sizes for the first time
+was never destroyed — which is **fixed**, and the fix is now confirmed over three repetitions per
+arm at **−84 % native heap growth** with non-overlapping ranges. (The earlier −46 % PSS claim is
+withdrawn: PSS cannot resolve an effect this size on this device.) Separately, the geometry pipeline was benchmarked at realistic sizes for the first time
 (the user's model library holds only a 12-triangle cube): indexing and picking are fast and exact up to a million
 triangles, and the **memory budget is ~2× too conservative**, refusing models it could comfortably
-hold. Roughly half the planned device programme was lost to a UI-automation blocker; everything
-blocked is named, with what would unblock it.
+hold. The UI-automation blocker that had cost roughly half the device programme **was solved at 01:20**,
+which let the A/B repeats run; the AR and navigation soaks were unblocked but still not run for lack
+of device time, and everything missing is named.
 
 ## What was found
 
@@ -37,15 +39,17 @@ blocked is named, with what would unblock it.
 
 ## Summary comparison — the three builds
 
-`fix` is the material-provider correction applied on top of the feature branch, so **the fix's own
-effect is the branch → fix column**; `main` is shown for context and is confounded with the
-branch's other changes.
+The three-repetition rows compare `main` directly with the branch tip, so they measure **the whole
+branch**, not the material-provider commit alone — which is the improvement a user moving onto this
+branch would actually get. Only the superseded single run included the intermediate build, so it
+remains the sole evidence isolating the provider commit's own share.
 
 | Measure | `main` `e565a5a5` | branch `2c3b4586` | **fix** `1b24c48e` | `exp/large-heap` `33068729` | Verdict |
 |---|---:|---:|---:|---:|---|
-| AR PSS growth / 5 cycles | 73.2 MB | 55.4 MB | **30.2 MB** | n/m | **−46 %** vs branch — *single run* |
-| AR native growth / 5 cycles | 32.7 MB | 25.8 MB | **11.0 MB** | n/m | **−57 %** vs branch — *single run* |
-| AR thread growth / 5 cycles | 26 | 23 | 22 | n/m | unchanged — ARCore's, not ours (N-2) |
+| AR native growth / 5 cycles, **3 reps/arm** | **27.3 MB** *(23.9–29.5)* | n/m | **4.3 MB** *(2.4–5.4)* | n/m | **−84 %**, ranges do not overlap |
+| AR PSS growth / 5 cycles, **3 reps/arm** | 19.6 MB *(−4.2–39.8)* | n/m | −7.9 MB *(−14.0–9.0)* | n/m | **not measurable** — arms overlap |
+| AR thread growth / 5 cycles, **3 reps/arm** | 22 *(21–24)* | n/m | 22 *(20–24)* | n/m | unchanged, p = 1.000 — ARCore's, not ours (N-2) |
+| *earlier single run (superseded)* | 32.7 MB nat | 25.8 MB nat | 11.0 MB nat | n/m | the only data isolating the provider commit itself |
 | Cold start, median (D3) | 1306 ms *(n=4)* | — | 1272 ms *(n=5)* | 1347 ms *(n=5)* | **no difference** — pooled sd 35 ms |
 | Cold start, independent set | 1320 ms *(n=9)* | — | 1285 ms *(n=15)* | — | **no difference** — Mann-Whitney p = 0.28 |
 | Committed Dalvik heap, idle | *not comparable* | — | 77.2–79.1 MB | 77.2–77.4 MB | `largeHeap` changed **nothing** |
@@ -72,14 +76,19 @@ rather than filled in: those samples were taken at a different point in app warm
 
 ## Answers to the research questions
 
-**1–2. What is retained per AR visit, and who owns it?** ~5 threads, ~6 MB native, ~12 MB PSS,
-permanently (no decay over two minutes). Threads: ARCore's `ArcoreGrpcClient.t2Channel` is handed a
+**1–2. What is retained per AR visit, and who owns it?** ~4–5 threads and ~5–6 MB native heap,
+permanently (no decay over two minutes). A per-visit *PSS* figure was previously given as ~12 MB and
+is **withdrawn** — across three repeats on one build PSS growth ranged from −4.2 to +39.8 MB. Threads: ARCore's `ArcoreGrpcClient.t2Channel` is handed a
 `newFixedThreadPool(4)` that `Session.close()` never shuts down; after close it has zero referrers,
 so it is unreachable *and* unstoppable. Memory: the undestroyed Filament material provider.
 
-**3. How much can application-level correction eliminate?** Native growth 25.8 → 11.0 MB (−57 %),
-PSS 55.4 → 30.2 MB (−46 %), threads unchanged — the predicted signature. **Single run; the repeat
-matrix was blocked.** The fix stands on the ownership defect, not on the measurement.
+**3. How much can application-level correction eliminate?** **Native heap growth 27.3 → 4.3 MB per
+five cycles, −84 %**, confirmed over three repetitions per arm with non-overlapping ranges
+(23.9–29.5 vs 2.4–5.4) and threads unchanged (p = 1.000) — the predicted signature. Significance is
+not claimed: at n = 3 per arm the smallest attainable two-sided p is 0.100 and the result sits on
+that floor, so non-overlap and consistency are the evidence. Two honest limits: the comparison spans
+the whole branch rather than the provider commit alone, and the PSS half of the earlier claim is
+withdrawn.
 
 **4. Does ARCore session reuse help?** **Unknown — not tested.** It is the right remedy in
 principle but changes AR session lifecycle, risking anchoring correctness that cannot be validated
@@ -106,11 +115,22 @@ database alone until jobs grow past a few thousand points.
 
 ## What was *not* done, and why
 
-**Blocker B-1 — device AR navigation.** The tablet is in Samsung DeX; `am start` opens the app in a
-freeform window and the status bar's presence shifts the layout ~75 px, so tap coordinates are
-unstable. Fifteen approaches were tried and are listed in `blockers.md`. This cost the AR A/B repeats,
-the AR soak and the navigation soak. A reboot was deliberately not attempted — it would probably
-clear DeX, but a locked screen would have cost all remaining unattended device time.
+**Blocker B-1 — device AR navigation — RESOLVED at 01:20.** For most of the window this was the
+central limitation of the whole programme, and the diagnosis published while it was open was
+*wrong*: it blamed the status bar for shifting the layout ~75 px. The actual cause was that the
+app's task ran `mode=freeform` inside a DeX `Desk` root task at `Rect(679, 257 - 2280, 1458)`, while
+the tap coordinates assumed the full 2960×1848 display — so the taps were landing outside the
+window. `am task resize <id> 0 0 2960 1848`, reapplied after every app start, fixes it entirely from
+the host with no interaction. The fifteen earlier approaches are listed in `blockers.md`, together
+with a note on where the earlier reasoning went wrong.
+
+The AR A/B repeats (D5) then ran to three repetitions per arm. The AR soak (D6) and navigation soak
+(D7) were unblocked but still **not run**, because the device time left went to the P1 repeats.
+
+**Blocker B-2 — `adb install` wedges on this host.** It hangs indefinitely on the streamed-install
+path while `adb shell` stays responsive; it cost roughly 1.5 h and one matrix attempt before being
+diagnosed. `adb push` plus on-device `pm install -r` completes in ~3 s, and the harnesses were
+patched to use it (`scripts/bench/lib_install.sh`).
 
 Also not done: model import and loading benchmarks, multi-model stress, frame timing, textured
 models, on-device geometry measurement, CSV/backup benchmarks, `heapprofd` native profiling.
@@ -118,25 +138,45 @@ models, on-device geometry measurement, CSV/backup benchmarks, `heapprofd` nativ
 ## Trustworthiness
 
 Every number here came from a command that ran. Where a measurement is a single sample it says so;
-where a conclusion is inferred rather than measured it says so. Four self-corrections are recorded
-rather than quietly amended: the geometry over-estimate was first stated as 3–5× and is ~2–2.5×
-when compared correctly, and the first AR run was recorded `COMPLETED` by a runner that could not
-yet tell a successful AR launch from a missed tap — that run contained no AR at all, the runner now
-fails such runs, and the bogus data is retained but disregarded.
+where a conclusion is inferred rather than measured it says so.
 
-The other two were found while re-checking this directory against its own raw data. The count of
-B-1 attempts was published as both "seventeen" and "ten"; the table holds **fifteen** distinct
-approaches, one row having been a duplicate. And "the tablet holds only a 12-triangle cube",
-repeated in five places, was wrong as written: it is true of the user's **model library**, but the
-APK also ships `pin.glb` at **300,000 triangles**, extracted to internal storage as the AR
-test-anchor asset. It never reaches the geometry pipeline — `preflight` excludes test assets by
-design — so no measurement here changes, but the claim was broader than the evidence and is now
-stated precisely. Checking it is what surfaced N-11.
+**Eight self-corrections are recorded rather than quietly amended.** Five were found by re-checking
+this directory against its own raw data, and three by finishing work that had been blocked:
 
-A fourth correction, to a performance claim rather than a fact: *"ray-cast picking is 2–4 µs median
-at any size"* was measured on synthetic grids only. Re-running the harness against the
-application's own 300,000-triangle asset gives **9.3 µs median and 46.4 µs p99** — 3× and 6× the
-synthetic figures. The conclusion (picking is not a bottleneck) is unchanged, since 46 µs is ~350
-picks per frame, but the synthetic numbers are a lower bound and are now labelled as such
-(**G-4**). The same run confirmed G-1 on real geometry at 1.89×, so that finding was *not* a
-synthetic artefact.
+1. **Geometry over-estimate.** First stated as 3–5×; it is ~2–2.5× when compared correctly (G-1).
+2. **A run reported as completed that contained no AR at all.** The runner could not yet tell a
+   successful AR launch from a missed tap and recorded `COMPLETED`. It now fails such runs; the
+   bogus data is retained but disregarded.
+3. **The count of B-1 attempts** was published as both "seventeen" and "ten". The table holds
+   **fifteen** distinct approaches, one row having been a duplicate.
+4. **"The tablet holds only a 12-triangle cube"**, repeated in five places, was wrong as written.
+   It is true of the user's **model library**, but the APK also ships `pin.glb` at **300,000
+   triangles**, extracted to internal storage as the AR test-anchor asset. It never reaches the
+   geometry pipeline — `preflight` excludes test assets by design — so no measurement changed, but
+   the claim was broader than the evidence. Checking it is what surfaced N-11.
+5. **"Ray-cast picking is 2–4 µs median at any size"** was measured on synthetic grids only. Against
+   the application's own 300,000-triangle asset it is **9.3 µs median and 46.4 µs p99** — 3× and 6×
+   the synthetic figures (**G-4**). The conclusion stands (46 µs is ~350 picks per frame) but the
+   synthetic numbers were a lower bound and are now labelled as such. The same run confirmed G-1 on
+   real geometry at 1.89×, so that finding was *not* a synthetic artefact.
+6. **The published diagnosis of blocker B-1 was itself wrong.** It blamed the status bar for
+   shifting the layout ~75 px, and claimed the task id was not discoverable and the frame not
+   reproducible. The real cause was that the app's task ran `mode=freeform` inside a DeX `Desk` root
+   task, so taps landed outside the window; the task id *was* discoverable (#198) and the geometry
+   *was* reproducible. One `am task resize` fixed it. `blockers.md` records where the reasoning went
+   astray.
+7. **A soak "leak" of +289.7 MB/hour that was my own doing.** A naive regression over every soak
+   sample reported that figure. The last 15 samples were contaminated by my own AR testing on the
+   same device (worst sample: 708 MB PSS, 180 threads, against a ~270 MB / ~96-thread baseline).
+   Cutting at the last pre-interaction timestamp gives **+1.33 MB/h, not statistically significant**.
+   Publishing the uncleaned number would have been the worst error available in this directory.
+8. **"PSS −46 %" is withdrawn, as is "~12 MB PSS per visit".** Both came from single runs. Three
+   repetitions per arm show PSS growth varying ~44 MB *within one build* and the two arms
+   overlapping almost entirely. Total PSS cannot resolve an effect of this size on this tablet; the
+   surviving claim is native heap −84 % with non-overlapping ranges. The same repeats also shrank
+   the unattributed post-fix residue from ~11 MB to ~4.3 MB per five cycles.
+
+Corrections 7 and 8 are the ones that matter most, because both replace a dramatic number with an
+undramatic one. The honest summary of this work is that **one real memory defect was found, fixed
+and confirmed**, and that several of the larger figures first attached to it did not survive
+repetition.

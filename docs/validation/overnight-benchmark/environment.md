@@ -76,3 +76,14 @@ Desktop JVM benchmarks ran on this host and are **not** device numbers.
 - File-descriptor counts require `run-as`; the main soak script records 0 and a parallel sampler
   (`fd_soak.csv`) carries the real figures.
 - Robolectric SQLite ≠ Android SQLite; desktop HotSpot ≠ Android ART.
+- **Repeated AR runs exhaust device memory, which corrupts later measurements.** Each benchmarked
+  AR run left the app resident at ~537 MB and the runner did not stop it between cells. After four
+  cells the tablet was down to **1.0 GB free of 11.4 GB with 1.5 GB swapped out**, load average 26
+  on 8 cores at 711 % idle — IO thrash, not compute. In that state `adb install` wedged and the
+  runner process took 59 minutes to exit. The harnesses now call `reclaim_memory` (force-stop plus
+  `am kill-all`, neither of which clears user data) before each cell; with it, the device held
+  ~7 GB available across a run. **Treat any device figure taken late in a long unguarded sequence
+  as suspect**, and note that `base2`'s negative PSS growth was measured under this pressure.
+- **`adb install` is not reliable on this host** (blocker B-2). It wedges indefinitely on the
+  streamed-install path while `adb shell` stays responsive; `adb push` plus on-device
+  `pm install -r` completes in ~3 s. See `scripts/bench/lib_install.sh`.

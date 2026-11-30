@@ -78,18 +78,26 @@ constructor (`AssetLoader.destroy()` calls only `nDestroyAssetLoader`; verified 
 native object once per renderer. Fixed on `fix/filament-material-provider-leak` (`1b24c48e`). **Full regression clean (2374 tests,
 0 failures, 4 skipped) and CI green on both jobs** (run `46361840764`).
 
-First measurement, 5 AR cycles, identical protocol:
+**Confirmed over three repetitions per arm**, five AR cycles each, arms alternating
+(`scripts/bench/abstat.py`):
 
-| build | PSS growth | native growth | thread growth |
+| metric | `base` = `main` `e565a5a5` | **`fix`** `1b24c48e` | ranges overlap? |
 |---|---|---|---|
-| `main` 4f54f60c | 73.2 MB | 32.7 MB | 26 |
-| branch 2c3b4586 | 55.4 MB | 25.8 MB | 23 |
-| **+ provider fix** | **30.2 MB** | **11.0 MB** | **22** |
+| **native heap growth / 5 cycles** | 27.3 MB *(23.9–29.5)* | **4.3 MB** *(2.4–5.4)* | **no** |
+| total PSS growth / 5 cycles | 19.6 MB *(−4.2–39.8)* | −7.9 MB *(−14.0–9.0)* | yes |
+| thread growth / 5 cycles | 22 *(21–24)* | 22 *(20–24)* | yes |
 
-Native −57 %, PSS −46 %, threads unchanged as predicted. **Single run — the repeats were BLOCKED
-by B-1 before any completed.** Do not quote these as confirmed figures. The fix stands on the
-ownership defect, which was verified against the Filament 1.81.0 source; the measurement was only
-ever confirmation.
+**Native heap −84 %** (a factor of 6.3), ranges never within 18 MB of each other, reproduced in all
+three pairs. **Threads unchanged** (p = 1.000) exactly as predicted for a Filament-side fix.
+
+Three cautions, all recorded in `ar-memory-leak.md`:
+1. **The earlier "PSS −46 %" is withdrawn.** PSS varies ~44 MB *within* the base arm; it cannot
+   resolve this effect on this device. Quote native heap, not PSS.
+2. **Significance is not claimed.** At n = 3 per arm the smallest attainable two-sided Mann-Whitney
+   p is 0.100 and the native result sits exactly on that floor. The evidence is non-overlap and
+   consistency, not a p-value.
+3. **This compares `main` to the branch tip**, so it spans the whole branch, not the provider commit
+   alone. Isolating that commit's share still rests on a single run (25.8 → 11.0 MB native).
 
 **Dismissed:** fast re-entry (3 s vs 10 s gap) does not worsen the leak — +5 threads/cycle either
 way. `startVpsCheck()` does discard its future and the callback captures the fragment
@@ -98,8 +106,10 @@ cause; worth fixing as hygiene only. The 8-thread `pool-18` group is once-per-pr
 per-session. Pool numbering advancing ~6/session is partly the app's socket.io scheduler churning,
 which is not a leak.
 
-**Open:** ~12 MB PSS/cycle was never fully attributed. The provider fix accounts for roughly half.
-The remainder is unexplained.
+**Open:** after the fix, **~4.3 MB of native growth per five cycles** (~0.9 MB/visit) is still
+unattributed — smaller than the ~11 MB an earlier single run suggested. Needs `heapprofd`, which
+was unavailable. The per-visit *PSS* retention figure is withdrawn as unmeasurable, not merely
+unattributed.
 
 ## Tooling
 
@@ -116,7 +126,8 @@ the UI from ever going idle), so tap targets are fixed coordinates confirmed by 
 
 ## Order of work (priority from the brief)
 
-1. **P1 leak** — root cause found and fixed; the confirming A/B repeat is **BLOCKED** (B-1).
+1. **P1 leak** — root cause found and fixed; the confirming A/B repeat **completed, 3 reps/arm**
+   (B-1 resolved 01:20, matrix finished 03:19).
 2. **P2 large models / geometry** — needs a synthetic GLB generator; the tablet has only a
    12-triangle cube in the user's model library, so nothing realistic had ever been measured through
    the normal model path.

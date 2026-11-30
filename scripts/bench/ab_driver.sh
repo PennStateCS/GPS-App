@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib_install.sh"
 # Counterbalanced A/B: alternate two APKs, running the same benchmark on each.
 #
 # Alternating rather than running all of one arm then all of the other, so device
@@ -31,7 +32,8 @@ run_cell() {   # run_cell <apk> <tag> <rep>
   local apk="$1" tag="$2" rep="$3"
   if past_deadline; then say "deadline near, stopping"; return 1; fi
   say "install $tag (rep $rep)"
-  if ! adb install -r "$(cygpath -w "$apk" 2>/dev/null || echo "$apk")" >>"$LOG" 2>&1; then
+  reclaim_memory "$PKG" >>"$LOG" 2>&1
+  if ! install_apk "$apk" >>"$LOG" 2>&1; then
     say "INSTALL FAILED for $tag rep $rep - skipping cell"; return 0
   fi
   sleep 4

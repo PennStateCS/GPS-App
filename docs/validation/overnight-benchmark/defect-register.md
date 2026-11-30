@@ -29,14 +29,26 @@ The provider was constructed inline, never retained, never destroyed.
 tracked as `MATERIAL_PROVIDER`, released after the asset loader and before the engine (Filament's
 own `ModelViewer` order), with `destroy()` attempted even if `destroyMaterials()` throws.
 
-**Before/after.** Native growth 25.8 → 11.0 MB (−57 %), PSS 55.4 → 30.2 MB (−46 %) over five
-cycles. **Single run, not repeated — provisional.**
+**Before/after — confirmed over three repetitions per arm.** Native heap growth over five cycles:
+`main` **27.3 MB** (range 23.9–29.5) vs branch tip **4.3 MB** (range 2.4–5.4) — **−84 %**, a factor
+of 6.3, with ranges never within 18 MB of each other, reproduced in all three pairs. Thread growth
+unchanged (medians 22 and 22, p = 1.000), as a Filament-side fix should leave an ARCore thread leak
+alone.
+
+Three qualifications, all expanded in `ar-memory-leak.md`: the **PSS half of the earlier claim
+(−46 %) is withdrawn** because PSS varies ~44 MB within a single arm and the arms overlap;
+**significance is not claimed**, since n = 3 per arm puts the smallest attainable two-sided
+Mann-Whitney p at 0.100 and the result sits on that floor; and the comparison spans **the whole
+branch**, not this commit alone — the only data isolating this commit remains the earlier single run
+(25.8 → 11.0 MB native).
 
 **Regression test.** None added; the resource is native and not observable from a JVM unit test.
 A `NativeResourceTracker` invariant test (every resource created is released on teardown) would
 cover this class of defect and is recommended.
 
-**Remaining uncertainty.** ~11 MB per five cycles still unattributed after the fix.
+**Remaining uncertainty.** **~4.3 MB per five cycles** (~0.9 MB/visit) still unattributed after the
+fix — the fix arm's median across three repeats, range 2.4–5.4 MB. An earlier single run put this at
+~11 MB; the repeats supersede it. Attribution needs `heapprofd`, unavailable in this session.
 
 ---
 
