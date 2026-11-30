@@ -61,3 +61,7 @@ tmp_filament/
 # Local diagnostics exports
 /diag_extracted/
 
+
+# Python bytecode from the benchmark harnesses in scripts/bench/
+__pycache__/
+*.py[cod]

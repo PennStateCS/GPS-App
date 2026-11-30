@@ -183,6 +183,13 @@ class ArFilamentRenderer {
     private lateinit var uiHelper: UiHelper
 
     private lateinit var assetLoader: AssetLoader
+    /**
+     * The glTF material provider. [AssetLoader] takes it as a constructor argument but does **not**
+     * own it: `AssetLoader.destroy()` calls only `nDestroyAssetLoader`, so the provider's materials
+     * and its own native object have to be released separately (see [destroy]). Held in a field for
+     * exactly that reason — constructing it inline leaks it once per renderer.
+     */
+    private lateinit var materialProvider: UbershaderProvider
     /** Loads real (user) models. Never cancelled while the renderer is alive. */
     private lateinit var resourceLoader: ResourceLoader
     /**
@@ -463,7 +470,7 @@ class ArFilamentRenderer {
     /** Native objects [init] creates, each marked as soon as it exists (see [destroy]). */
     internal enum class FilamentResource {
         ENGINE, RENDERER, SCENE, EMPTY_SCENE, CAMERA_ENTITY, CAMERA, VIEW,
-        ASSET_LOADER, RESOURCE_LOADER, TEST_RESOURCE_LOADER, UI_HELPER,
+        ASSET_LOADER, MATERIAL_PROVIDER, RESOURCE_LOADER, TEST_RESOURCE_LOADER, UI_HELPER,
     }
     private val resources = NativeResourceTracker<FilamentResource>()
 
@@ -574,7 +581,9 @@ class ArFilamentRenderer {
             .getOrNull()
 
         // GLB loading infrastructure.
-        assetLoader    = AssetLoader(engine, UbershaderProvider(engine), EntityManager.get())
+        materialProvider = UbershaderProvider(engine)
+            .also { resources.created(FilamentResource.MATERIAL_PROVIDER) }
+        assetLoader    = AssetLoader(engine, materialProvider, EntityManager.get())
             .also { resources.created(FilamentResource.ASSET_LOADER) }
         resourceLoader = ResourceLoader(engine, true).also { resources.created(FilamentResource.RESOURCE_LOADER) }
         testResourceLoader = ResourceLoader(engine, true).also { resources.created(FilamentResource.TEST_RESOURCE_LOADER) }
@@ -1285,6 +1294,16 @@ class ArFilamentRenderer {
         resources.release(FilamentResource.RESOURCE_LOADER, logFailure) { resourceLoader.destroy() }
         resources.release(FilamentResource.TEST_RESOURCE_LOADER, logFailure) { testResourceLoader.destroy() }
         resources.release(FilamentResource.ASSET_LOADER, logFailure) { assetLoader.destroy() }
+        // The material provider is caller-owned, so the asset loader's destroy() did not free it.
+        // Order matches Filament's own ModelViewer: loader, then the provider's materials, then the
+        // provider. Both must precede engine.destroy() — destroyMaterials() calls into the engine.
+        // destroy() is attempted even if destroyMaterials() fails, so the native object is not
+        // stranded by a material-level error.
+        resources.release(FilamentResource.MATERIAL_PROVIDER, logFailure) {
+            runCatching { materialProvider.destroyMaterials() }
+                .onFailure { DiagnosticsLogger.w(DIAG, "AR renderer teardown failed: material destroy error", it) }
+            materialProvider.destroy()
+        }
 
         // Detach UiHelper — triggers onDetachedFromSurface() → destroySwapChain().
         resources.release(FilamentResource.UI_HELPER, logFailure) { uiHelper.detach() }
