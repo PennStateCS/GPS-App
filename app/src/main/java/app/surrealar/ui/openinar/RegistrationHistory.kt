@@ -36,7 +36,9 @@ internal object RegistrationHistory {
     private fun key(id:String)=MessageDigest.getInstance("SHA-256").digest(id.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it.toInt() and 255) }
     private fun dir(ctx:Context,id:String)=File(File(ctx.noBackupFilesDir,"registration_history"),key(id))
-    data class Entry(val token:String,val timestamp:Long,val status:String,val solution:String,val record:JSONObject)
+    /** Small list-row metadata. Full archive payloads are loaded only after an operator selects a row. */
+    data class Entry(val token:String,val timestamp:Long,val status:String,val solution:String,
+        val verificationMaxDifferenceM:Double?)
     @Synchronized fun append(ctx:Context,id:String,record:JSONObject):String {
         val token=UUID.randomUUID().toString()
         val d=dir(ctx,id).apply{mkdirs()}
@@ -57,17 +59,35 @@ internal object RegistrationHistory {
      * status [STATUS_UNREADABLE]: [append] counts every `.json` file against [MAX_RECORDS], so a
      * record hidden from this list would consume a slot the user could never free.
      */
-    @Synchronized fun list(ctx:Context,id:String):List<Entry> =
+    @Synchronized fun list(ctx:Context,id:String,checkpoint:()->Unit = {}):List<Entry> =
         dir(ctx,id).listFiles().orEmpty().filter { it.extension=="json" }
             .map { f ->
-                val unreadable={ Entry(f.nameWithoutExtension,f.lastModified(),STATUS_UNREADABLE,"unknown",JSONObject()) }
-                if (f.length() !in 1..MAX_RECORD_BYTES) unreadable() else try {
-                    val r=BoundedJson.parseObject(AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_RECORD_CHARS)
-                    Entry(f.nameWithoutExtension,r.getLong("eventAtMs"),r.getString("status"),r.getString("selectedSolution"),r)
+                checkpoint()
+                val token=f.nameWithoutExtension
+                val unreadable={ Entry(token,f.lastModified(),STATUS_UNREADABLE,"unknown",null) }
+                if (!isSafeFileToken(token) || f.length() !in 1..MAX_RECORD_BYTES) unreadable() else try {
+                    val r=readRecord(f)
+                    Entry(token,r.getLong("eventAtMs").coerceAtLeast(0L),
+                        r.getString("status").take(48),r.getString("selectedSolution").take(120),
+                        r.optDouble("verificationMaxDifferenceM").takeIf { it.isFinite() })
                 }catch(_:Exception){ unreadable() }
-            }.sortedByDescending { it.timestamp }
+            }.sortedWith(compareByDescending<Entry> { it.timestamp }.thenBy { it.token })
+
+    /** Load one complete record only after an explicit history-row selection. */
+    @Synchronized fun load(ctx:Context,id:String,token:String):JSONObject {
+        require(isSafeFileToken(token))
+        val f=File(dir(ctx,id),"$token.json")
+        require(f.isFile && f.length() in 1..MAX_RECORD_BYTES) { "History record is missing or too large" }
+        return readRecord(f)
+    }
+
+    private fun readRecord(f:File):JSONObject = BoundedJson.parseObject(
+        AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_RECORD_CHARS)
+
+    private fun isSafeFileToken(token:String):Boolean = token.isNotBlank() && token.length<=128 &&
+        token != "." && token != ".." && token.all { it.isLetterOrDigit() || it=='-' || it=='_' }
     @Synchronized fun delete(ctx:Context,id:String,token:String) {
-        require(token.matches(Regex("[0-9a-f-]{36}")))
+        require(isSafeFileToken(token))
         AtomicFile(File(dir(ctx,id),"$token.json")).delete()
     }
     private fun readPending(ctx:Context,id:String,token:String):Pair<File,JSONObject> {
