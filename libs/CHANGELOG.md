@@ -13,6 +13,22 @@ promise before 1.0; every public API change is visible in the committed ABI dump
 
 ## Unreleased (0.1.0-SNAPSHOT)
 
+### AR interaction stabilization follow-up
+- `MeshSpatialIndex` precomputes triangle bounds and centroid keys in construction-only primitive
+  scratch arrays, avoiding per-comparison triangle allocations; query APIs and tie rules are unchanged.
+- `RegistrationAssessment.Result.horizontalScaleDiscrepancyPpm` and `scaleDisplacementM` report
+  horizontal weighted RMS spread discrepancy and hypothetical uniform-scale sensitivity, not field
+  accuracy or a fitted scale. No scale adjustment or acceptance threshold is introduced.
+- `ModelTransform.nudge` delegates ENU to EUS conversion to `ArFrames`. `PlacementInspection.inspect`
+  rejects invalid, inverted or overflowing extents instead of returning misleading readiness results.
+- `ObservationSession.rejectionCounts` provides a defensive snapshot of actual post-upstream-filter
+  exclusions, one primary reason per fix; counts persist until the next start.
+- Capture measurement summaries mark available DOP-derived accuracy as `DERIVED_MIXED`, preserve
+  supplied origins for reported measurements, and use null for unavailable accuracy. Legacy summaries
+  may still use null for estimates. No NMEA fusion or estimator arithmetic changed.
+- ABI changes are additive getters/methods; existing constructor signatures are unchanged. New ABI
+  entries and tests require the normal build/ABI/consumer validation before release.
+
 ### Fused fixes always carry measurement-origin provenance (2026-11-29)
 - `NmeaFuser` now attaches a non-null `FixProvenance` to every fused fix and stamps
   `FixProvenance.measurements` with the origin of each measurement the sentence supplied. Previously
@@ -29,8 +45,9 @@ promise before 1.0; every public API change is visible in the committed ABI dump
   excluding anything once stamping became unconditional; it now matches the `provenance=` property by name.
   **The committed fixtures were not regenerated**, so their continued agreement is independent evidence
   that the rest of the fused output is byte-identical.
-- Known gap, not yet fixed: `horizontalAccuracy` / `verticalAccuracy` are stamped `NMEA` even when the
-  value came from a DOP x UERE estimate rather than a GST sentence (`NmeaFuser.kt:632-636` vs `:686-690`).
+- Follow-up source inspection: the fuser only populates accuracy from GST or proprietary receiver
+  sentences. Platform enrichment and DOP x UERE estimation occur downstream; the fuser does not
+  stamp the latter as NMEA. Regression coverage distinguishes GGA-only and GST inputs.
 - ABI: `FixProvenance` gained `measurements` (7th component) and `CaptureResult` gained
   `measurementSummary` (30th component). Both are **binary-incompatible** changes to published data
   classes; see `docs/verification/` for the compatibility assessment.

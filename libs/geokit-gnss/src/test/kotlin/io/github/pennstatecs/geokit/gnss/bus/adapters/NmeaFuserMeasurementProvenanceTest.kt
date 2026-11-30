@@ -20,10 +20,9 @@ import org.junit.Test
  *  - link metadata the caller DID supply is preserved verbatim;
  *  - datum, epoch and transformation are never filled in by the fuser, which does not know them.
  *
- * Accuracy origins are intentionally NOT asserted here: `NmeaFuser` tags `horizontalAccuracy` /
- * `verticalAccuracy` as [MeasurementOrigin.NMEA] even when the value came from a DOP x UERE
- * estimate rather than a GST sentence (`NmeaFuser.kt:632-636` vs `:686-690`). That is a reported
- * defect awaiting an owner decision, and pinning today's behaviour here would cement it.
+ * Accuracy from GST or proprietary receiver sentences is tagged NMEA. DOP-based estimates
+ * are computed downstream, not inserted into the fused Fix. GGA with HDOP but no accuracy
+ * sentence must leave both accuracy values and their origins absent.
  */
 class NmeaFuserMeasurementProvenanceTest {
     private val fixes = mutableListOf<Fix>()
@@ -102,4 +101,26 @@ class NmeaFuserMeasurementProvenanceTest {
         assertNull("coordinateEpochYear must not be assumed", p.coordinateEpochYear)
         assertNull("transformation must not be invented", p.transformation)
     }
+
+    @Test fun `GGA with DOP alone does not invent reported accuracy`() {
+        fuser.accept(ggaFull("120004.00"))
+        val fix=fixes.single()
+        assertEquals(0.6,fix.hDop!!,1e-9)
+        assertNull(fix.hAccM)
+        assertNull(fix.vAccM)
+        assertNull(fix.provenance!!.measurements!!.horizontalAccuracy)
+        assertNull(fix.provenance!!.measurements!!.verticalAccuracy)
+    }
+
+    @Test fun `GST accuracy values carry NMEA origins`() {
+        fuser.accept("\$GNGST,120005.00,0.1,0.03,0.02,45.0,0.02,0.03,0.04")
+        fuser.accept(ggaFull("120005.00"))
+        fuser.flush()
+        val fix=fixes.single()
+        org.junit.Assert.assertTrue(fix.hAccM!! > 0.0)
+        assertEquals(0.04,fix.vAccM!!,1e-9)
+        assertEquals(MeasurementOrigin.NMEA,fix.provenance!!.measurements!!.horizontalAccuracy)
+        assertEquals(MeasurementOrigin.NMEA,fix.provenance!!.measurements!!.verticalAccuracy)
+    }
+
 }
