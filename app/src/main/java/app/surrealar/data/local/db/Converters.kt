@@ -78,18 +78,7 @@ object Converters {
      */
     @TypeConverter
     @JvmStatic
-    fun toProvider(value: String?): Provider? = when (value?.trim()?.lowercase(Locale.US)) {
-        null, "" -> null
-        "internal", "fused", "internal_gps"                          -> Provider.INTERNAL
-        "rs2_external", "rs2-external", "external", "external_gnss",
-        "rs2_tcp", "rs2-tcp", "external_tcp", "external-tcp"         -> Provider.EXTERNAL_TCP
-        "rs2_bt", "rs2-bt", "external_bt", "external-bt"           -> Provider.EXTERNAL_BT
-        "replay"                                                     -> Provider.REPLAY
-        "model", "model_embedded"                                    -> Provider.MODEL
-        "other"                                                      -> Provider.OTHER
-        else -> runCatching { Provider.valueOf(value.trim().uppercase(Locale.US)) }.getOrNull()
-            ?: Provider.OTHER
-    }
+    fun toProvider(value: String?): Provider? = ProviderTokens.parse(value)
 
     // ---- CorrectionSource <-> String ----
     @TypeConverter
@@ -99,5 +88,7 @@ object Converters {
     @TypeConverter
     @JvmStatic
     fun toCorrectionSource(value: String?): CorrectionSource? =
-        value?.let { runCatching { CorrectionSource.valueOf(it) }.getOrNull() }
+        value?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { CorrectionSource.valueOf(it.uppercase(Locale.US)) }.getOrDefault(CorrectionSource.UNKNOWN)
+        }
 }
