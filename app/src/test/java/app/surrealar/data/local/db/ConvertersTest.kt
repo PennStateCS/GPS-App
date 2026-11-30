@@ -80,7 +80,9 @@ class ConvertersTest {
     fun correctionSource_roundTrips_andSafe() {
         assertEquals("NTRIP", Converters.fromCorrectionSource(CorrectionSource.NTRIP))
         assertEquals(CorrectionSource.NTRIP, Converters.toCorrectionSource("NTRIP"))
-        assertNull(Converters.toCorrectionSource("garbage"))
+        assertEquals(CorrectionSource.UNKNOWN, Converters.toCorrectionSource("garbage"))
+        assertEquals(CorrectionSource.NTRIP, Converters.toCorrectionSource(" ntrip "))
+        assertNull(Converters.toCorrectionSource("  "))
         assertNull(Converters.toCorrectionSource(null))
         assertNull(Converters.fromCorrectionSource(null))
     }

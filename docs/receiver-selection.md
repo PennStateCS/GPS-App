@@ -251,7 +251,7 @@ Settings > Receiver
   charger, storage and the vendor's extra fields such as the GNSS receiver firmware; never the address, host name or
   raw HTTP response) restores what the removed device-info panel showed. Receivers report no self-test results
   through `ReceiverDeviceInfo` (the old panel always passed an empty list), so no self-test grid is shown; the
-  unused `SelfTestDisplay` / `EmlidDeviceInfo` classes are left in place. The compensated-output row appears only
+  obsolete `SelfTestDisplay` / `EmlidDeviceInfo` classes have been removed; device information and self-test summaries come from GeoKit. The compensated-output row appears only
   for RS4 / RS4 Pro and its default value is tagged "Default"; a "Fix quality" row (RTK Fix / Float / DGPS / Single
   plus correction age, from the live fix) is shown for every external receiver.
 - **Retry** also starts the location service (like the automatic reconnect).
