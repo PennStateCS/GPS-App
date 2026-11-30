@@ -1,5 +1,7 @@
 package app.surrealar.receiver.tilt
 
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
+
 import app.surrealar.receiver.tilt.TiltTestNmea.etcActive
 import app.surrealar.receiver.tilt.TiltTestNmea.etcOff
 import app.surrealar.receiver.tilt.TiltTestNmea.fix

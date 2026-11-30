@@ -11,7 +11,7 @@ import app.surrealar.gnss.settings.GnssReceiverSettings
 import app.surrealar.gnss.source.ReceiverFeedDatum
 import app.surrealar.gnss.source.SourceSettings
 import app.surrealar.gnss.source.SourceSettings.ProviderChoice
-import app.surrealar.receiver.tilt.EpochReference
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
 import app.surrealar.receiver.tilt.ReceiverTiltMonitor
 import app.surrealar.receiver.tilt.TiltTestNmea
 import app.surrealar.receiver.tilt.TiltTestNmea.etcActive

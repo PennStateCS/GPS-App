@@ -7,7 +7,7 @@ import app.surrealar.gnss.source.SourceSettings.ProviderChoice
 import app.surrealar.receiver.selection.ConnectionAttempt
 import app.surrealar.receiver.selection.ReceiverSelectionState
 import app.surrealar.receiver.selection.ReceiverTarget
-import app.surrealar.receiver.tilt.EpochReference
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
 import app.surrealar.receiver.tilt.TiltStatus
 import app.surrealar.settings.model.CompensatedOutputSetting
 import app.surrealar.settings.model.ExternalReceiverProfile

@@ -3,7 +3,7 @@ package app.surrealar.gnss.status
 import app.surrealar.gnss.status.GnssStatusInterpreter.Quality
 import app.surrealar.gnss.status.GnssStatusInterpreter.Reference
 import app.surrealar.gnss.status.GnssStatusInterpreter.Warning
-import app.surrealar.receiver.tilt.EpochReference
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
 import app.surrealar.settings.model.CompensatedOutputSetting
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import org.junit.Assert.assertEquals

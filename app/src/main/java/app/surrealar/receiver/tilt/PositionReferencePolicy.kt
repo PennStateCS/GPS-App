@@ -1,5 +1,7 @@
 package app.surrealar.receiver.tilt
 
+import io.github.pennstatecs.geokit.gnss.capture.EpochReference
+
 import app.surrealar.settings.model.CompensatedOutputSetting
 import app.surrealar.settings.model.ExternalReceiverProfile
 import io.github.pennstatecs.geokit.receiver.emlid.EmlidReachModel
@@ -10,12 +12,6 @@ import io.github.pennstatecs.geokit.receiver.emlid.tilt.EmlidTiltState
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.PositionReference
 import io.github.pennstatecs.geokit.receiver.emlid.tilt.TiltMatch
 
-/**
- * What one external epoch means for the app (Phase 4 WP C): geokit-gnss's receiver-neutral EpochReference
- * (ANTENNA, ANTENNA_UNCERTAIN, POLE_TIP, MAY_BE_COMPENSATED, NOT_APPLICABLE), on top of geokit's
- * [EmlidPositionReference.classify].
- */
-typealias EpochReference = io.github.pennstatecs.geokit.gnss.capture.EpochReference
 
 /** [reference] for one epoch, with geokit's [result] (null when not applicable) and the ETC association. */
 data class EpochClassification(
