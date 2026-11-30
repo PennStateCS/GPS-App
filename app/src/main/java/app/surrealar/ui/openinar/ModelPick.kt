@@ -1,6 +1,9 @@
 package app.surrealar.ui.openinar
 
 import io.github.pennstatecs.geokit.models.spatial.MeshRay
+import io.github.pennstatecs.geokit.models.spatial.MeshQueries
+import io.github.pennstatecs.geokit.models.mesh.MeshBox
+import io.github.pennstatecs.geokit.models.mesh.MeshPoint
 
 /** Pure helpers for tap-to-select among placed models (OpenInARFragment). */
 internal object ModelPick {
@@ -9,17 +12,10 @@ internal object ModelPick {
      * maxZ); 0 when the origin is inside; null when the ray misses the box (slab method).
      */
     fun rayAabbEntry(ray: MeshRay, b: FloatArray): Double? {
-        val o = doubleArrayOf(ray.origin.x, ray.origin.y, ray.origin.z); val d = doubleArrayOf(ray.direction.x, ray.direction.y, ray.direction.z)
-        var near = 0.0; var far = Double.POSITIVE_INFINITY
-        for (k in 0..2) {
-            val lo = b[k].toDouble(); val hi = b[k + 3].toDouble()
-            if (d[k] == 0.0) { if (o[k] < lo || o[k] > hi) return null; continue }
-            var t1 = (lo - o[k]) / d[k]; var t2 = (hi - o[k]) / d[k]
-            if (t1 > t2) { val t = t1; t1 = t2; t2 = t }
-            near = maxOf(near, t1); far = minOf(far, t2)
-            if (near > far) return null
-        }
-        return near
+        if (b.size != 6 || b.any { !it.isFinite() } || (0..2).any { b[it] > b[it+3] }) return null
+        val box = MeshBox(MeshPoint(b[0].toDouble(),b[1].toDouble(),b[2].toDouble()),
+            MeshPoint(b[3].toDouble(),b[4].toDouble(),b[5].toDouble()))
+        return MeshQueries.boxEntry(ray,box,Double.POSITIVE_INFINITY)
     }
 
     /** Conservative visibility gate for surveyed correspondence capture. An exact miss is

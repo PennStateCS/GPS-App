@@ -2,6 +2,7 @@ package app.surrealar.ui.openinar
 
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
 import io.github.pennstatecs.geokit.ar.calibration.ControlPoint
+import io.github.pennstatecs.geokit.ar.calibration.ResidualComparison
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
 
 /**
@@ -73,8 +74,7 @@ internal class ControlPointCorrespondenceManager(
         // Separation guard, not an accuracy claim or GNSS acceptance tolerance.
         const val MIN_CONTROL_SEPARATION_M = 0.001
         private fun near(a: CalibrationPoint, b: CalibrationPoint): Boolean =
-            kotlin.math.hypot(kotlin.math.hypot(a.eastM - b.eastM, a.northM - b.northM),
-                a.upM - b.upM) <= MIN_CONTROL_SEPARATION_M
+            ResidualComparison.distanceM(a,b) <= MIN_CONTROL_SEPARATION_M
     }
 
     fun changeRole(referenceId: String, role: Role): Boolean {
