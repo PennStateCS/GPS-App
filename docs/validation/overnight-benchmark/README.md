@@ -27,7 +27,22 @@ is settled, what is running, and what to do next, so nothing has to be rediscove
 | [`execution-manifest.md`](execution-manifest.md) | Generated task statuses |
 
 Harnesses live in `scripts/bench/`; benchmark tests are gated on environment variables so ordinary
-runs and CI skip them.
+runs and CI skip them (verified: each reports `tests="1" skipped="1"` when unset).
+
+## Charts
+
+Rendered by `scripts/bench/charts.py` from the raw CSVs, as dependency-free SVG so they live in the
+repository as text while the CSVs stay outside it.
+
+| Chart | Shows |
+|---|---|
+| [`picking-latency.svg`](charts/picking-latency.svg) | ray-pick median and p99 flat across five orders of magnitude of triangle count |
+| [`geometry-build-time.svg`](charts/geometry-build-time.svg) | BVH construction time, near-linear to 1M triangles |
+| [`geometry-retained-memory.svg`](charts/geometry-retained-memory.svg) | retained index memory vs triangle count (finding G-1) |
+| [`database-latency.svg`](charts/database-latency.svg) | list and nearest queries turning linear (finding N-9) |
+| [`gnss-throughput.svg`](charts/gnss-throughput.svg) | NMEA throughput against a receiver producing ~45/s |
+| [`soak-memory.svg`](charts/soak-memory.svg), [`soak-threads.svg`](charts/soak-threads.svg) | the long non-AR soak |
+| [`soak-part1-memory.svg`](charts/soak-part1-memory.svg) | soak segment 1 |
 
 ## Ground truth already established (do not re-derive)
 

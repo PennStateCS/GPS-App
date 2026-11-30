@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">
+<rect width="720" height="300" fill="none"/>
+<text x="70" y="18" font-size="13" font-weight="600" fill="#1f2933">Ray-pick latency vs triangle count (flat with size)</text>
+<line x1="70" y1="30.0" x2="700" y2="30.0" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="34.0" text-anchor="end" fill="#1f2933" opacity="0.75">17</text>
+<line x1="70" y1="86.2" x2="700" y2="86.2" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="90.2" text-anchor="end" fill="#1f2933" opacity="0.75">13</text>
+<line x1="70" y1="142.5" x2="700" y2="142.5" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="146.5" text-anchor="end" fill="#1f2933" opacity="0.75">9</text>
+<line x1="70" y1="198.8" x2="700" y2="198.8" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="202.8" text-anchor="end" fill="#1f2933" opacity="0.75">4</text>
+<line x1="70" y1="255.0" x2="700" y2="255.0" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="259.0" text-anchor="end" fill="#1f2933" opacity="0.75">0</text>
+<text x="70.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">18</text>
+<text x="227.5" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">277</text>
+<text x="385.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">4,248</text>
+<text x="542.5" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">65,259</text>
+<text x="700.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">1,002,528</text>
+<text x="385.0" y="292" text-anchor="middle" fill="#1f2933" opacity="0.8">triangles</text>
+<text x="14" y="142.5" text-anchor="middle" fill="#1f2933" opacity="0.8" transform="rotate(-90 14 142.5)">microseconds</text>
+<polyline points="70.0,225.1 304.9,226.4 434.8,225.1 527.8,213.4 537.7,212.1 567.3,219.9 567.3,218.6 567.3,218.6 590.5,216.0 599.4,218.6 607.3,216.0 630.7,216.0 659.9,206.9 700.0,205.6" fill="none" stroke="#2563eb" stroke-width="2"/>
+<circle cx="70.0" cy="225.1" r="2.5" fill="#2563eb"/>
+<circle cx="304.9" cy="226.4" r="2.5" fill="#2563eb"/>
+<circle cx="434.8" cy="225.1" r="2.5" fill="#2563eb"/>
+<circle cx="527.8" cy="213.4" r="2.5" fill="#2563eb"/>
+<circle cx="537.7" cy="212.1" r="2.5" fill="#2563eb"/>
+<circle cx="567.3" cy="219.9" r="2.5" fill="#2563eb"/>
+<circle cx="567.3" cy="218.6" r="2.5" fill="#2563eb"/>
+<circle cx="567.3" cy="218.6" r="2.5" fill="#2563eb"/>
+<circle cx="590.5" cy="216.0" r="2.5" fill="#2563eb"/>
+<circle cx="599.4" cy="218.6" r="2.5" fill="#2563eb"/>
+<circle cx="607.3" cy="216.0" r="2.5" fill="#2563eb"/>
+<circle cx="630.7" cy="216.0" r="2.5" fill="#2563eb"/>
+<circle cx="659.9" cy="206.9" r="2.5" fill="#2563eb"/>
+<circle cx="700.0" cy="205.6" r="2.5" fill="#2563eb"/>
+<rect x="550" y="36" width="10" height="10" fill="#2563eb"/>
+<text x="566" y="45" fill="#1f2933">median us</text>
+<polyline points="70.0,66.4 304.9,144.5 434.8,182.2 527.8,153.6 537.7,30.0 567.3,164.0 567.3,154.9 567.3,161.4 590.5,147.1 599.4,165.3 607.3,158.8 630.7,157.5 659.9,123.6 700.0,135.3" fill="none" stroke="#b45309" stroke-width="2"/>
+<circle cx="70.0" cy="66.4" r="2.5" fill="#b45309"/>
+<circle cx="304.9" cy="144.5" r="2.5" fill="#b45309"/>
+<circle cx="434.8" cy="182.2" r="2.5" fill="#b45309"/>
+<circle cx="527.8" cy="153.6" r="2.5" fill="#b45309"/>
+<circle cx="537.7" cy="30.0" r="2.5" fill="#b45309"/>
+<circle cx="567.3" cy="164.0" r="2.5" fill="#b45309"/>
+<circle cx="567.3" cy="154.9" r="2.5" fill="#b45309"/>
+<circle cx="567.3" cy="161.4" r="2.5" fill="#b45309"/>
+<circle cx="590.5" cy="147.1" r="2.5" fill="#b45309"/>
+<circle cx="599.4" cy="165.3" r="2.5" fill="#b45309"/>
+<circle cx="607.3" cy="158.8" r="2.5" fill="#b45309"/>
+<circle cx="630.7" cy="157.5" r="2.5" fill="#b45309"/>
+<circle cx="659.9" cy="123.6" r="2.5" fill="#b45309"/>
+<circle cx="700.0" cy="135.3" r="2.5" fill="#b45309"/>
+<rect x="550" y="52" width="10" height="10" fill="#b45309"/>
+<text x="566" y="61" fill="#1f2933">p99 us</text>
+</svg>
