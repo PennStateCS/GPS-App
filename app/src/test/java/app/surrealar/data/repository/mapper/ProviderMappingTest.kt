@@ -61,10 +61,24 @@ class ProviderMappingTest {
         assertEquals(1.5, back.modelVerticalOffsetM!!, 1e-9)
     }
 
+    /**
+     * One shared parser backs both readers, but they are not interchangeable. The Room column held
+     * the enum `name` ("EXTERNAL_TCP") while the domain token held the lowercase hyphenated form
+     * ("external-tcp"), so a few spellings only ever existed on the column side. Tokens common to
+     * both must agree; column-only tokens must stay OTHER on the domain path, because
+     * `ProviderTokens.isExternal` feeds CSV export, backups and the coordinate detail UI, and
+     * widening it would change how already-captured points are described.
+     * ProviderLegacyValuesTest documents the same asymmetry from the other direction.
+     */
     @Test fun sharedProviderParserPreservesRoomAndDomainSemantics() {
-        for (token in listOf("external", "external_gnss", "model_embedded", " RS2_TCP ", "external-bt", "fused", "garbage")) {
+        for (token in listOf(" RS2_TCP ", "external-bt", "fused", "rs2-external", "garbage")) {
             assertEquals(token, app.surrealar.data.local.db.Converters.toProvider(token), roundTripProvider(token))
         }
         assertEquals(Provider.OTHER, roundTripProvider(""))
+        for (token in listOf("external", "external_gnss", "model_embedded")) {
+            assertEquals(token, Provider.OTHER, roundTripProvider(token))
+            org.junit.Assert.assertNotEquals(token, Provider.OTHER,
+                app.surrealar.data.local.db.Converters.toProvider(token))
+        }
     }
 }
