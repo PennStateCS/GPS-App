@@ -308,17 +308,8 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
     }
 
     // AR Display setters
-    suspend fun setArAltitudeMode(v: String)            { dataStore.edit { it[SettingsKeys.AR_ALTITUDE_MODE]          = v } }
-    suspend fun setArDistanceFilterIndex(v: Int)        { dataStore.edit { it[SettingsKeys.AR_DISTANCE_FILTER_INDEX]  = v } }
-    suspend fun setArShowDebugOverlay(v: Boolean)       { dataStore.edit { it[SettingsKeys.AR_SHOW_DEBUG_OVERLAY]     = v } }
-    suspend fun setArShowLabels(v: Boolean)             { dataStore.edit { it[SettingsKeys.AR_SHOW_LABELS]            = v } }
-    suspend fun setArShowOffscreenArrows(v: Boolean)    { dataStore.edit { it[SettingsKeys.AR_SHOW_OFFSCREEN_ARROWS]  = v } }
-    suspend fun setArModelScale(v: String)              { dataStore.edit { it[SettingsKeys.AR_MODEL_SCALE]            = v } }
-    suspend fun setArDebugToolsEnabled(v: Boolean)      { dataStore.edit { it[SettingsKeys.AR_DEBUG_TOOLS_ENABLED]   = v } }
 
     // GNSS receiver setter
-    suspend fun setHighAccuracy(enabled: Boolean) { dataStore.edit { it[SettingsKeys.HIGH_ACCURACY] = enabled } }
-    suspend fun setInternalAntennaHeightM(meters: Double) { dataStore.edit { it[SettingsKeys.INTERNAL_ANTENNA_HEIGHT_M] = meters } }
 
     // Developer settings setter
     suspend fun setDeveloperToolsEnabled(enabled: Boolean) { dataStore.edit { it[SettingsKeys.DEV_TOOLS_ENABLED] = enabled } }
@@ -335,16 +326,12 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
 
     // Appearance
     val appThemeModeRaw: Flow<String> = dataStore.data.map { it[SettingsKeys.APP_THEME_MODE] ?: SettingsDefaults.appearance.themeMode.prefKey }
-    suspend fun setAppThemeModeString(v: String) { dataStore.edit { it[SettingsKeys.APP_THEME_MODE] = v } }
 
     val showLiveGnssStatusBar: Flow<Boolean> = dataStore.data.map { it[SettingsKeys.SHOW_LIVE_GNSS_STATUS_BAR] ?: SettingsDefaults.appearance.showLiveGnssStatusBar }
-    suspend fun setShowLiveGnssStatusBar(v: Boolean) { dataStore.edit { it[SettingsKeys.SHOW_LIVE_GNSS_STATUS_BAR] = v } }
 
     val keepScreenAwake: Flow<Boolean> = dataStore.data.map { it[SettingsKeys.KEEP_SCREEN_AWAKE] ?: SettingsDefaults.appearance.keepScreenAwake }
-    suspend fun setKeepScreenAwake(v: Boolean) { dataStore.edit { it[SettingsKeys.KEEP_SCREEN_AWAKE] = v } }
 
     val maxBrightnessWhileOpen: Flow<Boolean> = dataStore.data.map { it[SettingsKeys.MAX_BRIGHTNESS_WHILE_OPEN] ?: SettingsDefaults.appearance.maxBrightnessWhileOpen }
-    suspend fun setMaxBrightnessWhileOpen(v: Boolean) { dataStore.edit { it[SettingsKeys.MAX_BRIGHTNESS_WHILE_OPEN] = v } }
 
     // Stakeout guidance setters. Numeric values are stored as given; sanitization happens on read in
     // the repository (mirrors how an out-of-range TCP port is tolerated but sanitized on read).

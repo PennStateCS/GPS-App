@@ -211,13 +211,13 @@ class SettingsLocalDataSourceTest {
     }
 
     @Test fun `AR display and visibility setters round trip`() = runBlocking {
-        ds.setArAltitudeMode("TERRAIN")
-        ds.setArDistanceFilterIndex(3)
-        ds.setArShowDebugOverlay(true)
-        ds.setArShowLabels(false)
-        ds.setArShowOffscreenArrows(false)
-        ds.setArModelScale("2.5")
-        ds.setArDebugToolsEnabled(true)
+        ds.editAll { it[SettingsKeys.AR_ALTITUDE_MODE] = "TERRAIN" }
+        ds.editAll { it[SettingsKeys.AR_DISTANCE_FILTER_INDEX] = 3 }
+        ds.editAll { it[SettingsKeys.AR_SHOW_DEBUG_OVERLAY] = true }
+        ds.editAll { it[SettingsKeys.AR_SHOW_LABELS] = false }
+        ds.editAll { it[SettingsKeys.AR_SHOW_OFFSCREEN_ARROWS] = false }
+        ds.editAll { it[SettingsKeys.AR_MODEL_SCALE] = "2.5" }
+        ds.editAll { it[SettingsKeys.AR_DEBUG_TOOLS_ENABLED] = true }
         ds.setArVisibilityMode("ALL")
         ds.setArVisibilityCustomized(true)
         ds.setArVisibleIds(setOf("a", "b"))
@@ -235,8 +235,8 @@ class SettingsLocalDataSourceTest {
     }
 
     @Test fun `receiver developer and mock setters round trip`() = runBlocking {
-        ds.setHighAccuracy(!SettingsDefaults.gnssReceiver.highAccuracy)
-        ds.setInternalAntennaHeightM(1.234)
+        ds.editAll { it[SettingsKeys.HIGH_ACCURACY] = !SettingsDefaults.gnssReceiver.highAccuracy }
+        ds.editAll { it[SettingsKeys.INTERNAL_ANTENNA_HEIGHT_M] = 1.234 }
         ds.setDeveloperToolsEnabled(true)
         ds.setMockLocationEnabled(true)
 
@@ -259,10 +259,10 @@ class SettingsLocalDataSourceTest {
     }
 
     @Test fun `appearance setters round trip`() = runBlocking {
-        ds.setAppThemeModeString("dark")
-        ds.setShowLiveGnssStatusBar(!SettingsDefaults.appearance.showLiveGnssStatusBar)
-        ds.setKeepScreenAwake(!SettingsDefaults.appearance.keepScreenAwake)
-        ds.setMaxBrightnessWhileOpen(!SettingsDefaults.appearance.maxBrightnessWhileOpen)
+        ds.editAll { it[SettingsKeys.APP_THEME_MODE] = "dark" }
+        ds.editAll { it[SettingsKeys.SHOW_LIVE_GNSS_STATUS_BAR] = !SettingsDefaults.appearance.showLiveGnssStatusBar }
+        ds.editAll { it[SettingsKeys.KEEP_SCREEN_AWAKE] = !SettingsDefaults.appearance.keepScreenAwake }
+        ds.editAll { it[SettingsKeys.MAX_BRIGHTNESS_WHILE_OPEN] = !SettingsDefaults.appearance.maxBrightnessWhileOpen }
 
         assertEquals("dark", ds.appThemeModeRaw.first())
         assertEquals(!SettingsDefaults.appearance.showLiveGnssStatusBar, ds.showLiveGnssStatusBar.first())
