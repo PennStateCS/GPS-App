@@ -18,7 +18,10 @@ import org.json.JSONObject
  * metadata) in both directions and must not drop data on round-trip. It owns model-file lifecycle via
  * `ModelFileCleaner`; deleting a model removes both the row and its file.
  */
-class ModelRepositoryImpl @javax.inject.Inject constructor(private val modelDao: ModelDao) : ModelRepository {
+class ModelRepositoryImpl @javax.inject.Inject constructor(
+    private val modelDao: ModelDao,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
+) : ModelRepository {
 
     private fun getFileTypeFromExtension(fileName: String): FileType {
         val extension = fileName.substringAfterLast('.', "").lowercase()
@@ -59,7 +62,8 @@ class ModelRepositoryImpl @javax.inject.Inject constructor(private val modelDao:
     override suspend fun deleteModel(model: Model) {
         // Delete thumbnail file from disk first (if it exists). The imported model file is removed
         // by the model-list UI; both delegate to ModelFileCleaner. See docs/data-architecture.md.
-        ModelFileCleaner.deleteThumbnailFile(model.thumbnailFilePath)
+        ModelFileCleaner.deleteThumbnailFile(model.thumbnailFilePath,
+            java.io.File(context.filesDir, ModelFileCleaner.THUMBNAILS_DIR_NAME))
         modelDao.deleteModel(model.toEntity())
     }
 

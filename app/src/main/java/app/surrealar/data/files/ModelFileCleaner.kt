@@ -22,6 +22,7 @@ object ModelFileCleaner {
 
     /** Name of the folder under `filesDir` that holds imported models. */
     const val MODELS_DIR_NAME = "models"
+    const val THUMBNAILS_DIR_NAME = "thumbnails"
 
     /**
      * Deletes the imported model at [filePath], which must live inside [modelsRoot]
@@ -105,10 +106,12 @@ object ModelFileCleaner {
      * Deletes the thumbnail file at [filePath] from disk.
      * Silently ignores null/blank paths or files that don't exist.
      */
-    fun deleteThumbnailFile(filePath: String?) {
+    fun deleteThumbnailFile(filePath: String?, thumbnailsRoot: File) {
         if (filePath.isNullOrBlank()) return
         try {
             val file = File(filePath)
+            val target = deletionTarget(file, thumbnailsRoot) ?: return
+            if (target != file.canonicalFile || java.nio.file.Files.isSymbolicLink(file.toPath())) return
             if (file.exists() && file.isFile) {
                 val deleted = file.delete()
                 if (!deleted) {
