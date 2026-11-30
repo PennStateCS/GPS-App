@@ -42,8 +42,37 @@ base 1116, ~45–46 NMEA sentences/s. Its configuration was not modified.
 | `fix` | `fix/filament-material-provider-leak` | `1b24c48e` | `feb0bd63bd9deede` | 74,601,674 B |
 | `largeheap` | `exp/large-heap` | `33068729` | `afa4cf3e2c4640b4` | 74,601,650 B |
 
-All `debug`, signed with the committed shared debug keystore, installed with `adb install -r` so
-application data is preserved in place.
+All `debug`, signed with the committed shared debug keystore. Installed with `pm install -r` after
+`adb push` (blocker B-2: `adb install`'s streamed path wedges on this host), which preserves
+application data in place — verified after every install.
+
+### The installed build is not always the build you installed
+
+**Discovered at 05:50 by checksumming the device, and it invalidates the assumption this table
+rests on.** The harness installed the `fix` APK at 03:27:25. At 05:50 the device was running
+**`base`**, byte-identical to `main`:
+
+| | md5 | size |
+|---|---|---|
+| last harness install (03:27:25) | `451419cc…` (`fix`) | 74,601,674 B |
+| actually installed at 05:50 | **`dd9853f1…` (`base`)** | 73,730,434 B |
+
+Something outside the harness replaced the package at 04:03:12 and again at 05:40:28; what, and
+with which bytes, is not recoverable (`/data/app` is unreadable without root, and
+`killDueToPackageUpdate` is logged for *any* replacement, so it does not identify the caller).
+See `ar-soak.md` §1.
+
+**How each measurement was re-attributed.** A package replacement kills the running process, so pid
+continuity across a run proves no replacement occurred during it. Every long run was re-checked that
+way: the AR soak's finding-bearing segment held one pid throughout and is `fix`; D16 held one pid and
+is `base`; the 84.5-minute non-AR tail held one pid but sits *after* an unattributable replacement,
+so **its build is unknown**.
+
+**Requirement for any future run: hash the installed APK at both ends**, with
+`adb shell md5sum $(adb shell pm path <pkg> | sed 's/^package://')`, and record both. This session
+hashed it once, at the end. Had the revert come 20 minutes earlier, N-12 would have been attributed
+to the wrong build with nothing in the logs to contradict it. The arm tags in the raw data are
+*intentions*, not evidence — `$BENCH_OUT/ar_soak_30_fix2/` is tagged `fix2` and ran on `main`.
 
 ## Toolchain
 

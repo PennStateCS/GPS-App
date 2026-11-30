@@ -102,14 +102,22 @@ Linear regression over 34.9 min, n = 70, 30 s sampling, **on the fixed build** (
 
 | metric | slope / hour | 95 % CI | observed range | significant? |
 |---|---:|---:|---|---|
-| **native heap** | **+25.85 MB** | ±2.63 | 205.8 → 227.2 MB | **yes** |
+| **native heap** | **+25.85 MB** | ±2.63 | 205.8–227.2 MB | **yes** |
 | total PSS | +24.46 MB | ±6.26 | 661.4 → 701.1 MB | yes |
 | java heap | −8.59 MB | ±7.74 | 38.2 → 84.7 MB | yes, **negative** |
 | graphics | +4.95 MB | ±6.89 | 268.7 → 325.8 MB | **no** |
 | threads | +0.85 | ±1.54 | 172 → 177 | **no** |
 
+**Read the slope, not the endpoints.** The "observed range" column is min–max, not
+first-to-last, and for this run those differ: the **first** sample reads 220.1 MB — a startup
+transient — then the series drops to ~206 and climbs from there, ending at 226.3. So the raw
+endpoints understate the trend (220.1 → 226.3) while min–max overstates it (205.8 → 227.2). The
+regression over all 70 samples is the honest summary, and the bucket means below are the honest
+picture. An earlier draft wrote the min–max pair as a rise, which it is not.
+
 **This is not startup settling.** The slope is stable against how much warm-up is discarded, and
-the 5-minute bucket means rise monotonically — every bucket above the one before:
+the 5-minute bucket means rise monotonically — every bucket above the one before (mean of the first
+three samples 210.6 MB, of the last three 226.4 MB):
 
 | window | native slope | | bucket | mean native |
 |---|---|---|---|---|
@@ -191,11 +199,13 @@ replication, and it is the check N-12 most needed. The tag in the raw data says 
 **wrong** — the tag was chosen before the revert was known. Trust the checksum, not the tag.
 
 One pid (25237) for the whole run, the new guard active and silent, so AR held throughout.
-29.6 min, n = 59:
+29.6 min, n = 59. Unlike segment A, this run's first and last native samples happen to *be* its
+minimum and maximum (200.4 and 232.3), with no startup spike — but the slope is still the figure to
+read, and its interval is the wider of the two runs:
 
 | metric | slope / hour | 95 % CI | observed range | significant? |
 |---|---:|---:|---|---|
-| **native heap** | **+24.66 MB** | ±4.98 | 200.4 → 232.3 MB | **yes** |
+| **native heap** | **+24.66 MB** | ±4.98 | 200.4–232.3 MB | **yes** |
 | total PSS | +22.72 MB | ±16.45 | 663.0 → 721.9 MB | yes, barely |
 | java heap | −2.14 MB | ±12.03 | 32.8 → 71.0 MB | no |
 | graphics | −1.51 MB | ±5.11 | 303.1 → 325.6 MB | no |
@@ -208,7 +218,7 @@ One pid (25237) for the whole run, the new guard active and silent, so AR held t
 | window | 34.9 min, n = 70 | 29.6 min, n = 59 |
 | native, raw slope | +25.85 ±2.63 MB/h | +24.66 ±4.98 MB/h |
 | native, drop 5 min | **+22.51 ±1.55** | **+19.44 ±5.84** |
-| native range | 205.8 → 227.2 MB | 200.4 → 232.3 MB |
+| native range | 205.8–227.2 MB | 200.4–232.3 MB |
 | PSS range | 661.4 → 701.1 MB | 663.0 → 721.9 MB |
 | threads | +0.85 ±1.54 (flat) | −0.73 ±1.99 (flat) |
 
