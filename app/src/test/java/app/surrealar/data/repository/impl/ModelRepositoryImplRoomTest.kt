@@ -36,7 +36,7 @@ class ModelRepositoryImplRoomTest {
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
             .allowMainThreadQueries().build()
-        repo = ModelRepositoryImpl(db.modelDao())
+        repo = ModelRepositoryImpl(db.modelDao(), ApplicationProvider.getApplicationContext())
     }
 
     @After
@@ -128,7 +128,9 @@ class ModelRepositoryImplRoomTest {
 
     @Test
     fun deleteModel_removesTheRow_andItsThumbnailFile() = runBlocking {
-        val thumb = tmp.newFile("m1.png").apply { writeText("png") }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val root = java.io.File(context.filesDir, "thumbnails").apply { mkdirs() }
+        val thumb = java.io.File(root, "m1.png").apply { writeText("png") }
         val m = model().copy(thumbnailFilePath = thumb.absolutePath)
         repo.insertModel(m)
         repo.insertModel(model("keep", "keep.glb"))

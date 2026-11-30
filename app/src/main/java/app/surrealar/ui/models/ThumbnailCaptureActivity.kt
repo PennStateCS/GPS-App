@@ -547,7 +547,7 @@ class ThumbnailCaptureActivity : AppCompatActivity() {
     private fun saveThumbnail(bitmap: Bitmap) {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val thumbsDir = File(filesDir, "thumbnails")
+                val thumbsDir = File(filesDir, app.surrealar.data.files.ModelFileCleaner.THUMBNAILS_DIR_NAME)
                 if (!thumbsDir.exists()) thumbsDir.mkdirs()
 
                 val safeBase = modelFileName

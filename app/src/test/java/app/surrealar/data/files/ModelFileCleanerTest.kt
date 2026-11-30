@@ -94,19 +94,21 @@ class ModelFileCleanerTest {
 
     @Test
     fun deleteThumbnailFile_deletesExistingFile() {
-        val f = File.createTempFile("thumb_test", ".png")
+        val root = tmp.newFolder("thumbnails")
+        val f = File(root,"thumb.png").apply { writeText("png") }
         assertTrue(f.exists())
-        ModelFileCleaner.deleteThumbnailFile(f.absolutePath)
+        ModelFileCleaner.deleteThumbnailFile(f.absolutePath, root)
         assertFalse("Thumbnail should be gone after deletion", f.exists())
     }
 
     @Test
     fun deleteThumbnailFile_nullBlankOrMissing_isNoOpAndDoesNotThrow() {
         // None of these should throw.
-        ModelFileCleaner.deleteThumbnailFile(null)
-        ModelFileCleaner.deleteThumbnailFile("")
+        val root = tmp.newFolder("thumbnails")
+        ModelFileCleaner.deleteThumbnailFile(null, root)
+        ModelFileCleaner.deleteThumbnailFile("", root)
         ModelFileCleaner.deleteThumbnailFile(
-            File(System.getProperty("java.io.tmpdir"), "missing_${System.nanoTime()}.png").absolutePath
+            File(root, "missing.png").absolutePath, root
         )
     }
 
@@ -124,5 +126,12 @@ class ModelFileCleanerTest {
         assertFalse(ModelFileCleaner.deleteModelFile(model.absolutePath,root))
         assertTrue(model.exists())
         assertTrue(valuable.exists())
+    }
+
+    @Test fun thumbnailOutsideRootIsNotDeleted() {
+        val root = tmp.newFolder("thumbnails")
+        val outside = tmp.newFile("outside.png")
+        ModelFileCleaner.deleteThumbnailFile(outside.absolutePath, root)
+        assertTrue(outside.exists())
     }
 }

@@ -38,7 +38,7 @@ private class FakeModelDao : ModelDao {
 class ModelRepositoryImplMappingTest {
 
     private val dao = FakeModelDao()
-    private val repo = ModelRepositoryImpl(dao)
+    private val repo = ModelRepositoryImpl(dao, androidx.test.core.app.ApplicationProvider.getApplicationContext())
 
     private fun model(id: String = "m1") = Model(
         id = id, name = "Tower", fileName = "tower.glb", filePath = "/tower.glb",
