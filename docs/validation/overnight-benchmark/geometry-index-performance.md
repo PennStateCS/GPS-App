@@ -95,6 +95,61 @@ measurement while keeping an explicit, documented margin; (3) re-run this benchm
 admission tests. Do not simply raise the budget — the estimate is what protects a 256 MiB heap, and
 being wrong in the other direction causes OOM rather than a refused index.
 
+## Second stage: surface snapping and concurrent construction
+
+`GeometryCapacityBenchmark.kt`, same models. `firstHit` (ray casting) was covered above;
+registration correspondence also uses `nearestPoint` (surface snapping), which traverses
+differently.
+
+| model | triangles | nearest median µs | p95 µs | p99 µs | 4× build serial | 4× build parallel | speedup |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| small | 1,058 | 15.3 | 46.8 | 72.5 | 6 ms | 15 ms | 0.45 |
+| small_medium | 10,082 | 6.5 | 12.8 | 15.0 | 37 ms | 62 ms | 0.59 |
+| medium | 50,562 | 7.5 | 14.8 | 16.5 | 62 ms | 216 ms | 0.29 |
+| scatter | 60,000 | 18.8 | 39.2 | 53.2 | 154 ms | 336 ms | 0.46 |
+| medium_large (flat) | 100,352 | 7.5 | 15.2 | 16.8 | 117 ms | 518 ms | 0.23 |
+| far (flat, 500 km offset) | 100,352 | 8.7 | 17.2 | 26.5 | 122 ms | 585 ms | 0.21 |
+| **terrain (varied height)** | 100,352 | **58.4** | **228.2** | **414.5** | 108 ms | 479 ms | 0.22 |
+| budget_a | 150,152 | 6.1 | 11.5 | 13.0 | 181 ms | 743 ms | 0.24 |
+| large | 200,978 | 7.5 | 14.6 | 16.5 | 219 ms | 1042 ms | 0.21 |
+| very_large | 301,088 | 5.8 | 11.2 | 14.2 | 374 ms | 1741 ms | 0.21 |
+| extreme_b | 1,002,528 | 10.0 | 19.0 | 20.8 | 1318 ms | 2399 ms | 0.55 |
+
+### Finding G-2 — snapping cost depends on geometry *shape*, not just triangle count
+
+`terrain` and `medium_large` have **identical topology and triangle count** — 100,352 triangles,
+same grid — and differ only in that terrain has varied height. `nearestPoint` is **8× slower at the
+median and 25× slower at p99** on the terrain model (58.4 / 414.5 µs vs 7.5 / 16.8 µs).
+
+The flat grids are a degenerate case: with every vertex at y = 0, the nearest surface point is
+almost directly beneath the probe and the traversal prunes immediately. Real terrain destroys that,
+and the search has to descend many more nodes. `scatter` shows the same effect more mildly
+(18.8 µs).
+
+**This corrects an impression from the first-stage results.** Ray casting (`firstHit`) *is* flat
+with model size and shape — terrain measured 2.8 µs there, the same as the flat grid. It is
+specifically surface snapping that degrades, and the flat synthetic grids flatter it. 414 µs at p99
+is still comfortable for an interactive snap, but it is 25× the figure the flat models suggest, and
+anyone sizing a budget from the flat numbers would be misled.
+
+Realistic terrain is the geometry surveyors actually use, so the terrain figures are the ones to
+quote for snapping.
+
+### Finding G-3 — concurrent index construction is counterproductive (confirms the current design)
+
+Four indexes built **in parallel are consistently slower than four built sequentially**, speedup
+0.18–0.59 across every model. At 200 k triangles, four parallel builds took 1042 ms against 219 ms
+serial — nearly 5× worse.
+
+The likely cause is the per-build scratch allocation (72 B/triangle) plus the node tree competing
+for memory bandwidth and provoking GC; four concurrent 1 M-triangle builds would ask for ~288 MB of
+scratch at once.
+
+This **validates an existing design decision**: `ArFilamentRenderer` serialises geometry builds
+behind `geometryBuildSemaphore` with a single permit. The measurements say that is not a
+conservative bottleneck to be relaxed later — parallelising it would make things worse. Worth
+recording so nobody "optimises" it.
+
 ## Not covered
 
 No device-side geometry measurements (that needs the models imported into the app, which was not
