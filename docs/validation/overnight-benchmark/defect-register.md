@@ -322,8 +322,8 @@ constants rather than the limit in force, so both need doing.
 
 | build | window | native, post-warm-up | native range |
 |---|---|---|---|
-| fix `1b24c48e` | 34.9 min, n = 70 | **+22.5 ±1.6 MB/h** | 205.8 → 227.2 MB |
-| `main` `e565a5a5` | 29.6 min, n = 59 | **+19.4 ±5.8 MB/h** | 200.4 → 232.3 MB |
+| fix `1b24c48e` | 34.9 min, n = 70 | **+22.5 ±1.6 MB/h** | 205.8–227.2 MB |
+| `main` `e565a5a5` | 29.6 min, n = 59 | **+19.4 ±5.8 MB/h** | 200.4–232.3 MB |
 
 **Quote ~20 MB/h.** On the fix build the slope is monotone across all seven 5-minute buckets and
 stable against how much warm-up is discarded (+25.85 ±2.63 raw, +22.51 ±1.55 at 5 min, +21.64 ±1.85
