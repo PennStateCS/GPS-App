@@ -313,9 +313,11 @@ internal class ReceiverSettingsController(
                 ) { receiver, profile -> Triple(receiver, profile, app.surrealar.settings.model.AntennaSetup.resolve(receiver, profile)) }
                     .collect { (receiver, profile, setup) ->
                         groupPoleCheck?.visibility = if (receiver.poleHeightNeedsCheck) View.VISIBLE else View.GONE
+                        // phaseCenterOffsetM is a computed property: read it once.
+                        val profileOffset = profile.phaseCenterOffsetM
                         textPhaseCenterSource?.text = when {
                             setup.offsetFromProfile -> "From the receiver model (${profile.label}). Change only for a different antenna."
-                            profile.phaseCenterOffsetM != null -> "Entered by you. ${profile.label}: ${AntennaHeightInput.format(profile.phaseCenterOffsetM)} m."
+                            profileOffset != null -> "Entered by you. ${profile.label}: ${AntennaHeightInput.format(profileOffset)} m."
                             else -> "Not known for ${profile.label}: enter it from the receiver's documentation."
                         }
                         if (editPhaseCenter?.hasFocus() != true) {
@@ -418,8 +420,10 @@ internal class ReceiverSettingsController(
                             setText(AntennaHeightInput.format(app.surrealar.settings.model.AntennaSetup.resolve(current, profile).phaseCenterOffsetM))
                         } else {
                             // Matching the profile's value clears the override, so a later profile change applies.
-                            val override = if (profile.phaseCenterOffsetM != null &&
-                                kotlin.math.abs(meters - profile.phaseCenterOffsetM) < 0.0005) null else meters
+                            // phaseCenterOffsetM is a computed property: read it once.
+                            val profileOffset = profile.phaseCenterOffsetM
+                            val override = if (profileOffset != null &&
+                                kotlin.math.abs(meters - profileOffset) < 0.0005) null else meters
                             settingsRepo.setGnssReceiverSettings(current.copy(phaseCenterOffsetOverrideM = override))
                             if (isShown(view)) clearAntennaHeightError(this@apply)
                         }
