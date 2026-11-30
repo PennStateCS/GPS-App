@@ -441,54 +441,59 @@ class RenderMapFragment : Fragment() {
         // factory resolves the Hilt factory (this fragment is @AndroidEntryPoint), matching how
         // CoordinatesFragment / CoordinateDetailFragment obtain the same ViewModel.
         val vm = ViewModelProvider(this)[CoordinatesViewModel::class.java]
-        vm.allCoordinates.observe(viewLifecycleOwner) { stored ->
-            if (googleMap == null) return@observe
-            // Preserve original records; map markers and stakeout resolve plotting positions.
-            val points = stored
-            try {
-                if (points.isEmpty()) {
-                    markers.clear()
-                    camera.clearCoordinates()
-                    drawer.showNoPoints()
-                    // A coordinate-backed stakeout target no longer exists — end stakeout cleanly.
-                    stakeout.revalidateTarget(points)
-                    return@observe
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                vm.allCoordinates.collect { stored ->
+                    if (googleMap == null) return@collect
+                    // Preserve original records; map markers and stakeout resolve plotting positions.
+                    val points = stored
+                    try {
+                        if (points.isEmpty()) {
+                            markers.clear()
+                            camera.clearCoordinates()
+                            drawer.showNoPoints()
+                            // A coordinate-backed stakeout target no longer exists — end stakeout cleanly.
+                            stakeout.revalidateTarget(points)
+                            return@collect
+                        }
+                        drawer.hidePlaceholder()
+        
+                        // Remove markers for coordinates that were deleted
+                        val newIds = points.map { it.id }.toHashSet()
+                        markers.removeMissing(newIds)
+                        // Stakeout target: deleted (also while away from the map) → end stakeout with an
+                        // explanation; moved → follow it; first load after a restore → draw its marker.
+                        stakeout.revalidateTarget(points)
+        
+                        val latLngsVisible = ArrayList<LatLng>()
+                        val toggleItems = mutableListOf<CoordinateToggleItem>()
+        
+                        points.forEach { p ->
+                            // Adds/updates the glyph marker; null = the map went away (skip, as before).
+                            val visible = markers.upsert(p) ?: return@forEach
+                            if (visible) markers.plottedPosition(p.id)?.let(latLngsVisible::add)
+                            toggleItems += drawer.toggleItem(p, visible)
+                        }
+        
+                        drawer.showItems(toggleItems)
+                        camera.onCoordinatesLoaded(latLngsVisible)
+                        // Re-show the selected-point card once coordinates are loaded (e.g. after returning
+                        // from details). Clears the selection if that coordinate no longer exists.
+                        selection.restoreSelectedCard()
+                        overlays.applyPointLabels()
+                        // Every DB emission lands here; log only when the counts change.
+                        val total = points.size
+                        val visibleCount = latLngsVisible.size
+                        DiagnosticsLogger.logOnChange(DiagTags.MAP, "rendermap.markers", total to visibleCount) {
+                            "Map markers loaded total=$total visible=$visibleCount hidden=${total - visibleCount}"
+                        }
+                        refreshMapDiag()
+                    } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        MapRuntimeDiagnostics.update { it.copy(lastError = "observer: ${e.javaClass.simpleName}: ${e.message}") }
+                        logFail("coordinate observer", e, 'E')
+                    }
                 }
-                drawer.hidePlaceholder()
-
-                // Remove markers for coordinates that were deleted
-                val newIds = points.map { it.id }.toHashSet()
-                markers.removeMissing(newIds)
-                // Stakeout target: deleted (also while away from the map) → end stakeout with an
-                // explanation; moved → follow it; first load after a restore → draw its marker.
-                stakeout.revalidateTarget(points)
-
-                val latLngsVisible = ArrayList<LatLng>()
-                val toggleItems = mutableListOf<CoordinateToggleItem>()
-
-                points.forEach { p ->
-                    // Adds/updates the glyph marker; null = the map went away (skip, as before).
-                    val visible = markers.upsert(p) ?: return@forEach
-                    if (visible) markers.plottedPosition(p.id)?.let(latLngsVisible::add)
-                    toggleItems += drawer.toggleItem(p, visible)
-                }
-
-                drawer.showItems(toggleItems)
-                camera.onCoordinatesLoaded(latLngsVisible)
-                // Re-show the selected-point card once coordinates are loaded (e.g. after returning
-                // from details). Clears the selection if that coordinate no longer exists.
-                selection.restoreSelectedCard()
-                overlays.applyPointLabels()
-                // Every DB emission lands here; log only when the counts change.
-                val total = points.size
-                val visibleCount = latLngsVisible.size
-                DiagnosticsLogger.logOnChange(DiagTags.MAP, "rendermap.markers", total to visibleCount) {
-                    "Map markers loaded total=$total visible=$visibleCount hidden=${total - visibleCount}"
-                }
-                refreshMapDiag()
-            } catch (e: Exception) {
-                MapRuntimeDiagnostics.update { it.copy(lastError = "observer: ${e.javaClass.simpleName}: ${e.message}") }
-                logFail("coordinate observer", e, 'E')
             }
         }
     }
