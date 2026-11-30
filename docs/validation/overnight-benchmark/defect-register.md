@@ -238,7 +238,7 @@ on:
 A push to any branch other than `main` runs nothing, and the branch had no pull request, so no run
 was ever created. Both CI runs seen tonight were manual `workflow_dispatch` invocations.
 
-**Updated 07:41, after PR #36 was opened.** The second clause of that premise no longer holds, and
+**Updated 10:13, after PR #36 was opened at 10:11.** The second clause of that premise no longer holds, and
 the distinction matters: `pull_request` **is** a trigger, so opening the PR started a CI run
 immediately (`pull_request` on `32596cc2`). D-13 is therefore narrower than "CI never runs on
 feature branches" — it is **"a push to a feature branch runs nothing"**. An earlier summary line in
