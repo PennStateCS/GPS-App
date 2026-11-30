@@ -149,8 +149,22 @@ window. `am task resize <id> 0 0 2960 1848`, reapplied after every app start, fi
 the host with no interaction. The fifteen earlier approaches are listed in `blockers.md`, together
 with a note on where the earlier reasoning went wrong.
 
-The AR A/B repeats (D5) then ran to three repetitions per arm. The AR soak (D6) and navigation soak
-(D7) were unblocked but still **not run**, because the device time left went to the P1 repeats.
+The AR A/B repeats (D5) then ran to three repetitions per arm, and the soaks ran afterwards with
+mixed results:
+
+- **D6, AR soak — `PARTIALLY_COMPLETED`.** 34.9 of 120 minutes. A package replacement at 04:03 by
+  something outside the harness killed the process; the harness kept sampling a restarted process on
+  Home for another 84.5 minutes and reported `COMPLETED`. The 34.9 verified minutes carry **N-12**;
+  the 84.5-minute tail is a valid non-AR soak and corroborates D9.
+- **D7, navigation soak — `FAILED`, and nothing in it is usable.** Play Protect's dialog held the
+  foreground, so the navigation taps never reached the app and its five samples measure a trimmed
+  background process. It is the one soak with no data at all.
+- **D16, AR soak on `main` — `COMPLETED_WITH_FINDINGS`.** 29.6 minutes, one process, the new
+  AR-loss guard silent throughout. Confirms N-12 on `main` and shows the Filament fix does not
+  address it.
+
+So the AR soak question is answered for ~35 minutes per build and **remains open for the multi-hour
+run that would decide N-12's severity**; the navigation soak is not answered at all.
 
 **Blocker B-2 — `adb install` wedges on this host.** It hangs indefinitely on the streamed-install
 path while `adb shell` stays responsive; it cost roughly 1.5 h and one matrix attempt before being
@@ -165,10 +179,11 @@ models, on-device geometry measurement, CSV/backup benchmarks, `heapprofd` nativ
 Every number here came from a command that ran. Where a measurement is a single sample it says so;
 where a conclusion is inferred rather than measured it says so.
 
-**Twelve self-corrections are recorded rather than quietly amended.** Five were found by
+**Thirteen self-corrections are recorded rather than quietly amended.** Five were found by
 re-checking this directory against its own raw data, three by finishing work that had been blocked,
-one by reading our own upstream bug report back against these documents, and three in the final
-hour by checking a `COMPLETED` status, and then an installed APK, against what was actually there:
+one by reading our own upstream bug report back against these documents, and four in the final hour
+by checking a `COMPLETED` status, then an installed APK, then our own arithmetic, against what was
+actually there:
 
 1. **Geometry over-estimate.** First stated as 3–5×; it is ~2–2.5× when compared correctly (G-1).
 2. **A run reported as completed that contained no AR at all.** The runner could not yet tell a
@@ -232,6 +247,13 @@ hour by checking a `COMPLETED` status, and then an installed APK, against what w
     finding would have been attributed to the wrong build with nothing in the logs to contradict it.
     This directory hashed the installed artefact **once, at the end**. That is now a documented
     requirement for both ends of every long run.
+
+13. **A minimum and a maximum written as a rise.** N-12 was first stated as native heap rising
+    "205.8 → 227.2 MB". That pair is the *range*: the first sample is 220.1 MB — a startup transient
+    — after which the series falls to ~206 and climbs to 226.3. Raw endpoints understate the trend,
+    min–max overstates it, and the regression is neither. The finding is unchanged, because the
+    slope and the monotone bucket means were always the evidence; but the one sentence a reader
+    would have quoted was wrong, and it was wrong in the direction that flattered the finding.
 
 Corrections 7 and 8 are the ones that matter most for the findings, because both replace a dramatic
 number with an undramatic one. Corrections 2, 10 and 12 matter most for the *method*: twice a run
