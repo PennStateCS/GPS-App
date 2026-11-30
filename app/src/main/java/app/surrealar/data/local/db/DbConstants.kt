@@ -43,11 +43,23 @@ object ProviderTokens {
     }
 
     /**
+     * Tokens that only ever appeared in the Room `provider` column, never as a domain token.
+     * The two encodings differ -- the column held the enum `name` ("EXTERNAL_TCP"), the domain
+     * token the lowercase hyphenated form ("external-tcp") -- so the domain path never wrote
+     * these and must not infer a receiver from them. [isExternal] feeds CSV export, backups and
+     * the coordinate detail UI, so widening it would change how already-captured points are
+     * described. ProviderLegacyValuesTest pins this asymmetry deliberately.
+     */
+    private val COLUMN_ONLY_TOKENS = setOf("external", "external_gnss", "model_embedded")
+
+    /**
      * Reads a domain token, current or legacy. The legacy aliases are exactly the ones this mapper
      * accepted before the rename (`rs2-external`/`rs2-tcp` → external TCP, `rs2-bt` → Bluetooth);
-     * anything unrecognised is [Provider.OTHER], as before.
+     * anything unrecognised is [Provider.OTHER], as before — including [COLUMN_ONLY_TOKENS].
      */
-    fun fromDomain(s: String?): Provider = parse(s) ?: Provider.OTHER
+    fun fromDomain(s: String?): Provider =
+        if (s?.trim()?.lowercase(Locale.US) in COLUMN_ONLY_TOKENS) Provider.OTHER
+        else parse(s) ?: Provider.OTHER
 
     /** Shared Room/domain parser; null and blank remain absent at the Room boundary. */
     fun parse(s: String?): Provider? = when (s?.trim()?.lowercase(Locale.US)) {
