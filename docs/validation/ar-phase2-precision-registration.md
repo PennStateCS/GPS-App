@@ -64,3 +64,5 @@ CI run [46522288181](https://github.com/PennStateCS/GPS-App/actions/runs/4652228
 The draft checkpoint regression covers role restoration, changed model hash rejection, and explicit clearing. The draft stores no placement correction or calculated solution. Draft validation is pending CI.
 
 CI run [46528434356](https://github.com/PennStateCS/GPS-App/actions/runs/46528434356) passed on the draft recovery commit `acbdca0`. The export cleanup follow-up removes unshared files after failure or cancellation and prunes expired share copies at startup and before export.
+
+CI run [46533272844](https://github.com/PennStateCS/GPS-App/actions/runs/46533272844) passed on export cleanup commit `b51f4a9`. The history follow-up adds coverage for interrupted status, preservation of the stored record, and deletion after the attempt ends.

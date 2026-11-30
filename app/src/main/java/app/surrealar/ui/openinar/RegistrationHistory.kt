@@ -15,8 +15,8 @@ import java.util.UUID
  * then moved to exactly one terminal status:
  *
  *  - [STATUS_PENDING]  verified against the renderer, application not yet committed. On restart a
- *                      record still in this state means the application never completed; it must
- *                      NOT be read as applied.
+ *                      record still in this state has no confirmed outcome and is displayed as
+ *                      [STATUS_INTERRUPTED].
  *  - [STATUS_APPLIED]  applied to the in-session placement. Says nothing about the saved placement
  *                      or about whether the correction is still in effect now (it can be undone).
  *  - [STATUS_REJECTED] a post-write check refused the application; nothing was applied.
@@ -26,6 +26,8 @@ import java.util.UUID
  */
 internal object RegistrationHistory {
     const val STATUS_PENDING = "verified_pending_application"
+    const val STATUS_INTERRUPTED = "application_interrupted"
+    private val activeApplications = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     const val STATUS_APPLIED = "applied_session_only"
     const val STATUS_REJECTED = "rejected_not_applied"
     const val STATUS_UNREADABLE = "unreadable"
@@ -45,6 +47,7 @@ internal object RegistrationHistory {
         // No silent history eviction. User must explicitly remove entries.
         require((d.listFiles()?.count { it.extension=="json" } ?: 0) < MAX_RECORDS) { "History full" }
         write(d,token,record)
+        if (record.optString("status") == STATUS_PENDING) activeApplications.add(token)
         return token
     }
     private fun write(d:File,token:String,record:JSONObject) {
@@ -68,10 +71,20 @@ internal object RegistrationHistory {
                 if (!isSafeFileToken(token) || f.length() !in 1..MAX_RECORD_BYTES) unreadable() else try {
                     val r=readRecord(f)
                     Entry(token,r.getLong("eventAtMs").coerceAtLeast(0L),
-                        r.getString("status").take(48),r.getString("selectedSolution").take(120),
+                        displayStatus(token, r),r.getString("selectedSolution").take(120),
                         r.optDouble("verificationMaxDifferenceM").takeIf { it.isFinite() })
                 }catch(_:Exception){ unreadable() }
             }.sortedWith(compareByDescending<Entry> { it.timestamp }.thenBy { it.token })
+
+    fun displayStatus(token: String, record: JSONObject): String {
+        val status = record.getString("status")
+        return if (status == STATUS_PENDING && token !in activeApplications) STATUS_INTERRUPTED
+        else status.take(48)
+    }
+
+    fun applicationFinished(token: String) {
+        activeApplications.remove(token)
+    }
 
     /** Load one complete record only after an explicit history-row selection. */
     @Synchronized fun load(ctx:Context,id:String,token:String):JSONObject {
@@ -88,6 +101,7 @@ internal object RegistrationHistory {
         token != "." && token != ".." && token.all { it.isLetterOrDigit() || it=='-' || it=='_' || it=='.' }
     @Synchronized fun delete(ctx:Context,id:String,token:String) {
         require(isSafeFileToken(token))
+        require(token !in activeApplications) { "Application is still running" }
         AtomicFile(File(dir(ctx,id),"$token.json")).delete()
     }
     private fun readPending(ctx:Context,id:String,token:String):Pair<File,JSONObject> {
@@ -114,6 +128,7 @@ internal object RegistrationHistory {
         record.put("verificationMaxDifferenceM",verificationMaxDifferenceM)
         record.put("verificationCount",verificationCount)
         write(d,token,record)
+        activeApplications.remove(token)
     }
 
     /** Terminal transition to [STATUS_REJECTED]: a check after the record was written refused the
@@ -124,5 +139,6 @@ internal object RegistrationHistory {
         record.put("rejectedAtMs",System.currentTimeMillis())
         record.put("rejectionReason",reason)
         write(d,token,record)
+        activeApplications.remove(token)
     }
 }
