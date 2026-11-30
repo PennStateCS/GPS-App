@@ -82,9 +82,13 @@ shader programs, which would appear under graphics rather than native heap.
 > independently of the benchmark — it corrects a real ownership defect verified against the Filament
 > source — and the measurement was only ever confirmation.
 
-Regression: full suite re-run on the fix. One failure, `DataSettingsControllerTest`, a Robolectric
-`ShadowActivityThread` NPE; it **passes in isolation** and the same suite passed 2363/0 before, so
-it is a flake, not a regression.
+Regression: **clean**. A full re-run on the fix branch gives **2374 tests, 0 failures, 4 skipped**,
+with `lintDebug`, `assembleDebug` and the libraries (including `checkKotlinAbi`) all green. An
+earlier run had shown one failure, `DataSettingsControllerTest`, a Robolectric
+`ShadowActivityThread` NPE; it passed in isolation and does not reappear in the clean run, so it was
+a flake under parallel load (recorded as N-8). The test count rose from 2363 because of the ten new
+path-safety tests; the four skips are the env-gated benchmarks, which correctly skip when their
+variables are unset.
 
 ## 4. Does ARCore session reuse help?
 

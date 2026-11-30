@@ -53,7 +53,7 @@ omitted. Statuses follow §7 of the brief.
 | R5 | `startVpsCheck` future hypothesis | `COMPLETED` | confirmed in code, dismissed as cause |
 | R6 | ARCore session reuse experiment | `DEFERRED` | needs field validation of anchoring |
 | R7 | Path-safety tests for deletion containment | `COMPLETED` | 10 adversarial cases, all passing |
-| R8 | Full regression on the fix branch | `RUNNING` | libs green incl. `checkKotlinAbi`; app in progress |
+| R8 | Full regression on the fix branch | `COMPLETED` | 2374 tests, 0 failures, 4 skipped; lint, assemble and `checkKotlinAbi` green |
 | R9 | Physical-storage validation of the cleaners | `DEFERRED` | needs device filesystem |
 
 ## Blockers
