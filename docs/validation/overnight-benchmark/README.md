@@ -11,7 +11,7 @@ is settled, what is running, and what to do next, so nothing has to be rediscove
 |---|---|
 | [`executive-summary.md`](executive-summary.md) | **Start here.** Findings, answers to the research questions, what was not done |
 | [`recommendations.md`](recommendations.md) | What to do next, ordered, including four things explicitly *not* to do |
-| [`defect-register.md`](defect-register.md) | N-1…N-9 with severity, evidence and status |
+| [`defect-register.md`](defect-register.md) | N-1…N-10 with severity, evidence and status |
 | [`blockers.md`](blockers.md) | B-1 device AR automation: every approach tried and what would unblock it |
 | [`manual-validation-required.md`](manual-validation-required.md) | What needs a person, a moving tablet, or hardware not available |
 | [`environment.md`](environment.md) | Device, builds, APK hashes, toolchain, measurement caveats |
@@ -53,6 +53,7 @@ repository as text while the CSVs stay outside it.
 | Geometry budget | **32 MiB** = heap/8, capped 64 MiB → admits ~114 k verts / 171 k tris empty | computed from shipped constants |
 | Receiver | Emlid Reach RS2+, RTK Fix, ~45 NMEA/s, streaming throughout | live |
 | Existing user data | 6 coordinates, 2 models (12-triangle test cube ×2) — **must survive** | inventoried |
+| CI on feature branches | **never runs** — `on: push` is `branches: [main]` only | workflow file (D-13, N-10) |
 | Schema | 15 on every build under test; no migration risk when swapping APKs | diffed |
 
 ## The AR leak — settled findings
@@ -82,8 +83,10 @@ First measurement, 5 AR cycles, identical protocol:
 | branch 2c3b4586 | 55.4 MB | 25.8 MB | 23 |
 | **+ provider fix** | **30.2 MB** | **11.0 MB** | **22** |
 
-Native −57 %, PSS −46 %, threads unchanged as predicted. **Single run — repeats in progress.**
-Do not quote these as final until the repeat runs agree.
+Native −57 %, PSS −46 %, threads unchanged as predicted. **Single run — the repeats were BLOCKED
+by B-1 before any completed.** Do not quote these as confirmed figures. The fix stands on the
+ownership defect, which was verified against the Filament 1.81.0 source; the measurement was only
+ever confirmation.
 
 **Dismissed:** fast re-entry (3 s vs 10 s gap) does not worsen the leak — +5 threads/cycle either
 way. `startVpsCheck()` does discard its future and the callback captures the fragment
@@ -110,7 +113,7 @@ the UI from ever going idle), so tap targets are fixed coordinates confirmed by 
 
 ## Order of work (priority from the brief)
 
-1. **P1 leak** — repeat the A/B to confirm the provider fix beyond noise. *In progress.*
+1. **P1 leak** — root cause found and fixed; the confirming A/B repeat is **BLOCKED** (B-1).
 2. **P2 large models / geometry** — needs a synthetic GLB generator; the tablet has only a
    12-triangle cube, so nothing realistic has ever been measured.
 3. **P3 soak** — continuous AR and navigation soak.
