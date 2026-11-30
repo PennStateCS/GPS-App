@@ -563,14 +563,14 @@ class AddCoordinateDialogFragment(
                         "Timed out · spread ±${spread?.let { formatMeters(it) } ?: "—"} (spread target ±${formatMeters(target!!)})" +
                             " · try again or choose another preset"
                     else
-                        "Timed out · ${result.samples}/${policy.minSamples} fixes" + heightExcludedSuffix() + " · try again or adjust settings"
+                        "Timed out · ${result.samples}/${policy.minSamples} fixes" + heightExcludedSuffix() + sessionExcludedSuffix() + " · try again or adjust settings"
                     btnSave?.isEnabled = false
                 }
             }
             is ObservationSession.State.Paused -> {
                 tvSamplingStatus?.text =
                     if (state.reason == ObservationSession.TIMEOUT_NO_ACCEPTED_FIXES)
-                        "Timed out · no fixes met the rules (quality / corrections)" + heightExcludedSuffix() + " · try again or choose another preset"
+                        "Timed out · no accepted fixes" + heightExcludedSuffix() + sessionExcludedSuffix() + " · try again or choose another preset"
                     else
                         "Receiver error — check connection and try again."
                 btnSave?.isEnabled = false
@@ -648,7 +648,7 @@ class AddCoordinateDialogFragment(
                     ?: if (fix == null) "Waiting for current $modeWord GNSS fix" else "No accepted fixes yet"
             else -> return  // Complete / Paused set their own status
         }
-        tvSamplingStatus?.text = reason
+        tvSamplingStatus?.text = reason + sessionExcludedSuffix()
     }
 
     /**
@@ -656,14 +656,14 @@ class AddCoordinateDialogFragment(
      * accepted (all gates pass). Used to explain why no fixes are being collected yet.
      */
     private fun qualityWaitReason(fix: Fix, policy: AveragingPolicy): String? {
-        if (!fix.rtkStatus.meetsOrExceeds(policy.requiredMinStatus))
-            return "Waiting for required fix quality: ${shortFix(policy.requiredMinStatus.name)}"
-        val diffAge = fix.diffAgeS
-        if (policy.requiresFreshCorrections && diffAge != null && diffAge > policy.maxDiffAgeSec)
-            return "Waiting for fresh correction data"
-        if (fix.altEllipsoidalM == null)
-            return "Waiting for ellipsoidal height"
-        return null
+        return when(io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.rejection(fix,policy)) {
+            io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.POSITION -> "Waiting for a valid position"
+            io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.RTK -> "Waiting for required fix quality: ${shortFix(policy.requiredMinStatus.name)}"
+            io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.CORRECTIONS -> "Waiting for fresh correction data"
+            io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.HEIGHT -> "Waiting for ellipsoidal height"
+            io.github.pennstatecs.geokit.gnss.capture.CaptureAdmission.Rejection.VERTICAL_ACCURACY -> "Waiting for valid vertical accuracy"
+            null -> null
+        }
     }
 
     /** Short, toolbar-style fix quality label (delegates to the shared formatter). */
@@ -730,6 +730,26 @@ class AddCoordinateDialogFragment(
     private var referenceAckDialogShowing = false
 
     /** Timeout suffix naming epochs excluded for an invalid receiver vertical accuracy (e.g. 999 m), if any. */
+    private fun sessionExcludedSuffix(): String {
+        val counts = captureVm.sessionRejectionCounts()
+        if (counts.isEmpty()) return ""
+        val detail = counts.entries.sortedWith(compareByDescending<Map.Entry<String,Long>> { it.value }.thenBy { it.key })
+            .joinToString(", ") { (reason,n) ->
+                val label = when(reason) {
+                    "POSITION" -> "invalid position"
+                    "RTK" -> "fix quality"
+                    "CORRECTIONS" -> "missing or stale corrections"
+                    "HEIGHT" -> "height unavailable"
+                    "VERTICAL_ACCURACY" -> "invalid vertical accuracy"
+                    "STALE" -> "stale observation"
+                    "HOST_ADMISSION" -> "final admission refused"
+                    else -> "other"
+                }
+                "$label: $n"
+            }
+        return " · session exclusions: $detail"
+    }
+
     private fun heightExcludedSuffix(): String {
         val n = captureVm.heightExcludedEpochs.value
         return if (n > 0) " · $n epoch(s) excluded: receiver height invalid (vertical accuracy marker, e.g. 999 m)" else ""
