@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">
+<rect width="720" height="300" fill="none"/>
+<text x="70" y="18" font-size="13" font-weight="600" fill="#1f2933">Query latency vs record count (list/bbox/nearest are O(n))</text>
+<line x1="70" y1="30.0" x2="700" y2="30.0" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="34.0" text-anchor="end" fill="#1f2933" opacity="0.75">1,143</text>
+<line x1="70" y1="86.2" x2="700" y2="86.2" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="90.2" text-anchor="end" fill="#1f2933" opacity="0.75">858</text>
+<line x1="70" y1="142.5" x2="700" y2="142.5" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="146.5" text-anchor="end" fill="#1f2933" opacity="0.75">572</text>
+<line x1="70" y1="198.8" x2="700" y2="198.8" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="202.8" text-anchor="end" fill="#1f2933" opacity="0.75">286</text>
+<line x1="70" y1="255.0" x2="700" y2="255.0" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="259.0" text-anchor="end" fill="#1f2933" opacity="0.75">0</text>
+<text x="70.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">100</text>
+<text x="227.5" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">473</text>
+<text x="385.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">2,236</text>
+<text x="542.5" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">10,574</text>
+<text x="700.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">50,000</text>
+<text x="385.0" y="292" text-anchor="middle" fill="#1f2933" opacity="0.8">records</text>
+<text x="14" y="142.5" text-anchor="middle" fill="#1f2933" opacity="0.8" transform="rotate(-90 14 142.5)">milliseconds</text>
+<polyline points="70.0,249.1 303.4,252.1 536.8,230.0 700.0,46.9" fill="none" stroke="#2563eb" stroke-width="2"/>
+<circle cx="70.0" cy="249.1" r="2.5" fill="#2563eb"/>
+<circle cx="303.4" cy="252.1" r="2.5" fill="#2563eb"/>
+<circle cx="536.8" cy="230.0" r="2.5" fill="#2563eb"/>
+<circle cx="700.0" cy="46.9" r="2.5" fill="#2563eb"/>
+<rect x="550" y="36" width="10" height="10" fill="#2563eb"/>
+<text x="566" y="45" fill="#1f2933">getAll ms</text>
+<polyline points="70.0,251.0 303.4,251.1 536.8,227.8 700.0,30.0" fill="none" stroke="#b45309" stroke-width="2"/>
+<circle cx="70.0" cy="251.0" r="2.5" fill="#b45309"/>
+<circle cx="303.4" cy="251.1" r="2.5" fill="#b45309"/>
+<circle cx="536.8" cy="227.8" r="2.5" fill="#b45309"/>
+<circle cx="700.0" cy="30.0" r="2.5" fill="#b45309"/>
+<rect x="550" y="52" width="10" height="10" fill="#b45309"/>
+<text x="566" y="61" fill="#1f2933">nearest ms</text>
+</svg>

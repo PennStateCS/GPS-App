@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">
+<rect width="720" height="300" fill="none"/>
+<text x="70" y="18" font-size="13" font-weight="600" fill="#1f2933">Non-AR soak: memory over 14 min (15 samples)</text>
+<line x1="70" y1="30.0" x2="700" y2="30.0" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="34.0" text-anchor="end" fill="#1f2933" opacity="0.75">298</text>
+<line x1="70" y1="86.2" x2="700" y2="86.2" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="90.2" text-anchor="end" fill="#1f2933" opacity="0.75">224</text>
+<line x1="70" y1="142.5" x2="700" y2="142.5" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="146.5" text-anchor="end" fill="#1f2933" opacity="0.75">149</text>
+<line x1="70" y1="198.8" x2="700" y2="198.8" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="202.8" text-anchor="end" fill="#1f2933" opacity="0.75">75</text>
+<line x1="70" y1="255.0" x2="700" y2="255.0" stroke="#d6dde3" stroke-width="1"/>
+<text x="62" y="259.0" text-anchor="end" fill="#1f2933" opacity="0.75">0</text>
+<text x="70.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">0</text>
+<text x="227.5" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">4</text>
+<text x="385.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">7</text>
+<text x="542.5" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">11</text>
+<text x="700.0" y="271" text-anchor="middle" fill="#1f2933" opacity="0.75">14</text>
+<text x="385.0" y="292" text-anchor="middle" fill="#1f2933" opacity="0.8">minutes elapsed</text>
+<text x="14" y="142.5" text-anchor="middle" fill="#1f2933" opacity="0.8" transform="rotate(-90 14 142.5)">MB</text>
+<polyline points="70.0,52.1 115.0,32.2 160.0,35.5 205.0,30.0 250.0,37.6 295.0,39.3 340.0,33.3 385.0,32.9 430.0,32.7 475.0,32.4 520.0,31.0 565.0,36.5 610.0,52.1 655.0,34.7 700.0,38.5" fill="none" stroke="#2563eb" stroke-width="2"/>
+<circle cx="70.0" cy="52.1" r="2.5" fill="#2563eb"/>
+<circle cx="115.0" cy="32.2" r="2.5" fill="#2563eb"/>
+<circle cx="160.0" cy="35.5" r="2.5" fill="#2563eb"/>
+<circle cx="205.0" cy="30.0" r="2.5" fill="#2563eb"/>
+<circle cx="250.0" cy="37.6" r="2.5" fill="#2563eb"/>
+<circle cx="295.0" cy="39.3" r="2.5" fill="#2563eb"/>
+<circle cx="340.0" cy="33.3" r="2.5" fill="#2563eb"/>
+<circle cx="385.0" cy="32.9" r="2.5" fill="#2563eb"/>
+<circle cx="430.0" cy="32.7" r="2.5" fill="#2563eb"/>
+<circle cx="475.0" cy="32.4" r="2.5" fill="#2563eb"/>
+<circle cx="520.0" cy="31.0" r="2.5" fill="#2563eb"/>
+<circle cx="565.0" cy="36.5" r="2.5" fill="#2563eb"/>
+<circle cx="610.0" cy="52.1" r="2.5" fill="#2563eb"/>
+<circle cx="655.0" cy="34.7" r="2.5" fill="#2563eb"/>
+<circle cx="700.0" cy="38.5" r="2.5" fill="#2563eb"/>
+<rect x="550" y="36" width="10" height="10" fill="#2563eb"/>
+<text x="566" y="45" fill="#1f2933">PSS MB</text>
+<polyline points="70.0,195.2 115.0,185.5 160.0,186.1 205.0,184.7 250.0,186.5 295.0,187.5 340.0,184.4 385.0,185.4 430.0,185.4 475.0,184.5 520.0,184.1 565.0,187.0 610.0,193.3 655.0,186.5 700.0,187.0" fill="none" stroke="#b45309" stroke-width="2"/>
+<circle cx="70.0" cy="195.2" r="2.5" fill="#b45309"/>
+<circle cx="115.0" cy="185.5" r="2.5" fill="#b45309"/>
+<circle cx="160.0" cy="186.1" r="2.5" fill="#b45309"/>
+<circle cx="205.0" cy="184.7" r="2.5" fill="#b45309"/>
+<circle cx="250.0" cy="186.5" r="2.5" fill="#b45309"/>
+<circle cx="295.0" cy="187.5" r="2.5" fill="#b45309"/>
+<circle cx="340.0" cy="184.4" r="2.5" fill="#b45309"/>
+<circle cx="385.0" cy="185.4" r="2.5" fill="#b45309"/>
+<circle cx="430.0" cy="185.4" r="2.5" fill="#b45309"/>
+<circle cx="475.0" cy="184.5" r="2.5" fill="#b45309"/>
+<circle cx="520.0" cy="184.1" r="2.5" fill="#b45309"/>
+<circle cx="565.0" cy="187.0" r="2.5" fill="#b45309"/>
+<circle cx="610.0" cy="193.3" r="2.5" fill="#b45309"/>
+<circle cx="655.0" cy="186.5" r="2.5" fill="#b45309"/>
+<circle cx="700.0" cy="187.0" r="2.5" fill="#b45309"/>
+<rect x="550" y="52" width="10" height="10" fill="#b45309"/>
+<text x="566" y="61" fill="#1f2933">native MB</text>
+</svg>
