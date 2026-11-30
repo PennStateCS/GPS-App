@@ -1,6 +1,7 @@
 package app.surrealar.domain.coordinates
 
 import app.surrealar.domain.model.Coordinate
+import io.github.pennstatecs.geokit.ellipsoid.GeographicBounds
 
 // Supporting data classes for coordinate statistics (moved out of the repository contract).
 /**
@@ -13,7 +14,7 @@ data class CoordinateStats(
     val countByRtkStatus: Map<String, Int>,
     val averageAccuracy: Double?,
     val dateRange: Pair<Long, Long>?,
-    val boundingBox: BoundingBox?
+    val boundingBox: GeographicBounds?
 )
 
 /**
@@ -29,7 +30,6 @@ data class AccuracyStats(
     val accuracyDistribution: Map<String, Int> // e.g., "0-1m": 50, "1-5m": 30, etc.
 )
 
-typealias BoundingBox = io.github.pennstatecs.geokit.ellipsoid.GeographicBounds
 
 /**
  * Pure (no Android, no DAO) statistics over a list of coordinates.
@@ -95,7 +95,7 @@ object CoordinateStatsCalculator {
     fun rtkStatusStatistics(coordinates: List<Coordinate>): Map<String, Int> =
         coordinates.groupingBy { it.rtkStatus ?: "Unknown" }.eachCount()
 
-    fun boundingBox(coordinates: List<Coordinate>): BoundingBox? {
+    fun boundingBox(coordinates: List<Coordinate>): GeographicBounds? {
         return io.github.pennstatecs.geokit.ellipsoid.GeographicBounds.fromPoints(
             coordinates.asSequence().map { it.latitude to it.longitude }.asIterable()
         )

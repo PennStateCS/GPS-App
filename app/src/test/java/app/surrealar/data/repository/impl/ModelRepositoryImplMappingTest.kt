@@ -2,7 +2,7 @@ package app.surrealar.data.repository.impl
 
 import app.surrealar.data.local.dao.ModelDao
 import app.surrealar.data.local.entity.ModelEntity
-import app.surrealar.domain.model.BoundingBox
+import io.github.pennstatecs.geokit.ellipsoid.GeographicBounds
 import app.surrealar.domain.model.FileType
 import app.surrealar.domain.model.Model
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +45,7 @@ class ModelRepositoryImplMappingTest {
         fileSize = 10L, dateAdded = 5L, fileType = FileType.MESH_MODEL,
         checksum = "abc123", isValid = false,
         validationErrors = listOf("missing texture", "non-metric units"),
-        boundingBox = BoundingBox(minLat = 1.0, maxLat = 2.0, minLon = 3.0, maxLon = 4.0),
+        boundingBox = GeographicBounds(minLat = 1.0, maxLat = 2.0, minLon = 3.0, maxLon = 4.0),
         defaultScale = 2.0, defaultYawDeg = 45.0,
         originOffsetXM = 1.0, originOffsetYM = 2.0, originOffsetZM = 3.0, units = "meters"
     )
@@ -58,7 +58,7 @@ class ModelRepositoryImplMappingTest {
         assertEquals("abc123", back.checksum)
         assertEquals(false, back.isValid)
         assertEquals(listOf("missing texture", "non-metric units"), back.validationErrors)
-        assertEquals(BoundingBox(1.0, 2.0, 3.0, 4.0), back.boundingBox)
+        assertEquals(GeographicBounds(1.0, 2.0, 3.0, 4.0), back.boundingBox)
         assertEquals(2.0, back.defaultScale, 1e-9)
         assertEquals(45.0, back.defaultYawDeg, 1e-9)
         assertEquals(1.0, back.originOffsetXM, 1e-9)
