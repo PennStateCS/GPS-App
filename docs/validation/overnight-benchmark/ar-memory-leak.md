@@ -67,6 +67,15 @@ Five AR cycles, identical protocol:
 **Native −57 %, PSS −46 %, threads unchanged** — exactly the signature predicted: a Filament
 native-memory fix should not touch an ARCore thread leak.
 
+**Does the magnitude make sense?** A rough check, since the measurement was not repeated. The
+per-visit native reduction implied by the figures above is ~3 MB (15 MB over five cycles). The
+arm64-v8a `libgltfio-jni.so` in the 1.81.0 AAR is **2.80 MB** in total, and the ubershader material
+package is embedded inside it — so one provider's worth of material definitions is bounded by
+roughly that, before the parsed in-memory structures a provider builds on construction. A ~3 MB
+per-visit native saving is therefore the right order of magnitude for exactly one leaked
+`UbershaderProvider` per AR visit. Corroboration, not proof — and it says nothing about the GPU-side
+shader programs, which would appear under graphics rather than native heap.
+
 > **This is a single run and must be treated as provisional.** The repeat matrix was blocked by B-1
 > before any repetition completed. Given ~25 MB of idle variance observed elsewhere, a single
 > measurement of a ~25 MB difference is suggestive, not conclusive. The fix is justified
