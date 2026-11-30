@@ -1,7 +1,7 @@
 package app.surrealar.ui.toolbar
 
 import app.surrealar.domain.model.LocationSourceType
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.gnss.status.GnssStatusInterpreter
 import app.surrealar.gnss.status.GnssStatusInterpreter.Warning
 import app.surrealar.receiver.selection.ConnectError
@@ -43,7 +43,7 @@ class ToolbarInterpretationTest {
     private val liveExt = ToolbarLiveSource(LiveSourceKind.EXTERNAL, null)
 
     private fun state(
-        f: Fix?, source: LocationSourceType = LocationSourceType.EXTERNAL, corr: CorrectionHealth = CorrectionHealth.OK,
+        f: Fix?, source: LocationSourceType = LocationSourceType.EXTERNAL, corr: CorrectionAgeState = CorrectionAgeState.OK,
         ref: GnssStatusInterpreter.Reference? = null, live: ToolbarLiveSource? = liveExt, replay: Boolean = false,
         link: ToolbarLinkInputs = ToolbarLinkInputs(ExternalLinkPhase.CONNECTED, lastRawNmeaAtMs = 0L),
         last: LastFix? = null,
@@ -67,12 +67,12 @@ class ToolbarInterpretationTest {
     }
 
     @Test fun `a warning turns RTK fix amber and is the compact warning`() {
-        val s = state(fix(), corr = CorrectionHealth.STALE)
+        val s = state(fix(), corr = CorrectionAgeState.STALE)
         assertEquals(GnssStatusLevel.WARNING, s.fixLevel)
         assertEquals(Warning.CORRECTIONS_STALE, s.primaryWarning)
         assertEquals("Warning: Corrections stale", s.warningDescription)
-        assertEquals(Warning.CORRECTIONS_AGING, state(fix(), corr = CorrectionHealth.AGING).primaryWarning)
-        assertEquals(Warning.CORRECTIONS_UNAVAILABLE, state(fix(rtk = RtkStatus.SINGLE, age = null), corr = CorrectionHealth.UNAVAILABLE).primaryWarning)
+        assertEquals(Warning.CORRECTIONS_AGING, state(fix(), corr = CorrectionAgeState.AGING).primaryWarning)
+        assertEquals(Warning.CORRECTIONS_UNAVAILABLE, state(fix(rtk = RtkStatus.SINGLE, age = null), corr = CorrectionAgeState.UNAVAILABLE).primaryWarning)
     }
 
     @Test fun `RS4 reference uncertainty and invalid vertical are never concealed`() {
@@ -102,9 +102,9 @@ class ToolbarInterpretationTest {
 
     @Test fun `internal and replay have no correction warnings`() {
         val internal = state(fix(rtk = RtkStatus.SINGLE, h = 3.0, provider = Provider.INTERNAL), source = LocationSourceType.INTERNAL,
-            corr = CorrectionHealth.STALE, live = ToolbarLiveSource(LiveSourceKind.DEVICE, null))
+            corr = CorrectionAgeState.STALE, live = ToolbarLiveSource(LiveSourceKind.DEVICE, null))
         assertTrue(internal.warnings.isEmpty()); assertEquals(GnssStatusLevel.SUCCESS, internal.accuracyLevel)
-        val replay = state(fix(provider = Provider.REPLAY), corr = CorrectionHealth.STALE, replay = true,
+        val replay = state(fix(provider = Provider.REPLAY), corr = CorrectionAgeState.STALE, replay = true,
             live = ToolbarLiveSource(LiveSourceKind.REPLAY, null))
         assertTrue(replay.isReplay); assertTrue(replay.warnings.isEmpty())
     }

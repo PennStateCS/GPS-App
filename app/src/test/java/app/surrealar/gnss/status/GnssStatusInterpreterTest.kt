@@ -1,5 +1,7 @@
 package app.surrealar.gnss.status
 
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
+
 import app.surrealar.gnss.status.GnssStatusInterpreter.Quality
 import app.surrealar.gnss.status.GnssStatusInterpreter.Reference
 import app.surrealar.gnss.status.GnssStatusInterpreter.Warning
@@ -17,7 +19,7 @@ class GnssStatusInterpreterTest {
 
     private fun interp(
         rtk: RtkStatus = RtkStatus.FIX, h: Double? = 0.02, est: Boolean = false,
-        corr: CorrectionHealth = CorrectionHealth.OK, ref: Reference? = null, vInvalid: Boolean = false,
+        corr: CorrectionAgeState = CorrectionAgeState.OK, ref: Reference? = null, vInvalid: Boolean = false,
     ) = GnssStatusInterpreter.interpret(GnssStatusInterpreter.Inputs(rtk, h, est, corr, ref, vInvalid))
 
     @Test fun `RTK fix is high accuracy only with a reported hAcc within 5 cm`() {
@@ -37,7 +39,7 @@ class GnssStatusInterpreterTest {
     }
 
     @Test fun `any warning outranks a good quality and is the headline`() {
-        val i = interp(corr = CorrectionHealth.STALE, vInvalid = true)
+        val i = interp(corr = CorrectionAgeState.STALE, vInvalid = true)
         assertEquals(Quality.HIGH_ACCURACY, i.quality)
         assertFalse("never green with a warning", i.isGood)
         assertEquals("Corrections stale", i.headline)
@@ -45,10 +47,10 @@ class GnssStatusInterpreterTest {
     }
 
     @Test fun `warnings follow the precedence order`() {
-        val i = interp(corr = CorrectionHealth.AGING, ref = Reference.UNCONFIRMED, vInvalid = true)
+        val i = interp(corr = CorrectionAgeState.AGING, ref = Reference.UNCONFIRMED, vInvalid = true)
         assertEquals(listOf(Warning.REFERENCE_UNCONFIRMED, Warning.CORRECTIONS_AGING, Warning.VERTICAL_INVALID), i.warnings)
         assertEquals(listOf(Warning.CORRECTIONS_UNAVAILABLE, Warning.REFERENCE_MAY_BE_COMPENSATED),
-            interp(corr = CorrectionHealth.UNAVAILABLE, ref = Reference.MAY_BE_COMPENSATED).warnings)
+            interp(corr = CorrectionAgeState.UNAVAILABLE, ref = Reference.MAY_BE_COMPENSATED).warnings)
         assertEquals(GnssStatusInterpreter.Severity.WARNING, Warning.REFERENCE_MAY_BE_COMPENSATED.severity)
         assertEquals(GnssStatusInterpreter.Severity.CAUTION, Warning.CORRECTIONS_AGING.severity)
         assertTrue(interp(ref = Reference.POLE_TIP).warnings.isEmpty())
@@ -56,9 +58,9 @@ class GnssStatusInterpreterTest {
     }
 
     @Test fun `raw staleness is the Home rule`() {
-        assertEquals(CorrectionHealth.OK, GnssStatusInterpreter.rawStale(15.0))
-        assertEquals(CorrectionHealth.STALE, GnssStatusInterpreter.rawStale(15.1))
-        assertEquals(CorrectionHealth.OK, GnssStatusInterpreter.rawStale(null))
+        assertEquals(CorrectionAgeState.OK, GnssStatusInterpreter.rawStale(15.0))
+        assertEquals(CorrectionAgeState.STALE, GnssStatusInterpreter.rawStale(15.1))
+        assertEquals(CorrectionAgeState.OK, GnssStatusInterpreter.rawStale(null))
     }
 
     @Test fun `position reference from tilt state`() {

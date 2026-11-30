@@ -3,7 +3,7 @@ package app.surrealar.ui.toolbar.report
 import app.surrealar.coords.ConvertedPosition
 import app.surrealar.domain.model.ExternalConnectionType
 import app.surrealar.domain.model.LocationSourceType
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.gnss.status.GnssStatusInterpreter
 import app.surrealar.receiver.selection.LiveExternalSource
 import app.surrealar.receiver.selection.LiveSourceKind
@@ -49,7 +49,7 @@ internal object GnssReportFixtures {
     /** A frame as the toolbar pipeline would produce it. */
     fun frame(
         fix: Fix? = ReceiverUiFixtures.fix(),
-        corr: CorrectionHealth = CorrectionHealth.OK,
+        corr: CorrectionAgeState = CorrectionAgeState.OK,
         source: LocationSourceType = LocationSourceType.EXTERNAL,
         coords: ConvertedPosition? = fix?.let { grid(it) },
         live: ToolbarLiveSource = ToolbarLiveSource(LiveSourceKind.EXTERNAL, null),

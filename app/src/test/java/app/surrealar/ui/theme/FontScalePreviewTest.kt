@@ -18,7 +18,7 @@ import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.RecyclerView
 import app.surrealar.R
-import app.surrealar.gnss.status.CorrectionHealth
+import io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 import app.surrealar.gnss.status.GnssStatusInterpreter.Warning
 import app.surrealar.ui.common.SatelliteSignalChartView
 import app.surrealar.ui.common.SkyplotView
@@ -219,7 +219,7 @@ class FontScalePreviewTest {
 
             screen("report") {
                 GnssStatusDeps.override = FakeGnssStatusDeps(
-                    frames = MutableStateFlow(GnssReportFixtures.frame(ReceiverUiFixtures.fix(diffAge = 11.4), corr = CorrectionHealth.AGING)),
+                    frames = MutableStateFlow(GnssReportFixtures.frame(ReceiverUiFixtures.fix(diffAge = 11.4), corr = CorrectionAgeState.AGING)),
                     tilt = MutableStateFlow(app.surrealar.receiver.tilt.TiltStatus.NONE.copy(applicable = true)))
                 val host = ControllerHost()
                 val sheet = GnssStatusSheet()

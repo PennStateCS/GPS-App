@@ -8,7 +8,6 @@ import app.surrealar.settings.model.CompensatedOutputSetting
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 
 
-typealias CorrectionHealth = io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState
 
 /**
  * The one shared, pure interpretation of a live external GNSS fix: its solution quality and the warnings that apply.
