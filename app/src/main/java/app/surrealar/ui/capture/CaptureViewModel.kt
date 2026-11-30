@@ -435,7 +435,12 @@ class CaptureViewModel @Inject constructor(
                 // One outcome line (completed / timed out) is written by captureFinished.
                 if (st is ObservationSession.State.Complete) captureFinished(diag, st)
                 // The occupation is over (complete or timed out): switching receivers no longer affects it.
-                if (st is ObservationSession.State.Complete || st is ObservationSession.State.Paused) captureTracker?.end(this@CaptureViewModel)
+                if (st is ObservationSession.State.Complete || st is ObservationSession.State.Paused) {
+                    val counts = s.rejectionCounts
+                    DiagnosticsLogger.i(DiagTags.CAPTURE, "Session exclusions capture=${diag.id} count=${counts.values.sum()} " +
+                        counts.entries.joinToString(", ") { "${it.key}=${it.value}" })
+                    captureTracker?.end(this@CaptureViewModel)
+                }
             }
         }
         captureTracker?.begin(this)
