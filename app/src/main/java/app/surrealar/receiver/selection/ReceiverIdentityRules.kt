@@ -14,12 +14,8 @@ import java.util.Locale
 object ReceiverIdentityRules {
 
     /** The app profile for an identified model; null for models without one (RS2: can't be told from an RS2+). */
-    fun profileFor(model: EmlidReachModel?): ExternalReceiverProfile? = when (model) {
-        EmlidReachModel.RS2_PLUS -> ExternalReceiverProfile.REACH_RS2_PLUS
-        EmlidReachModel.RS4 -> ExternalReceiverProfile.REACH_RS4
-        EmlidReachModel.RS4_PRO -> ExternalReceiverProfile.REACH_RS4_PRO
-        EmlidReachModel.RS2, null -> null
-    }
+    fun profileFor(model: EmlidReachModel?): ExternalReceiverProfile? =
+        ExternalReceiverProfile.fromEmlidModel(model)
 
     /**
      * What the receiver at [savedHost] reported, or null when nothing applies: the external source is not active,

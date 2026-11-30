@@ -39,12 +39,7 @@ object PositionReferencePolicy {
     fun appliesTo(profile: ExternalReceiverProfile?): Boolean = modelFor(profile)?.hasImu == true
 
     /** The geokit model of a profile (null for generic NMEA). */
-    fun modelFor(profile: ExternalReceiverProfile?): EmlidReachModel? = when (profile) {
-        ExternalReceiverProfile.REACH_RS2_PLUS -> EmlidReachModel.RS2_PLUS
-        ExternalReceiverProfile.REACH_RS4 -> EmlidReachModel.RS4
-        ExternalReceiverProfile.REACH_RS4_PRO -> EmlidReachModel.RS4_PRO
-        ExternalReceiverProfile.GENERIC_NMEA_TCP, null -> null
-    }
+    fun modelFor(profile: ExternalReceiverProfile?): EmlidReachModel? = profile?.emlidModel
 
     /**
      * @param lastTiltOn the most recent ETC before this epoch showed the tilt engine on, whether or not the ETC
