@@ -64,9 +64,12 @@ import com.google.ar.core.*
 import com.google.ar.core.exceptions.*
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
@@ -3642,7 +3645,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val id=moveTargetId ?: return
         val ctx=context ?: return
         viewLifecycleOwner.lifecycleScope.launch {
-            val entries=withContext(Dispatchers.IO){RegistrationHistory.list(ctx.applicationContext,id)}
+            val job=coroutineContext[Job]
+            val entries=withContext(Dispatchers.IO){
+                RegistrationHistory.list(ctx.applicationContext,id){job?.ensureActive()}
+            }
             if(moveTargetId!=id || _binding==null)return@launch
             if(entries.isEmpty()){showMoveMessage("No readable calibration history");return@launch}
             val labels=entries.map { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.timestamp))+
@@ -3650,21 +3656,33 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Calibration history")
                 .setItems(labels){_,index->
                     val e=entries[index]
-                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-                        .setTitle(e.solution)
-                        .setMessage("Historical event: "+e.status+"\nRenderer agreement (m): "+
-                            e.record.optString("verificationMaxDifferenceM","unknown")+
-                            "\nThis is not proof of current placement or field accuracy. Restore control pairs only; recalculate before applying.")
-                        .setNegativeButton("Close",null)
-                        .setNeutralButton("Delete"){_,_->
-                            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-                                .setTitle("Delete this history entry?").setNegativeButton("Cancel",null)
-                                .setPositiveButton("Delete"){_,_->viewLifecycleOwner.lifecycleScope.launch {
-                                    withContext(Dispatchers.IO){RegistrationHistory.delete(ctx.applicationContext,id,e.token)}
-                                    if(moveTargetId==id)showRegistrationHistory()
-                                }}.show()
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val record = if(e.status==RegistrationHistory.STATUS_UNREADABLE) null else try {
+                            withContext(Dispatchers.IO){RegistrationHistory.load(ctx.applicationContext,id,e.token)}
+                        }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                        catch(_:Exception){null}
+                        if(moveTargetId!=id || _binding==null)return@launch
+                        val detail = if(record==null) {
+                            "This record is unreadable or was removed. You can delete it to free a history slot."
+                        } else {
+                            "Historical event: ${e.status}\nRenderer agreement (m): ${e.verificationMaxDifferenceM?.toString() ?: "unknown"}"+
+                                "\nThis is not proof of current placement or field accuracy. Restore control pairs only; recalculate before applying."
                         }
-                        .setPositiveButton("Restore controls"){_,_->restoreRegistrationArchive(e.record)}.show()
+                        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                            .setTitle(e.solution)
+                            .setMessage(detail)
+                            .setNeutralButton("Delete"){_,_->
+                                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                                    .setTitle("Delete this history entry?").setNegativeButton("Cancel",null)
+                                    .setPositiveButton("Delete"){_,_->viewLifecycleOwner.lifecycleScope.launch {
+                                        withContext(Dispatchers.IO){RegistrationHistory.delete(ctx.applicationContext,id,e.token)}
+                                        if(moveTargetId==id)showRegistrationHistory()
+                                    }}.show()
+                            }
+                            .setPositiveButton(if(record==null) "Close" else "Restore controls"){_,_->
+                                record?.let(::restoreRegistrationArchive)
+                            }.show()
+                    }
                 }.show()
         }
     }

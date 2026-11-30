@@ -28,6 +28,11 @@ Improve control-point selection and correspondence reliability first (2A), then 
   - [x] A3 expose effective dynamic geometry-index limits and verify reason-specific user feedback.
   - [x] A4 complete frame/model-revision consistency source audit; existing state/revision regressions cover the identified gates.
 - [ ] 2B — bounded/lazy calibration history; background archive processing; process-restorable registration session; explicit history transitions; storage lifecycle.
+  - [x] B1 calibration history rows now retain only bounded summaries; selected records load on demand. Corrupt/malformed entries remain deletable, sorting is deterministic, list scans check cancellation, and tests cover 100 large records plus one maximum-size record.
+  - [ ] B2 archive capture/restore processing off the main thread with immutable snapshots, stale-result rejection and cancellation.
+  - [ ] B3 persistent registration-session restoration.
+  - [ ] B4 history state semantics and undo/redo events.
+  - [ ] B5 registration storage lifecycle and privacy review.
 - [ ] 2C — honest uncertainty and robust-fit reporting; network geometry diagnostics; independent check-point assessment; independent numerical validation.
 - [ ] 2D — model georeference provenance; frame/epoch compatibility policy; GeoKit integration; complete archive provenance.
 - [ ] 2E — evaluate full rigid registration integration and workflow/history improvements only after earlier foundations.
@@ -49,4 +54,4 @@ Improve control-point selection and correspondence reliability first (2A), then 
 
 ## Remaining work and continuation point
 
-Phase 2A implementation is ready for CI validation. Next: begin 2B with bounded/lazy calibration history and archive work off the main thread. Do not repeat the A1/A2 implementation already present in baseline.
+Phase 2A and B1 implementations are ready for CI validation. Next: move archive capture and restoration to background work using immutable snapshots. Do not repeat the A1/A2 implementation already present in baseline.

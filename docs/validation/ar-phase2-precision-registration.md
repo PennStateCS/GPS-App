@@ -21,11 +21,19 @@
 - Updated `docs/ar-precision-placement.md` to remove historical claims about already-fixed occlusion, exact-equality duplicate detection and generic "no surface" feedback.
 - No geometry budget constants or tablet settings were changed.
 
+## Phase 2B1 changes
+
+- History list entries now retain only scalar summary fields; the complete JSON record is read only after a row is selected.
+- A list scan checks coroutine cancellation between records, sorts by timestamp descending and token ascending for ties, and truncates display strings to bounded lengths.
+- Corrupt records remain visible and deletable, including files with malformed names; deletion validates a basename and refuses path traversal.
+- Added coverage for a 100-record collection with 16 KiB payloads, lazy selected-record loading, deterministic tie ordering, malformed-name cleanup and an 8 MiB record.
+
 ## Test results
 
 - `git diff --check`: passed.
 - Targeted command `./gradlew :app:testDebugUnitTest --tests 'app.surrealar.ui.openinar.GeometryIndexBudgetTest' --tests 'app.surrealar.ui.openinar.ModelPickTest' --tests 'app.surrealar.ui.openinar.ControlPointCorrespondenceManagerTest'`: blocked before Gradle startup because the Gradle 9.6.0 distribution is not cached and `services.gradle.org` is unreachable from this environment. No test result is claimed.
 - A standalone arithmetic check of `GeometryIndexBudget.buildLimits`' formula confirmed effective caps scale with available budget (8 MiB → 25,845 vertices / 38,767 triangles; 48 MiB → 173,531 / 260,297). This is a formula sanity check, not a substitute for the unit test.
+- B1 tests have not executed locally for the same Gradle distribution download blocker. CI will be checked on the updated draft PR.
 
 ## Device/field validation
 
@@ -33,5 +41,5 @@ No tablet benchmarking, Android runtime capture, or field-survey validation has 
 
 ## Commits
 
-- `de22b31` — establish the Phase 2 roadmap and initial validation record.
-- Phase 2A implementation commit: pending.
+- `db8916917549cf2aee86ecff5c39fac6d40ebdb5` — Phase 2 roadmap and Phase 2A geometry feedback.
+- Phase 2B1 implementation commit: pending.
