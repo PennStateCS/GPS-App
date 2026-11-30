@@ -121,5 +121,6 @@ the two agree on every metric that matters. The conclusion is unchanged and bett
 application does not meaningfully accumulate memory outside the AR screen. It remains **open for
 multi-hour runs** — the longest clean window is still only 84.5 min.
 
-The contrast with AR also sharpens: ~1.7–3.5 MB/h PSS outside AR against **+22 MB/h native inside
-a single AR session** (N-12). Whatever grows, grows in AR.
+The contrast with AR also sharpens, comparing native heap with native heap: **1.7–2.6 MB/h outside
+AR against ~20 MB/h inside a single AR session**, on either build (N-12) — a factor of roughly 8 to
+12. Whatever grows, grows in AR.

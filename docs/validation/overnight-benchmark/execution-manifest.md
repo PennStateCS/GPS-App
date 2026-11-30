@@ -24,7 +24,7 @@ omitted. Statuses follow §7 of the brief.
 | D12 | Model import / loading benchmarks | `SKIPPED` | import workflow off-limits; tablet holds real field data. (A realistic 300 k-triangle asset *was* on the device — the APK's test anchor — and was benchmarked on the desktop instead: H12.) |
 | D13 | Multi-model stress | `SKIPPED` | depends on D12 |
 | D14 | Frame timing under tracking | `SKIPPED` | needs a moving tablet |
-| D16 | AR soak replication (30 min) | `RUNNING` | started 05:42, due ~06:15. Replicates N-12's +22 MB/h on a second AR session, with the new AR-loss guard active. Chosen over re-running D7: it replicates a *new* finding rather than re-measuring a quiet screen |
+| D16 | AR soak, 30 min, cross-build | `COMPLETED_WITH_FINDINGS` | 05:43–06:13, 29.6 min, n = 59, one pid, AR-loss guard active and silent. **Confirms N-12 on `main`**: native +19.4 ±5.8 MB/h, threads flat (−0.73 ±1.99), intervals overlapping the fix build's +22.5 ±1.6 — so `1b24c48e` does not address it. Ran without reinstalling, so it ran on whatever was installed; the APK checksum says `main`, and its `fix2` run tag is therefore **wrong** — `ar-soak.md` §5 |
 | D15 | On-device geometry retained-size | `DEFERRED` | gates recommendation 5. No longer blocked on D12: `pin.glb` is already on the device, but reaching the geometry path needs AR navigation (B-1) |
 
 ## Desktop benchmarks

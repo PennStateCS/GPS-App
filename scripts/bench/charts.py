@@ -162,35 +162,42 @@ def main():
                   [("threads", mins, [int(r["threads"]) for r in s], ACCENT)],
                   "minutes elapsed", "threads")
 
-    # ---- AR soak (N-12): growth inside ONE AR session.
-    # The 120-min run is two processes: AR until Play Protect killed it at 04:03, then a
-    # restarted process on Home. Only the AR segment belongs on an "AR soak" chart, so the
-    # series is cut at the first pid change. Plotting both would show a 340 MB cliff that is
-    # a process restart, not a measurement.
-    ar = [r for r in rows(os.path.join(S, "ar_soak_120_fix1", "metrics.csv"))
-          if (r.get("label") or "").startswith("soak_t")]
-    if len(ar) > 2:
-        pid0 = ar[0]["pid"]
+    # ---- AR soak (N-12): native heap growth inside ONE AR session, both builds.
+    # Each run is truncated at its first pid change: a package replacement kills the
+    # process, and the 120-min run contains two processes (AR until 04:03, then a
+    # restarted one on Home). Plotting across that boundary would draw a 340 MB cliff
+    # that is a process restart, not a measurement. x is minutes since each run's
+    # first sample, so the two runs overlay despite starting hours apart.
+    AR_RUNS = [("ar_soak_120_fix1", "fix 1b24c48e", ACCENT),
+               ("ar_soak_30_fix2",  "main e565a5a5", ACCENT2)]
+    series = []
+    for d, label, colour in AR_RUNS:
+        rs = [r for r in rows(os.path.join(S, d, "metrics.csv"))
+              if (r.get("label") or "").startswith("soak_t")]
+        if len(rs) < 3:
+            continue
+        pid0 = rs[0]["pid"]
         seg = []
-        for r in ar:
+        for r in rs:
             if r["pid"] != pid0:
                 break
             seg.append(r)
-        if len(seg) > 2:
-            def _m(r):
-                h, m, sec = r["iso"].split("T")[1].split(":")
-                return int(h) * 60 + int(m) + int(sec) / 60.0
-            t0 = _m(seg[0])
-            mins = [_m(r) - t0 for r in seg]
-            chart(os.path.join(O, "ar-soak-native.svg"),
-                  f"Continuous AR: native heap over {mins[-1]:.0f} min "
-                  f"({len(seg)} samples, AR segment only)",
-                  [("native MB", mins,
-                    [int(r["native_heap_kb"]) / 1024 for r in seg], ACCENT),
-                   ("threads", mins,
-                    [int(r["threads"]) for r in seg], ACCENT2)],
-                  "minutes in AR", "MB / thread count")
+        if len(seg) < 3:
+            continue
 
+        def _m(r):
+            h, m, sec = r["iso"].split("T")[1].split(":")
+            return int(h) * 60 + int(m) + int(sec) / 60.0
+
+        t0 = _m(seg[0])
+        series.append((f"{label} ({_m(seg[-1]) - t0:.0f} min)",
+                       [_m(r) - t0 for r in seg],
+                       [int(r["native_heap_kb"]) / 1024 for r in seg],
+                       colour))
+    if series:
+        chart(os.path.join(O, "ar-soak-native.svg"),
+              "Continuous AR: native heap climbs ~20 MB/h on both builds (N-12)",
+              series, "minutes in AR", "native heap MB")
 
 if __name__ == "__main__":
     main()

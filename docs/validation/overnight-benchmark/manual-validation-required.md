@@ -18,8 +18,8 @@ geometry altogether rather than compensating for it.
 
 ## Needs uninterrupted device time (no person required)
 
-- **The N-12 plateau test — the highest-value measurement left.** Native heap grows +21–22 MB/h
-  inside one AR session over 34.9 min (`ar-soak.md`). **Whether it plateaus decides whether N-12 is
+- **The N-12 plateau test — the highest-value measurement left.** Native heap grows ~20 MB/h
+  inside one AR session, measured on both builds over 34.9 and 29.6 min (`ar-soak.md`). **Whether it plateaus decides whether N-12 is
   Low or High severity**, and nothing shorter than 2–4 uninterrupted hours in AR can answer it.
   `python -I scripts/bench/overnight.py --run ar_soak_120 --repeat <tag>` now aborts honestly if AR
   is lost mid-run, so the result can be trusted. **Read the Play Protect note below first** — it is

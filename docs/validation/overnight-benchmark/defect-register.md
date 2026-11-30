@@ -309,29 +309,39 @@ constants rather than the limit in force, so both need doing.
 
 ---
 
-## N-12 — Native heap grows ~22 MB/hour while the user simply stays in AR — **Confirmed (single 35-min run), unattributed**
+## N-12 — Native heap grows ~20 MB/hour while the user simply stays in AR — **Confirmed on two builds, unattributed**
 
 | | |
 |---|---|
 | Severity | **Medium**, pending a plateau test — would be High if growth proves unbounded |
 | Component | Unknown — ARCore, Filament, or the app's own AR path; not attributed |
-| On `main`? | **Measured on the fix branch** (`1b24c48e`) — so `1b24c48e` does not address it. **Not yet measured on `main`**; D16 is running there to settle it (see `ar-soak.md` §5). Expected to be present on both, since threads are flat and the Filament fix is unrelated — but expected is not measured |
+| On `main`? | **Yes — measured on both.** `main` +19.4 ±5.8 MB/h over 29.6 min; fix branch +22.5 ±1.6 MB/h over 34.9 min. Intervals overlap, so **`1b24c48e` does not address it** |
 | User impact | ~22 MB native heap per hour of continuous AR use, the normal field workflow |
 
-**Finding.** Over 34.9 min of verified continuous AR on the *fixed* build, native heap rose
-205.8 → 227.2 MB: **+21 to +22 MB/h** after warm-up (+25.85 ±2.63 MB/h raw; +22.51 ±1.55 dropping
-5 min; +21.64 ±1.85 dropping 10 min). Monotone across all seven 5-minute buckets. Total PSS
-+24.46 ±6.26 MB/h.
+**Finding.** Reproduced over two independent runs on two builds, hours apart, threads flat in both:
+
+| build | window | native, post-warm-up | native range |
+|---|---|---|---|
+| fix `1b24c48e` | 34.9 min, n = 70 | **+22.5 ±1.6 MB/h** | 205.8 → 227.2 MB |
+| `main` `e565a5a5` | 29.6 min, n = 59 | **+19.4 ±5.8 MB/h** | 200.4 → 232.3 MB |
+
+**Quote ~20 MB/h.** On the fix build the slope is monotone across all seven 5-minute buckets and
+stable against how much warm-up is discarded (+25.85 ±2.63 raw, +22.51 ±1.55 at 5 min, +21.64 ±1.85
+at 10 min), so it is growth, not startup settling.
 
 **Distinct from N-1 and N-2.** Threads are flat (+0.85/h, CI ±1.54 — spans zero), so it is not the
 ARCore executor leak, which is quantised per *visit*. N-1 is fixed on this build and was also
 per-renderer, not per-unit-time. This is a rate that accrues with time spent in AR, which no
 enter/leave benchmark in this directory can observe.
 
-**Evidence.** `ar-soak.md` §2 — regression, warm-up sensitivity and bucket means. Raw data
-`$BENCH_OUT/ar_soak_120_fix1/metrics.csv`, segment pid 28741 only.
+**Evidence.** `ar-soak.md` §2 (fix build: regression, warm-up sensitivity, bucket means) and §5
+(`main`, side by side). Raw data `$BENCH_OUT/ar_soak_120_fix1/metrics.csv` **pid 28741 only** and
+`$BENCH_OUT/ar_soak_30_fix2/metrics.csv` — whose `fix2` tag is wrong, it ran on `main`; the APK
+checksum decides, not the tag. Chart `charts/ar-soak-native.svg` overlays both.
 
-**Not established.** One run; a static scene on a stationary desk; no attribution (`heapprofd`
+**Not established.** Two runs, but **one per build**, both on a stationary desk watching an
+unchanging scene — they replicate the rate, not the conditions. A *moving* tablet accumulating
+planes and feature points is the realistic case and is likely worse. No attribution (`heapprofd`
 unavailable); **no plateau test** — whether growth levels off once ARCore's caches fill is the
 question that decides the severity, and it needs 2–4 uninterrupted hours. Do not extrapolate the
 rate to a working day: that would be 20× the measured window.

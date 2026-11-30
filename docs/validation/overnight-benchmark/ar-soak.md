@@ -121,7 +121,9 @@ the 5-minute bucket means rise monotonically — every bucket above the one befo
 | drop first 20 min | +22.12 ±3.74 | | t+25–30 | 223.0 MB |
 | | | | t+30–35 | 225.6 MB |
 
-**Quote +21 to +22 MB/h**, the post-warm-up figure, not the +25.85 raw slope.
+**Quote +21 to +22 MB/h for this build**, the post-warm-up figure, not the +25.85 raw slope.
+§5 gives `main` at +19.4 ±5.8 MB/h over an independent run; **~20 MB/h is the figure to quote for
+the application**, since the two builds cannot be told apart.
 
 ### Why this is a separate problem from N-1 and N-2
 
@@ -138,7 +140,7 @@ session (`environment.md`).
 ### What it means in the field
 
 A surveyor who opens AR and works in it continuously is the normal case, not an edge case.
-At +22 MB/h, an 8-hour day in AR would imply ~175 MB of native growth. **That extrapolation is
+At ~20 MB/h, an 8-hour day in AR would imply ~160 MB of native growth. **That extrapolation is
 20× the measured window and is not a prediction** — growth may well plateau once ARCore's internal
 caches fill. Nothing here measures that, and §3 says how to find out.
 
@@ -177,7 +179,57 @@ metrics, from two separate processes on two different screens. Research question
 
 The slopes are "significant" only because the scatter is small; 3.5 MB/h is ~1 % of PSS per hour
 and within the ~25–30 MB idle oscillation documented in `environment.md`. Against segment A's
-+22 MB/h native in AR, the non-AR application is quiet by a factor of ~13.
+~20 MB/h native in AR, the non-AR application is quiet by a factor of **~8 to 12 on the same
+metric** — 1.68 MB/h native in this window, 2.61 in D9.
+
+## 5. D16 — the same thing on `main`, which settles two questions
+
+Run deliberately *without* reinstalling (a fresh `pm install` is what preceded the 04:03
+replacement), so it ran on whatever the device had — which checksumming showed was **`main`
+`e565a5a5`**. That accident is useful: it makes D16 a **cross-build check** rather than a
+replication, and it is the check N-12 most needed. The tag in the raw data says `fix2`, which is
+**wrong** — the tag was chosen before the revert was known. Trust the checksum, not the tag.
+
+One pid (25237) for the whole run, the new guard active and silent, so AR held throughout.
+29.6 min, n = 59:
+
+| metric | slope / hour | 95 % CI | observed range | significant? |
+|---|---:|---:|---|---|
+| **native heap** | **+24.66 MB** | ±4.98 | 200.4 → 232.3 MB | **yes** |
+| total PSS | +22.72 MB | ±16.45 | 663.0 → 721.9 MB | yes, barely |
+| java heap | −2.14 MB | ±12.03 | 32.8 → 71.0 MB | no |
+| graphics | −1.51 MB | ±5.11 | 303.1 → 325.6 MB | no |
+| threads | **−0.73** | ±1.99 | 174 → 180 | **no** |
+
+### Side by side
+
+| | segment A — **fix** `1b24c48e` | D16 — **`main`** `e565a5a5` |
+|---|---|---|
+| window | 34.9 min, n = 70 | 29.6 min, n = 59 |
+| native, raw slope | +25.85 ±2.63 MB/h | +24.66 ±4.98 MB/h |
+| native, drop 5 min | **+22.51 ±1.55** | **+19.44 ±5.84** |
+| native range | 205.8 → 227.2 MB | 200.4 → 232.3 MB |
+| PSS range | 661.4 → 701.1 MB | 663.0 → 721.9 MB |
+| threads | +0.85 ±1.54 (flat) | −0.73 ±1.99 (flat) |
+
+**Two questions answered.**
+
+1. **N-12 is on `main`, measured rather than inferred.** The register previously said "yes" on the
+   strength of an argument; it now says yes on the strength of a run.
+2. **The Filament fix does not touch it**, as predicted. The two slopes' intervals overlap heavily
+   and the absolute native and PSS levels are indistinguishable. This is the expected result: a
+   soak makes **one** AR entry, so N-1 — a per-renderer leak — can contribute at most one
+   renderer's worth, a few MB, not a rate.
+
+**What this is not.** It is not a demonstration that the builds are equivalent; overlapping
+intervals mean *the data cannot tell them apart*, which is a weaker statement. D16's intervals are
+2–4× wider than segment A's despite similar n, so it is the noisier of the two runs. And it is
+still **one run per build, same device, same stationary desk, same unchanging scene** — the two runs
+replicate each other's *rate*, not each other's conditions.
+
+What it does do is move N-12 from a single-run curiosity to **a rate reproduced twice, on two
+builds, hours apart, with threads flat in both** — which is why it is now the top recommendation
+rather than a footnote.
 
 ## Conditions
 

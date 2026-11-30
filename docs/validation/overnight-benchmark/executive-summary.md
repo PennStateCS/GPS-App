@@ -20,10 +20,11 @@ triangles, and the **memory budget is ~2× too conservative**, refusing models i
 hold. The UI-automation blocker that had cost roughly half the device programme **was solved at 01:20**,
 which let the A/B repeats run. The AR soak then ran and produced the session's **last and most
 consequential finding: the fix does not stop everything.** Staying inside a single AR session grows
-native heap by **+21 to +22 MB/h** with threads flat (**N-12**) — a rate over time, invisible to
-every enter/leave benchmark here, and present on the fixed build. It rests on one 34.9-minute run
-and is unattributed, because something outside the harness replaced the package 35 minutes into a
-120-minute soak and the run carried on sampling a restarted process; the navigation soak then failed
+native heap by **~20 MB/h** with threads flat (**N-12**) — a rate over time, invisible to every
+enter/leave benchmark here, and **reproduced on both `main` and the fix branch**, so the fix does
+not address it. It is unattributed, and it rests on 34.9 + 29.6 minutes rather than the planned two
+hours, because something outside the harness replaced the package 35 minutes into the 120-minute
+soak and the run carried on sampling a restarted process; the navigation soak then failed
 outright because Play Protect's dialog held the foreground. The device also **silently reverted to
 `main`** at some point afterwards, discovered only by checksumming the installed APK at the end. Everything missing is named.
 
@@ -42,7 +43,7 @@ outright because Play Protect's dialog held the foreground. The device also **si
 | N-9 | List/bounds/nearest queries are O(n), ~1 s at 50 k records | Medium | Forward-looking; device has 6 records |
 | N-10 | CI fetches Robolectric's runtime jar per run, no cache or fallback | Medium | Pre-existing; fails CI non-deterministically |
 | N-11 | "Mesh too large" message quotes 200 k/300 k; device ceiling is 114 k/172 k | Low | Pre-existing; documented, not fixed |
-| N-12 | **Native heap +21–22 MB/h while staying in one AR session** — threads flat, present on the fixed build | Medium* | One 34.9-min run; unattributed; **no plateau test** |
+| N-12 | **Native heap ~20 MB/h while staying in one AR session** — threads flat; on `main` *and* the fix branch | Medium* | Two runs (34.9 + 29.6 min), one per build; unattributed; **no plateau test** |
 
 \* N-12's severity is provisional. If growth plateaus as ARCore's caches fill it is Low; if it is
 unbounded it is High, because continuous AR use is the normal field workflow rather than an edge
@@ -127,9 +128,11 @@ draft of this line claimed 4.5 hours, which was never true and is corrected here
 multi-hour runs; see `continuous-soak.md`.
 
 **12b. And *inside* AR, over time?** **Yes — this is N-12, and it is the session's last finding.**
-Native heap grows **+21 to +22 MB/h** across 34.9 min of continuous AR on the *fixed* build, with
-threads flat. Outside AR the same application grows ~1.7–3.5 MB/h. Whatever grows, grows in AR, and
-the Filament fix does not stop it. One run, unattributed, no plateau test (`ar-soak.md`).
+Native heap grows **~20 MB/h** inside a single AR session, measured twice: +22.5 ±1.6 MB/h over
+34.9 min on the fix branch and +19.4 ±5.8 MB/h over 29.6 min on `main`, with **threads flat in
+both**. Outside AR the same application grows ~1.7–3.5 MB/h. Whatever grows, grows in AR, and the
+Filament fix demonstrably does not stop it. Unattributed, one run per build, both on a stationary
+desk, no plateau test (`ar-soak.md`).
 
 **13. What to prioritise.** (a) Report N-2 to Google and evaluate session reuse on its own branch
 with field validation. (b) Confirm N-3 on-device, then re-derive the budget constant. (c) Leave the
