@@ -1,6 +1,7 @@
 package app.surrealar.util
 
 import java.util.Locale
+import io.github.pennstatecs.geokit.heading.HeadingMath
 import kotlin.math.roundToLong
 
 /**
@@ -17,10 +18,8 @@ object AzimuthFormat {
     const val NO_VALUE = "--"
 
     /** Normalises any angle into [0, 360). */
-    fun normalize(deg: Double): Double {
-        val r = deg % 360.0
-        return if (r < 0.0) r + 360.0 else r
-    }
+    fun normalize(deg: Double): Double =
+        if (deg.isFinite()) HeadingMath.normalize360(deg) else Double.NaN
 
     /**
      * Azimuth with [decimals] decimals and a degree sign: "42°", "45.3°". Rounding never yields
