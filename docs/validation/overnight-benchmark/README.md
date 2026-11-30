@@ -24,6 +24,7 @@ is settled, what is running, and what to do next, so nothing has to be rediscove
 | [`gnss-performance.md`](gnss-performance.md) | Parse/fuse throughput and behaviour on a 93 %-malformed stream |
 | [`geokit-performance.md`](geokit-performance.md) | UTM and geodesic throughput with accuracy assertions |
 | [`database-performance.md`](database-performance.md) | Query latency from 100 to 50,000 records |
+| [`ar-soak.md`](ar-soak.md) | **Growth inside one AR session (N-12)**, and why the 2 h soak yielded 35 min |
 | [`continuous-soak.md`](continuous-soak.md) | Long non-AR soak with the receiver live |
 | [`execution-manifest.md`](execution-manifest.md) | Generated task statuses |
 
@@ -43,6 +44,7 @@ repository as text while the CSVs stay outside it.
 | [`database-latency.svg`](charts/database-latency.svg) | list and nearest queries turning linear (finding N-9) |
 | [`gnss-throughput.svg`](charts/gnss-throughput.svg) | NMEA throughput against a receiver producing ~45/s |
 | [`soak-memory.svg`](charts/soak-memory.svg), [`soak-threads.svg`](charts/soak-threads.svg) | the non-AR soak, 84 samples over 43 min — **15 samples contaminated by my own AR testing are excluded**, as in `soakstat.py`; the x-axis is real elapsed minutes |
+| [`ar-soak-native.svg`](charts/ar-soak-native.svg) | native heap climbing through 35 min of continuous AR (N-12), **AR segment only** — the 84.5 min after the Play Protect kill are a different process and are excluded |
 | [`soak-part1-memory.svg`](charts/soak-part1-memory.svg) | soak segment 1 |
 
 ## Ground truth already established (do not re-derive)
@@ -107,6 +109,14 @@ cause; worth fixing as hygiene only. The 8-thread `pool-18` group is once-per-pr
 per-session. Pool numbering advancing ~6/session is partly the app's socket.io scheduler churning,
 which is not a leak.
 
+**A separate problem, found last (N-12).** Enter/leave cycling is not the only way this
+application grows. Over **34.9 min of verified continuous AR on the fixed build**, native heap rose
+205.8 → 227.2 MB: **+21 to +22 MB/h**, monotone across every 5-minute bucket, with **threads flat**
+(+0.85/h, CI spans zero). So it is neither N-2 (per visit, thread-shaped) nor N-1 (per renderer,
+fixed here) — it is a *rate* that accrues with time in AR, which no enter/leave benchmark can see.
+One run, static scene, unattributed, and **no plateau test**: see `ar-soak.md`. Do not extrapolate
+it to a working day.
+
 **Open:** after the fix, **~4.3 MB of native growth per five cycles** (~0.9 MB/visit) is still
 unattributed — smaller than the ~11 MB an earlier single run suggested. Needs `heapprofd`, which
 was unavailable. The per-visit *PSS* retention figure is withdrawn as unmeasurable, not merely
@@ -132,7 +142,9 @@ the UI from ever going idle), so tap targets are fixed coordinates confirmed by 
 2. **P2 large models / geometry** — needs a synthetic GLB generator; the tablet has only a
    12-triangle cube in the user's model library, so nothing realistic had ever been measured through
    the normal model path.
-3. **P3 soak** — continuous AR and navigation soak.
+3. **P3 soak** — non-AR soak done twice (~124 usable min, `continuous-soak.md`); **AR soak
+   partially done** — 34.9 of 120 min, killed by Play Protect, and it produced N-12
+   (`ar-soak.md`); **navigation soak FAILED** — the Play Protect dialog held the foreground.
 4. **P4/P5** — largeHeap comparison, GeoKit/db/GNSS baselines.
 
 ## Rules in force

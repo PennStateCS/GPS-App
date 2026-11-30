@@ -1,7 +1,9 @@
 # Continuous non-AR soak with the receiver live
 
 Status: **segment 1 COMPLETED** (15 min); **segment 2 COMPLETED_WITH_FINDINGS** (50.6 min,
-00:26–01:17, of which 42.8 min are usable). Quantified below.
+00:26–01:17, of which 42.8 min are usable). Quantified below. A **third, accidental non-AR
+window of 84.5 min** arrived later from the failed AR soak and is reported in `ar-soak.md` §4;
+it corroborates segment 2 and is summarised in §"Corroboration" below.
 
 The AR soak and navigation soak were blocked (B-1). This one needs no screen taps, so it ran: the
 app foregrounded on Home with the Emlid RS2+ streaming ~45 NMEA sentences/s, sampled every 60 s.
@@ -94,3 +96,24 @@ between them. **Research question 12 is answered for ~40 minutes and remains ope
 runs** — recorded in `manual-validation-required.md`.
 
 Reproduce with `scripts/bench/soakstat.py <gnss_soak.csv>`.
+
+## Corroboration — an independent 84.5-minute window
+
+The AR soak (`ar-soak.md`) was killed by Play Protect at 04:03 and the harness went on sampling a
+restarted process that sat on Home until 05:28. That accident produced **84.5 min of non-AR data
+from a different process, on a different screen, with the device untouched throughout** — free of
+the interference that cost segment 2 most of its samples.
+
+| metric | segment 2 (39.6 min, n = 78) | accidental window (84.5 min, n = 168) | agree? |
+|---|---:|---:|---|
+| total PSS | +1.33 ±4.05 MB/h | +3.54 ±1.76 MB/h | **yes**, intervals overlap |
+| native heap | +2.61 ±2.33 MB/h | +1.68 ±0.86 MB/h | **yes**, intervals overlap |
+| threads | +1.89 ±0.37 | +0.62 ±0.21 | both trivial, both < 2/h |
+
+**Research question 12 now rests on ~124 usable minutes across two independent runs**, not 40, and
+the two agree on every metric that matters. The conclusion is unchanged and better supported: the
+application does not meaningfully accumulate memory outside the AR screen. It remains **open for
+multi-hour runs** — the longest clean window is still only 84.5 min.
+
+The contrast with AR also sharpens: ~1.7–3.5 MB/h PSS outside AR against **+22 MB/h native inside
+a single AR session** (N-12). Whatever grows, grows in AR.

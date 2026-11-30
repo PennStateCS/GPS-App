@@ -162,6 +162,35 @@ def main():
                   [("threads", mins, [int(r["threads"]) for r in s], ACCENT)],
                   "minutes elapsed", "threads")
 
+    # ---- AR soak (N-12): growth inside ONE AR session.
+    # The 120-min run is two processes: AR until Play Protect killed it at 04:03, then a
+    # restarted process on Home. Only the AR segment belongs on an "AR soak" chart, so the
+    # series is cut at the first pid change. Plotting both would show a 340 MB cliff that is
+    # a process restart, not a measurement.
+    ar = [r for r in rows(os.path.join(S, "ar_soak_120_fix1", "metrics.csv"))
+          if (r.get("label") or "").startswith("soak_t")]
+    if len(ar) > 2:
+        pid0 = ar[0]["pid"]
+        seg = []
+        for r in ar:
+            if r["pid"] != pid0:
+                break
+            seg.append(r)
+        if len(seg) > 2:
+            def _m(r):
+                h, m, sec = r["iso"].split("T")[1].split(":")
+                return int(h) * 60 + int(m) + int(sec) / 60.0
+            t0 = _m(seg[0])
+            mins = [_m(r) - t0 for r in seg]
+            chart(os.path.join(O, "ar-soak-native.svg"),
+                  f"Continuous AR: native heap over {mins[-1]:.0f} min "
+                  f"({len(seg)} samples, AR segment only)",
+                  [("native MB", mins,
+                    [int(r["native_heap_kb"]) / 1024 for r in seg], ACCENT),
+                   ("threads", mins,
+                    [int(r["threads"]) for r in seg], ACCENT2)],
+                  "minutes in AR", "MB / thread count")
+
 
 if __name__ == "__main__":
     main()

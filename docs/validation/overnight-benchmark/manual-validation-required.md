@@ -18,14 +18,39 @@ geometry altogether rather than compensating for it.
 
 ## Needs uninterrupted device time (no person required)
 
-- **A multi-hour non-AR soak.** The soak yielded 42.8 usable minutes, not the planned 3.4 hours,
-  because the tablet was needed for the AR A/B repeats and because my own AR testing contaminated
-  its final samples (`continuous-soak.md`). That window shows no growth outside AR, but a leak slow
-  enough to matter across a working day would not be visible in it. **Research question 12 is
-  answered for ~40 minutes only.**
-- **The AR continuous soak (D6) and the navigation soak (D7).** Both were unblocked when B-1 was
-  resolved, but neither was run: the remaining device time went to the P1 A/B repeats. They are now
-  ordinary scripted runs.
+- **The N-12 plateau test — the highest-value measurement left.** Native heap grows +21–22 MB/h
+  inside one AR session over 34.9 min (`ar-soak.md`). **Whether it plateaus decides whether N-12 is
+  Low or High severity**, and nothing shorter than 2–4 uninterrupted hours in AR can answer it.
+  `python -I scripts/bench/overnight.py --run ar_soak_120 --repeat <tag>` now aborts honestly if AR
+  is lost mid-run, so the result can be trusted. **Read the Play Protect note below first** — it is
+  what stopped the 120-minute attempt at minute 35.
+- **A multi-hour non-AR soak.** Now answered for **~124 usable minutes across two independent runs**
+  that agree on every metric (`continuous-soak.md`, "Corroboration"), rather than the ~40 claimed
+  before. Still short of the planned 3.4 hours, and a leak slow enough to matter across a working
+  day would not be visible in 2 hours either.
+- **The navigation soak (D7).** `FAILED` — the Play Protect dialog held the foreground, so its taps
+  never reached the app. Needs a plain re-run once the dialog is settled; it is an ordinary scripted
+  task and the only soak with no data at all.
+
+### Play Protect will interrupt a sideloaded benchmark — read before the next device run
+
+Google Play Protect scanned the APK sideloaded at 03:27 and **force-stopped the app at 04:03**
+(`killDueToPackageUpdate`), ending the AR soak 35 minutes into 120 and then failing D7 outright by
+holding the foreground with its dialog. It asks *"send it to Google for a security check."*
+
+**That dialog was answered "Don't send,"** and it should stay answered that way by whoever runs this
+next: it offers to upload this unreleased application to Google, which is not a benchmark's decision
+to make. The dialog reappeared twice afterwards and dismissed itself without killing the process
+again, so declining does not appear to be a recurring interruption — but it was raised four times in
+three hours, and the one that mattered arrived 36 minutes after an install.
+
+Practical mitigations, in order of preference:
+1. **Install, then wait for the scan to settle before starting a long run** — the kill came 36 min
+   after install, not at install time.
+2. **Avoid reinstalling between runs.** The replication (D16) deliberately reused the already
+   installed build for this reason.
+3. Do **not** disable Play Protect to get a clean run. It is a device security control, it was not
+   this benchmark's to weaken, and the harness guard now makes an interrupted run honest instead.
 
 ## Needs a moving tablet and a real scene
 

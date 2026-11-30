@@ -18,6 +18,23 @@ documented order, and the full suite is green apart from a known flake.
 
 ## Do next, in this order
 
+**First — run the N-12 plateau test before acting on anything else here.** (Deliberately
+unnumbered: items 2–8 below are cited by number from three other documents, so they keep the
+numbers they had. This one is newer than all of them and comes before all of them.) This is the only
+finding that survives the fix, and it is the one most likely to change what this directory
+recommends. Native heap grows **+21–22 MB/h while the user simply stays in AR** (`ar-soak.md`),
+measured over 34.9 min on the *fixed* build with threads flat. Two to four uninterrupted hours in
+AR answers the only question that matters — does it level off?
+
+- If it **plateaus**, N-12 is Low severity and no work follows.
+- If it is **linear**, continuous AR use is the normal field workflow and this becomes the
+  highest-priority defect in the register, above everything below.
+
+Cost is one unattended device-hours run: `--run ar_soak_120`, which now aborts honestly if AR is
+lost. Read the Play Protect note in `manual-validation-required.md` first — it is what truncated the
+first attempt to 35 minutes. **Do not act on the +22 MB/h figure before this**; a single run and a
+20× extrapolation is not a basis for changing code.
+
 **2. Report N-2 to Google — DONE.** Filed as [google-ar/arcore-android-sdk#1808](https://github.com/google-ar/arcore-android-sdk/issues/1808)
 on 2026-11-30: open, labelled `bug`, zero comments and no maintainer response yet. It carries
 `com.google.geo.ar.lib.ArcoreGrpcClient.t2Channel`, Play Services for AR 1.57.262640293, SDK 1.57.0,

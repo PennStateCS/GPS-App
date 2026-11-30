@@ -1,0 +1,148 @@
+# Continuous AR soak — growth *inside* a single AR session
+
+Status: **`PARTIALLY_COMPLETED`.** 120 minutes were requested; **34.9 minutes of genuine
+continuous AR were obtained**, then the process was killed by Google Play Protect and the run
+silently continued against a restarted process that was never in AR. Both segments are analysed
+below, each labelled by what it actually measured.
+
+This is the first measurement in this directory of what happens while a user *stays* in AR.
+Everything else about the leak (`ar-memory-leak.md`) measures enter/leave cycles.
+
+## 1. What actually ran
+
+| segment | pid | window | duration | threads | what it measured |
+|---|---|---|---|---|---|
+| A | 28741 | 03:28:04 → 04:03:00 | **34.9 min**, n = 70 | 175 → 174 | **continuous AR**, verified |
+| B | 720 | 04:03:31 → 05:28:00 | 84.5 min, n = 168 | 86 → 86 | **not AR** — app on Home |
+
+Segment A is the AR soak. Segment B is an accidental second non-AR soak, and is treated as such
+(§4) rather than discarded.
+
+### Why it stopped — not a crash, and not the application
+
+```
+04:03:12.273 D CorePackageUpdate: Going ahead with stop and kill for app.surrealar
+04:03:12.295 I ActivityManager: Force stopping app.surrealar appid=10368 user=0: killDueToPackageUpdate
+04:03:12.300 I ActivityManager: Killing 28741:app.surrealar/u0a368 (adj 0): stop app.surrealar due to killDueToPackageUpdate
+04:03:12.331 D WindowManager: Changing focus from app.surrealar/.MainActivity
+                              to com.android.vending/...PlayProtectDialogsActivity
+04:03:12.819 I wm_restart_activity: [0,102057714,221,app.surrealar/.MainActivity]
+```
+
+**Google Play Protect scanned the APK that had been sideloaded 36 minutes earlier and force-stopped
+it.** The dialog it raised was *"This app is unknown to Play Protect. To protect yourself and
+others, send it to Google for a security check."* The system then restarted `MainActivity`, which
+comes up on Home — not in AR. No crash, no ANR, no low-memory kill: `dumpsys dropbox` holds no
+crash, ANR or lowmem entry for the package.
+
+**This dialog was answered "Don't send."** It offered to upload this application to Google;
+that is not a decision a benchmark run gets to make about unreleased software, and declining is
+also the privacy-preserving option. It is recorded in `manual-validation-required.md` because it
+will recur on any fresh sideload.
+
+### The harness defect this exposed — and the fix
+
+`bm_ar_soak` verified AR *once*, at open, then sampled on a timer for two hours. When the process
+was replaced it kept writing rows against the new pid, so **85 of 120 minutes were recorded as an
+AR soak while the app sat on Home.** The run was reported `COMPLETED in 121.4 min`.
+
+Nothing in the output said otherwise; the deception was entirely in the status line. Had the
+summary been written from that status, this directory would have carried a two-hour AR result
+built mostly from a backgrounded app — the worst class of error available here, and the second
+time this session that a `COMPLETED` status has had to be checked against the data behind it.
+
+`scripts/bench/overnight.py` now re-checks, **every sample**, that the pid is unchanged and that
+threads remain above `AR_MIN_THREADS`, and raises `ArLost` otherwise, which the runner records as
+`PARTIALLY_COMPLETED` with `usable_ar_minutes`. A soak that stops being an AR soak now stops.
+
+## 2. Segment A — the finding: native heap grows while simply sitting in AR
+
+Linear regression over 34.9 min, n = 70, 30 s sampling, **on the fixed build** (`1b24c48e`):
+
+| metric | slope / hour | 95 % CI | observed range | significant? |
+|---|---:|---:|---|---|
+| **native heap** | **+25.85 MB** | ±2.63 | 205.8 → 227.2 MB | **yes** |
+| total PSS | +24.46 MB | ±6.26 | 661.4 → 701.1 MB | yes |
+| java heap | −8.59 MB | ±7.74 | 38.2 → 84.7 MB | yes, **negative** |
+| graphics | +4.95 MB | ±6.89 | 268.7 → 325.8 MB | **no** |
+| threads | +0.85 | ±1.54 | 172 → 177 | **no** |
+
+**This is not startup settling.** The slope is stable against how much warm-up is discarded, and
+the 5-minute bucket means rise monotonically — every bucket above the one before:
+
+| window | native slope | | bucket | mean native |
+|---|---|---|---|---|
+| all 34.9 min | +25.85 ±2.63 MB/h | | t+0–5 | 211.5 MB |
+| drop first 2 min | +24.29 ±1.56 | | t+5–10 | 215.8 MB |
+| drop first 5 min | +22.51 ±1.55 | | t+10–15 | 218.0 MB |
+| drop first 10 min | +21.64 ±1.85 | | t+15–20 | 220.1 MB |
+| drop first 15 min | +21.17 ±2.50 | | t+20–25 | 222.0 MB |
+| drop first 20 min | +22.12 ±3.74 | | t+25–30 | 223.0 MB |
+| | | | t+30–35 | 225.6 MB |
+
+**Quote +21 to +22 MB/h**, the post-warm-up figure, not the +25.85 raw slope.
+
+### Why this is a separate problem from N-1 and N-2
+
+- **Threads are flat** (+0.85/h, CI spans zero). N-2 adds ~4–5 threads *per visit*; one visit that
+  never ends adds none. So this is not the ARCore executor leak.
+- **It is on the fixed build.** N-1 is repaired here, and N-1 was a per-renderer leak — one
+  renderer, one leak, not a rate.
+- **It is a rate, not a step.** N-1 and N-2 are quantised per AR visit. This accrues with time in
+  AR, which no enter/leave benchmark can see.
+
+Recorded as **N-12**. Unattributed: attribution needs `heapprofd`, which was unavailable all
+session (`environment.md`).
+
+### What it means in the field
+
+A surveyor who opens AR and works in it continuously is the normal case, not an edge case.
+At +22 MB/h, an 8-hour day in AR would imply ~175 MB of native growth. **That extrapolation is
+20× the measured window and is not a prediction** — growth may well plateau once ARCore's internal
+caches fill. Nothing here measures that, and §3 says how to find out.
+
+Two things make it less alarming than the arithmetic suggests: native heap is outside the 256 MiB
+Java cap (`model-capacity.md`), and PSS at the end of 35 minutes was 701 MB on an 11.2 GiB device.
+It is also not obviously the same phenomenon as the per-visit leak, so the fix does not address it.
+
+## 3. What this does not establish
+
+- **One run.** 34.9 minutes, one device, one build, screen never touched.
+- **A static scene.** The tablet lay on a desk; the camera saw an unchanging indoor view and the
+  device never moved. ARCore's plane and feature-point accumulation under a *moving* tablet is the
+  realistic case and is certainly different — probably worse. Needs D14, which needs a person.
+- **No attribution.** Which allocator grows is unknown without `heapprofd`.
+- **No plateau test.** The question that matters — does it level off? — needs 2–4 uninterrupted
+  hours. Recorded in `manual-validation-required.md`.
+
+## 4. Segment B — 84.5 minutes of accidental, clean non-AR soak
+
+Not what was asked for, but the longest uninterrupted non-AR window of the session, and
+**uncontaminated**: throughout it the device was untouched while host-side work went on elsewhere.
+That is the flaw that cost D9 most of its data (`continuous-soak.md`).
+
+| metric | slope / hour | 95 % CI | range | significant? |
+|---|---:|---:|---|---|
+| total PSS | +3.54 MB | ±1.76 | 299.4 → 358.8 MB | yes |
+| native heap | +1.68 MB | ±0.86 | 76.4 → 102.8 MB | yes |
+| java heap | +0.39 MB | ±0.86 | 40.7 → 71.1 MB | **no** |
+| graphics | +0.64 MB | ±0.35 | 105.2 → 108.2 MB | yes |
+| threads | +0.62 | ±0.21 | 84 → 87 | yes |
+
+**Independently corroborates D9.** D9 measured +1.33 ±4.05 MB/h PSS and +2.61 ±2.33 MB/h native
+over 39.6 min; this gives +3.54 ±1.76 and +1.68 ±0.86 over 84.5 min. The intervals overlap on both
+metrics, from two separate processes on two different screens. Research question 12 now rests on
+**~124 usable non-AR minutes across two independent runs**, not 40.
+
+The slopes are "significant" only because the scatter is small; 3.5 MB/h is ~1 % of PSS per hour
+and within the ~25–30 MB idle oscillation documented in `environment.md`. Against segment A's
++22 MB/h native in AR, the non-AR application is quiet by a factor of ~13.
+
+## Conditions
+
+- Tablet charging throughout; **no thermal throttling across 125 min** — status 0 end to end.
+- Receiver streaming; app fullscreen and maximised (B-1 resolved).
+- Device physically stationary, screen untouched for the whole window.
+
+Reproduce: `python -I scripts/bench/overnight.py --run ar_soak_30 --repeat <tag>`, then the
+segmented regression in `scripts/bench/soakstat.py`.

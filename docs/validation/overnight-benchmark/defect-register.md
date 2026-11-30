@@ -306,3 +306,35 @@ enum for a Low-severity wording issue was not worth invalidating that at this po
 pessimistic; N-11 is the consequence a user actually meets. Re-deriving the budget constant (the
 N-3 recommendation) would narrow this gap but **not** close it — the message would still be quoting
 constants rather than the limit in force, so both need doing.
+
+---
+
+## N-12 — Native heap grows ~22 MB/hour while the user simply stays in AR — **Confirmed (single 35-min run), unattributed**
+
+| | |
+|---|---|
+| Severity | **Medium**, pending a plateau test — would be High if growth proves unbounded |
+| Component | Unknown — ARCore, Filament, or the app's own AR path; not attributed |
+| On `main`? | Yes, **and on the fix branch** — `1b24c48e` does not address it |
+| User impact | ~22 MB native heap per hour of continuous AR use, the normal field workflow |
+
+**Finding.** Over 34.9 min of verified continuous AR on the *fixed* build, native heap rose
+205.8 → 227.2 MB: **+21 to +22 MB/h** after warm-up (+25.85 ±2.63 MB/h raw; +22.51 ±1.55 dropping
+5 min; +21.64 ±1.85 dropping 10 min). Monotone across all seven 5-minute buckets. Total PSS
++24.46 ±6.26 MB/h.
+
+**Distinct from N-1 and N-2.** Threads are flat (+0.85/h, CI ±1.54 — spans zero), so it is not the
+ARCore executor leak, which is quantised per *visit*. N-1 is fixed on this build and was also
+per-renderer, not per-unit-time. This is a rate that accrues with time spent in AR, which no
+enter/leave benchmark in this directory can observe.
+
+**Evidence.** `ar-soak.md` §2 — regression, warm-up sensitivity and bucket means. Raw data
+`$BENCH_OUT/ar_soak_120_fix1/metrics.csv`, segment pid 28741 only.
+
+**Not established.** One run; a static scene on a stationary desk; no attribution (`heapprofd`
+unavailable); **no plateau test** — whether growth levels off once ARCore's caches fill is the
+question that decides the severity, and it needs 2–4 uninterrupted hours. Do not extrapolate the
+rate to a working day: that would be 20× the measured window.
+
+**Correction.** None yet — attribution must come first. Highest-value next measurement in this
+directory.
