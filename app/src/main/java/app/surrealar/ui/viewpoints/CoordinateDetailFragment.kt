@@ -96,6 +96,9 @@ class CoordinateDetailFragment : Fragment() {
     private var displayedPosition: app.surrealar.coords.ConvertedPosition? = null
     private var modelBindGeneration=0L
     private var markerJob: kotlinx.coroutines.Job? = null
+    private var comparisonJob:kotlinx.coroutines.Job?=null
+    private var comparisonDialog:androidx.appcompat.app.AlertDialog?=null
+    private var comparisonGeneration=0L
 
     // Header
     private var textName: TextView? = null
@@ -282,6 +285,47 @@ class CoordinateDetailFragment : Fragment() {
         return v
     }
 
+    private fun clearComparison(){
+        comparisonGeneration++
+        comparisonJob?.cancel();comparisonJob=null
+        comparisonDialog?.dismiss();comparisonDialog=null
+    }
+
+    private fun compareCoordinates(){
+        val a=lastCoordinate ?: return
+        if(a.id!=currentId)return
+        clearComparison()
+        val token=comparisonGeneration
+        comparisonJob=viewLifecycleOwner.lifecycleScope.launch {
+            val points=withContext(Dispatchers.IO){viewModel.allCoordinates.first()}
+            if(token!=comparisonGeneration || currentId!=a.id || lastCoordinate!=a)return@launch
+            val choices=points.filter{it.id!=a.id}
+            if(choices.isEmpty()){showSnackbar("Save another coordinate to compare");return@launch}
+            val labels=choices.map{it.name.ifBlank{"Unnamed coordinate"}+" · "+it.id.take(8)}.toTypedArray()
+            comparisonDialog=MaterialAlertDialogBuilder(requireContext()).setTitle("Compare with "+a.name)
+                .setItems(labels){_,i->showComparison(a,choices[i],token)}
+                .setNegativeButton("Cancel",null).show()
+        }
+    }
+
+    private fun showComparison(a:Coordinate,b:Coordinate,token:Long){
+        val s=coordSystemSettings
+        val heightVersion=coordinateSystemService.heightDataVersion.value
+        comparisonJob=viewLifecycleOwner.lifecycleScope.launch {
+            val description=withContext(Dispatchers.IO){
+                val points=viewModel.allCoordinates.first()
+                if(points.none{it==a} || points.none{it==b})null
+                else runCatching{app.surrealar.coords.SavedCoordinateComparison.describe(a,b,s,coordinateSystemService)}
+                    .getOrElse{"Comparison unavailable: invalid coordinate or conversion."}
+            }
+            if(token!=comparisonGeneration || currentId!=a.id || lastCoordinate!=a ||
+                coordSystemSettings!=s || coordinateSystemService.heightDataVersion.value!=heightVersion)return@launch
+            if(description==null){showSnackbar("Coordinates changed; select them again");return@launch}
+            comparisonDialog=MaterialAlertDialogBuilder(requireContext()).setTitle("Saved coordinate comparison")
+                .setMessage(description).setPositiveButton("Close",null).show()
+        }
+    }
+
     private fun copyUnavailable() {
         Toast.makeText(requireContext(),"Displayed coordinate unavailable; nothing copied",Toast.LENGTH_SHORT).show()
     }
@@ -297,6 +341,7 @@ class CoordinateDetailFragment : Fragment() {
     override fun onResume()    { super.onResume();    mapView?.onResume() }
     override fun onPause()     { super.onPause();     mapView?.onPause() }
     override fun onDestroyView() {
+        clearComparison()
         markerJob?.cancel()
         markerJob = null
         modelBindGeneration++
@@ -314,6 +359,7 @@ class CoordinateDetailFragment : Fragment() {
         viewModel = ViewModelProvider(this)[CoordinatesViewModel::class.java]
 
         view.findViewById<View>(R.id.btn_edit_coordinate)?.setOnClickListener { launchEditDialog() }
+        view.findViewById<View>(R.id.btn_compare_coordinates)?.setOnClickListener { compareCoordinates() }
         currentId = savedInstanceState?.getString(ARG_ID) ?: currentId ?: arguments?.getString(ARG_ID)
         selectedId.value=currentId
 
@@ -479,6 +525,8 @@ class CoordinateDetailFragment : Fragment() {
     // ── State: empty ───────────────────────────────────────────────────────────
 
     private fun showEmpty() {
+        clearComparison()
+        view?.findViewById<View>(R.id.btn_compare_coordinates)?.visibility=View.GONE
         markerJob?.cancel()
         markerJob = null
         lastCoordinate=null
@@ -496,7 +544,9 @@ class CoordinateDetailFragment : Fragment() {
 
     private fun bindCoordinate(c: Coordinate) {
         if(c.id!=currentId || view==null)return
+        if(lastCoordinate!=c)clearComparison()
         lastCoordinate = c
+        view?.findViewById<View>(R.id.btn_compare_coordinates)?.visibility=View.VISIBLE
         displayedPosition=null
         textEmpty?.visibility = View.GONE
         textName?.text = c.name.ifBlank { "—" }

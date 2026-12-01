@@ -33,6 +33,7 @@ internal class SelectedCoordinateController(
     private val camera: MapCameraController,
     private val mapUiVm: MapUiStateViewModel,
     private val coordinateSystemService: CoordinateSystemService,
+    private val conversionCache:MapConversionCache?=null,
     private val modelRepository: ModelRepository,
     private val liveLatLng: () -> LatLng?,
     /** The selection changed (the drawer highlights the row). */
@@ -43,6 +44,7 @@ internal class SelectedCoordinateController(
     var selectedCoordinateId: String? = null
         private set
 
+    private var iconJob:kotlinx.coroutines.Job?=null
     private var selectedCoordinateCard: View? = null
     private var imgSelectedIcon: ImageView? = null
     private var txtSelectedName: TextView? = null
@@ -85,6 +87,7 @@ internal class SelectedCoordinateController(
     }
 
     fun onDestroyView() {
+        iconJob?.cancel();iconJob=null
         selectedCoordinateCard = null; imgSelectedIcon = null; txtSelectedName = null
         txtSelectedCoords = null; txtSelectedElevation = null; layoutSelectedLive = null
         txtSelectedDistance = null; txtSelectedBearing = null; layoutSelectedCapture = null
@@ -116,6 +119,7 @@ internal class SelectedCoordinateController(
     }
 
     fun dismissSelectedCoordinate() {
+        iconJob?.cancel();iconJob=null
         selectedCoordinateId = null
         mapUiVm.update { it.copy(selectedCoordinateId = null) }
         selectedCoordinateCard?.visibility = View.GONE
@@ -127,31 +131,19 @@ internal class SelectedCoordinateController(
         selectedCoordinateCard?.visibility = View.VISIBLE
         txtSelectedName?.text = coord.name.ifBlank { "—" }
         // Position and height in the system chosen under Settings → Coordinates.
-        txtSelectedCoords?.text = coordinateSystemService.positionText(coord, latLonDecimals = 7)
-        txtSelectedElevation?.text = "Elev: " + coordinateSystemService.heightText(coord)
+        val (position,height)=MapCoordinatePresentation.describe(coordinateSystemService,coord,conversionCache)
+        txtSelectedCoords?.text=position
+        txtSelectedElevation?.text="Elev: "+height
         loadCoordinateIconIntoView(coord, imgSelectedIcon)
 
-        // Live relationship (distance + bearing from the current position) — uses the existing map
-        // math; hidden when there is no live fix. Does not affect stakeout.
-        val live = liveLatLng()
-        if (live != null) {
-            val target = markers.plottedPosition(coord.id) ?: return
-            val dist = calculateDistance(live, target)
-            val bearing = calculateBearing(live, target)
-            txtSelectedDistance?.text = "Distance: " + coordinateSystemService.distanceText(dist)
-            // Azimuth (0–360° from true north) plus the surveyor's quadrant bearing, e.g.
-            // "Azimuth: 45.3° (N 45°18′ E)".
-            txtSelectedBearing?.text = "Azimuth: " + app.surrealar.util.AzimuthFormat.azimuthText(bearing, 1) +
-                " (" + app.surrealar.util.AzimuthFormat.quadrantBearing(bearing) + ")"
-            layoutSelectedLive?.visibility = View.VISIBLE
-        } else {
-            layoutSelectedLive?.visibility = View.GONE
-        }
+        refreshLiveRelationship()
 
         // Capture-quality summary from the SAVED point metadata (not live receiver status).
         val sourceText = CoordinateText.captureSourceText(coord)
-        val accText = coord.horizontalAccuracyM?.let {
-            String.format(Locale.getDefault(), "Accuracy: ±%.2f m", it)
+        val accText=app.surrealar.ui.viewpoints.StoredMeasurementDetails.horizontal(coord)?.let {
+            "H accuracy: ±"+coordinateSystemService.lengthText(it,3)+" ("+
+                app.surrealar.ui.viewpoints.StoredMeasurementDetails.accuracyQualifier(
+                    app.surrealar.ui.viewpoints.StoredMeasurementDetails.horizontalOrigin(coord))+")"
         }
         txtSelectedSource?.text = sourceText.orEmpty()
         txtSelectedSource?.visibility = if (sourceText != null) View.VISIBLE else View.INVISIBLE
@@ -161,19 +153,36 @@ internal class SelectedCoordinateController(
             if (sourceText != null || accText != null) View.VISIBLE else View.GONE
     }
 
+    fun refreshLiveRelationship() {
+        val coord=selectedCoordinateId?.let(markers::coordinate)
+        val live=liveLatLng()
+        val target=coord?.let { markers.plottedPosition(it.id) }
+        if(live==null || target==null) {
+            txtSelectedDistance?.text="—";txtSelectedBearing?.text="—"
+            layoutSelectedLive?.visibility=View.GONE
+            return
+        }
+        val dist=calculateDistance(live,target)
+        val bearing=calculateBearing(live,target)
+        txtSelectedDistance?.text="Ellipsoidal distance: "+coordinateSystemService.distanceText(dist)
+        txtSelectedBearing?.text="True azimuth: "+app.surrealar.util.AzimuthFormat.azimuthText(bearing,1)
+        layoutSelectedLive?.visibility=View.VISIBLE
+    }
+
     private fun loadCoordinateIconIntoView(coord: Coordinate, iv: ImageView?) {
+        iconJob?.cancel();iconJob=null
         iv ?: return
         val modelId = coord.linkedModelId
         if (modelId != null) {
             iv.setImageResource(R.drawable.ic_pin)
-            scope().launch {
+            iconJob=scope().launch {
                 val bmp = withContext(Dispatchers.IO) {
                     try {
                         val path = modelRepository.getModelById(modelId)?.thumbnailFilePath ?: return@withContext null
-                        BitmapFactory.decodeFile(path)
-                    } catch (_: Exception) { null }
+                        app.surrealar.util.ThumbnailBitmaps.decodeSampled(path)
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                 }
-                if (bmp != null) { iv.clearColorFilter(); iv.setImageBitmap(bmp) }
+                if (bmp != null && imgSelectedIcon===iv && selectedCoordinateId==coord.id && markers.coordinate(coord.id)?.linkedModelId==modelId) { iv.clearColorFilter(); iv.setImageBitmap(bmp) }
             }
         } else {
             val iconName = coord.displayIconKey ?: ""

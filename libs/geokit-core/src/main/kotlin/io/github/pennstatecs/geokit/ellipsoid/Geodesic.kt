@@ -17,6 +17,21 @@ public object Geodesic {
     /** North/east components (metres) of the geodesic from one point to another. */
     public data class NorthEast(val northM: Double, val eastM: Double)
 
+    /** Single inverse calculation. Reverse azimuth points from the second endpoint back to the first.
+     * Azimuths are undefined for coincident points; offsets are distance resolved along the initial azimuth. */
+    public class InverseMeasurement(public val distanceM:Double,public val forwardAzimuth:Double?,
+        public val reverseAzimuth:Double?,public val northM:Double,public val eastM:Double)
+
+    public fun inverseMeasurement(fromLatDeg:Double,fromLonDeg:Double,toLatDeg:Double,toLonDeg:Double):InverseMeasurement {
+        require(fromLatDeg in -90.0..90.0 && toLatDeg in -90.0..90.0 &&
+            fromLonDeg in -180.0..180.0 && toLonDeg in -180.0..180.0)
+        val r=wgs84.Inverse(fromLatDeg,fromLonDeg,toLatDeg,toLonDeg,GeodesicMask.DISTANCE or GeodesicMask.AZIMUTH)
+        if(r.s12==0.0)return InverseMeasurement(0.0,null,null,0.0,0.0)
+        fun normalize(d:Double):Double=(d%360.0+360.0)%360.0
+        val a=Math.toRadians(r.azi1)
+        return InverseMeasurement(r.s12,normalize(r.azi1),normalize(r.azi2+180.0),r.s12*cos(a),r.s12*sin(a))
+    }
+
     /** Geodesic (shortest) distance on the ellipsoid, metres. */
     public fun distanceM(fromLatDeg: Double, fromLonDeg: Double, toLatDeg: Double, toLonDeg: Double): Double =
         wgs84.Inverse(fromLatDeg, fromLonDeg, toLatDeg, toLonDeg, GeodesicMask.DISTANCE).s12

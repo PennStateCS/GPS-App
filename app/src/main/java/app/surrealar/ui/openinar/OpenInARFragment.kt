@@ -1958,8 +1958,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if (DiagnosticsLogger.debugEnabled) for (item in geoItems) {
             val c = item.coordWithModel.coordinate
             DiagnosticsLogger.d(DIAG) {
-                val dM  = Geodesic.distanceM(gnssFix.latDeg, gnssFix.lonDeg, item.lat, item.lng)
-                val brg = Geodesic.initialBearingDeg(gnssFix.latDeg, gnssFix.lonDeg, item.lat, item.lng)
+                val measurement=Geodesic.inverseMeasurement(gnssFix.latDeg,gnssFix.lonDeg,item.lat,item.lng)
+                val dM=measurement.distanceM
+                val brg=measurement.forwardAzimuth ?: 0.0
                 "Anchor input coordId=${c.id} " +
                     "hasAltitude=${c.altitude.isFinite()} " +
                     "distFromFixM=${"%.1f".format(dM)} bearingDeg=${"%.0f".format(brg)} " +
@@ -2616,7 +2617,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             val coord = entry.coordWithModel.coordinate
             val entryModelFilePath = entry.modelFilePath
             val plot = entry.coordWithModel.plottedPosition
-            val distM = Geodesic.distanceM(userLat, userLon, plot.latDeg, plot.lonDeg)
+            val measurement=Geodesic.inverseMeasurement(userLat,userLon,plot.latDeg,plot.lonDeg)
+            val distM=measurement.distanceM
             // Model-visibility decision (shared with the bottom sheet via ArVisibilityLogic): eligibility
             // (has model + in range unless ALL) AND selection (SELECTED mode). Computed regardless of this
             // anchor's tracking so a visible-but-not-tracking model stays in the Filament scene (no
@@ -2665,8 +2667,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 cubeRenderer?.draw(mvp, entry.rgba[0], entry.rgba[1], entry.rgba[2], entry.rgba[3])
             }
 
-            val bearing = Geodesic.initialBearingDeg(userLat, userLon, plot.latDeg, plot.lonDeg)
-            val subtext = "${coordinateSystemService.distanceText(distM)} ${Compass.point8(bearing)}"   // units per Settings → Coordinates
+            val direction=measurement.forwardAzimuth?.let { Compass.point8(it) }.orEmpty()
+            val subtext = "${coordinateSystemService.distanceText(distM)} $direction".trimEnd()   // units per Settings → Coordinates
 
             val pinWorldPos = floatArrayOf(model[12], model[13] + 0.6f, model[14], 1f)
             val screenProj = projectToScreen(pinWorldPos, vp, surfaceWidth, surfaceHeight)
@@ -2845,10 +2847,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val anchorDebug: List<AnchorDebugEntry> = if (!panelOpen) emptyList() else geoAnchors.map { entry ->
             val coord = entry.coordWithModel.coordinate
             val plot = entry.coordWithModel.plottedPosition
-            val distM = if (camLat != null && camLon != null)
-                Geodesic.distanceM(camLat, camLon, plot.latDeg, plot.lonDeg) else -1.0
-            val bear = if (camLat != null && camLon != null)
-                Geodesic.initialBearingDeg(camLat, camLon, plot.latDeg, plot.lonDeg) else 0.0
+            val measurement=if(camLat!=null && camLon!=null)
+                Geodesic.inverseMeasurement(camLat,camLon,plot.latDeg,plot.lonDeg) else null
+            val distM=measurement?.distanceM ?: -1.0
+            val bear=measurement?.forwardAzimuth ?: 0.0
             AnchorDebugEntry(
                 name     = coord.name,
                 coordId  = coord.id,
@@ -2862,12 +2864,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             // Still resolving: shown so the panel's terrain tally keeps reading TASK_IN_PROGRESS.
             val coord = p.coordWithModel.coordinate
             val plot = p.coordWithModel.plottedPosition
+            val measurement=if(camLat!=null && camLon!=null)
+                Geodesic.inverseMeasurement(camLat,camLon,plot.latDeg,plot.lonDeg) else null
             AnchorDebugEntry(
                 name = coord.name, coordId = coord.id, tracking = false,
-                distM = if (camLat != null && camLon != null)
-                    Geodesic.distanceM(camLat, camLon, plot.latDeg, plot.lonDeg) else -1.0,
-                bear = if (camLat != null && camLon != null)
-                    Geodesic.initialBearingDeg(camLat, camLon, plot.latDeg, plot.lonDeg) else 0.0,
+                distM = measurement?.distanceM ?: -1.0,
+                bear = measurement?.forwardAzimuth ?: 0.0,
                 hasModel = p.coordWithModel.modelFilePath != null,
                 terrainState = "TASK_IN_PROGRESS",
             )

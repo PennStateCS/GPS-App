@@ -42,7 +42,7 @@ class HardcodedColorGuardTest {
         // marker-bitmap border, live accuracy circle + trail, boundary lines, stakeout line.
         "ui/rendermap/CoordinateMarkerLayer.kt" to 1,
         "ui/viewpoints/CoordinateDetailFragment.kt" to 1,
-        "ui/rendermap/LiveTrackingController.kt" to 3,
+        "ui/rendermap/LiveTrackingController.kt" to 1,
         "ui/rendermap/MapOverlayController.kt" to 2,
         "ui/rendermap/StakeoutController.kt" to 1,
     )

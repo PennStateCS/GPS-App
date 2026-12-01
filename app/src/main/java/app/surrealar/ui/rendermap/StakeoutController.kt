@@ -63,6 +63,7 @@ internal class StakeoutController(
     /** The view-lifecycle scope (stale watcher dies with the view). */
     private val scope: () -> CoroutineScope,
     private val coordinateSystemService: CoordinateSystemService,
+    private val conversionCache:MapConversionCache?=null,
     private val currentFix: () -> Fix?,
     private val liveLatLng: () -> LatLng?,
     private val compassHeading: () -> Double?,
@@ -96,6 +97,7 @@ internal class StakeoutController(
     var isStakeoutMode = false
         private set
     private var stakeoutTarget: LatLng? = null
+    private var targetRecord:Coordinate?=null
     private var stakeoutMarker: Marker? = null
     private var stakeoutLine: Polyline? = null
     private var lastStakeoutMarkerHue: Float? = null
@@ -220,6 +222,7 @@ internal class StakeoutController(
             stopStakeout(reason = "Stakeout target was removed")
             return
         }
+        targetRecord=c
         val plot = app.surrealar.coords.StoredDatum.plot(c)
         val latLng = LatLng(plot.latDeg, plot.lonDeg)
         val moved = latLng != stakeoutTarget
@@ -313,6 +316,7 @@ internal class StakeoutController(
     /** Stakes out a saved coordinate (selected-point card "Stakeout"). */
     fun startForCoordinate(coord: Coordinate) {
         val id = coord.id
+        targetRecord=coord
         val plot = app.surrealar.coords.StoredDatum.plot(coord)
         val latLng = LatLng(plot.latDeg, plot.lonDeg)
 
@@ -347,6 +351,7 @@ internal class StakeoutController(
         isStakeoutMode = false
         stakeoutPanel?.visibility = View.GONE
         stakeoutTarget = null
+        targetRecord=null
         stakeoutTargetId = null
         targetLabel = "—"
         isTargetConfirmed = true
@@ -376,6 +381,7 @@ internal class StakeoutController(
         if (!isStakeoutMode) return false
         try {
             stakeoutTarget = latLng
+            targetRecord=null
             stakeoutTargetId = null   // free map-tap target (not tied to a saved coordinate)
             isTargetConfirmed = true
             lastStakeoutFixElapsedMs = null
@@ -400,17 +406,24 @@ internal class StakeoutController(
         if (!isStakeoutMode) return
         // A restored saved-point target is not used until the database confirms it still exists,
         // and a fix replayed while the feed is stale is not a live position.
-        if (!isTargetConfirmed || isFixStale()) return
+        if (!isTargetConfirmed || isFixStale()) { onPositionLost();return }
+        if(currentFix()?.provider==io.github.pennstatecs.geokit.gnss.model.Provider.REPLAY) { onPositionLost();txtStakeoutStatus?.text="Replay — live stakeout unavailable";return }
         lastStakeoutFixElapsedMs = clock.nowMs()
         try {
             // Distance + bearing: WGS84 geodesic (geokit-core Geodesic).
-            val distance = calculateDistance(currentPos, target)
-            val bearing = calculateBearing(currentPos, target)
+            val fix=currentFix()
+            val acc=fix?.let(app.surrealar.gnss.status.LiveMeasurementQuality::horizontal)
+            val reported=fix?.let(app.surrealar.gnss.status.LiveMeasurementQuality::horizontalReported)==true
+            val calculation=io.github.pennstatecs.geokit.stakeout.StakeoutCalculation.calculate(
+                currentPos.latitude,currentPos.longitude,target.latitude,target.longitude,
+                settings.toleranceMeters,acc,reported,settings.warningAccuracyMeters)
+            val distance=calculation.measurement.distanceM
+            val bearing=calculation.measurement.forwardAzimuth ?: 0.0
             // Distance in the units chosen under Settings → Coordinates.
             txtStakeoutDistance?.text = coordinateSystemService.distanceText(distance)
             // Azimuth (0–360° from true north, under the "Azimuth" caption), e.g. "42°". Not called a
             // bearing: in survey use a bearing is the quadrant form (N 42° E).
-            txtStakeoutBearing?.text = app.surrealar.util.AzimuthFormat.azimuthText(bearing)
+            txtStakeoutBearing?.text = calculation.measurement.forwardAzimuth?.let { app.surrealar.util.AzimuthFormat.azimuthText(it) } ?: "—"
             val tol = settings.toleranceMeters
             // Same thresholds; theme-aware semantic colours (the fixed #4CAF50 / #FF9800 were 2.8 / 2.2:1 on
             // the light card, below even the large-text minimum).
@@ -422,22 +435,41 @@ internal class StakeoutController(
             txtStakeoutDistance?.let { val color = tone.foreground(it); it.setTextColor(color); txtStakeoutBearing?.setTextColor(color) }
 
             // Display-only north/east offsets (true north, local tangent plane) in the chosen units.
-            val (dN, dE) = northEastDeltaMeters(currentPos, target)
+            val dN=calculation.measurement.northM;val dE=calculation.measurement.eastM
             txtStakeoutDelta?.text =
-                "ΔN ${coordinateSystemService.deltaText(dN, 2)}    ΔE ${coordinateSystemService.deltaText(dE, 2)}"
+                "Local ΔN ${coordinateSystemService.deltaText(dN, 2)}    ΔE ${coordinateSystemService.deltaText(dE, 2)}"
 
             // State line: within tolerance vs. which way to move.
+            val status=calculation.status
             txtStakeoutStatus?.text =
-                if (distance < tol) "Within tolerance"
+                if(status==io.github.pennstatecs.geokit.stakeout.StakeoutStatus.AT_TARGET ||
+                    status==io.github.pennstatecs.geokit.stakeout.StakeoutStatus.WITHIN_TOLERANCE)
+                    "Measured distance within tolerance"
                 else "Move ${compassDirectionWord(bearing)}"
 
-            updateStakeoutAccuracy()
+            updateVerticalReadout()
+            updateStakeoutAccuracy(calculation)
             updateStakeoutMarkerColor(distance)
             updateStakeoutLine(currentPos, target)
             updateGuidance(distance, bearing)
         } catch (e: Exception) {
             logFail("stakeout.calculations", e)
         }
+    }
+
+    private fun updateVerticalReadout() {
+        val target=targetRecord ?: return
+        val fix=currentFix() ?: return
+        val s=coordinateSystemService.settings
+        val comparison=runCatching {
+            MapVerticalComparison.compare(coordinateSystemService.elevationOfFix(fix,s),
+                (conversionCache?.details(target,s) ?: coordinateSystemService.coordinateDetails(target,s)).second)
+        }.getOrNull()
+        val delta=comparison?.deltaM
+        val label=if(delta==null) "Vertical: "+(comparison?.reason ?: "Unavailable")
+        else "Vertical: "+coordinateSystemService.deltaText(delta,3)+" target − current · "+
+            io.github.pennstatecs.geokit.stakeout.StakeoutCalculation.cutFill(delta).name.lowercase().replace('_',' ')+" · "+comparison.reason
+        txtStakeoutDelta?.append("\n"+label)
     }
 
     /** Target is set but there is no live fix yet — show a clear "waiting" state. Display-only. */
@@ -447,27 +479,43 @@ internal class StakeoutController(
         txtStakeoutDelta?.text = "—"
         txtStakeoutStatus?.text = "Waiting for live position…"
         txtStakeoutAccuracy?.visibility = View.GONE
+        if (isGuidanceActive) {
+            showGuidanceControls()
+        } else {
+            imgStakeoutArrow?.visibility=View.GONE
+            txtStakeoutHeadingNote?.visibility=View.GONE
+        }
+        stakeoutLine?.remove();stakeoutLine=null
+    }
+
+    fun onPositionLost() {
+        lastStakeoutFixElapsedMs=null
+        feedbackGate.reset()
+        if(isStakeoutMode)showStakeoutWaiting()
     }
 
     /** Re-render the stakeout card from the latest fix, or the waiting state if none yet. */
     private fun refreshStakeout() {
         val fix = liveLatLng()
-        if (fix != null) updateStakeoutCalculations(fix) else showStakeoutWaiting()
+        if (fix != null) updateStakeoutCalculations(fix) else onPositionLost()
     }
 
     /** Live horizontal accuracy (the only GNSS detail in the card) + non-blocking low-accuracy warning. */
-    private fun updateStakeoutAccuracy() {
+    private fun updateStakeoutAccuracy(calculation:io.github.pennstatecs.geokit.stakeout.StakeoutCalculation.Result) {
         val tv = txtStakeoutAccuracy ?: return
-        val acc = currentFix()?.hAccM
-        if (acc == null || acc <= 0.0) { tv.visibility = View.GONE; return }
+        val fix=currentFix()
+        val acc=fix?.let(app.surrealar.gnss.status.LiveMeasurementQuality::horizontal)
+        val reported=fix?.let(app.surrealar.gnss.status.LiveMeasurementQuality::horizontalReported)==true
+        if(acc==null) {tv.visibility=View.VISIBLE;tv.text="Horizontal accuracy unavailable; proximity only";tv.setTextColor(app.surrealar.ui.theme.StatusTone.WARNING.foreground(tv));return}
         tv.visibility = View.VISIBLE
-        if (acc > settings.warningAccuracyMeters) {
-            tv.text = String.format(
-                Locale.getDefault(), "Accuracy ±%.2f m · Low accuracy — stakeout may be unreliable", acc
-            )
+        val label="H accuracy ±"+coordinateSystemService.lengthText(acc,3)+" ("+app.surrealar.gnss.status.LiveMeasurementQuality.originLabel(fix?.provenance?.measurements?.horizontalAccuracy)+")"
+        val confidence=calculation.confidence
+        val extends=confidence==io.github.pennstatecs.geokit.stakeout.StakeoutConfidence.Assessment.RADIUS_EXTENDS_OUTSIDE
+        if (calculation.lowAccuracy || !reported || extends) {
+            tv.text=label+if(extends)" · reported radius extends outside tolerance; proximity only" else " · accuracy caution — proximity only"
             tv.setTextColor(app.surrealar.ui.theme.StatusTone.ERROR.foreground(tv))
         } else {
-            tv.text = String.format(Locale.getDefault(), "Accuracy ±%.2f m", acc)
+            tv.text=label+if(confidence==io.github.pennstatecs.geokit.stakeout.StakeoutConfidence.Assessment.RADIUS_FITS) " · reported radius fits (not proof of arrival)" else ""
             tv.setTextColor(stakeoutAccuracyDefaultColor)
         }
     }
@@ -475,9 +523,6 @@ internal class StakeoutController(
     private fun compassDirectionWord(bearing: Double): String =
         io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.directionWord(bearing)
 
-    /** Local north/east offsets (metres) from [from] to [to] — same WGS84 frame as distance/bearing. */
-    private fun northEastDeltaMeters(from: LatLng, to: LatLng): Pair<Double, Double> =
-        io.github.pennstatecs.geokit.ellipsoid.Geodesic.northEastDeltaM(from.latitude, from.longitude, to.latitude, to.longitude).let { it.northM to it.eastM }
 
     // ── Stakeout guidance mode (display + feedback only) ───────────────────────
 
@@ -524,9 +569,7 @@ internal class StakeoutController(
                     lastStakeoutFixElapsedMs, clock.nowMs(), STAKEOUT_STALE_FIX_MS
                 )
                 if (stale) {
-                    txtStakeoutStatus?.text = "Waiting for live position…"
-                    txtStakeoutHeadingNote?.visibility = View.GONE
-                    feedbackGate.reset()
+                    onPositionLost()
                 }
                 kotlinx.coroutines.delay(STAKEOUT_STALE_TICK_MS)
             }
@@ -571,6 +614,7 @@ internal class StakeoutController(
         )
         val relative = io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.relativeBearing(bearingToTargetDeg, heading)
         // Arrow shows the relative direction when heading is known, else points at the map-north bearing.
+        imgStakeoutArrow?.visibility=View.VISIBLE
         imgStakeoutArrow?.rotation = (relative ?: bearingToTargetDeg).toFloat()
         logHeadingSource(source)
         if (source == HeadingSource.NORTH_UP) {
