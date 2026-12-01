@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 internal class FakeGnssStatusDeps(
     override val frames: MutableStateFlow<ToolbarFrame?> = MutableStateFlow(GnssReportFixtures.frame()),
     override val selection: MutableStateFlow<ReceiverSelectionState> = MutableStateFlow(GnssReportFixtures.selection),
-    override val liveSource: MutableStateFlow<LiveSourceState> = MutableStateFlow(GnssReportFixtures.live(ReceiverUiFixtures.fix())),
+    override val liveSource: MutableStateFlow<LiveSourceState> = MutableStateFlow(GnssReportFixtures.live(frames.value?.inputs?.fix)),
     override val receiverSettings: MutableStateFlow<ExternalReceiverSettings> = MutableStateFlow(GnssReportFixtures.receiver),
     override val battery: MutableStateFlow<ReceiverBattery?> = MutableStateFlow(ReceiverBattery(82, true)),
     override val deviceInfo: MutableStateFlow<ReceiverDeviceInfo?> = MutableStateFlow(null),
@@ -87,7 +87,9 @@ class GnssStatusSheetTest {
         val rows = root.findViewById<LinearLayout>(R.id.gnss_report_rows)
         val ageRow = findRow(rows, "Correction age")
         assertNotNull(ageRow)
-        deps.frames.value = GnssReportFixtures.frame(ReceiverUiFixtures.fix(diffAge = 3.4))
+        val updatedFix = ReceiverUiFixtures.fix(diffAge = 3.4)
+        deps.frames.value = GnssReportFixtures.frame(updatedFix)
+        deps.liveSource.value = GnssReportFixtures.live(updatedFix)
         idleMain()
         val after = findRow(rows, "Correction age")
         assertSame(ageRow, after)
