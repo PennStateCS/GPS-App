@@ -4,7 +4,7 @@ import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.repository.CoordinateRepository
 import io.github.pennstatecs.geokit.ar.model.ModelMove
 import javax.inject.Inject
-import kotlin.math.abs
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
 import kotlin.math.roundToLong
 
 /**
@@ -33,7 +33,7 @@ class SaveModelMoveUseCase @Inject constructor(private val repository: Coordinat
             modelMoveNorthM = total(c.modelMoveNorthM, move.northM),
             modelMoveUpM = total(c.modelMoveUpM, move.upM),
             modelYawDeg = if (move.yawDeg == 0f) c.modelYawDeg
-                          else normalizeDeg((c.modelYawDeg?.toFloat() ?: fallbackYawDeg) + move.yawDeg),
+                          else addYaw(c.modelYawDeg, fallbackYawDeg, move.yawDeg),
             updatedAt = nowMs,
         )
 
@@ -44,13 +44,24 @@ class SaveModelMoveUseCase @Inject constructor(private val repository: Coordinat
             return if (mm == 0L) null else mm / 1000.0
         }
 
-        /** Degrees in (-180, 180], to 0.1°. */
-        fun normalizeDeg(deg: Float): Double {
-            var d = deg.toDouble() % 360.0
+        /** Preserve stored Double precision; only the session delta and fallback are Float.
+         * Use the same invalid-value fallback as the placement resolver. Reduce each angle
+         * before addition so even large legacy angles cannot swallow a small correction.
+         * No decimal quantization: manual turn increments are an editing policy, not storage.
+         */
+        fun addYaw(saved: Double?, fallbackYawDeg: Float, sessionYawDeg: Float): Double {
+            require(sessionYawDeg.isFinite()) { "Yaw correction must be finite" }
+            val base = PlacementResolution.finite(saved, fallbackYawDeg.toDouble())
+            return normalizeDeg(normalizeDeg(base) + normalizeDeg(sessionYawDeg.toDouble()))
+        }
+
+        /** Degrees in (-180, 180], canonical positive zero, with no rounding step. */
+        fun normalizeDeg(deg: Double): Double {
+            require(deg.isFinite()) { "Yaw must be finite" }
+            var d = deg % 360.0
             if (d > 180.0) d -= 360.0
             if (d <= -180.0) d += 360.0
-            val r = (d * 10.0).roundToLong() / 10.0
-            return if (abs(r) == 0.0) 0.0 else r
+            return if (d == 0.0) 0.0 else d
         }
     }
 }

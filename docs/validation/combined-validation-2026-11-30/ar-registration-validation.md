@@ -18,3 +18,7 @@ The persisted yaw increment is 0.1°. For a maximum 0.05° rounding error, an in
 | 1,000 m | 872.665 mm |
 
 Changed horizontal offsets can independently contribute up to 0.707 mm of 2D millimetre rounding. These are arithmetic effects of storage, excluding tracking, reference, survey, geometry, and floating-point errors. Verify saved placement against independent checks at the intended radius. No acceptance limits were altered.
+
+## Heading storage precision correction
+
+Following the original report, the save helper now preserves the stored Double yaw and adds the Float session correction without decimal rounding. It normalizes to (-180, 180], retains unchanged yaw exactly, and uses the shared placement resolver fallback for invalid stored yaw. Manual rotation steps and millimetre translation rounding are unchanged. Room already stores yaw as Double/REAL, so no migration is needed. Renderer and session state remain Float; reopening can differ from the preview by normal floating-point rounding, which is not a physical accuracy guarantee. Added tests for fractional edits, repeated opposite edits, wrap, invalid inputs, a kilometre lever-arm comparison, and Room read-back. New tests and CI pending; earlier passing CI does not validate this correction.
