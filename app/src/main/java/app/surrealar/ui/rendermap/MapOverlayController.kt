@@ -72,7 +72,10 @@ internal class MapOverlayController(
     private var mapLabelsRow: View? = null
     private var txtMapLabels: TextView? = null
     private val labelMarkers = mutableMapOf<String, Marker>()
-    private val labelDescriptorCache = mutableMapOf<String, BitmapDescriptor>()
+    private val labelDescriptorCache = android.util.LruCache<String, BitmapDescriptor>(128)
+    private val labelTexts=mutableMapOf<String,String>()
+    private var gridIdentity:String?=null
+    private var gridUnavailable:String?=null
     private var lastDistanceLabelMs = 0L
     private val boundaryLines = mutableListOf<Polyline>()
     private var showBoundaries = false
@@ -127,7 +130,7 @@ internal class MapOverlayController(
      */
     fun onDestroyView() {
         try { clearGrid(); removeAllPointLabels() } catch (e: Exception) { logFail("onDestroyView cleanup", e) }
-        labelDescriptorCache.clear()
+        labelDescriptorCache.evictAll()
         boundaryLines.clear()
         mapGridRow = null; txtMapGrid = null; mapLabelsRow = null; txtMapLabels = null
     }
@@ -163,6 +166,7 @@ internal class MapOverlayController(
      */
     fun redrawGrid() {
         clearGrid()
+        gridIdentity=null;gridUnavailable=null
         if (gridMode == MapGridMode.OFF) {
             currentGridSpacingM = null
             updateGridButton()
@@ -187,8 +191,8 @@ internal class MapOverlayController(
      * logged once per change. Returns the spacing actually drawn (coarser than [spacingMeters] when the line
      * cap needed it), or [spacingMeters] when nothing was drawn.
      */
-    private fun drawMeterGrid(spacingMeters: Double): Double {
-        val map = map() ?: return spacingMeters
+    private fun drawMeterGrid(spacingMeters: Double): Double? {
+        val map = map() ?: return null
         try {
             val b = map.projection.visibleRegion.latLngBounds
             val request = MapGrid.request(b.southwest.latitude, b.southwest.longitude, b.northeast.latitude, b.northeast.longitude, spacingMeters)
@@ -198,7 +202,8 @@ internal class MapOverlayController(
                         lastGridRefusal = result.reason
                         logMapEvent("MAP", "Map grid not drawn reason=${result.reason} ${result.detail}")
                     }
-                    return spacingMeters
+                    gridUnavailable=result.reason.name.lowercase().replace('_',' ')
+                    return null
                 }
                 is GridResult.Grid -> {
                     lastGridRefusal = null
@@ -208,17 +213,25 @@ internal class MapOverlayController(
                         line.vertices.forEach { options.add(LatLng(it.latDeg, it.lonDeg)) }
                         try { gridLines.add(map.addPolyline(options)) } catch (_: Exception) {}
                     }
+                    if(gridLines.isEmpty()){gridUnavailable="No lines in viewport";return null}
+                    gridIdentity=result.crs.name
                     return result.spacingM
                 }
             }
         } catch (e: Exception) { logFail("drawMeterGrid", e) }
-        return spacingMeters
+        gridUnavailable="Grid unavailable"
+        return null
     }
 
     /** Updates the Grid toolbar row label (e.g. "Auto 10 m"), active state, and content description. */
     private fun updateGridButton() {
-        txtMapGrid?.text = MapGrid.buttonLabel(gridMode, currentGridSpacingM)
-        mapGridRow?.contentDescription = MapGrid.contentDescription(gridMode, currentGridSpacingM)
+        val text=when {
+            gridMode==MapGridMode.OFF -> "Off"
+            currentGridSpacingM==null -> "${gridMode.label}: ${gridUnavailable ?: "waiting"}"
+            else -> "${gridIdentity ?: "UTM"} · ${MapGrid.formatSpacing(currentGridSpacingM!!)}"
+        }
+        txtMapGrid?.text=text
+        mapGridRow?.contentDescription="Survey grid: $text. Tap to cycle grid mode."
         mapGridRow?.isActivated = gridMode != MapGridMode.OFF
     }
 
@@ -228,7 +241,7 @@ internal class MapOverlayController(
     private fun cycleLabels() {
         pointLabelMode = pointLabelMode.next()
         mapUiVm.update { it.copy(pointLabelMode = pointLabelMode) }
-        labelDescriptorCache.clear()
+        labelDescriptorCache.evictAll()
         updateLabelsButton()
         applyPointLabels()
         logMapEvent("MAP", "Map point labels changed mode=${pointLabelMode.prefKey}")
@@ -243,7 +256,7 @@ internal class MapOverlayController(
 
     private fun removeAllPointLabels() {
         labelMarkers.values.forEach { try { it.remove() } catch (_: Exception) {} }
-        labelMarkers.clear()
+        labelMarkers.clear();labelTexts.clear()
     }
 
     /**
@@ -277,13 +290,17 @@ internal class MapOverlayController(
             // Elevation in the configured height reference and units (Settings → Coordinates).
             val elevText = if (pointLabelMode == PointLabelMode.ELEVATION) runCatching {
                 coordinateSystemService.convertCoordinate(coord, coordSystemSettings())
-                    .let { p -> p.height?.let { app.surrealar.coords.CoordinateFormat.height(p) } }
-            }.getOrNull() else null
-            val text = PointLabel.labelText(pointLabelMode, coord.name, coord.altitude, dist, elevText,
+                    .let(MapCoordinatePresentation::height)
+            }.getOrDefault("Height unavailable") else null
+            val text = PointLabel.labelText(pointLabelMode, coord.name, null, dist, elevText,
                 distanceText = dist?.let { coordinateSystemService.distanceText(it) }) ?: continue
-            val descriptor = buildLabelDescriptor(text, cache = !distanceMode) ?: continue
             val pos = markers.plottedPosition(id) ?: continue
             val existing = labelMarkers[id]
+            if(existing!=null && labelTexts[id]==text) {
+                if(existing.position!=pos)existing.position=pos
+                labelled.add(id);count++;continue
+            }
+            val descriptor=buildLabelDescriptor(text.take(160),cache=true) ?: continue
             if (existing == null) {
                 map.addMarker(
                     MarkerOptions().position(pos).icon(descriptor)
@@ -293,11 +310,12 @@ internal class MapOverlayController(
             } else {
                 try { existing.position = pos; existing.setIcon(descriptor) } catch (_: Exception) {}
             }
+            labelTexts[id]=text
             labelled.add(id)
             count++
         }
         // Drop labels for points no longer labelled (hidden/deleted/over cap/zoomed out).
-        labelMarkers.keys.filter { it !in labelled }.forEach { labelMarkers.remove(it)?.remove() }
+        labelMarkers.keys.filter { it !in labelled }.forEach { labelMarkers.remove(it)?.remove();labelTexts.remove(it) }
         val visibleCount = markers.visibility.visibleCount
         val reason = if (distanceMode && live == null) "noLiveFix" else if (visibleCount > labelled.size) "cap/visibility" else null
         MapRuntimeDiagnostics.update {
@@ -308,7 +326,7 @@ internal class MapOverlayController(
 
     /** Renders label text (1–2 lines) into a small bitmap with a translucent halo for readability. */
     private fun buildLabelDescriptor(text: String, cache: Boolean): BitmapDescriptor? {
-        if (cache) labelDescriptorCache[text]?.let { return it }
+        if (cache) labelDescriptorCache.get(text)?.let { return it }
         return try {
             val density = requireContext().resources.displayMetrics.density
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -331,7 +349,7 @@ internal class MapOverlayController(
             canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 6f * density, 6f * density, bgPaint)
             var y = pad - fm.ascent
             for (line in lines) { canvas.drawText(line, width / 2f, y, textPaint); y += lineH }
-            BitmapDescriptorFactory.fromBitmap(bmp).also { if (cache) labelDescriptorCache[text] = it }
+            BitmapDescriptorFactory.fromBitmap(bmp).also { if (cache) labelDescriptorCache.put(text,it) }
         } catch (e: Exception) { logFail("buildLabelDescriptor", e); null }
     }
 

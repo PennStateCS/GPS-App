@@ -284,8 +284,10 @@ class RenderMapFragment : Fragment() {
             onOpenDetails = { openSelectedDetails() },
         )
 
-        mapView?.onCreate(savedInstanceState)
-        mapView?.getMapAsync { map ->
+        val ownerMap=mapView
+        ownerMap?.onCreate(savedInstanceState)
+        ownerMap?.getMapAsync { map ->
+            if(mapView!==ownerMap)return@getMapAsync
             DevLog.d(TAG) { "onMapReady: map ready, mapType=${tools.currentMapType}" }
             googleMap = map
             tools.applyToMap(map)
@@ -309,6 +311,7 @@ class RenderMapFragment : Fragment() {
             }
 
             map.setOnMapLoadedCallback {
+                if(googleMap!==map)return@setOnMapLoadedCallback
                 camera.onMapLoaded()
                 MapRuntimeDiagnostics.update { it.copy(mapLoaded = true) }
                 logMapEvent("MAP", "Map tiles loaded")
@@ -316,6 +319,7 @@ class RenderMapFragment : Fragment() {
             // Redraw the meter grid when the camera settles so Auto spacing adapts to zoom/pan.
             // Idle fires only after movement stops (not continuously), so this stays cheap.
             map.setOnCameraIdleListener {
+                if(googleMap!==map)return@setOnCameraIdleListener
                 camera.saveCameraState()
                 overlays.onCameraIdle()
             }
@@ -361,9 +365,11 @@ class RenderMapFragment : Fragment() {
         // Coordinate system (Settings → Coordinates) for elevation labels.
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                coordinateSettingsRepo.coordinateSystemSettings.collect {
-                    coordSystemSettings = it
+                kotlinx.coroutines.flow.combine(coordinateSettingsRepo.coordinateSystemSettings,coordinateSystemService.heightDataVersion) { s,_ -> s }.collect {
+                    coordSystemSettings=it
                     overlays.onCoordinateSettingsChanged()
+                    drawer.refreshToggleList()
+                    selection.restoreSelectedCard()
                 }
             }
         }
@@ -415,6 +421,7 @@ class RenderMapFragment : Fragment() {
         drawer.onDestroyView()
         selection.onDestroyView()
         tools.onDestroyView()
+        googleMap?.let { map -> runCatching { map.stopAnimation();map.setOnMapLoadedCallback(null);map.setOnCameraIdleListener(null);map.setOnMarkerClickListener(null);map.setOnMapClickListener(null);map.setInfoWindowAdapter(null) } }
         try { mapView?.onDestroy() } catch (e: Exception) { logFail("mapView.onDestroy", e) }
         // Drop the destroyed map too (it used to be retained until the next onMapReady), so nothing
         // can draw on it between view destruction and recreation.
@@ -458,6 +465,7 @@ class RenderMapFragment : Fragment() {
                             markers.clear()
                             camera.clearCoordinates()
                             drawer.showNoPoints()
+                            selection.dismissSelectedCoordinate();overlays.applyPointLabels()
                             // A coordinate-backed stakeout target no longer exists — end stakeout cleanly.
                             stakeout.revalidateTarget(points)
                             return@collect
@@ -596,20 +604,23 @@ class RenderMapFragment : Fragment() {
                 coordinate?.name ?: marker.title ?: "Current position"
             view.findViewById<TextView>(R.id.info_window_content).text = buildString {
                 if (coordinate != null) {
-                    append(coordinateSystemService.positionText(coordinate, latLonDecimals = 7))
-                    append("\nElevation: ${coordinateSystemService.heightText(coordinate)}")
+                    val (position,height)=MapCoordinatePresentation.describe(coordinateSystemService,coordinate)
+                    append(position)
+                    append("\nElevation: $height")
                     if (!coordinate.note.isNullOrBlank()) append("\n${coordinate.note}")
                 } else {
                     // Live position (or another non-point marker): in the chosen system, not raw doubles.
-                    val fix = fixSwitchboard.currentFix.value
+                    val fix=live.currentFix?.takeIf { marker.tag==LiveTrackingController.LIVE_MARKER_TAG }
                     val p = runCatching {
                         if (fix != null) coordinateSystemService.convertFix(fix, coordSystemSettings) else null
                     }.getOrNull()
-                    if (p != null && marker.title == null) {
+                    if (p != null) {
                         append(app.surrealar.coords.CoordinateFormat.horizontal(p, latLonDecimals = 7))
-                        append("\nElevation: ${app.surrealar.coords.CoordinateFormat.height(p)}")
+                        append("\n"+app.surrealar.coords.CoordinateFormat.systemSummary(p))
+                        append("\nElevation: "+MapCoordinatePresentation.height(p))
                     } else {
-                        append(String.format(Locale.US, "%.7f, %.7f", marker.position.latitude, marker.position.longitude))
+                        if(marker.tag==LiveTrackingController.LIVE_MARKER_TAG)append("Live conversion unavailable")
+                        else append(String.format(Locale.US, "Map WGS84: %.7f, %.7f", marker.position.latitude, marker.position.longitude))
                     }
                 }
             }

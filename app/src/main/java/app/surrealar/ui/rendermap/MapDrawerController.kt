@@ -165,7 +165,7 @@ internal class MapDrawerController(
         id = p.id, name = p.name, checked = visible,
         icon = p.displayIconKey ?: "", modelId = p.linkedModelId, color = p.color,
         lat = markers.plottedPosition(p.id)?.latitude ?: p.latitude, lon = markers.plottedPosition(p.id)?.longitude ?: p.longitude,
-        meta = CoordinateText.rowMeta(p, coordinateSystemService.heightText(p))
+        meta = CoordinateText.rowMeta(p, runCatching { MapCoordinatePresentation.height(coordinateSystemService.convert(p)) }.getOrDefault("Height unavailable"))
     )
 
     /** Shows freshly loaded rows (filtered by the search) and the counts. */
@@ -229,7 +229,7 @@ internal class MapDrawerController(
         } catch (e: Exception) { logFail("hideAllCoordinates", e) }
     }
 
-    private fun refreshToggleList() {
+    fun refreshToggleList() {
         try {
             allToggleItems = markers.coordinates.values.map { c ->
                 toggleItem(c, visible = markers.visibility[c.id] ?: true)
