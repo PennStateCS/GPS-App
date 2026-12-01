@@ -34,3 +34,6 @@ Based on combined validation revision 7a057e23. Separate feature branch; main an
 
 ## GeoKit extraction pass 1
 - Moved frame-aware projected grid geometry and height compatibility into geokit-core; Map retains CRS selection and presentation adapter. Combined GeographicLib inverse returns forward/reverse azimuth and offsets from one calculation; MapMeasurement delegates. New library tests for inverse and height comparison, source-level ABI declarations updated; compile/ABI generation not verified. Stakeout aggregation, track filter and registration geometry extraction remain.
+
+## GeoKit extraction pass 2
+- Added pure StakeoutCalculation aggregating a single inverse measurement, existing proximity status and confidence; cut/fill classification in library. Map keeps observation attribution and UI/feedback, and displays undefined azimuth at coincidence. TrackPointFilter accepts typed positions/course with explicit thresholds; Map retains trail size and rendering. RegistrationNetworkGeometry reconstructs typed residual endpoints, magnitudes and fit hull/check coverage in anchor ENU; app retains archive decoding and StoredDatum plot conversion. Added library tests for all three and manually updated ABI declarations. No test execution yet.

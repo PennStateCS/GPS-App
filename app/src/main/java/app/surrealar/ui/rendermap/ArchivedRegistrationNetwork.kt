@@ -3,9 +3,8 @@ package app.surrealar.ui.rendermap
 import app.surrealar.coords.StoredDatum
 import io.github.pennstatecs.geokit.local.LocalEnu
 import org.json.JSONObject
-import kotlin.math.hypot
+import io.github.pennstatecs.geokit.ar.calibration.RegistrationNetworkGeometry
 import io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint
-import io.github.pennstatecs.geokit.ar.calibration.HorizontalControlCoverage
 
 /** Read-only projection of the archived solution, not the current model. Residuals are target
  * minus transformed source in the archive's anchor ENU frame. No solution is recomputed here. */
@@ -53,30 +52,28 @@ internal object ArchivedRegistrationNetwork {
         }
         val fit=report("FIT","fit");val check=report("CHECK","check")
         val seen=HashSet<String>()
-        val fitPoints=mutableListOf<CalibrationPoint>()
-        val checks=mutableListOf<Pair<String,CalibrationPoint>>()
-        val controls=(0 until pairs.length()).map { i->
+        val names=mutableMapOf<String,String>()
+        val typed=(0 until pairs.length()).map { i->
             val pair=pairs.getJSONObject(i);val reference=pair.getJSONObject("reference")
             val id=reference.getString("id");require(seen.add(id))
             val role=pair.getString("role");require(role=="FIT" || role=="CHECK")
             require(reference.epsg()==anchor.epsg() && reference.optString("frame")==anchor.optString("frame"))
             val t=pair.getJSONArray("targetEnu");require(t.length()==3)
             val target=DoubleArray(3){t.getDouble(it)};require(target.all{it.isFinite()})
-            fun position(e:Double,n:Double,u:Double):Position {
-                val p=origin.toGeodetic(e,n,u);return plot(anchor,p.latDeg,p.lonDeg,p.heightM)
-            }
             val point=CalibrationPoint(target[0],target[1],target[2])
-            if(role=="FIT")fitPoints.add(point) else checks.add(id to point)
             val r=residuals.remove(role to id)
-            Control(id,pair.optString("name","Control").take(100),role,
-                position(target[0],target[1],target[2]),
-                r?.let{position(target[0]-it[0],target[1]-it[1],target[2]-it[2])},
-                r?.let{hypot(hypot(it[0],it[1]),it[2])},r?.get(2))
+            names[id]=pair.optString("name","Control").take(100)
+            RegistrationNetworkGeometry.Control(id,RegistrationNetworkGeometry.Role.valueOf(role),point,
+                r?.let{CalibrationPoint(it[0],it[1],it[2])})
         }
         require(residuals.isEmpty())
-        val coverage=HorizontalControlCoverage.coverage(fitPoints,checks.map{it.second})
-        val hull=coverage?.first?.map { val v=origin.toGeodetic(it.eastM,it.northM,it.upM);plot(anchor,v.latDeg,v.lonDeg,v.heightM) }.orEmpty()
-        val outside=coverage?.second?.let { flags->checks.filterIndexed { i,_->flags[i] }.map{it.first}.toSet() }
+        val geometry=RegistrationNetworkGeometry.build(origin,typed)
+        val roles=typed.associate{it.id to it.role.name}
+        fun position(p:io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition)=plot(anchor,p.latDeg,p.lonDeg,p.heightM)
+        val controls=geometry.points.map { p->Control(p.id,names.getValue(p.id),roles.getValue(p.id),
+            position(p.target),p.predicted?.let(::position),p.residualM,p.upM) }
+        val hull=geometry.hull.map(::position)
+        val outside=geometry.outsideChecks
         return Network(anchorPlot,controls,name,fit,check,hull,outside)
     }
 }

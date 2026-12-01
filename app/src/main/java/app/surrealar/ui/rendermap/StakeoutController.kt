@@ -411,13 +411,19 @@ internal class StakeoutController(
         lastStakeoutFixElapsedMs = clock.nowMs()
         try {
             // Distance + bearing: WGS84 geodesic (geokit-core Geodesic).
-            val distance = calculateDistance(currentPos, target)
-            val bearing = calculateBearing(currentPos, target)
+            val fix=currentFix()
+            val acc=fix?.let(app.surrealar.gnss.status.LiveMeasurementQuality::horizontal)
+            val reported=fix?.let(app.surrealar.gnss.status.LiveMeasurementQuality::horizontalReported)==true
+            val calculation=io.github.pennstatecs.geokit.stakeout.StakeoutCalculation.calculate(
+                currentPos.latitude,currentPos.longitude,target.latitude,target.longitude,
+                settings.toleranceMeters,acc,reported,settings.warningAccuracyMeters)
+            val distance=calculation.measurement.distanceM
+            val bearing=calculation.measurement.forwardAzimuth ?: 0.0
             // Distance in the units chosen under Settings → Coordinates.
             txtStakeoutDistance?.text = coordinateSystemService.distanceText(distance)
             // Azimuth (0–360° from true north, under the "Azimuth" caption), e.g. "42°". Not called a
             // bearing: in survey use a bearing is the quadrant form (N 42° E).
-            txtStakeoutBearing?.text = app.surrealar.util.AzimuthFormat.azimuthText(bearing)
+            txtStakeoutBearing?.text = calculation.measurement.forwardAzimuth?.let { app.surrealar.util.AzimuthFormat.azimuthText(it) } ?: "—"
             val tol = settings.toleranceMeters
             // Same thresholds; theme-aware semantic colours (the fixed #4CAF50 / #FF9800 were 2.8 / 2.2:1 on
             // the light card, below even the large-text minimum).
@@ -429,12 +435,12 @@ internal class StakeoutController(
             txtStakeoutDistance?.let { val color = tone.foreground(it); it.setTextColor(color); txtStakeoutBearing?.setTextColor(color) }
 
             // Display-only north/east offsets (true north, local tangent plane) in the chosen units.
-            val (dN, dE) = northEastDeltaMeters(currentPos, target)
+            val dN=calculation.measurement.northM;val dE=calculation.measurement.eastM
             txtStakeoutDelta?.text =
                 "Local ΔN ${coordinateSystemService.deltaText(dN, 2)}    ΔE ${coordinateSystemService.deltaText(dE, 2)}"
 
             // State line: within tolerance vs. which way to move.
-            val status=io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.status(true,true,distance,tol)
+            val status=calculation.status
             txtStakeoutStatus?.text =
                 if(status==io.github.pennstatecs.geokit.stakeout.StakeoutStatus.AT_TARGET ||
                     status==io.github.pennstatecs.geokit.stakeout.StakeoutStatus.WITHIN_TOLERANCE)
@@ -442,7 +448,7 @@ internal class StakeoutController(
                 else "Move ${compassDirectionWord(bearing)}"
 
             updateVerticalReadout()
-            updateStakeoutAccuracy(distance)
+            updateStakeoutAccuracy(calculation)
             updateStakeoutMarkerColor(distance)
             updateStakeoutLine(currentPos, target)
             updateGuidance(distance, bearing)
@@ -462,7 +468,7 @@ internal class StakeoutController(
         val delta=comparison?.deltaM
         val label=if(delta==null) "Vertical: "+(comparison?.reason ?: "Unavailable")
         else "Vertical: "+coordinateSystemService.deltaText(delta,3)+" target − current · "+
-            (if(delta>0)"fill" else if(delta<0)"cut" else "same height")+" · "+comparison.reason
+            io.github.pennstatecs.geokit.stakeout.StakeoutCalculation.cutFill(delta).name.lowercase().replace('_',' ')+" · "+comparison.reason
         txtStakeoutDelta?.append("\n"+label)
     }
 
@@ -491,7 +497,7 @@ internal class StakeoutController(
     }
 
     /** Live horizontal accuracy (the only GNSS detail in the card) + non-blocking low-accuracy warning. */
-    private fun updateStakeoutAccuracy(distance:Double) {
+    private fun updateStakeoutAccuracy(calculation:io.github.pennstatecs.geokit.stakeout.StakeoutCalculation.Result) {
         val tv = txtStakeoutAccuracy ?: return
         val fix=currentFix()
         val acc=fix?.let(app.surrealar.gnss.status.LiveMeasurementQuality::horizontal)
@@ -499,9 +505,9 @@ internal class StakeoutController(
         if(acc==null) {tv.visibility=View.VISIBLE;tv.text="Horizontal accuracy unavailable; proximity only";tv.setTextColor(app.surrealar.ui.theme.StatusTone.WARNING.foreground(tv));return}
         tv.visibility = View.VISIBLE
         val label="H accuracy ±"+coordinateSystemService.lengthText(acc,3)+" ("+app.surrealar.gnss.status.LiveMeasurementQuality.originLabel(fix?.provenance?.measurements?.horizontalAccuracy)+")"
-        val confidence=io.github.pennstatecs.geokit.stakeout.StakeoutConfidence.assess(distance,settings.toleranceMeters,acc,reported)
+        val confidence=calculation.confidence
         val extends=confidence==io.github.pennstatecs.geokit.stakeout.StakeoutConfidence.Assessment.RADIUS_EXTENDS_OUTSIDE
-        if (io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.isLowAccuracy(acc,settings.warningAccuracyMeters) || !reported || extends) {
+        if (calculation.lowAccuracy || !reported || extends) {
             tv.text=label+if(extends)" · reported radius extends outside tolerance; proximity only" else " · accuracy caution — proximity only"
             tv.setTextColor(app.surrealar.ui.theme.StatusTone.ERROR.foreground(tv))
         } else {
@@ -513,9 +519,6 @@ internal class StakeoutController(
     private fun compassDirectionWord(bearing: Double): String =
         io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.directionWord(bearing)
 
-    /** Local north/east offsets (metres) from [from] to [to] — same WGS84 frame as distance/bearing. */
-    private fun northEastDeltaMeters(from: LatLng, to: LatLng): Pair<Double, Double> =
-        io.github.pennstatecs.geokit.ellipsoid.Geodesic.northEastDeltaM(from.latitude, from.longitude, to.latitude, to.longitude).let { it.northM to it.eastM }
 
     // ── Stakeout guidance mode (display + feedback only) ───────────────────────
 
