@@ -18,3 +18,7 @@ Shared conversion snapshot, reactive selection, copy safety, effective placement
 - Position/elevation share one GeoKit pipeline result; copy uses the displayed snapshot, includes reference context and refuses unavailable grids rather than copying raw fallback. Unknown CRS assumptions remain visible on screen.
 - Map view destruction follows view lifecycle; thumbnail decode bounded to a 512 px preview. Broader retained view field cleanup and background row preparation remain future work.
 - Updated list formatting regression expectations. No local Gradle/device execution.
+
+## Third work package
+- Linked-model summary uses GeoKit PlacementResolution (same inputs as renderer adapter), not nullable overrides alone. Show stored origin, scale multiplier, rotation, offsets and saved ENU move in configured units. Distinguish saved placement from runtime normalization/tracking and session adjustments. No historical event implies current alignment.
+- Clipboard includes reference integrity and the actual conversion epoch policy. Added focused reference, clipboard and placement resolver tests. No test execution locally.
