@@ -1,7 +1,10 @@
 package io.github.pennstatecs.geokit.convert
 
 import kotlin.test.*
-import io.github.pennstatecs.geokit.convert.HeightComparison.*
+import io.github.pennstatecs.geokit.convert.HeightComparison
+import io.github.pennstatecs.geokit.convert.HeightComparison.Height
+import io.github.pennstatecs.geokit.convert.HeightComparison.Kind
+import io.github.pennstatecs.geokit.convert.HeightComparison.Reason
 
 class HeightComparisonTest {
     private fun height(v:Double?,epoch:Double?=null,model:String?="GEOID18",version:String?="v1")=
