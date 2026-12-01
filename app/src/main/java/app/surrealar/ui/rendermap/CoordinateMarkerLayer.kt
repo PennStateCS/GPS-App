@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The user's show/hide choice per coordinate id (marker visibility). One instance per fragment, so the
@@ -69,7 +70,7 @@ internal class CoordinateMarkerLayer(
     // Marker descriptor cache — keyed by "icon:$name:$color" or "model:$id:$path"
     // Read and written from both Dispatchers.IO (model thumbnails) and Main (drawable icons): a plain
     // map is not safe for that. Same contents and lifetime (cleared in onDestroyView), no ordering used.
-    private val markerDescriptorCache = android.util.LruCache<String, BitmapDescriptor>(128)
+    private val markerDescriptorCache = ConcurrentHashMap<String, BitmapDescriptor>()
     private val iconJobs=mutableMapOf<String,kotlinx.coroutines.Job>()
 
     /** Original stored coordinates by id, in load order. */
@@ -128,9 +129,8 @@ internal class CoordinateMarkerLayer(
         val visible = visibility.getOrInit(p.id)
         val prev = coordinateMap[p.id]
         val existingMarker = markerMap[p.id]
-        coordinateMap[p.id]=p
-
         if (existingMarker != null) {
+            coordinateMap[p.id]=p
             // Update position/title only when changed
             if (existingMarker.position != ll) {
                 try { existingMarker.position = ll } catch (_: Exception) {}
@@ -143,16 +143,17 @@ internal class CoordinateMarkerLayer(
                 requestIcon(p,existingMarker)
             }
         } else {
-            val marker = (map() ?: return null).addMarker(MarkerOptions().position(ll).title(p.name))
+            val currentMap = map() ?: return null
+            val marker = currentMap.addMarker(MarkerOptions().position(ll).title(p.name))
             if (marker != null) {
                 marker.isVisible = visible
                 marker.tag = p.id
                 markerMap[p.id] = marker
+                coordinateMap[p.id]=p
                 requestIcon(p,marker)
             }
         }
 
-        coordinateMap[p.id] = p
         return visible
     }
 
@@ -163,7 +164,7 @@ internal class CoordinateMarkerLayer(
      */
     fun onDestroyView() {
         iconJobs.values.forEach { it.cancel() };iconJobs.clear()
-        markerDescriptorCache.evictAll()
+        markerDescriptorCache.clear()
         markerMap.clear()
         coordinateMap.clear()
     }
@@ -191,7 +192,7 @@ internal class CoordinateMarkerLayer(
                     markerDescriptorCache.get(cacheKey)?.let { return@withContext it }
                     val thumbBmp = app.surrealar.util.ThumbnailBitmaps.decodeSampled(thumbPath) ?: return@withContext null
                     val descriptor = withContext(Dispatchers.Main) { buildModelMarkerBitmap(thumbBmp) }
-                    markerDescriptorCache.put(cacheKey,descriptor)
+                    cacheDescriptor(cacheKey,descriptor)
                     descriptor
                 } catch (e:kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { logFail("marker model thumbnail load", e); null }
             }
@@ -210,8 +211,18 @@ internal class CoordinateMarkerLayer(
         try { @Suppress("DEPRECATION") d.mutate().setColorFilter(colorInt, PorterDuff.Mode.SRC_ATOP) } catch (_: Exception) {}
         d.draw(canvas)
         val descriptor = BitmapDescriptorFactory.fromBitmap(bmp)
-        markerDescriptorCache.put(cacheKey,descriptor)
+        cacheDescriptor(cacheKey,descriptor)
         return descriptor
+    }
+
+    /** Thread-safe cache with a soft bound matching the old LruCache capacity. */
+    private fun cacheDescriptor(key: String, descriptor: BitmapDescriptor) {
+        markerDescriptorCache[key] = descriptor
+        while (markerDescriptorCache.size > 128) {
+            val evict = markerDescriptorCache.keys.firstOrNull { it != key }
+            if (evict == null) break
+            markerDescriptorCache.remove(evict)
+        }
     }
 
     private fun buildModelMarkerBitmap(thumb: Bitmap): BitmapDescriptor {

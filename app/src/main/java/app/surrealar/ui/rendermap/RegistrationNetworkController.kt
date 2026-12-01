@@ -1,6 +1,8 @@
 package app.surrealar.ui.rendermap
 
 import android.content.Context
+import androidx.core.content.ContextCompat
+import app.surrealar.R
 import app.surrealar.coords.CoordinateSystemService
 import app.surrealar.ui.openinar.RegistrationHistory
 import com.google.android.gms.maps.GoogleMap
@@ -60,7 +62,8 @@ internal class RegistrationNetworkController(
                 }
                 pin(pos(network.anchor),"Archived anchor",BitmapDescriptorFactory.HUE_VIOLET,"Historical anchor; not current placement")
                 if(network.hull.size>=3)hull=owner.addPolygon(PolygonOptions().addAll(network.hull.map(::pos))
-                    .strokeColor(0xAA1976D2.toInt()).fillColor(0x221976D2).strokeWidth(2f).zIndex(2f))
+                    .strokeColor(ContextCompat.getColor(ctx,R.color.map_registration_hull_stroke))
+                    .fillColor(ContextCompat.getColor(ctx,R.color.map_registration_hull_fill)).strokeWidth(2f).zIndex(2f))
                 for(c in network.controls){
                     val outside=network.outsideChecks?.contains(c.id)
                     val coverage=if(c.role!="CHECK")"Fit control" else when(outside){true->"Outside fit coverage (extrapolation)";false->"Inside/on fit coverage";null->"Fit coverage unavailable"}
@@ -72,7 +75,7 @@ internal class RegistrationNetworkController(
                         if(c.role=="FIT")BitmapDescriptorFactory.HUE_AZURE else if(outside==true)BitmapDescriptorFactory.HUE_ORANGE else BitmapDescriptorFactory.HUE_GREEN,text)
                     c.predicted?.let{predicted->
                         lines.add(owner.addPolyline(PolylineOptions().add(pos(predicted),pos(c.target))
-                            .color(0xFFFF9800.toInt()).width(4f).zIndex(4f).geodesic(true)))
+                            .color(ContextCompat.getColor(ctx,R.color.map_registration_prediction)).width(4f).zIndex(4f).geodesic(true)))
                     }
                 }
                 summary=network.solution+" · "+status+"\nFit controls: "+network.controls.count{it.role=="FIT"}+

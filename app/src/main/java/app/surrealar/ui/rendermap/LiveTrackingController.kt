@@ -158,7 +158,7 @@ internal class LiveTrackingController(
                                 if(draw) { lastAcceptedDrawMs=now;updateLiveTracking(fix) }
                             }
                         }
-                    } finally { clearLiveMarker() }
+                    } finally { removeMapOverlays() }
                 }
             }
             return
@@ -195,15 +195,21 @@ internal class LiveTrackingController(
     /** Removes the live-position overlays (they come back with the next matching GNSS fix). */
     fun clearLiveMarker() {
         if (currentMarker == null && currentFix == null && lastFixLatLng == null) return
-        clearAccuracyCircle()
-        currentMarker?.remove(); currentMarker = null
-        removeHeadingIndicator()
+        removeMapOverlays()
         currentFix = null
         lastFixLatLng = null   // recenter must not jump to a position that is no longer live
         lastCurrentMarkerHue = null
         lastAcceptedDrawMs=null
-        clearLiveTrail()
         onPositionLost()
+    }
+
+    /** Removes overlays tied to the current map while preserving the latest accepted GNSS fix. */
+    private fun removeMapOverlays() {
+        clearAccuracyCircle()
+        currentMarker?.remove(); currentMarker = null
+        removeHeadingIndicator()
+        lastCurrentMarkerHue = null
+        clearLiveTrail()
     }
 
     internal fun updateLiveTracking(fix: Fix) {
@@ -265,14 +271,13 @@ internal class LiveTrackingController(
     /** The view (and its map) is going away: remove every live overlay. The latest fix is kept. */
     fun onDestroyView() {
         try {
-            clearLiveTrail(); clearAccuracyCircle()
-            currentMarker?.remove(); currentMarker = null
-            headingMarker?.remove(); headingMarker = null; lastAppliedHeadingDeg = null
+            removeMapOverlays()
         } catch (e: Exception) { logFail("onDestroyView cleanup", e) }
         // Drop the references even if a removal threw: they belong to the destroyed map.
         currentMarker = null; headingMarker = null; accuracyCircle = null; liveTrail = null
         lastCurrentMarkerHue = null
-        currentFix=null;lastFixLatLng=null;lastAcceptedDrawMs=null;headingDescriptor=null
+        lastAppliedHeadingDeg = null
+        lastAcceptedDrawMs=null;headingDescriptor=null
     }
 
     // ── Current position marker ────────────────────────────────────────────────
@@ -316,8 +321,8 @@ internal class LiveTrackingController(
         val map = map() ?: return
         val accuracy=app.surrealar.gnss.status.LiveMeasurementQuality.horizontal(fix)?.takeIf { it<1000 }
         val reported=app.surrealar.gnss.status.LiveMeasurementQuality.horizontalReported(fix)
-        val stroke=if(reported)0x880000FF.toInt() else 0x88A66B00.toInt()
-        val fill=if(reported)0x220000FF.toInt() else 0x22A66B00.toInt()
+        val stroke=ContextCompat.getColor(requireContext(),if(reported)R.color.map_live_accuracy_reported_stroke else R.color.map_live_accuracy_estimated_stroke)
+        val fill=ContextCompat.getColor(requireContext(),if(reported)R.color.map_live_accuracy_reported_fill else R.color.map_live_accuracy_estimated_fill)
         if (accuracy == null) {
             accuracyCircle?.remove(); accuracyCircle = null
             return
