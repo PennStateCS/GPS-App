@@ -47,3 +47,10 @@ Review operator-assigned control weights, archive round-trip coverage, independe
 - Warn when checks are outside the network, or when a meaningful coverage polygon cannot be formed. Outside checks can be valuable; the warning is advisory, not an acceptance failure. Boundary tolerance is a floating-point calculation allowance, not field accuracy. This is extent, not statistical leverage, uncertainty or proof of independence.
 - Six new regression methods: exterior/boundary/permutation, triangular vs bounding-box coverage, degenerate geometry, projected-size offsets and vertical independence, grid comparison against independent octagon inequalities, and separate model/survey coverage in registration assessment.
 - CI run 46543033275: GeoKit JVM, ABI and consumer checks passed for the preceding commit (891f0824); Android job was in progress when checked. New coverage work is pending CI.
+
+## Follow-up: signed independent-check residual diagnostics
+
+- Add unweighted signed mean ENU check residuals (target minus corrected source), with warnings on horizontal magnitude or absolute vertical mean exceeding the existing operator-specified check RMS limit. This is a comparison scale only, not a new acceptance criterion; two or more checks are needed. A mean does not prove a systematic error or identify its cause. Equal influence prevents a low assigned weight from concealing a directional discrepancy.
+- Warn if either horizontal or vertical check RMS worsens despite non-increasing 3D RMS. No additional fitting, tilt, scale, height-type conversion or datum correction is applied.
+- Six new regression methods cover hand-derived signed means with unequal weights, opposite residuals, one check, component deterioration, extreme finite residuals and the assessment integration.
+- CI run 46543748302: GeoKit JVM tests, ABI and published consumer passed for 1133b456; Android unit tests were still running. New changes await CI.
