@@ -76,6 +76,50 @@ class SaveModelMoveUseCaseTest {
         assertEquals(25.0, repo.store.single().modelYawDeg!!, 1e-9)
     }
 
+    @Test fun `sub tenth degree corrections survive permanent save and read back`() = runTest {
+        val before = point(yaw = 27.04321)
+        val repo = FakeCoordinateRepository(listOf(before))
+        val save = SaveModelMoveUseCase(repo)
+        save("p1", ModelMove(yawDeg = 0.004f), fallbackYawDeg = 0f)
+        assertEquals(27.04721000019, repo.store.single().modelYawDeg!!, 1e-9)
+        save("p1", ModelMove(yawDeg = -0.004f), fallbackYawDeg = 0f)
+        assertEquals(before.modelYawDeg!!, repo.store.single().modelYawDeg!!, 1e-12)
+    }
+
+    @Test fun `wrap preserves fractional heading without snapping to boundary`() {
+        assertEquals(-179.999, SaveModelMoveUseCase.normalizeDeg(180.001), 1e-12)
+        assertEquals(179.999, SaveModelMoveUseCase.normalizeDeg(-180.001), 1e-12)
+        assertEquals(180.0, SaveModelMoveUseCase.normalizeDeg(-180.0), 0.0)
+        assertEquals(0.0.toRawBits(), SaveModelMoveUseCase.normalizeDeg(-360.0).toRawBits())
+    }
+
+    @Test fun `invalid stored heading falls back and nonfinite edits fail closed`() = runTest {
+        val repo = FakeCoordinateRepository(listOf(point(yaw = Double.NaN)))
+        val save = SaveModelMoveUseCase(repo)
+        save("p1", ModelMove(yawDeg = 0.125f), fallbackYawDeg = 12.5f)
+        assertEquals(12.625, repo.store.single().modelYawDeg!!, 0.0)
+        val before = repo.store.single()
+        for (bad in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertTrue(runCatching { save("p1", ModelMove(yawDeg = bad), 0f) }.isFailure)
+            assertEquals(before, repo.store.single())
+        }
+    }
+
+    @Test fun `small heading at a kilometre retains millimetre scale displacement agreement`() {
+        val base = 27.04321
+        val delta = 0.004f
+        val stored = SaveModelMoveUseCase.addYaw(base, 0f, delta)
+        val preview = base.toFloat() + delta
+        val reopened = stored.toFloat()
+        // Chord between preview and read-back yaw, at a 1 km horizontal lever arm.
+        val difference = 2000.0 * kotlin.math.sin(Math.toRadians(kotlin.math.abs(
+            preview.toDouble() - reopened.toDouble())) / 2.0)
+        assertTrue("remaining Float precision, not storage quantization: $difference m", difference < 0.001)
+        val oldRounded = 27.0
+        val oldDifference = 2000.0 * kotlin.math.sin(Math.toRadians(kotlin.math.abs(stored - oldRounded)) / 2.0)
+        assertTrue(oldDifference > 0.8)
+    }
+
     @Test fun `two saves both count`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point()))
         val save = SaveModelMoveUseCase(repo)
