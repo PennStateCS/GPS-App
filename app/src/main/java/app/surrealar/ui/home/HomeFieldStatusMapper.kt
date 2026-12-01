@@ -340,17 +340,9 @@ object HomeFieldStatusMapper {
         null -> null
     }
 
-    /**
-     * Satellite chip that matches the app-wide GNSS toolbar exactly: prefer SkyBus counts, fall
-     * back to the fix, and when the visible count is unknown use "used" for both so it reads
-     * "used/used" (e.g. "Sats 27/27") like the toolbar — never "Sats 27" alone.
-     */
-    private fun satsChip(i: Inputs): Chip? {
-        val used = if (i.skyTotalUsed > 0) i.skyTotalUsed else (i.satsUsed ?: 0)
-        val vis = if (i.skyTotalVisible > 0) i.skyTotalVisible else (i.satsVisible ?: used)
-        if (used <= 0 && vis <= 0) return null
-        return Chip("Sats " + GnssStatusFormatter.formatSatellites(used, maxOf(vis, used)))
-    }
+    private fun satsChip(i: Inputs): Chip? =
+        GnssStatusFormatter.satelliteCounts(i.skyTotalUsed,i.skyTotalVisible,i.satsUsed,i.satsVisible)
+            .compact()?.let { Chip("Sats $it") }
 
     /** Prefer HDOP; fall back to PDOP. */
     private fun dopChip(i: Inputs): Chip? {
