@@ -10,10 +10,7 @@ internal object MapMeasurement {
     data class Result(val distanceM:Double,val forwardAzimuth:Double?,val reverseAzimuth:Double?,
         val northM:Double,val eastM:Double)
     fun between(a:Position,b:Position):Result {
-        val d=Geodesic.distanceM(a.lat,a.lon,b.lat,b.lon)
-        val delta=Geodesic.northEastDeltaM(a.lat,a.lon,b.lat,b.lon)
-        return Result(d,if(d==0.0)null else Geodesic.initialBearingDeg(a.lat,a.lon,b.lat,b.lon),
-            if(d==0.0)null else Geodesic.initialBearingDeg(b.lat,b.lon,a.lat,a.lon),
-            delta.northM,delta.eastM)
+        val r=Geodesic.inverseMeasurement(a.lat,a.lon,b.lat,b.lon)
+        return Result(r.distanceM,r.forwardAzimuth,r.reverseAzimuth,r.northM,r.eastM)
     }
 }

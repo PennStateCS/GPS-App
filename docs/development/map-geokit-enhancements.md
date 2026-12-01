@@ -31,3 +31,6 @@ Based on combined validation revision 7a057e23. Separate feature branch; main an
 
 ## Final feature pass
 - Exposed existing GeoKit horizontal control coverage calculation to return the hull and individual exterior flags; legacy outsideCount delegates to it. Historical map shows polygon and exterior check markers; no polygon for degenerate geometry. Coverage is descriptive, not an acceptance criterion. Added source-level ABI declarations for both new public APIs; generated ABI verification remains required. Updated invalid plotted record visibility cleanup. Main advanced by a tree-identical merge commit; merge parent included without overwriting feature code. CI pending.
+
+## GeoKit extraction pass 1
+- Moved frame-aware projected grid geometry and height compatibility into geokit-core; Map retains CRS selection and presentation adapter. Combined GeographicLib inverse returns forward/reverse azimuth and offsets from one calculation; MapMeasurement delegates. New library tests for inverse and height comparison, source-level ABI declarations updated; compile/ABI generation not verified. Stakeout aggregation, track filter and registration geometry extraction remain.
