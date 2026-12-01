@@ -47,6 +47,8 @@ object HomeFieldStatusInputs {
          * it was computed for this same source, receiver and live provider ([HomeToolbarCorrection.forHome]).
          */
         toolbarCorrection: HomeToolbarCorrection? = null,
+        // Production callers pass the original observation, not just its legacy snapshot.
+        nativeFix: io.github.pennstatecs.geokit.gnss.model.Fix? = null,
     ): HomeFieldStatusMapper.Inputs {
         val externalSelected = source != LocationSourceType.INTERNAL
         val savedHost = receiver.tcpHost.takeIf { it.isNotBlank() }
@@ -73,7 +75,9 @@ object HomeFieldStatusInputs {
         val coreExternal = liveSource?.takeIf { it.kind == app.surrealar.receiver.selection.LiveSourceKind.EXTERNAL }?.external
         // An external fix the core does not attribute to the connected receiver (e.g. receiver A's last fix while
         // switching to B) is not the selected receiver's position.
-        val resolved = if (liveSource != null && resolvedByProvider.live == HomeLiveSource.Live.EXTERNAL && coreExternal == null)
+        val resolved = if (liveSource != null && (
+            (resolvedByProvider.live == HomeLiveSource.Live.EXTERNAL && coreExternal == null) ||
+                (nativeFix != null && HomeAttributedFix.select(nativeFix,source,liveSource)==null)))
             resolvedByProvider.copy(live = HomeLiveSource.Live.NONE, identityConfirmed = false)
         else resolvedByProvider
         val identity = if (liveSource != null) coreExternal?.identity
@@ -90,8 +94,8 @@ object HomeFieldStatusInputs {
             receiverName = reportedName ?: receiver.displayName,
             connectionAddress = savedHost?.let { "$it:${receiver.tcpPort}" },
             rtkStatus = RtkStatus.fromPrefKey(snapshot.rtkStatus),
-            hAccM = snapshot.horizontalAccuracyM,
-            vAccM = vAcc,
+            hAccM = snapshot.horizontalAccuracyM?.takeIf { it.isFinite() && it>0 },
+            vAccM = vAcc?.takeIf { it.isFinite() && it>0 },
             satsUsed = snapshot.satsUsed,
             satsVisible = snapshot.satellitesInView,
             skyTotalUsed = sky.totalUsed,
@@ -110,8 +114,12 @@ object HomeFieldStatusInputs {
                 io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus.INVALID,
             positionReference = if (!externalSelected || tilt == null) null else
                 HomeFieldStatusMapper.positionReferenceOf(tilt.applicable, tilt.reference, tilt.compensatedOutput),
-            // Fix.hAccM is the receiver's own report (GST / $..ACCURACY); Home never substitutes an estimate.
-            hAccEstimated = false,
+            // Untagged/derived values must not count as receiver-reported. Legacy snapshot-only
+            // test callers retain their explicit input semantics; production passes nativeFix.
+            hAccEstimated = nativeFix!=null && !app.surrealar.gnss.status.LiveMeasurementQuality.horizontalReported(nativeFix),
+            accuracyOrigin = nativeFix?.let {
+                app.surrealar.gnss.status.LiveMeasurementQuality.originLabel(it.provenance?.measurements?.horizontalAccuracy)
+            },
             live = resolved.live,
             link = resolved.link,
             correctionHealth = matchedCorrection?.health,
