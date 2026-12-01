@@ -51,6 +51,17 @@ class SaveModelMoveUseCaseTest {
         assertNull(repo.store.single().modelMoveEastM)
     }
 
+    @Test fun `vertical save preserves existing horizontal offsets and rotations exactly`() = runTest {
+        val before = point(east = 1.23456, yaw = 27.04321).copy(
+            modelMoveNorthM = -3.45678, modelMoveUpM = 1.0,
+            modelPitchDeg = 4.25, modelRollDeg = -2.75, modelScale = 1.25,
+        )
+        val repo = FakeCoordinateRepository(listOf(before))
+        SaveModelMoveUseCase(repo)("p1", ModelMove(upM = 0.125f), fallbackYawDeg = 0f, nowMs = 9L)
+
+        assertEquals(before.copy(modelMoveUpM = 1.125, updatedAt = 9L), repo.store.single())
+    }
+
     @Test fun `a twist is saved relative to the yaw the model showed`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point(yaw = null)))
         SaveModelMoveUseCase(repo)("p1", ModelMove(yawDeg = -30f), fallbackYawDeg = 170f)
