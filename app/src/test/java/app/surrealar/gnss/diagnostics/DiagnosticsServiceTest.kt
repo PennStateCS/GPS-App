@@ -5,8 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * [DiagnosticsService] is THE live NMEA-rate source for the UI (see CLAUDE.md: wiring the UI to
- * NmeaLogger instead caused the "NMEA 0/s" bug). Metrics publish at most once per second, so the
+ * [DiagnosticsService] is THE live NMEA-rate source for the UI (wiring the UI to NmeaLogger
+ * instead caused the "NMEA 0/s" bug). Metrics publish at most once per second, so the
  * tests that check published values wait just over 1 s once.
  */
 class DiagnosticsServiceTest {

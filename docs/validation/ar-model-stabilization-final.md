@@ -406,10 +406,10 @@ stale *test* filename, not a stale doc); `docs/receiver-selection.md:254` states
 `SelfTestDisplay` / `EmlidDeviceInfo` classes "have been removed", which is the point; and the
 remaining matches are inside this document and the previous audit's report, where they are history.
 
-**Deferred for the owner:** `CLAUDE.md:88` reads "`CorrectionAgeMonitor` (app:
-`CorrectionHealthTracker`)" and is now wrong by the same rename. It was left unedited because
-`CLAUDE.md` is the repository's authored instruction file rather than generated documentation; the
-correction is to replace the parenthetical with `CorrectionMonitorPolicy.newCorrectionAgeMonitor`.
+**Deferred for the owner:** the repository's authored instruction notes still describe
+`CorrectionAgeMonitor` as "(app: `CorrectionHealthTracker`)", which is now wrong by the same
+rename. Those are hand-authored instructions rather than generated documentation; the correction
+is to replace the parenthetical with `CorrectionMonitorPolicy.newCorrectionAgeMonitor`.
 
 No diagnostic or validation script references any removed declaration.
 
