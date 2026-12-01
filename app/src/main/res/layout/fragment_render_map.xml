@@ -523,6 +523,23 @@
             <View android:layout_width="match_parent" android:layout_height="1dp"
                 android:background="@color/ar_overlay_divider" android:layout_marginHorizontal="8dp" />
 
+            <TextView
+                android:id="@+id/btnMapMeasure"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:gravity="center"
+                android:padding="8dp"
+                android:text="Measure"
+                android:contentDescription="Measure between two points"
+                android:textAppearance="@style/TextAppearance.App.AR.OverlaySmall"
+                android:background="@drawable/ripple_ar_toolbar_btn"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <View android:layout_width="match_parent" android:layout_height="1dp"
+                android:background="@color/ar_overlay_divider" android:layout_marginHorizontal="8dp" />
+
             <!-- Fit visible coordinates -->
             <LinearLayout
                 android:id="@+id/btnMapFit"

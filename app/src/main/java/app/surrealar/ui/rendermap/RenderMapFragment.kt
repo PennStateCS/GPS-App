@@ -95,6 +95,9 @@ class RenderMapFragment : Fragment() {
     private var mapView: MapView? = null
     private var googleMap: GoogleMap? = null
     private var dataObserved = false
+    private val measurement by lazy { MapMeasurementController({googleMap},{context},coordinateSystemService,::showSnackbar) { active ->
+        view?.findViewById<View>(R.id.btnMapMeasure)?.isActivated=active
+    } }
     private var fragmentResumed = false
 
     // ── Map components ─────────────────────────────────────────────────────────
@@ -120,6 +123,7 @@ class RenderMapFragment : Fragment() {
             liveLatLng = { live.lastFixLatLng },
             coordinateSystemService = coordinateSystemService,
             coordSystemSettings = { coordSystemSettings },
+            scope={viewLifecycleOwner.lifecycleScope},
             mapUiVm = mapUiVm,
             logMapEvent = ::logMapEvent,
             showSnackbar = ::showSnackbar,
@@ -302,6 +306,7 @@ class RenderMapFragment : Fragment() {
 
             map.setOnMarkerClickListener { marker ->
                 val id = marker.tag as? String
+                if(measurement.accept(marker.position,id?.let { markers.coordinate(it)?.name } ?: "Map location"))return@setOnMarkerClickListener true
                 if (id != null && markers.coordinates.containsKey(id)) {
                     selection.selectCoordinate(id)
                 } else {
@@ -318,6 +323,7 @@ class RenderMapFragment : Fragment() {
             }
             // Redraw the meter grid when the camera settles so Auto spacing adapts to zoom/pan.
             // Idle fires only after movement stops (not continuously), so this stays cheap.
+            map.setOnCameraMoveStartedListener { if(googleMap===map)overlays.onCameraMoving() }
             map.setOnCameraIdleListener {
                 if(googleMap!==map)return@setOnCameraIdleListener
                 camera.saveCameraState()
@@ -342,6 +348,10 @@ class RenderMapFragment : Fragment() {
         root.findViewById<View>(R.id.btnMapZoomIn)?.setOnClickListener { camera.zoomIn() }
         root.findViewById<View>(R.id.btnMapZoomOut)?.setOnClickListener { camera.zoomOut() }
         root.findViewById<View>(R.id.btnMapFit)?.setOnClickListener { camera.fitVisibleCoordinates() }
+        root.findViewById<View>(R.id.btnMapMeasure)?.setOnClickListener {
+            if(stakeout.isStakeoutMode) {showSnackbar("Stop stakeout before measuring");return@setOnClickListener}
+            measurement.toggle()
+        }
 
         drawer.restoreFromBundle(savedInstanceState)
         return root
@@ -405,6 +415,7 @@ class RenderMapFragment : Fragment() {
         // Map objects go before mapView.onDestroy(); each component catches/logs its own cleanup.
         // Stakeout: releases tone/keep-screen-on/stale watcher and the line, drops the marker + card
         // views; the stakeout (and guidance mode) is kept and restored by the next view.
+        measurement.clear()
         stakeout.onDestroyView()
         live.onDestroyView()       // trail, accuracy circle, current marker, heading arrow
         overlays.onDestroyView()   // grid lines, label markers + label cache, Grid/Labels rows
@@ -421,7 +432,7 @@ class RenderMapFragment : Fragment() {
         drawer.onDestroyView()
         selection.onDestroyView()
         tools.onDestroyView()
-        googleMap?.let { map -> runCatching { map.stopAnimation();map.setOnMapLoadedCallback(null);map.setOnCameraIdleListener(null);map.setOnMarkerClickListener(null);map.setOnMapClickListener(null);map.setInfoWindowAdapter(null) } }
+        googleMap?.let { map -> runCatching { map.stopAnimation();map.setOnMapLoadedCallback(null);map.setOnCameraIdleListener(null);map.setOnCameraMoveStartedListener(null);map.setOnMarkerClickListener(null);map.setOnMapClickListener(null);map.setInfoWindowAdapter(null) } }
         try { mapView?.onDestroy() } catch (e: Exception) { logFail("mapView.onDestroy", e) }
         // Drop the destroyed map too (it used to be retained until the next onMapReady), so nothing
         // can draw on it between view destruction and recreation.
@@ -580,6 +591,7 @@ class RenderMapFragment : Fragment() {
     private fun startStakeoutForSelectedCoordinate() {
         val id = selection.selectedCoordinateId ?: run { showSnackbar("Select a coordinate first"); return }
         val coord = markers.coordinate(id) ?: return
+        measurement.clear()
         stakeout.startForCoordinate(coord)
         selection.dismissSelectedCoordinate()
     }
@@ -587,6 +599,7 @@ class RenderMapFragment : Fragment() {
     private fun setupMapClickListener() {
         googleMap?.setOnMapClickListener { latLng ->
             // In stakeout mode a tap sets a free target; otherwise it closes the selected-point card.
+            if(measurement.accept(latLng,"Map location"))return@setOnMapClickListener
             if (!stakeout.onMapTap(latLng)) selection.dismissSelectedCoordinate()
         }
     }
