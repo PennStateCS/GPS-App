@@ -13,7 +13,10 @@ class CheckResidualDiagnosticsTest {
         val r=ControlPointCalibration.evaluate(HeadingTransform(0.0,p(0.0,0.0)),
             listOf(ControlPoint("a",p(0.0,0.0),p(2.0,-4.0,6.0),100.0),
                 ControlPoint("b",p(0.0,0.0),p(0.0,2.0,-2.0),1.0)))
-        assertEquals(p(1.0,-1.0,2.0),CheckResidualDiagnostics.signedMean(r))
+        val mean=CheckResidualDiagnostics.signedMean(r)
+        assertEquals(1.0,mean.eastM,1e-12)
+        assertEquals(-1.0,mean.northM,1e-12)
+        assertEquals(2.0,mean.upM,1e-12)
         val warnings=CheckResidualDiagnostics.warnings("Heading",r,r,.1)
         assertTrue(warnings.any { it.contains("E +1.000 m, N -1.000 m") })
         assertTrue(warnings.any { it.contains("vertical check residual +2.000 m") })
