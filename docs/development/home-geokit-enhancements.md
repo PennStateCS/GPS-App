@@ -23,3 +23,9 @@ Actual conversion health from toolbar frames; honest satellite count formatting;
 - Show coarse receive age from the existing monotonic arrival provenance, never GNSS UTC or wall-clock subtraction. Unknown arrival time remains hidden.
 - Skip chip reinflation if the actual chip presentation is unchanged.
 - Fix arrival rate remains outstanding: a reliable rate requires counting source observations at the switchboard rather than counting conflated StateFlow updates. No full validation performed.
+
+## Fourth implementation
+- Measure normalized observation publication rate under the switchboard publication lock, using a constant-memory two-second window. Clear on rebind, transform failure or stale fix. Label as published fixes/s, not raw receiver frequency (upstream conflation can discard observations).
+- Home accuracy presentation respects selected linear units; classification remains in metres. Metre formatting preserved for existing users.
+- Separate configured settings and live conversion rows with a Material section heading. Existing default summary remains unchanged for tests and other consumers.
+- Added focused rate-window regression tests. No local validation. Remaining work includes legacy badge consolidation, rate attribution across reconnects within one binding, layout testing, and full validation.

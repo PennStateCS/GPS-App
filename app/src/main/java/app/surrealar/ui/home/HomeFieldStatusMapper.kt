@@ -160,6 +160,7 @@ object HomeFieldStatusMapper {
          */
         val correctionRecovering: Boolean = false,
         val accuracyOrigin:String?=null,
+        val accuracyUnit:app.surrealar.settings.model.LinearUnit=app.surrealar.settings.model.LinearUnit.METERS,
     )
 
     fun map(i: Inputs): FieldStatus {
@@ -281,16 +282,20 @@ object HomeFieldStatusMapper {
 
     // ── Detail lines ──────────────────────────────────────────────────────────────────────────
 
+    private fun formatAccuracy(m:Double,unit:app.surrealar.settings.model.LinearUnit):String =
+        if(unit==app.surrealar.settings.model.LinearUnit.METERS)GnssStatusFormatter.formatAccuracyMeters(m)
+        else "±"+app.surrealar.coords.CoordinateFormat.length(m,unit,3)
+
     private fun buildPrimaryDetail(source: String, i: Inputs, internal: Boolean): String {
         val parts = mutableListOf(source, GnssStatusFormatter.formatFixStatus(i.rtkStatus, internal))
         i.hAccM?.takeIf { it.isFinite() && it>0 }?.let {
             val origin=i.accuracyOrigin ?: if(i.hAccEstimated)"est." else null
-            parts += "H " + GnssStatusFormatter.formatAccuracyMeters(it) + (origin?.let { " ($it)" } ?: "")
+            parts += "H " + formatAccuracy(it,i.accuracyUnit) + (origin?.let { " ($it)" } ?: "")
         }
         // Vertical accuracy is meaningful for external RTK; tablet GNSS shows horizontal only.
         if (!internal) {
             if (i.vAccInvalid) parts += "V invalid"   // never show a 999 m marker as an accuracy
-            else i.vAccM?.takeIf { it.isFinite() && it>0 }?.let { parts += "V " + GnssStatusFormatter.formatAccuracyMeters(it) }
+            else i.vAccM?.takeIf { it.isFinite() && it>0 }?.let { parts += "V " + formatAccuracy(it,i.accuracyUnit) }
         }
         return parts.joinToString(" · ")
     }
