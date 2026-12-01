@@ -3842,7 +3842,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val scale: Float,
         val criteria: RegistrationQuality.Criteria,
         val modelId: String?,
-        val path: String)
+        val path: String,
+        val anchorFrame: String,
+        val anchorEpoch: Double)
 
     private fun snapshotRegistration(id: String, controller: SurveyReferenceController): RegistrationComputation? {
         if (!currentControlSession(id,controller) || !hasLiveStoredAnchor(id)) return null
@@ -3854,7 +3856,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             controller.modelRevision,controller.frameId,placement,scale,
             controller.origin,controller.origin) ?: return null
         return RegistrationComputation(RegistrationCalculation.snapshot(controller.manager,resolution),
-            controller.manager.snapshot(),placement,scale,registrationCriteria,item.modelId,path)
+            controller.manager.snapshot(),placement,scale,registrationCriteria,item.modelId,path,
+            item.coordinate.sourceFrame ?: return null,item.coordinate.coordinateEpoch ?: return null)
     }
 
     /** True while the live session still matches [snap]; otherwise a finished result is stale. */
@@ -3877,7 +3880,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         Pair<RegistrationComputation,RegistrationAssessment.Result>? {
         val snap = snapshotRegistration(id,controller) ?: return null
         val result = withContext(Dispatchers.Default) {
-            RegistrationCalculation.calculate(snap.inputs,criteria=snap.criteria)
+            val provenance=RegistrationModelProvenance.inspect(File(snap.path),snap.anchorFrame,snap.anchorEpoch)
+            val assessment=RegistrationCalculation.calculate(snap.inputs,criteria=snap.criteria)
+            assessment.copy(assessment=assessment.assessment.copy(
+                warnings=assessment.assessment.warnings+provenance))
         }
         if (!registrationStillMatches(id,controller,snap)) return null
         app.surrealar.util.ArSessionDiagnostics.registrationFitCount=result.fitCount
@@ -3958,14 +3964,26 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setTitle("Registration calculation").setMessage(message)
             .setNeutralButton("Details") { _,_ ->
                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Registration details")
-                    .setItems(arrayOf("Point residuals","Uncertainty and quality")) { _,index ->
-                        if(index==0)showRegistrationResiduals(controller,result) else showRegistrationQuality(controller,result)
+                    .setItems(arrayOf("Point residuals","Uncertainty and quality","Diagnostic report")) { _,index ->
+                        when(index) {
+                            0 -> showRegistrationResiduals(controller,result)
+                            1 -> showRegistrationQuality(controller,result)
+                            else -> showRegistrationDiagnosticReport(result)
+                        }
                     }.show()
             }
             .setNegativeButton("Close",null)
             .setPositiveButton("Preview solution") { _,_ ->
                 selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs)
             }.show()
+    }
+
+    private fun showRegistrationDiagnosticReport(result:RegistrationAssessment.Result) {
+        val ctx=context ?: return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Registration diagnostic report")
+            .setMessage(RegistrationDiagnosticReport.format(result))
+            .setPositiveButton("Close",null).show()
     }
 
     private var registrationPreviewDialog: androidx.appcompat.app.AlertDialog? = null
@@ -4229,7 +4247,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val fit = pairs.count { it.role == ControlPointCorrespondenceManager.Role.FIT }
         val check = pairs.size-fit
         val labels = pairs.map {
-            "${controller.reference(it.referenceId)?.name ?: it.referenceId} — ${it.role.name}"
+            "${controller.reference(it.referenceId)?.name ?: it.referenceId} — ${it.role.name} — weight ${it.weight}"
         }.toTypedArray()
         val readiness = when {
             fit == 0 -> "No fit controls"
@@ -4267,7 +4285,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val ctx = context ?: return
         val ref = controller.reference(pair.referenceId) ?: return
         val message = String.format(java.util.Locale.US,
-            "Role: %s\nModel XYZ: %.6f, %.6f, %.6f\nSurvey ENU (m): %.4f, %.4f, %.4f\nEllipsoidal height: %.3f m\nEpoch: %.8f (gap %.3f days)\nFrame: %s\nReported H / V accuracy: %s / %s m\nSnap: %s (%.3f m)\nTriangle: %d\nWeight: %.3f",
+            "Role: %s\nModel XYZ: %.6f, %.6f, %.6f\nSurvey ENU (m): %.4f, %.4f, %.4f\nEllipsoidal height: %.3f m\nEpoch: %.8f (gap %.3f days)\nFrame: %s\nReported H / V accuracy: %s / %s m\nSnap: %s (%.3f m)\nTriangle: %d\nRelative weight: %s",
             pair.role.name,pair.local.x,pair.local.y,pair.local.z,
             pair.target.eastM,pair.target.northM,pair.target.upM,ref.altitude,
             ref.coordinateEpoch,controller.epochGapDays(ref),ref.sourceFrame,
@@ -4280,9 +4298,43 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setNegativeButton("Back") { _,_ -> showControlPointManagement() }
             .setPositiveButton("Make ${next.name}") { _,_ ->
                 if(currentControlSession(id,controller)) { controller.changeRole(pair.referenceId,next); checkpointRegistrationDraft(id, controller); showControlPointManagement() }
-            }.setNeutralButton("Remove") { _,_ ->
-                if(currentControlSession(id,controller)) { controller.remove(pair.referenceId); checkpointRegistrationDraft(id, controller); showControlPointManagement() }
+            }.setNeutralButton("Actions") { _,_ ->
+                if (!currentControlSession(id,controller)) return@setNeutralButton
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                    .setTitle(ref.name).setItems(arrayOf("Edit relative weight","Remove pair")) { _,index ->
+                        if (!currentControlSession(id,controller) ||
+                            controller.manager.snapshot().firstOrNull { it.referenceId==pair.referenceId }!=pair)
+                            return@setItems
+                        if(index==0) showControlWeightEditor(id,controller,pair)
+                        else {
+                            controller.remove(pair.referenceId)
+                            checkpointRegistrationDraft(id,controller)
+                            showControlPointManagement()
+                        }
+                    }.setNegativeButton("Cancel",null).show()
             }.show()
+    }
+
+    private fun showControlWeightEditor(id:String,controller:SurveyReferenceController,
+        pair:ControlPointCorrespondenceManager.Pairing) {
+        showAlignmentNumbers(id,"Relative control weight",
+            "Default 1. Higher values give a fit control more influence; check weights affect reported RMS only, never fitting. This is relative importance, not GNSS inverse variance. Maximum individual residual is unweighted.",
+            listOf("Positive relative weight"),listOf(pair.weight)) { values ->
+            if(!currentControlSession(id,controller) ||
+                controller.manager.snapshot().firstOrNull { it.referenceId==pair.referenceId }!=pair) {
+                showMoveMessage("Control changed; reopen control management")
+                true
+            } else if(values[0]<=0.0) {
+                showMoveMessage("Enter a positive relative weight")
+                false
+            } else {
+                controller.changeWeight(pair.referenceId,values[0])
+                closeRegistrationPreview()
+                checkpointRegistrationDraft(id,controller)
+                showControlPointManagement()
+                true
+            }
+        }
     }
 
     private fun registrationRevision(id: String): String? {

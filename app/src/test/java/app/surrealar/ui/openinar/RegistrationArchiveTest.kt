@@ -56,6 +56,7 @@ class RegistrationArchiveTest {
         val local = MeshPoint(0.0, 0.0, 0.0)
         controller.pair(MeshSnapping.Selection(local, local, 0, 1.0, 0.0, MeshSnapping.Snap.VERTEX),
             reference, ControlPointCorrespondenceManager.Role.CHECK)
+        controller.changeWeight(reference.id,2.5)
         RegistrationDraftStore.checkpoint(ctx, anchor, "model", hash, RegistrationArchive.snapshotPairs(controller))
         val draft = RegistrationDraftStore.load(ctx, anchor.id)
         assertFalse(draft.has("placement"))
@@ -63,6 +64,7 @@ class RegistrationArchiveTest {
         val restored = RegistrationArchive.restore(draft, anchor, "model", hash, "v2",
             AltitudePolicy.STORED, listOf(reference))
         assertEquals(ControlPointCorrespondenceManager.Role.CHECK, restored.manager.snapshot().single().role)
+        assertEquals(2.5,restored.manager.snapshot().single().weight,0.0)
         assertTrue(runCatching {
             RegistrationArchive.restore(draft, anchor, "model", "b".repeat(64), "v2",
                 AltitudePolicy.STORED, listOf(reference))
@@ -101,6 +103,58 @@ class RegistrationArchiveTest {
             RegistrationArchive.capture(input){throw kotlinx.coroutines.CancellationException("cancel serialization")}
         }.isFailure)
     }
+    @Test fun weightedMultiControlArchiveRoundTripIncludesHeadingRobustAndUncertainty() {
+        val controller=SurveyReferenceController(anchor,"v1",AltitudePolicy.STORED)
+        val references=listOf(
+            reference.copy(id="a",longitude=anchor.longitude+.0001),
+            reference.copy(id="b",latitude=anchor.latitude+.0001),
+            reference.copy(id="c",longitude=anchor.longitude-.0001),
+            reference.copy(id="=check",latitude=anchor.latitude-.0001))
+        references.forEachIndexed { i,ref ->
+            val enu=controller.origin.toEnu(ref.latitude,ref.longitude,ref.altitude)
+            val local=MeshPoint(enu[0]-1.0,enu[2]-2.0,-enu[1]+3.0)
+            controller.pair(MeshSnapping.Selection(local,local,i,1.0,0.0,MeshSnapping.Snap.VERTEX),
+                ref,if(i==3)ControlPointCorrespondenceManager.Role.CHECK else ControlPointCorrespondenceManager.Role.FIT,
+                weight=(i+1).toDouble())
+        }
+        val identity=floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f)
+        val result=RegistrationCalculation.calculate(controller.manager,
+            ModelCoordinateResolution("v1",controller.frameId,identity,controller.origin,controller.origin))
+        val saved=RegistrationArchive.capture(anchor,"model",hash,controller,ModelPlacement(),1f,result)
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        RegistrationArchive.save(ctx,anchor.id,saved)
+        val loaded=RegistrationArchive.load(ctx,anchor.id)
+        val restored=RegistrationArchive.restore(loaded,anchor,"model",hash,"v2",AltitudePolicy.STORED,references)
+        assertEquals(controller.manager.snapshot(),restored.manager.snapshot())
+        assertNotNull(loaded.getJSONObject("heading").getJSONObject("check"))
+        val quality=loaded.getJSONObject("quality")
+        assertNotNull(quality.getJSONObject("heading").getJSONObject("uncertainty"))
+        assertNotNull(quality.getJSONObject("robust").getJSONObject("solution"))
+        val csv=RegistrationArchive.csv(loaded)
+        assertTrue(csv.contains("robust_check"))
+        assertTrue(csv.contains("\"'=check\""))
+    }
+
+    @Test fun provenanceOrderDoesNotMatterButTypeAndValueDo() {
+        val saved=record()
+        val original=saved.getJSONObject("anchor")
+        val reordered=JSONObject()
+        original.keys().asSequence().toList().reversed().forEach { reordered.put(it,original.get(it)) }
+        saved.put("anchor",reordered)
+        assertEquals(1,RegistrationArchive.restore(saved,anchor,"model",hash,"v2",AltitudePolicy.STORED,listOf(reference))
+            .manager.snapshot().size)
+        reordered.put("latitude","40.0")
+        assertTrue(runCatching { RegistrationArchive.restore(saved,anchor,"model",hash,"v2",AltitudePolicy.STORED,listOf(reference)) }.isFailure)
+    }
+
+    @Test fun invalidArchivedWeightsAreRejected() {
+        for(weight in listOf<Any>(0.0,-1.0,"2.0",JSONObject.NULL)) {
+            val saved=record()
+            saved.getJSONArray("pairs").getJSONObject(0).put("weight",weight)
+            assertTrue(runCatching { RegistrationArchive.restore(saved,anchor,"model",hash,"v2",AltitudePolicy.STORED,listOf(reference)) }.isFailure)
+        }
+    }
+
     @Test fun modelFingerprintDetectsSameSizeContentChanges() {
         val file=tmp.newFile("model.glb");file.writeText("abc")
         val first=RegistrationArchive.sha256(file)

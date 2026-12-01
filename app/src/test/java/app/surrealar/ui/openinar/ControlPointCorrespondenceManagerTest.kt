@@ -89,6 +89,21 @@ class ControlPointCorrespondenceManagerTest {
         assertEquals(2, manager.snapshot().size)
     }
 
+    @Test fun changingWeightPreservesRoleAndGeometryAndInvalidatesSnapshot() {
+        manager.add("A",selection(0.0),target(10.0),"site-enu")
+        val before=manager.snapshot()
+        assertTrue(manager.changeWeight("A",3.0))
+        val after=manager.snapshot()
+        assertNotEquals(before,after)
+        assertEquals(before.single().copy(weight=3.0),after.single())
+        assertTrue(manager.changeRole("A",ControlPointCorrespondenceManager.Role.CHECK))
+        assertEquals(3.0,manager.snapshot().single().weight,0.0)
+        for(weight in listOf(0.0,-1.0,Double.NaN,Double.POSITIVE_INFINITY))
+            reject { manager.changeWeight("A",weight) }
+        assertEquals(3.0,manager.snapshot().single().weight,0.0)
+        assertFalse(manager.changeWeight("missing",1.0))
+    }
+
     @Test fun explicitReplacementCannotDuplicateAnotherTarget() {
         manager.add("A", selection(0.0), target(10.0), "site-enu")
         manager.add("B", selection(2.0), target(12.0), "site-enu")

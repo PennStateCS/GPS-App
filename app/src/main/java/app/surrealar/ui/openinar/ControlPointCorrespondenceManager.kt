@@ -85,6 +85,14 @@ internal class ControlPointCorrespondenceManager(
         return true
     }
 
+    /** Relative operator importance; never interpreted as GNSS inverse variance. */
+    fun changeWeight(referenceId: String, weight: Double): Boolean {
+        require(weight.isFinite() && weight > 0.0) { "Weight must be finite and positive" }
+        val pair = pairs[referenceId] ?: return false
+        pairs[referenceId] = pair.copy(weight = weight)
+        return true
+    }
+
     fun remove(referenceId: String): Boolean = pairs.remove(referenceId) != null
     fun clear() = pairs.clear()
 

@@ -171,11 +171,25 @@ internal object RegistrationArchive {
             .put("anchor", provenance(anchor)).put("pairs", encodePairs(pairs))
 
     /** Validate every reference before publishing a new session. Recompute targets, never trust archived ENU. */
+    // Compare values, not JSONObject serialization order. Require the exact recorded schema and
+    // types; a numeric string must not masquerade as a survey coordinate or epoch.
+    private fun sameProvenance(saved:JSONObject,expected:JSONObject):Boolean {
+        if(saved.keys().asSequence().toSet()!=expected.keys().asSequence().toSet()) return false
+        return expected.keys().asSequence().all { key ->
+            val a=saved.get(key);val b=expected.get(key)
+            when {
+                saved.isNull(key) || expected.isNull(key) -> saved.isNull(key) && expected.isNull(key)
+                a is Number && b is Number -> java.math.BigDecimal(a.toString()).compareTo(java.math.BigDecimal(b.toString()))==0
+                else -> a==b
+            }
+        }
+    }
+
     fun restore(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String,revision:String,
         altitudeMode:String,points:List<CoordinateEntity>,checkpoint:()->Unit = {}):SurveyReferenceController {
         require(record.getInt("version")==VERSION) { "Unsupported archive version" }
         require(record.getString("modelId")==modelId && record.getString("modelSha256")==hash) { "Model revision changed" }
-        require(record.getJSONObject("anchor").toString()==provenance(anchor).toString()) { "Anchor provenance changed" }
+        require(sameProvenance(record.getJSONObject("anchor"),provenance(anchor))) { "Anchor provenance changed" }
         val pointById=HashMap<String,CoordinateEntity>(points.size)
         points.forEach { checkpoint();pointById.putIfAbsent(it.id,it) }
         val c=SurveyReferenceController(anchor,revision,altitudeMode)
@@ -184,12 +198,14 @@ internal object RegistrationArchive {
             checkpoint()
             val row=pairs.getJSONObject(i);val saved=row.getJSONObject("reference")
             val ref=pointById[saved.getString("id")] ?: throw IllegalArgumentException("Reference deleted")
-            require(saved.toString()==provenance(ref).toString()) { "Reference provenance changed" }
+            require(sameProvenance(saved,provenance(ref))) { "Reference provenance changed" }
             val a=row.getJSONArray("local");val local=MeshPoint(a.getDouble(0),a.getDouble(1),a.getDouble(2))
-            require(row.getDouble("weight")==1.0) { "Unsupported archived weight" }
+            val weight=(row.get("weight") as? Number)?.toDouble()
+            require(weight!=null && weight.isFinite() && weight>0.0) { "Invalid archived relative weight" }
             c.pair(MeshSnapping.Selection(local,local,row.getInt("triangle"),0.0,
                 row.getDouble("snapDisplacementM"),MeshSnapping.Snap.valueOf(row.getString("snap"))),
-                ref,ControlPointCorrespondenceManager.Role.valueOf(row.getString("role")),acknowledgeStaticEpoch=true)
+                ref,ControlPointCorrespondenceManager.Role.valueOf(row.getString("role")),acknowledgeStaticEpoch=true,
+                weight=weight)
         }
         return c
     }
