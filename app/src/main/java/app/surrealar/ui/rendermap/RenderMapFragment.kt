@@ -95,6 +95,7 @@ class RenderMapFragment : Fragment() {
     private var mapView: MapView? = null
     private var googleMap: GoogleMap? = null
     private var dataObserved = false
+    private val registrationNetwork by lazy { RegistrationNetworkController({googleMap},{context},{viewLifecycleOwner.lifecycleScope},{selection.selectedCoordinateId},coordinateSystemService,::showSnackbar) }
     private val conversionCache by lazy { MapConversionCache(coordinateSystemService) }
     private val measurement by lazy { MapMeasurementController({googleMap},{context},coordinateSystemService,::showSnackbar,conversionCache) { active ->
         view?.findViewById<View>(R.id.btnMapMeasure)?.isActivated=active
@@ -310,6 +311,7 @@ class RenderMapFragment : Fragment() {
             })
 
             map.setOnMarkerClickListener { marker ->
+                if(registrationNetwork.onMarker(marker))return@setOnMarkerClickListener true
                 val id = marker.tag as? String
                 if(measurement.accept(marker.position,id?.let { markers.coordinate(it)?.name } ?: "Map location",id?.let(markers::coordinate)))return@setOnMarkerClickListener true
                 if (id != null && markers.coordinates.containsKey(id)) {
@@ -353,7 +355,9 @@ class RenderMapFragment : Fragment() {
         root.findViewById<View>(R.id.btnMapZoomIn)?.setOnClickListener { camera.zoomIn() }
         root.findViewById<View>(R.id.btnMapZoomOut)?.setOnClickListener { camera.zoomOut() }
         root.findViewById<View>(R.id.btnMapFit)?.setOnClickListener { camera.fitVisibleCoordinates() }
+        root.findViewById<View>(R.id.btnMapNetwork)?.setOnClickListener { measurement.clear();registrationNetwork.toggle() }
         root.findViewById<View>(R.id.btnMapMeasure)?.setOnClickListener {
+            registrationNetwork.clear()
             if(stakeout.isStakeoutMode) {showSnackbar("Stop stakeout before measuring");return@setOnClickListener}
             measurement.toggle()
         }
@@ -421,6 +425,7 @@ class RenderMapFragment : Fragment() {
         // Map objects go before mapView.onDestroy(); each component catches/logs its own cleanup.
         // Stakeout: releases tone/keep-screen-on/stale watcher and the line, drops the marker + card
         // views; the stakeout (and guidance mode) is kept and restored by the next view.
+        registrationNetwork.clear()
         measurement.clear()
         conversionCache.clear()
         stakeout.onDestroyView()
@@ -599,6 +604,7 @@ class RenderMapFragment : Fragment() {
     private fun startStakeoutForSelectedCoordinate() {
         val id = selection.selectedCoordinateId ?: run { showSnackbar("Select a coordinate first"); return }
         val coord = markers.coordinate(id) ?: return
+        registrationNetwork.clear()
         measurement.clear()
         stakeout.startForCoordinate(coord)
         selection.dismissSelectedCoordinate()
