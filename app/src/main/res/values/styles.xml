@@ -114,22 +114,12 @@
         Tonal / filled card – uses surfaceVariant background.
         Use for: summary/stat tiles on the home screen, secondary info panels.
     -->
-    <style name="Widget.App.Card.Filled" parent="Widget.Material3.CardView.Filled">
-        <item name="cardCornerRadius">12dp</item>
-        <item name="cardElevation">0dp</item>
-        <item name="strokeWidth">0dp</item>
-        <item name="cardBackgroundColor">?attr/colorSurfaceVariant</item>
-    </style>
 
     <!--
         Selected state card – outlined with primary color border.
         Use for: the currently-selected coordinate in the list.
         Apply programmatically by swapping style or setting strokeColor in code.
     -->
-    <style name="Widget.App.Card.Outlined.Selected" parent="Widget.App.Card.Outlined">
-        <item name="strokeColor">?attr/colorPrimary</item>
-        <item name="strokeWidth">2dp</item>
-    </style>
 
 
     <!-- ══════════════════════════════════════════════════════════════════════
@@ -155,9 +145,6 @@
         M3 equivalent: BodyMedium  (14 sp, weight 400).
         Use for: the alpha=0.7 subtitle beneath page titles.
     -->
-    <style name="TextAppearance.App.PageSubtitle" parent="TextAppearance.Material3.BodyMedium">
-        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
-    </style>
 
     <!--
         Section divider heading (bold section breaks within a page).
@@ -212,10 +199,6 @@
         Replaces: TextAppearance.AppCompat.Medium + @dimen/coord_table_text_size
                   across all 25+ rows in fragment_coordinate_detail.xml.
     -->
-    <style name="TextAppearance.App.DataValue" parent="TextAppearance.Material3.BodyMedium">
-        <item name="android:textColor">?attr/colorOnSurface</item>
-        <item name="android:letterSpacing">0</item>
-    </style>
 
     <!--
         Data label – the left-column key name in a key/value table.
@@ -242,9 +225,6 @@
         M3 equivalent: BodySmall  (12 sp, weight 400).
         Use for: capture timestamps, satellite counts, correction ages.
     -->
-    <style name="TextAppearance.App.Metadata" parent="TextAppearance.Material3.BodySmall">
-        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
-    </style>
 
 
 
@@ -325,23 +305,12 @@
                  "Add" / "Confirm" primary CTAs.
         Current layouts: btn_save_ar_display.
     -->
-    <style name="Widget.App.Button.Primary" parent="Widget.Material3.Button">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">52dp</item>
-        <item name="android:layout_marginTop">8dp</item>
-        <item name="cornerRadius">8dp</item>
-    </style>
 
     <!--
         Secondary action – outlined, for less prominent actions.
         Use for: Export / Import / Refresh / Cancel buttons in data settings,
                  the "Choose Model" icon-picker button in dialog_add_point.xml.
     -->
-    <style name="Widget.App.Button.Secondary" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="android:minHeight">48dp</item>
-        <item name="cornerRadius">8dp</item>
-    </style>
 
     <!--
         Text-only button – lowest emphasis, no background.
@@ -366,34 +335,16 @@
         Use for: the "Disconnect" button in location settings (currently uses
                  Widget.Material3.Button.TonalButton directly).
     -->
-    <style name="Widget.App.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
-        <item name="android:minHeight">48dp</item>
-        <item name="cornerRadius">8dp</item>
-    </style>
 
     <!--
         Danger / destructive action – filled with error colour role.
         Use for: "Delete coordinate", "Clear all data", "Factory reset".
         No current layout uses this yet – add when building destructive flows.
     -->
-    <style name="Widget.App.Button.Danger" parent="Widget.Material3.Button">
-        <item name="backgroundTint">?attr/colorError</item>
-        <item name="android:textColor">?attr/colorOnError</item>
-        <item name="iconTint">?attr/colorOnError</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="cornerRadius">8dp</item>
-    </style>
 
     <!--
         Outlined danger – lower emphasis destructive (e.g. "Remove from list").
     -->
-    <style name="Widget.App.Button.Danger.Outlined" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="strokeColor">?attr/colorError</item>
-        <item name="android:textColor">?attr/colorError</item>
-        <item name="iconTint">?attr/colorError</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="cornerRadius">8dp</item>
-    </style>
 
 
     <!-- ══════════════════════════════════════════════════════════════════════
@@ -408,32 +359,27 @@
         Identical to Widget.App.Card.Outlined; aliased here so settings files
         can opt into this semantic name and be migrated independently.
     -->
-    <style name="Widget.App.Settings.Card" parent="Widget.App.Card.Outlined" />
 
     <!--
         Save button anchored to the bottom of a settings content page.
         Inherits Widget.App.Button.Primary; aliased for discoverability.
     -->
-    <style name="Widget.App.Settings.SaveButton" parent="Widget.App.Button.Primary" />
 
     <!--
         Text appearance for the coloured section header inside a settings card
         (e.g. "GNSS Capture", "Live Diagnostics").
         Colour comes from ?attr/colorPrimary so it adapts to theme changes.
     -->
-    <style name="TextAppearance.App.Settings.CardHeader" parent="TextAppearance.App.CardSectionLabel" />
 
     <!--
         Primary label in a settings row (the option name).
     -->
-    <style name="TextAppearance.App.Settings.RowLabel" parent="TextAppearance.App.BodyPrimary" />
 
     <!--
         Supporting text in a settings row (the option description).
         Uses BodyMedium (14 sp) rather than BodySmall (12 sp) so descriptions
         stay readable and don't create a jarring size contrast with 16 sp titles.
     -->
-    <style name="TextAppearance.App.Settings.RowSupporting" parent="TextAppearance.App.BodySecondary" />
 
 
     <!-- ══════════════════════════════════════════════════════════════════════
@@ -507,12 +453,6 @@
         Uses a light semi-opaque white surface rather than the dark AR card.
         Apply to the outer ConstraintLayout or a wrapping card.
     -->
-    <style name="Widget.App.Map.OverlayCard" parent="Widget.Material3.CardView.Elevated">
-        <item name="cardBackgroundColor">#AAFFFFFF</item>
-        <item name="cardCornerRadius">12dp</item>
-        <item name="cardElevation">4dp</item>
-        <item name="strokeWidth">0dp</item>
-    </style>
 
     <!--
         Primary text inside the map overlay panel.
@@ -520,17 +460,11 @@
         is near-white.
         Use for: coordinate name, primary distance, coordinate values.
     -->
-    <style name="TextAppearance.App.Map.OverlayPrimary" parent="TextAppearance.Material3.TitleSmall">
-        <item name="android:textColor">#FF1A1C1E</item>
-    </style>
 
     <!--
         Secondary text inside the map overlay panel.
         Use for: sub-labels, distances, timestamps beneath primary text.
     -->
-    <style name="TextAppearance.App.Map.OverlaySecondary" parent="TextAppearance.Material3.BodySmall">
-        <item name="android:textColor">#FF41484D</item>
-    </style>
 
     <!-- ══════════════════════════════════════════════════════════════════════
          6.  CAPTURE METRIC GRID
