@@ -102,6 +102,15 @@ public class PreparedModelReference internal constructor(
     }
 }
 
+/**
+ * Recovers explicit-preparation provenance from a prepared GLB's `asset.extras.geokitPreparedReference`
+ * block as a [PreparedModelReference], reading only the bounded JSON chunk — never the geometry.
+ * Every field is structurally validated for type and internal consistency (version, operation, source
+ * fingerprint, tolerances, matching source/target epochs, transformation status); this confirms the
+ * recorded claim is well-formed, not that the geometry was produced from the recorded source. A
+ * conflicting source declaration or legacy reprojection marker, or any malformed or inconsistent
+ * metadata, throws [IllegalArgumentException]; a file without the prepared marker returns null.
+ */
 public object PreparedReferenceReader {
     private val V1_KEYS=setOf("version","sourceSha256","declaration","operation","maxRadiusM","maxRoundingM","referenceAssumed")
     private val V2_KEYS=V1_KEYS+setOf("targetOrigin","transformation","status","datasetVersions")

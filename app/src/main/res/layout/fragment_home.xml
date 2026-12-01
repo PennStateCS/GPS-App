@@ -296,6 +296,18 @@
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
+                <!-- Capture readiness as a wrapping supporting line (it is a full sentence; a single-line
+                     chip would clip it). Hidden until set. -->
+                <TextView
+                    android:id="@+id/text_field_status_capture"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginStart="18dp"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:visibility="gone" />
+
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/group_field_status_chips"
                     android:layout_width="match_parent"
@@ -374,7 +386,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="28dp"
-                    android:shrinkColumns="0,1"
+                    android:shrinkColumns="1"
                     android:stretchColumns="1" />
 
                 <TextView

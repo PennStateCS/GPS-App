@@ -11,6 +11,8 @@ import kotlin.math.*
 /** Source axes after explicit caller mapping: longitude/latitude/height,
  * easting/northing/height, or geocentric XYZ. No axis guessing. */
 public enum class ModelCoordinateKind { GEOGRAPHIC, UTM, STATE_PLANE_83, ECEF }
+/** How a model's vertical coordinate is referenced: ellipsoidal height, orthometric height (which
+ *  requires a named vertical datum), or unknown. */
 public enum class ModelHeightReference { ELLIPSOIDAL, ORTHOMETRIC, UNKNOWN }
 
 /** State Plane EPSG identifies the metre CRS, even for input in feet.

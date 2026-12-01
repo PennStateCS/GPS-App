@@ -53,6 +53,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -94,6 +95,8 @@ class HomeFragment : Fragment() {
     private var mapHasFix=false
     private var lastMapProvider:Provider?=null
     private var lastMapGeneration:Long?=null
+    /** Pending My Location dot hide; a transient per-emission attribution gap at ~5 fixes/s must not flicker it off. */
+    private var hideDotJob: kotlinx.coroutines.Job? = null
     private var initialCameraKind = "none" // last initial-camera choice, reported in the MAP_LOADED line
 
     private data class CoordinateRowKey(val label:String,val heading:Boolean)
@@ -215,10 +218,21 @@ class HomeFragment : Fragment() {
                         if(selectedHomeSource!=null && selectedHomeSource!=source)resetMapLiveLocation()
                         selectedHomeSource=source
                         if(fix==null) {
-                            mapHasFix=false
-                            setLiveDotVisible(false)
-                            showGnssWaitingIfNoLiveFix()
+                            // A transient null — the switchboard fix and the live-source fix disagree by
+                            // one emission at ~5 fixes/s (AttributedFix requires the exact observation) —
+                            // must NOT flicker the dot off: hiding it re-activates the map's LocationSource
+                            // and redraws the whole surface. Hide only after a short grace with no
+                            // attributed fix; a real loss of the fix persists past it. Re-shown below.
+                            if(hideDotJob?.isActive != true) {
+                                hideDotJob = viewLifecycleOwner.lifecycleScope.launch {
+                                    kotlinx.coroutines.delay(700L)
+                                    mapHasFix=false
+                                    setLiveDotVisible(false)
+                                    showGnssWaitingIfNoLiveFix()
+                                }
+                            }
                         } else {
+                            hideDotJob?.cancel(); hideDotJob=null
                             val generation=fix.provenance?.connectionGeneration
                             if(lastMapProvider!=fix.provider || lastMapGeneration!=generation)
                                 resetMapLiveLocation()
@@ -247,6 +261,7 @@ class HomeFragment : Fragment() {
      * remove saved coordinate markers.
      */
     private fun resetMapLiveLocation() {
+        hideDotJob?.cancel(); hideDotJob=null
         hasCenteredCamera = false
         lastCameraLocation = null
         loggedFirstMapFix = false
@@ -278,6 +293,11 @@ class HomeFragment : Fragment() {
                             app.surrealar.ui.toolbar.toolbarReceiverKey(receiver),live)
                     }
                         .distinctUntilChanged()
+                        // Same one-frame currentFix/liveSource transient as Field Status: debounce so the
+                        // coordinate card's row set does not flap (2 rows <-> full) for a frame, which
+                        // resized the two-column map and flickered the content.
+                        .debounce(60L)
+                        .distinctUntilChanged()
                         .collectLatest { summary ->
                             val b = _binding ?: return@collectLatest
                             renderCoordinateSettings(b, summary)
@@ -307,10 +327,16 @@ class HomeFragment : Fragment() {
         val pad = (12 * ctx.resources.displayMetrics.density).toInt()
         for (r in s.rows) {
             val row = android.widget.TableRow(ctx)
+            // Top-align cells so a value that wraps to several lines lines up with its label's first line.
+            row.gravity = android.view.Gravity.TOP
             if(r.heading) {
                 row.addView(android.widget.TextView(ctx).apply {
                     text=r.label
                     setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall)
+                    // Subsection header (e.g. "Live conversion") in the accent colour so it reads as a
+                    // distinct group without extra chrome; kept compact (one line, small bottom padding).
+                    setTextColor(com.google.android.material.color.MaterialColors.getColor(this,
+                        androidx.appcompat.R.attr.colorPrimary))
                     setPadding(0,pad,0,4)
                 },android.widget.TableRow.LayoutParams().apply { span=2 })
                 table.addView(row)
@@ -400,15 +426,19 @@ class HomeFragment : Fragment() {
                         val now=android.os.SystemClock.elapsedRealtime()
                         val age=fix?.provenance?.arrivalMonotonicMs?.takeIf { it>=0 && it<=now }?.let { now-it }
                         val freshness=age?.let { if(it<1000)"Received <1 s ago" else "Received ${it/1000} s ago" }
-                        status.copy(chips=status.chips+listOfNotNull(
-                            HomeFieldStatusMapper.Chip(HomeCaptureReadiness.describe(fix,capture)),
-                            freshness?.let { HomeFieldStatusMapper.Chip(it) }))
+                        HomeFieldStatusMapper.withCaptureAndFreshness(
+                            status, HomeCaptureReadiness.describe(fix,capture), freshness)
                     }.combine(fixSwitchboard.publishedFixHz) { status,rate ->
                         val live=currentAttributedFix()
                         if(live==null || rate==null || !rate.isFinite())status
                         else status.copy(chips=status.chips+HomeFieldStatusMapper.Chip(
                             String.format(java.util.Locale.US,"Published fixes %.1f/s",rate)))
                     }.distinctUntilChanged()   // diagnostics tick every second; rebuild the chips only on a real change
+                        // Drop the one-emission currentFix/liveSource identity mismatch (AttributedFix requires
+                        // live.fix === fix) so the card never flaps to its "waiting" variant for a single frame:
+                        // that one-frame height change resized the two-column map and flickered the whole content.
+                        .debounce(60L)
+                        .distinctUntilChanged()
                         .collectLatest { status ->
                         val b = _binding ?: return@collectLatest
                         renderFieldStatus(b, status)
@@ -485,6 +515,12 @@ class HomeFragment : Fragment() {
 
         b.textFieldStatusDetailPrimary.text = status.primaryDetail
         b.textFieldStatusReceiver.text = status.receiverDetail
+
+        // Capture readiness is a full sentence: show it as a wrapping supporting line, not a chip
+        // (a chip is single-line and would clip, as seen on the narrow tablet column).
+        val capture = status.captureDetail
+        b.textFieldStatusCapture.text = capture.orEmpty()
+        b.textFieldStatusCapture.visibility = if (capture.isNullOrBlank()) View.GONE else View.VISIBLE
 
         currentFieldStatusAction = status.actionDestination
         b.btnFieldStatusAction.text = status.actionLabel

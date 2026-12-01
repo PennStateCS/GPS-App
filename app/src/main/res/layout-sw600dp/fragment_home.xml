@@ -14,16 +14,17 @@
         <!-- Top Row: Location and Statistics with Quick Actions side by side -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:padding="12dp"
             android:baselineAligned="false">
 
-            <!-- Left Column: Location and Map -->
+            <!-- Left Column: Location and Map. wrap_content (not match_parent) so the map keeps a stable
+                 height instead of stretching to the right column's height — a card update there must never
+                 resize the MapView (that recreates its GL surface and flickers the screen). -->
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_weight="3"
                 android:layout_marginEnd="6dp"
                 android:orientation="vertical">
@@ -31,7 +32,7 @@
                 <!-- Current Location Info Card (with map) -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     app:cardCornerRadius="12dp"
                     app:cardElevation="0dp"
                     app:cardUseCompatPadding="true"
@@ -40,7 +41,7 @@
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:padding="16dp">
 
@@ -89,11 +90,10 @@
 
                         </LinearLayout>
 
-                        <!-- Map View that fills remaining space in location card -->
+                        <!-- Stable map height (decoupled from the right column so card updates can't resize it). -->
                         <FrameLayout
                             android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
+                            android:layout_height="560dp"
                             android:background="@drawable/bg_map_rounded"
                             android:clipToOutline="false">
 
@@ -180,10 +180,11 @@
 
             </LinearLayout>
 
-            <!-- Right Column: Insights Card -->
+            <!-- Right Column: Insights Card. wrap_content so it sizes to all four cards and drives the row
+                 height (the left/map column no longer stretches, so match_parent here would collapse it). -->
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
                 android:orientation="vertical">
@@ -311,6 +312,18 @@
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant" />
 
+                        <!-- Capture readiness as a wrapping supporting line (full sentence; a single-line
+                             chip would clip it, as seen on the narrow tablet column). Hidden until set. -->
+                        <TextView
+                            android:id="@+id/text_field_status_capture"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:layout_marginStart="18dp"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:visibility="gone" />
+
                         <!-- Reserve a stable two-row chip area so the card height does not jump
                              as chips arrive/wrap on the narrower tablet column. -->
                         <com.google.android.material.chip.ChipGroup
@@ -395,7 +408,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="28dp"
-                            android:shrinkColumns="0,1"
+                            android:shrinkColumns="1"
                             android:stretchColumns="1" />
 
                         <TextView

@@ -16,6 +16,13 @@ public class MeshPrecisionReport internal constructor(public val maximumError:Do
     public val rmsError:Double?,public val unrepresentableVertices:Int,public val verticesOverTolerance:Int,
     public val collapsedTriangles:Int,public val reversedTriangles:Int)
 
+/**
+ * Lower-bound geometry measurements over a [TriangleMesh]. [memory] estimates packed vertex and index
+ * sizes (not JVM heap or renderer peak memory); [floatPrecision] measures the error of converting the
+ * double-precision vertices to float32 — maximum and RMS error in the input units, plus counts of
+ * unrepresentable vertices, vertices over a tolerance, and triangles that collapse or reverse
+ * orientation after conversion.
+ */
 public object MeshDiagnostics {
     public fun memory(mesh:TriangleMesh):MeshMemoryEstimate =
         MeshMemoryEstimate(mesh.vertexCount.toLong()*24,mesh.vertexCount.toLong()*12,mesh.triangleCount.toLong()*12)

@@ -15,6 +15,8 @@ public object PrecisionAlignment {
             pivotNorthM*(1-c)-pivotEastM*s,deltaYawDeg)
     }
 
+    /** Result of [alignHeading]: the composed [ModelMove], the source and target baseline lengths, and
+     *  the residual between their endpoints after alignment. */
     public data class HeadingResult(val move:ModelMove,val sourceLengthM:Double,val targetLengthM:Double,
         val endpointResidualM:Double)
 

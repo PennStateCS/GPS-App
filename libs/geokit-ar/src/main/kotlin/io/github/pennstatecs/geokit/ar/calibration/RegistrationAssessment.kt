@@ -4,10 +4,14 @@ package io.github.pennstatecs.geokit.ar.calibration
  * Callers supply the engineering acceptance criteria and minimum heading radius.
  */
 public object RegistrationAssessment {
+    /** Residual reports before adjustment (fit and check) and on the independent translation and
+     *  heading checks, plus any warnings. */
     public data class Assessment(val fitBefore: ResidualReport?, val checkBefore: ResidualReport?,
         val translationCheck: ResidualReport?, val headingCheck: ResidualReport?,
         val warnings: List<String>)
 
+    /** The full registration result: fit and check counts, source and target [ControlGeometry], the
+     *  translation and heading [CalibrationFit]s, the [Assessment] and the [RegistrationQuality.Result]. */
     public data class Result(
         val fitCount: Int,
         val checkCount: Int,

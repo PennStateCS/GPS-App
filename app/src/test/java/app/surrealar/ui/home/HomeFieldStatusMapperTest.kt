@@ -375,4 +375,25 @@ class HomeFieldStatusMapperTest {
         if (s.severity == HomeFieldStatusMapper.Severity.GOOD)
             assertTrue(s.chips.none { it.severity == HomeFieldStatusMapper.Severity.WARNING })
     }
+
+    @Test fun `capture sentence is a wrapping detail line, not a clipping chip, and freshness stays a chip`() {
+        val s = map(inputs(rtkStatus = RtkStatus.FIX, hAccM = 0.02, vAccM = 0.03, satsUsed = 24, satsVisible = 24))
+        val sentence = "Capture: basic observation checks met; occupation checks still required"
+        val chipsBefore = s.chips.size
+
+        val out = HomeFieldStatusMapper.withCaptureAndFreshness(s, sentence, "Received <1 s ago")
+
+        assertEquals(sentence, out.captureDetail)
+        assertFalse("the full capture sentence must not be a chip (it would clip)",
+            out.chips.any { it.label == sentence })
+        assertEquals(chipsBefore + 1, out.chips.size)
+        assertEquals("Received <1 s ago", out.chips.last().label)
+    }
+
+    @Test fun `withCaptureAndFreshness with null freshness adds no chip`() {
+        val s = map(inputs(rtkStatus = RtkStatus.FIX, hAccM = 0.02, satsUsed = 10, satsVisible = 12))
+        val out = HomeFieldStatusMapper.withCaptureAndFreshness(s, "Capture: waiting for attributed position", null)
+        assertEquals("Capture: waiting for attributed position", out.captureDetail)
+        assertEquals(s.chips.size, out.chips.size)
+    }
 }
