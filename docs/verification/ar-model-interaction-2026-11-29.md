@@ -211,7 +211,7 @@ too. The height fields are correct — they come straight from the GGA — which
 the biconditional for heights only and explicitly do not pin accuracy tagging, since doing so would cement
 the defect.
 
-This was **not fixed**: it is fusion logic, which `CLAUDE.md` places off-limits without scoped approval,
+This was **not fixed**: it is fusion logic, which the project places off-limits without scoped approval,
 and the right replacement constant (`PLATFORM`, `DERIVED_MIXED` or `UNKNOWN` — the enum already has all
 three) is a policy choice, not a mechanical one.
 

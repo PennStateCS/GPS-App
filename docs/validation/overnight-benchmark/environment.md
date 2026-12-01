@@ -93,7 +93,7 @@ to the wrong build with nothing in the logs to contradict it. The arm tags in th
 
 ## Host
 
-Windows 11 Education 26200, Git Bash for shell work, PowerShell for Gradle (per `CLAUDE.md`).
+Windows 11 Education 26200, Git Bash for shell work, PowerShell for Gradle (per the project build instructions).
 Desktop JVM benchmarks ran on this host and are **not** device numbers.
 
 ## Measurement caveats that apply throughout
