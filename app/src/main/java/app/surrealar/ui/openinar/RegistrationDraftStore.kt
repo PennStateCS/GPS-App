@@ -19,6 +19,11 @@ internal object RegistrationDraftStore {
     private const val MAX_BYTES = 8 * 1024 * 1024
     private val dispatcher = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private data class Checkpoint(val context:Context,val anchor:CoordinateEntity,val modelId:String,
+        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>)
+    private val lock=Any()
+    private val pending=LinkedHashMap<String,Checkpoint>()
+    private var draining=false
 
     private fun file(context: Context, id: String): AtomicFile {
         val key = MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
@@ -28,33 +33,52 @@ internal object RegistrationDraftStore {
 
     fun checkpoint(context: Context, anchor: CoordinateEntity, modelId: String, hash: String,
         pairs: List<RegistrationArchive.CapturedPair>) {
-        val app = context.applicationContext
-        scope.launch {
-            try {
-                val target = file(app, anchor.id)
-                if (pairs.isEmpty()) {
-                    target.delete()
-                } else {
-                    val bytes = RegistrationArchive.draft(anchor, modelId, hash, pairs)
-                        .toString().toByteArray()
-                    require(bytes.size <= MAX_BYTES)
-                    val stream = target.startWrite()
-                    try {
-                        stream.write(bytes)
-                        target.finishWrite(stream)
-                    } catch (e: Exception) {
-                        target.failWrite(stream)
-                        throw e
-                    }
-                }
-            } catch (e: Exception) {
-                // A checkpoint failure must not disrupt the live registration session.
-                Log.w("RegistrationDraft", "Could not checkpoint registration draft")
+        val next=Checkpoint(context.applicationContext,anchor,modelId,hash,pairs.toList())
+        val launchWorker=synchronized(lock) {
+            // Replacing a pending value also replaces an older write with a deletion, or vice versa.
+            pending[anchor.id]=next
+            if(draining)false else { draining=true;true }
+        }
+        if(launchWorker)scope.launch { drain() }
+    }
+
+    /** One worker, at most one pending snapshot per anchor, plus one in-flight write.
+     * The newest checkpoint wins, including empty-list deletion. All disk operations
+     * (including load) run on the same non-suspending serialized IO dispatcher.
+     */
+    private fun drain() {
+        while(true) {
+            val next=synchronized(lock) {
+                val entry=pending.entries.firstOrNull()
+                if(entry==null) { draining=false;null }
+                else entry.value.also { pending.remove(entry.key) }
+            } ?: return
+            write(next)
+        }
+    }
+
+    private fun write(next:Checkpoint) {
+        try {
+            val target=file(next.context,next.anchor.id)
+            if(next.pairs.isEmpty())target.delete()
+            else {
+                val bytes=RegistrationArchive.draft(next.anchor,next.modelId,next.hash,next.pairs)
+                    .toString().toByteArray(Charsets.UTF_8)
+                require(bytes.size<=MAX_BYTES)
+                val stream=target.startWrite()
+                try { stream.write(bytes);target.finishWrite(stream) }
+                catch(e:Exception) { target.failWrite(stream);throw e }
             }
+        } catch(e:Exception) {
+            Log.w("RegistrationDraft","Could not checkpoint registration draft")
         }
     }
 
     suspend fun load(context: Context, id: String): JSONObject = withContext(dispatcher) {
+        // If a checkpoint was enqueued while load was being dispatched, observe the
+        // latest queued value for this anchor before reading disk. The worker can
+        // neither race nor overwrite this write on the serialized dispatcher.
+        synchronized(lock) { pending.remove(id) }?.let(::write)
         file(context, id).openRead().use { stream ->
             val content = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)
