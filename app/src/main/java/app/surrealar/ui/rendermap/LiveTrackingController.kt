@@ -52,8 +52,12 @@ internal class LiveTrackingController(
     private val compassHeading: () -> Double?,
     /** Called for every accepted live position, after the overlays. */
     private val onLivePosition: (LatLng) -> Unit,
+    // Production consumes the nullable receiver-attributed stream. Legacy test seam remains.
+    private val attributedFixes: Flow<Fix?>? = null,
+    private val onPositionLost: () -> Unit = {},
 ) {
     internal companion object {
+        const val LIVE_MARKER_TAG = "surrealar:live-position"
         const val MIN_DISTANCE_METERS = 0.5
         const val MIN_HEADING_CHANGE_DEGREES = 5.0
         const val MAX_TRAIL_POINTS = 1000
@@ -90,6 +94,7 @@ internal class LiveTrackingController(
 
     private var currentMarker: Marker? = null
     private var lastCurrentMarkerHue: Float? = null
+    private var lastAcceptedDrawMs: Long? = null
     private var accuracyCircle: Circle? = null
     private var liveTrail: Polyline? = null
     private val trailPoints = mutableListOf<LatLng>()
@@ -111,6 +116,7 @@ internal class LiveTrackingController(
 
     /** Clears the live overlays and position when the active source changes (not on first emission). */
     fun observeProviderChanges(owner: LifecycleOwner) {
+        if(attributedFixes!=null)return
         owner.lifecycleScope.launch {
             owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 var previousProvider: SourceSettings.ProviderChoice? = null
@@ -131,6 +137,32 @@ internal class LiveTrackingController(
     }
 
     fun collectFixes(owner: LifecycleOwner) {
+        val attributed=attributedFixes
+        if(attributed!=null) {
+            owner.lifecycleScope.launch {
+                owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    try {
+                        attributed.collect { fix ->
+                            if(fix==null) {
+                                clearLiveMarker()
+                            } else {
+                                val previous=currentFix
+                                val switched=previous?.provider!=fix.provider ||
+                                    previous?.provenance?.connectionGeneration!=fix.provenance?.connectionGeneration
+                                if(switched) {
+                                    clearLiveMarker()
+                                    clearLiveTrail()
+                                }
+                                val now=android.os.SystemClock.elapsedRealtime()
+                                val draw=lastAcceptedDrawMs?.let { now-it>=250L } ?: true
+                                if(draw) { lastAcceptedDrawMs=now;updateLiveTracking(fix) }
+                            }
+                        }
+                    } finally { clearLiveMarker() }
+                }
+            }
+            return
+        }
         owner.lifecycleScope.launch {
             owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
@@ -169,11 +201,14 @@ internal class LiveTrackingController(
         currentFix = null
         lastFixLatLng = null   // recenter must not jump to a position that is no longer live
         lastCurrentMarkerHue = null
+        lastAcceptedDrawMs=null
+        clearLiveTrail()
+        onPositionLost()
     }
 
     internal fun updateLiveTracking(fix: Fix) {
         try {
-            if (fix.latDeg !in -90.0..90.0 || fix.lonDeg !in -180.0..180.0) return
+            if (fix.latDeg !in -90.0..90.0 || fix.lonDeg !in -180.0..180.0) {clearLiveMarker();return}
             val pos = LatLng(fix.latDeg, fix.lonDeg)
             currentFix = fix
             lastFixLatLng = pos   // always tracked — recenter/stakeout use this regardless of display toggle
@@ -181,8 +216,8 @@ internal class LiveTrackingController(
             // fix collection, recenter, or stakeout (which run below/elsewhere off the latest fix).
             if (showCurrentLocationOnMap) {
                 // Per fix: each step logs at most once a minute (logFail).
-                try { updateCurrentMarker(fix.latDeg, fix.lonDeg, fix.rtkStatus) } catch (e: Exception) { logFail("live.updateCurrentMarker", e) }
-                try { updateAccuracyCircle(pos, fix.hAccM) } catch (e: Exception) { logFail("live.updateAccuracyCircle", e) }
+                try { updateCurrentMarker(fix) } catch (e: Exception) { logFail("live.updateCurrentMarker", e) }
+                try { updateAccuracyCircle(pos, fix) } catch (e: Exception) { logFail("live.updateAccuracyCircle", e) }
                 try { updateLiveTrail(pos, fix) } catch (e: Exception) { logFail("live.updateLiveTrail", e) }
                 try { updateHeadingIndicator() } catch (e: Exception) { logFail("live.updateHeadingIndicator", e) }
             }
@@ -209,8 +244,8 @@ internal class LiveTrackingController(
         if (showCurrentLocationOnMap) {
             currentFix?.let { f ->
                 if (f.latDeg in -90.0..90.0 && f.lonDeg in -180.0..180.0) {
-                    updateCurrentMarker(f.latDeg, f.lonDeg, f.rtkStatus)
-                    updateAccuracyCircle(LatLng(f.latDeg, f.lonDeg), f.hAccM)
+                    updateCurrentMarker(f)
+                    updateAccuracyCircle(LatLng(f.latDeg, f.lonDeg), f)
                 }
             }
             updateHeadingIndicator()
@@ -237,15 +272,19 @@ internal class LiveTrackingController(
         // Drop the references even if a removal threw: they belong to the destroyed map.
         currentMarker = null; headingMarker = null; accuracyCircle = null; liveTrail = null
         lastCurrentMarkerHue = null
+        currentFix=null;lastFixLatLng=null;lastAcceptedDrawMs=null;headingDescriptor=null
     }
 
     // ── Current position marker ────────────────────────────────────────────────
 
-    private fun updateCurrentMarker(lat: Double, lon: Double, rtkStatus: RtkStatus = RtkStatus.NONE) {
-        val pos = LatLng(lat, lon)
+    private fun updateCurrentMarker(fix:Fix) {
+        val pos = LatLng(fix.latDeg,fix.lonDeg)
+        val rtkStatus=fix.rtkStatus
+        val reported=app.surrealar.gnss.status.LiveMeasurementQuality.horizontalReported(fix)
+        val quality=app.surrealar.gnss.status.GnssStatusInterpreter.quality(rtkStatus,app.surrealar.gnss.status.LiveMeasurementQuality.horizontal(fix),!reported)
         lastFixLatLng = pos
         val hue = when (rtkStatus) {
-            RtkStatus.FIX            -> BitmapDescriptorFactory.HUE_GREEN
+            RtkStatus.FIX            -> if(quality==app.surrealar.gnss.status.GnssStatusInterpreter.Quality.HIGH_ACCURACY) BitmapDescriptorFactory.HUE_GREEN else BitmapDescriptorFactory.HUE_YELLOW
             RtkStatus.FLOAT          -> BitmapDescriptorFactory.HUE_YELLOW
             RtkStatus.DGPS           -> BitmapDescriptorFactory.HUE_AZURE
             RtkStatus.SINGLE         -> BitmapDescriptorFactory.HUE_ORANGE
@@ -255,9 +294,10 @@ internal class LiveTrackingController(
         }
         if (currentMarker == null) {
             currentMarker = map()?.addMarker(
-                MarkerOptions().position(pos).title("Current Position")
+                MarkerOptions().position(pos).title(if(fix.provider==Provider.REPLAY)"Recorded Position (replay)" else "Current Position")
                     .icon(BitmapDescriptorFactory.defaultMarker(hue))
             )
+            currentMarker?.tag=LIVE_MARKER_TAG
             lastCurrentMarkerHue = hue
         } else {
             try {
@@ -272,22 +312,25 @@ internal class LiveTrackingController(
 
     // ── Accuracy circle ────────────────────────────────────────────────────────
 
-    private fun updateAccuracyCircle(position: LatLng, hAccM: Double?) {
+    private fun updateAccuracyCircle(position: LatLng, fix:Fix) {
         val map = map() ?: return
-        val accuracy = hAccM?.takeIf { it > 0 && it < 1000 }
+        val accuracy=app.surrealar.gnss.status.LiveMeasurementQuality.horizontal(fix)?.takeIf { it<1000 }
+        val reported=app.surrealar.gnss.status.LiveMeasurementQuality.horizontalReported(fix)
+        val stroke=if(reported)0x880000FF.toInt() else 0x88A66B00.toInt()
+        val fill=if(reported)0x220000FF.toInt() else 0x22A66B00.toInt()
         if (accuracy == null) {
             accuracyCircle?.remove(); accuracyCircle = null
             return
         }
         val existing = accuracyCircle
         if (existing != null) {
-            try { existing.center = position; existing.radius = accuracy; return }
+            try { existing.center = position; existing.radius = accuracy; existing.strokeColor=stroke;existing.fillColor=fill;return }
             catch (e: Exception) { logFail("live.accuracyCircle update (recreating)", e); existing.remove(); accuracyCircle = null }
         }
         try {
             accuracyCircle = map.addCircle(
                 CircleOptions().center(position).radius(accuracy)
-                    .strokeColor(0x880000FF.toInt()).fillColor(0x220000FF.toInt()).strokeWidth(2f)
+                    .strokeColor(stroke).fillColor(fill).strokeWidth(2f)
             )
         } catch (e: Exception) { logFail("live.accuracyCircle add", e) }
     }

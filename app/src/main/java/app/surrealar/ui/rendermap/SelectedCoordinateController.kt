@@ -131,22 +131,7 @@ internal class SelectedCoordinateController(
         txtSelectedElevation?.text = "Elev: " + coordinateSystemService.heightText(coord)
         loadCoordinateIconIntoView(coord, imgSelectedIcon)
 
-        // Live relationship (distance + bearing from the current position) — uses the existing map
-        // math; hidden when there is no live fix. Does not affect stakeout.
-        val live = liveLatLng()
-        if (live != null) {
-            val target = markers.plottedPosition(coord.id) ?: return
-            val dist = calculateDistance(live, target)
-            val bearing = calculateBearing(live, target)
-            txtSelectedDistance?.text = "Distance: " + coordinateSystemService.distanceText(dist)
-            // Azimuth (0–360° from true north) plus the surveyor's quadrant bearing, e.g.
-            // "Azimuth: 45.3° (N 45°18′ E)".
-            txtSelectedBearing?.text = "Azimuth: " + app.surrealar.util.AzimuthFormat.azimuthText(bearing, 1) +
-                " (" + app.surrealar.util.AzimuthFormat.quadrantBearing(bearing) + ")"
-            layoutSelectedLive?.visibility = View.VISIBLE
-        } else {
-            layoutSelectedLive?.visibility = View.GONE
-        }
+        refreshLiveRelationship()
 
         // Capture-quality summary from the SAVED point metadata (not live receiver status).
         val sourceText = CoordinateText.captureSourceText(coord)
@@ -159,6 +144,22 @@ internal class SelectedCoordinateController(
         txtSelectedAccuracy?.visibility = if (accText != null) View.VISIBLE else View.INVISIBLE
         layoutSelectedCapture?.visibility =
             if (sourceText != null || accText != null) View.VISIBLE else View.GONE
+    }
+
+    fun refreshLiveRelationship() {
+        val coord=selectedCoordinateId?.let(markers::coordinate)
+        val live=liveLatLng()
+        val target=coord?.let { markers.plottedPosition(it.id) }
+        if(live==null || target==null) {
+            txtSelectedDistance?.text="—";txtSelectedBearing?.text="—"
+            layoutSelectedLive?.visibility=View.GONE
+            return
+        }
+        val dist=calculateDistance(live,target)
+        val bearing=calculateBearing(live,target)
+        txtSelectedDistance?.text="Ellipsoidal distance: "+coordinateSystemService.distanceText(dist)
+        txtSelectedBearing?.text="True azimuth: "+app.surrealar.util.AzimuthFormat.azimuthText(bearing,1)
+        layoutSelectedLive?.visibility=View.VISIBLE
     }
 
     private fun loadCoordinateIconIntoView(coord: Coordinate, iv: ImageView?) {

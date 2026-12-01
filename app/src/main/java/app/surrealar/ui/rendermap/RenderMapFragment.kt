@@ -61,6 +61,8 @@ class RenderMapFragment : Fragment() {
     @Inject
     lateinit var sourceSettings: app.surrealar.gnss.source.SourceSettings
 
+    @Inject lateinit var receiverConnection:app.surrealar.receiver.selection.ReceiverConnectionController
+
     @Inject
     lateinit var locationSourceRepo: app.surrealar.domain.repository.LocationSourceSettingsRepository
 
@@ -193,7 +195,12 @@ class RenderMapFragment : Fragment() {
                 try { stakeout.updateStakeoutCalculations(pos) } catch (e: Exception) { logFail("live.updateStakeoutCalculations", e) }
                 // Distance labels follow the live position, throttled to avoid heavy marker rebuilds.
                 overlays.refreshDistanceLabelsIfDue()
+                selection.refreshLiveRelationship()
             },
+            attributedFixes=kotlinx.coroutines.flow.combine(fixSwitchboard.currentFix,locationSourceRepo.locationSource,receiverConnection.liveSource,fixSwitchboard.fixStale) { fix,source,attribution,stale ->
+                if(stale)null else app.surrealar.gnss.status.AttributedFix.select(fix,source,attribution)
+            },
+            onPositionLost={ stakeout.onPositionLost(); selection.refreshLiveRelationship(); overlays.onPositionLost() },
         )
     }
 
@@ -362,7 +369,6 @@ class RenderMapFragment : Fragment() {
         }
 
         drawer.initPanel()
-        live.observeProviderChanges(viewLifecycleOwner)
     }
 
     // ── Lifecycle pass-throughs ────────────────────────────────────────────────
