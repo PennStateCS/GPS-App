@@ -22,3 +22,6 @@ Based on combined validation revision 7a057e23. Separate feature branch; main an
 - Saved-point measurement adds height difference only for matching non-beta vertical reference, frame, known geoid model/version where needed, compatible epoch, and finite heights. Receiver MSL rejected because its model is unknown. Map taps remain horizontal only. Saved EPSG and epoch shown.
 - Saved-target stakeout now displays the same compatible-reference vertical difference (target minus current, cut/fill). It is informational only; no vertical arrival claim. Performance tuning and source accuracy checks still needed.
 - No compilation or tests executed. Control-network visualization, uncertainty policy and shared conversion caching remain outstanding.
+
+## Shared conversion cache and stakeout confidence
+- View-scoped 128-entry LRU-style cache keys complete saved record, settings and height-data version; reused by drawer, label, selected card, info window, measurement and stakeout target. Cleared on settings/data refresh and teardown; deleted/edited records pruned. Live conversions remain uncached. GeoKit confidence helper interprets reported radius geometrically without changing feedback or arrival policy. Tests authored, not executed. New GeoKit public API requires ABI check/update according to library policy.

@@ -45,6 +45,7 @@ internal class MapOverlayController(
     private val markers: CoordinateMarkerLayer,
     private val liveLatLng: () -> LatLng?,
     private val coordinateSystemService: CoordinateSystemService,
+    private val conversionCache:MapConversionCache?=null,
     private val coordSystemSettings: () -> CoordinateSystemSettings,
     private val mapUiVm: MapUiStateViewModel,
     private val logMapEvent: (category: String, message: String) -> Unit,
@@ -289,7 +290,7 @@ internal class MapOverlayController(
                 markers.plottedPosition(id)?.let { calculateDistance(live, it) } else null
             // Elevation in the configured height reference and units (Settings → Coordinates).
             val elevText = if (pointLabelMode == PointLabelMode.ELEVATION) runCatching {
-                coordinateSystemService.convertCoordinate(coord, coordSystemSettings())
+                (conversionCache?.details(coord,coordSystemSettings())?.first ?: coordinateSystemService.convertCoordinate(coord, coordSystemSettings()))
                     .let(MapCoordinatePresentation::height)
             }.getOrDefault("Height unavailable") else null
             val text = PointLabel.labelText(pointLabelMode, coord.name, null, dist, elevText,

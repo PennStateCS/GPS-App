@@ -63,6 +63,7 @@ internal class StakeoutController(
     /** The view-lifecycle scope (stale watcher dies with the view). */
     private val scope: () -> CoroutineScope,
     private val coordinateSystemService: CoordinateSystemService,
+    private val conversionCache:MapConversionCache?=null,
     private val currentFix: () -> Fix?,
     private val liveLatLng: () -> LatLng?,
     private val compassHeading: () -> Double?,
@@ -441,7 +442,7 @@ internal class StakeoutController(
                 else "Move ${compassDirectionWord(bearing)}"
 
             updateVerticalReadout()
-            updateStakeoutAccuracy()
+            updateStakeoutAccuracy(distance)
             updateStakeoutMarkerColor(distance)
             updateStakeoutLine(currentPos, target)
             updateGuidance(distance, bearing)
@@ -456,7 +457,7 @@ internal class StakeoutController(
         val s=coordinateSystemService.settings
         val comparison=runCatching {
             MapVerticalComparison.compare(coordinateSystemService.elevationOfFix(fix,s),
-                coordinateSystemService.coordinateDetails(target,s).second)
+                (conversionCache?.details(target,s) ?: coordinateSystemService.coordinateDetails(target,s)).second)
         }.getOrNull()
         val delta=comparison?.deltaM
         val label=if(delta==null) "Vertical: "+(comparison?.reason ?: "Unavailable")
@@ -490,7 +491,7 @@ internal class StakeoutController(
     }
 
     /** Live horizontal accuracy (the only GNSS detail in the card) + non-blocking low-accuracy warning. */
-    private fun updateStakeoutAccuracy() {
+    private fun updateStakeoutAccuracy(distance:Double) {
         val tv = txtStakeoutAccuracy ?: return
         val fix=currentFix()
         val acc=fix?.let(app.surrealar.gnss.status.LiveMeasurementQuality::horizontal)
@@ -498,11 +499,13 @@ internal class StakeoutController(
         if(acc==null) {tv.visibility=View.VISIBLE;tv.text="Horizontal accuracy unavailable; proximity only";tv.setTextColor(app.surrealar.ui.theme.StatusTone.WARNING.foreground(tv));return}
         tv.visibility = View.VISIBLE
         val label="H accuracy ±"+coordinateSystemService.lengthText(acc,3)+" ("+app.surrealar.gnss.status.LiveMeasurementQuality.originLabel(fix?.provenance?.measurements?.horizontalAccuracy)+")"
-        if (io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.isLowAccuracy(acc,settings.warningAccuracyMeters) || !reported) {
-            tv.text=label+" · accuracy caution — proximity only"
+        val confidence=io.github.pennstatecs.geokit.stakeout.StakeoutConfidence.assess(distance,settings.toleranceMeters,acc,reported)
+        val extends=confidence==io.github.pennstatecs.geokit.stakeout.StakeoutConfidence.Assessment.RADIUS_EXTENDS_OUTSIDE
+        if (io.github.pennstatecs.geokit.stakeout.StakeoutGuidance.isLowAccuracy(acc,settings.warningAccuracyMeters) || !reported || extends) {
+            tv.text=label+if(extends)" · reported radius extends outside tolerance; proximity only" else " · accuracy caution — proximity only"
             tv.setTextColor(app.surrealar.ui.theme.StatusTone.ERROR.foreground(tv))
         } else {
-            tv.text=label
+            tv.text=label+if(confidence==io.github.pennstatecs.geokit.stakeout.StakeoutConfidence.Assessment.RADIUS_FITS) " · reported radius fits (not proof of arrival)" else ""
             tv.setTextColor(stakeoutAccuracyDefaultColor)
         }
     }
