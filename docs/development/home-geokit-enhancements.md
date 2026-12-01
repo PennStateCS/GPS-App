@@ -29,3 +29,10 @@ Actual conversion health from toolbar frames; honest satellite count formatting;
 - Home accuracy presentation respects selected linear units; classification remains in metres. Metre formatting preserved for existing users.
 - Separate configured settings and live conversion rows with a Material section heading. Existing default summary remains unchanged for tests and other consumers.
 - Added focused rate-window regression tests. No local validation. Remaining work includes legacy badge consolidation, rate attribution across reconnects within one binding, layout testing, and full validation.
+
+## Fifth implementation: dashboard cleanup and lifecycle
+- Removed the always-GONE Home FixBadge from both layouts and its two collectors. Removed Home-only replay wrappers for fix, sky and diagnostic data; the shared switchboard/diagnostics remain authoritative. Removed redundant provider collector; attributed map stream already fences source/provider/generation.
+- Reset publication rate on connection generation changes in the same binding. Unknown generation cannot establish reconnect identity; existing stale/rebind resets still apply.
+- Reuse coordinate settings rows when their structural keys remain unchanged. Update text in place, and avoid rewriting Field Status headline/action/warnings on chip-only updates.
+- Phone/tablet detail text can wrap rather than clipping provenance and warnings; table columns can shrink. Tablet map/sidebar weights adjusted where applicable; existing navigation and themes preserved. Physical layout inspection outstanding.
+- Map callback fenced by owning MapView; tile callbacks check active map; map state stored in a dedicated Bundle; stop animation and detach callbacks/source during destruction; clear retained row references. No local build or device validation.

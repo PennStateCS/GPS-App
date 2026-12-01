@@ -30,21 +30,17 @@ import app.surrealar.databinding.FragmentHomeBinding
 import app.surrealar.domain.repository.CoordinateRepository
 import app.surrealar.domain.repository.ModelRepository
 import app.surrealar.domain.repository.SettingsRepository
-import io.github.pennstatecs.geokit.gnss.model.FixSnapshot
-import app.surrealar.gnss.diagnostics.NmeaLogStats
 import app.surrealar.settings.model.ExternalReceiverSettings
 import io.github.pennstatecs.geokit.gnss.model.Fix
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import app.surrealar.gnss.bus.FixSwitchboard
 import app.surrealar.domain.model.LocationSourceType
-import app.surrealar.ui.components.FixBadgeView
 import app.surrealar.ui.map.MapThemeHelper
 import app.surrealar.ui.navigation.topLevelNavOptions
 import app.surrealar.ui.navigation.topLevelNavOptionsWithArgs
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
-import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.LocationSource
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import app.surrealar.util.DiagnosticsLogger
@@ -68,15 +64,11 @@ private const val TAG = "HomeFragment"
  * `HomeViewModel` and renders the summary from `HomeFieldStatusMapper`; holds no GNSS logic itself.
  */
 @AndroidEntryPoint
-class HomeFragment : Fragment(), OnMapReadyCallback {
+class HomeFragment : Fragment() {
 
     // Inject FixSwitchboard using Hilt
     @Inject
     lateinit var fixSwitchboard: FixSwitchboard
-
-    // Active-provider state, used to reset the live map location when the source switches.
-    @Inject
-    lateinit var sourceSettings: app.surrealar.gnss.source.SourceSettings
 
     // ViewModel injection using Hilt
     private val viewModel: HomeViewModel by viewModels()
@@ -104,8 +96,10 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     private var lastMapGeneration:Long?=null
     private var initialCameraKind = "none" // last initial-camera choice, reported in the MAP_LOADED line
 
-    // Fix Badge component
-    private var fixBadge: FixBadgeView? = null
+    private data class CoordinateRowKey(val label:String,val heading:Boolean)
+    private var coordinateRowKeys:List<CoordinateRowKey> = emptyList()
+    private var coordinateValueViews:List<android.widget.TextView?> = emptyList()
+    private var renderedFieldStatus:HomeFieldStatusMapper.FieldStatus?=null
 
     // Repositories — injected via Hilt (domain interfaces), no longer constructed from AppDatabase.
     @Inject lateinit var coordinateRepository: CoordinateRepository
@@ -136,14 +130,14 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         hasCenteredCamera = false
 
 
-        // Initialize UI components
-        fixBadge = binding.fixBadge
-
         // Initialize map
         mapView = binding.mapViewMini
         try {
-            mapView?.onCreate(savedInstanceState)
-            mapView?.getMapAsync(this)
+            val owner=mapView
+            owner?.onCreate(savedInstanceState?.getBundle("home.map"))
+            owner?.getMapAsync { map ->
+                if(mapView===owner && _binding!=null)onMapReady(map)
+            }
         } catch (e: Exception) {
             DiagnosticsLogger.e(DiagTags.MAP, "Home map view init failed", e)
         }
@@ -151,7 +145,6 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         // Set up UI
         setupQuickActionButtons()
         setupLocationStatusObservers()
-        setupFixBadgeObservers()
         setupFieldStatusObserver()
         setupCoordinateSettingsCard()
         setupMapUiControls()
@@ -246,23 +239,6 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
             }
         }
 
-        // Reset the live map location whenever the active provider actually changes, so the
-        // camera never animates from one provider's position toward another's, and re-centers
-        // on the first valid fix from the new source. Saved coordinate markers are untouched.
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                var previousProvider: app.surrealar.gnss.source.SourceSettings.ProviderChoice? = null
-                sourceSettings.activeProvider.collect { provider ->
-                    if (previousProvider != null && previousProvider != provider) {
-                        // The source switch itself is logged once by GnssFeedTracker; this is detail.
-                        val from = previousProvider
-                        DiagnosticsLogger.d(DiagTags.MAP) { "Home map live location reset: provider $from → $provider" }
-                        resetMapLiveLocation()
-                    }
-                    previousProvider = provider
-                }
-            }
-        }
     }
 
     /**
@@ -277,51 +253,6 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         mapHasFix=false
     }
 
-    /**
-     * Debug-only, throttled per reason (≤ once a minute) trace for fixes the map dropped. Dropping
-     * wrong-provider fixes is normal while an External source connects, and the toolbar already logs
-     * the same gate (MainActivity.logToolbarIgnore), so this is not an event-log line.
-     */
-    private fun logMapIgnore(reason: String) {
-        DiagnosticsLogger.every(DiagTags.MAP, "home.ignore.$reason", 60_000L, 'D') { "Home map ignored fix reason=$reason" }
-    }
-
-    private fun setupFixBadgeObservers() {
-        // Observe fix snapshot for GNSS quality indicators
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                try {
-                    viewModel.fixSnapshot.collect { fixSnapshot ->
-                        fixBadge?.updateFixData(fixSnapshot)
-                    }
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    DiagnosticsLogger.e(DiagTags.GNSS, "Home fix badge collector failed: fix snapshot", e)
-                }
-            }
-        }
-
-        // Observe NMEA statistics for stream health indicators
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                try {
-                    viewModel.nmeaStats.collect { nmeaStats ->
-                        fixBadge?.updateStreamHealth(nmeaStats)
-                    }
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    DiagnosticsLogger.e(DiagTags.GNSS, "Home fix badge collector failed: NMEA stats", e)
-                }
-            }
-        }
-    }
-
-    /**
-     * Polished, plain-language "Field Status" summary. Combines the live fix snapshot, selected
-     * source/receiver profile, and NMEA stream stats the rest of Home already observes, runs them
-     * through the pure [HomeFieldStatusMapper], and renders a stable card: headline + two detail
-     * lines + a compact chip row. Read-only: no GNSS state is changed here.
-     */
     /** Current header-action destination for the Field Status card (updated on each render). */
     private var currentFieldStatusAction = HomeFieldStatusMapper.Action.OPEN_MAP
 
@@ -361,7 +292,17 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
 
     private fun renderCoordinateSettings(b: FragmentHomeBinding, s: HomeCoordinateSettingsFormatter.Summary) {
         val table = b.tableCoordinateSettings
+        val keys=s.rows.map { CoordinateRowKey(it.label,it.heading) }
+        if(keys==coordinateRowKeys && coordinateValueViews.size==s.rows.size) {
+            s.rows.forEachIndexed { index,row ->
+                coordinateValueViews[index]?.let { value ->
+                    if(value.text.toString()!=row.value)value.text=row.value
+                    (value.parent as? android.widget.TableRow)?.contentDescription="${row.label}: ${row.value}"
+                }
+            }
+        } else {
         table.removeAllViews()
+        val values=mutableListOf<android.widget.TextView?>()
         val ctx = table.context
         val pad = (12 * ctx.resources.displayMetrics.density).toInt()
         for (r in s.rows) {
@@ -373,6 +314,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                     setPadding(0,pad,0,4)
                 },android.widget.TableRow.LayoutParams().apply { span=2 })
                 table.addView(row)
+                values.add(null)
                 continue
             }
             row.addView(android.widget.TextView(ctx).apply {
@@ -382,7 +324,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                     com.google.android.material.R.attr.colorOnSurfaceVariant))
                 setPadding(0, 2, pad, 2)
             })
-            row.addView(android.widget.TextView(ctx).apply {
+            val valueView=android.widget.TextView(ctx).apply {
                 text = r.value
                 // Reading style: same 14 sp as before, tabular figures (docs/design-system.md).
                 setTextAppearance(R.style.TextAppearance_App_Reading)
@@ -390,9 +332,14 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                 setTextColor(com.google.android.material.color.MaterialColors.getColor(this,
                     com.google.android.material.R.attr.colorOnSurface))
                 setPadding(0, 2, 0, 2)
-            })
+            }
+            row.addView(valueView)
+            values.add(valueView)
             row.contentDescription = "${r.label}: ${r.value}"
             table.addView(row)
+        }
+        coordinateRowKeys=keys
+        coordinateValueViews=values.toList()
         }
         b.textCoordinateSettingsNote.text = s.note.orEmpty()
         b.textCoordinateSettingsNote.visibility = if (s.note != null) android.view.View.VISIBLE else android.view.View.GONE
@@ -436,7 +383,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                         settingsRepo.locationSource,
                         settingsRepo.externalReceiverSettings,
                         viewModel.diagnosticData,
-                        viewModel.sky
+                        fixSwitchboard.sky
                     ) { fix, source, receiver, diag, sky -> FieldInputs(fix, source, receiver, diag, sky) }
                     .combine(receiverConnection.state) { f, conn -> f to conn }
                     .combine(tiltMonitor.status) { (f, conn), tilt -> Triple(f, conn, tilt) }
@@ -520,6 +467,12 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         b: FragmentHomeBinding,
         status: HomeFieldStatusMapper.FieldStatus,
     ) {
+        val previous=renderedFieldStatus
+        renderedFieldStatus=status
+        if(previous!=null && previous.copy(chips=status.chips)==status) {
+            renderFieldStatusChips(b.groupFieldStatusChips,status.chips)
+            return
+        }
         // Headline: neutral severity reads as the brand primary (calm "waiting"/"internal" states).
         val headlineColor = severityColor(b.root, status.severity, R.attr.colorStatusNeutral)
         b.textFieldStatusHeadline.text = status.headline
@@ -851,7 +804,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     @SuppressLint("MissingPermission")
-    override fun onMapReady(map: GoogleMap) {
+    private fun onMapReady(map: GoogleMap) {
         try {
             // MAP_READY is debug detail; the one event-log line per map open is MAP_LOADED (or the
             // 10 s timeout warning), which carries the renderer, network and initial camera.
@@ -899,11 +852,12 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
 
             // Log when tiles finish loading — a very short elapsed time (<100ms) means tiles
             // came back empty/gray rather than being fetched from the network.
-            val mapReadyAt = System.currentTimeMillis()
+            val mapReadyAt = android.os.SystemClock.elapsedRealtime()
             var mapTilesLoaded = false
             map.setOnMapLoadedCallback {
+                if(googleMap!==map || _binding==null)return@setOnMapLoadedCallback
                 mapTilesLoaded = true
-                val elapsed = System.currentTimeMillis() - mapReadyAt
+                val elapsed = android.os.SystemClock.elapsedRealtime() - mapReadyAt
                 val cam = map.cameraPosition
                 // The one event-log line per Home map open. No camera target (coordinates).
                 DiagnosticsLogger.i(DiagTags.MAP, "MAP_LOADED map=home elapsedMs=$elapsed renderer=${SurRealApplication.activeMapsRenderer} " +
@@ -913,7 +867,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
             // Warn if tiles never load within 10 s (blank/gray map scenario)
             viewLifecycleOwner.lifecycleScope.launch {
                 delay(10_000)
-                if (!mapTilesLoaded) {
+                if (!mapTilesLoaded && googleMap===map && _binding!=null) {
                     DiagnosticsLogger.w(DiagTags.MAP, "Home map tile load timed out: MAP_LOADED did not fire, tiles may be blank timeoutMs=10000 " +
                         "renderer=${SurRealApplication.activeMapsRenderer} $network")
                     SurRealApplication.reportMapLoadStatus("MAP_READY but MAP_LOADED did not fire (10s)")
@@ -1003,7 +957,9 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        mapView?.onSaveInstanceState(outState)
+        val mapState=Bundle()
+        mapView?.onSaveInstanceState(mapState)
+        outState.putBundle("home.map",mapState)
     }
 
     override fun onLowMemory() {
@@ -1012,13 +968,21 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     }
 
     override fun onDestroyView() {
-        googleMap?.setLocationSource(null)
+        googleMap?.let { map ->
+            runCatching { map.stopAnimation();map.setOnMapLoadedCallback(null);map.setLocationSource(null) }
+                .onFailure { DiagnosticsLogger.w(DiagTags.MAP,"Home map callback cleanup failed",it) }
+        }
         googleMap = null
         onLocationChangedListener = null
         mapLocationSource = null
-        mapView?.onDestroy()
-        mapView = null
-        fixBadge = null
+        val destroyedMap=mapView
+        mapView=null
+        runCatching { destroyedMap?.onDestroy() }.onFailure {
+            DiagnosticsLogger.w(DiagTags.MAP,"Home map destruction failed",it)
+        }
+        coordinateRowKeys=emptyList()
+        coordinateValueViews=emptyList()
+        renderedFieldStatus=null
         selectedHomeSource=null
         mapHasFix=false
         lastMapProvider=null
