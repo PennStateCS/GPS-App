@@ -40,6 +40,7 @@ internal class CoordinateVisibility {
     operator fun set(id: String, visible: Boolean) { visibilityMap[id] = visible }
 
     fun retain(ids:Set<String>) { visibilityMap.keys.retainAll(ids) }
+    fun remove(id:String){visibilityMap.remove(id)}
 
     fun isVisible(id: String): Boolean = visibilityMap[id] == true
 
@@ -121,7 +122,7 @@ internal class CoordinateMarkerLayer(
     fun upsert(p: Coordinate): Boolean? {
         val plot=runCatching { app.surrealar.coords.StoredDatum.plot(p) }.getOrNull()
         if(plot==null || plot.latDeg !in -90.0..90.0 || plot.lonDeg !in -180.0..180.0) {
-            iconJobs.remove(p.id)?.cancel();markerMap.remove(p.id)?.remove();coordinateMap.remove(p.id);return null
+            iconJobs.remove(p.id)?.cancel();markerMap.remove(p.id)?.remove();coordinateMap.remove(p.id);visibility.remove(p.id);return null
         }
         val ll=LatLng(plot.latDeg,plot.lonDeg)
         val visible = visibility.getOrInit(p.id)
