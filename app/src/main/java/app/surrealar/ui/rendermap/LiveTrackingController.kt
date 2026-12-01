@@ -73,12 +73,12 @@ internal class LiveTrackingController(
 
         /** A trail point is added after ≥ 0.5 m of movement or a ≥ 5° course change. */
         fun shouldAddTrailPoint(lastFix: Fix?, lastPos: LatLng?, pos: LatLng, fix: Fix): Boolean {
-            lastFix ?: return true
-            lastPos ?: return true
-            if (calculateDistance(lastPos, pos) >= MIN_DISTANCE_METERS) return true
-            val cc = fix.courseDeg; val lc = lastFix.courseDeg
-            if (cc != null && lc != null && calculateHeadingChange(lc, cc) >= MIN_HEADING_CHANGE_DEGREES) return true
-            return false
+            val previous=if(lastFix!=null && lastPos!=null)
+                io.github.pennstatecs.geokit.ellipsoid.TrackPointFilter.Point(lastPos.latitude,lastPos.longitude,lastFix.courseDeg)
+                else null
+            return io.github.pennstatecs.geokit.ellipsoid.TrackPointFilter.accept(previous,
+                io.github.pennstatecs.geokit.ellipsoid.TrackPointFilter.Point(pos.latitude,pos.longitude,fix.courseDeg),
+                MIN_DISTANCE_METERS,MIN_HEADING_CHANGE_DEGREES)
         }
     }
 
