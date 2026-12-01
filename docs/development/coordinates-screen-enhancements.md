@@ -12,3 +12,9 @@ Branch from main 42883fb4; independent of AR Phase 2. No schema or stored record
 
 ## Next
 Shared conversion snapshot, reactive selection, copy safety, effective placement, comparison and stakeout, thumbnail/lifecycle work. Registration history after Phase 2; projection factors require separate numerical verification.
+
+## Second work package
+- Selected coordinate reacts to repository Flow, including same-ID updates and deletion; selection changes clear old values and are saved across recreation. Guard model asynchronous publication by bind generation and selected record.
+- Position/elevation share one GeoKit pipeline result; copy uses the displayed snapshot, includes reference context and refuses unavailable grids rather than copying raw fallback. Unknown CRS assumptions remain visible on screen.
+- Map view destruction follows view lifecycle; thumbnail decode bounded to a 512 px preview. Broader retained view field cleanup and background row preparation remain future work.
+- Updated list formatting regression expectations. No local Gradle/device execution.
