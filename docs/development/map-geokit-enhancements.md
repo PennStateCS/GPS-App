@@ -40,3 +40,6 @@ Based on combined validation revision 7a057e23. Separate feature branch; main an
 
 ## Cross-screen integration pass 1
 - AR coordinate labels, anchor-input debug logs, resolved anchor diagnostics and pending terrain diagnostics now share one inverse calculation per distance/azimuth pair. Coincident point labels omit direction; diagnostic numeric sentinel retained for compatibility. Moved height comparison adapter into shared coords/ElevationComparison, retaining Map alias. AR antenna/pole-tip and static-site epoch policies unchanged. Build/tests pending; remaining cross-screen UI and geometry work not included.
+
+## Cross-screen integration pass 2
+- Coordinate detail now provides Compare coordinates with explicit second saved-point selection; shared SavedCoordinateComparison uses known stored frames, plotted positions, GeoKit inverse and shared height comparison. Read-only, no common-epoch propagation; refuses unknown/inconsistent frame. Worker fenced by selection, settings, height data version and view teardown. Existing UI unchanged otherwise. Saved-point comparison only; live-position comparison and Home grid remain outstanding. Build/device validation pending.
