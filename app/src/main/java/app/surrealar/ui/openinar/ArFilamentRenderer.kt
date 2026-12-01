@@ -349,7 +349,10 @@ class ArFilamentRenderer {
         try {
             val mesh = io.github.pennstatecs.geokit.models.gltf.GlbMeshReader.read(bytes, vertices, triangles)
             if (mesh.triangleCount == 0) null to ModelGeometryAvailability.EMPTY_GEOMETRY
-            else MeshSnapping(mesh) to ModelGeometryAvailability.READY
+            else {
+                app.surrealar.util.ArResourceStats.geometryIndexesBuilt.incrementAndGet()
+                MeshSnapping(mesh) to ModelGeometryAvailability.READY
+            }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: OutOfMemoryError) { null to ModelGeometryAvailability.INDEX_CAPACITY }
         catch (e: Exception) { null to ModelGeometryAvailability.extractionFailure(e) }
@@ -456,6 +459,7 @@ class ArFilamentRenderer {
         if (stillLoading) resourceLoader.asyncCancelLoad()
         if (cached.addedToScene) runCatching { scene.removeEntities(cached.asset.entities) }
         runCatching { assetLoader.destroyAsset(cached.asset) }
+            .onSuccess { app.surrealar.util.ArResourceStats.filamentAssetsDestroyed.incrementAndGet() }
             .onFailure { DiagnosticsLogger.w(DIAG, "Model asset destroy failed key=$key", it) }
         loadStartMs.remove(key)
         if (stillLoading) {
@@ -660,6 +664,8 @@ class ArFilamentRenderer {
      */
     private fun settlePreload(key: String, ok: Boolean, ticket: ModelLoadTracker.Ticket? = null) {
         if (!isTestKey(key)) {
+            if (ok) app.surrealar.util.ArResourceStats.modelPreloadsSucceeded.incrementAndGet()
+            else app.surrealar.util.ArResourceStats.modelPreloadsFailed.incrementAndGet()
             if (!ok) loadStartMs.remove(key)
             loadingPaths.remove(key)
             ticket?.let { loadTracker.ended(it) }   // frees the key for the next request on every outcome
@@ -739,6 +745,7 @@ class ArFilamentRenderer {
             // No file stat here (main thread); OpenInARFragment's "preload dispatch" line has the file facts.
             loadStartMs[key] = SystemClock.elapsedRealtime()
             stuckLogged.remove(key)
+            app.surrealar.util.ArResourceStats.modelPreloadsStarted.incrementAndGet()
             DiagnosticsLogger.i(DIAG, "Model preload started key=$key op=$op ar=${ar ?: "unknown"} file=${LogPrivacy.file(fileName)}")
         }
         ArSessionDiagnostics.setStatus(key, ArSessionDiagnostics.ModelStatus.LOADING)
@@ -804,6 +811,7 @@ class ArFilamentRenderer {
                             settlePreload(key, ok = false, ticket)
                             return@withContext
                         }
+                        app.surrealar.util.ArResourceStats.filamentAssetsCreated.incrementAndGet()
                         loaderFor(key).asyncBeginLoad(asset)
                         asset.releaseSourceData()
                         val indexCost = pickIndex?.let { GeometryIndexBudget.estimate(it.mesh.vertexCount, it.mesh.triangleCount) } ?: 0L
@@ -893,7 +901,16 @@ class ArFilamentRenderer {
                     "  ready=${uiHelper.isReadyToRender}" +
                     if (anchorAssets.isNotEmpty()) "  assets=[$states]" else "  assets=[]")
         }
-        if (logThisFrame) checkStuckLoading(progress)
+        if (logThisFrame) {
+            checkStuckLoading(progress)
+            // Refresh retained gauges once per ~second (not per frame): a few volatile writes and one
+            // small sum over the (few) cached assets. Cumulative counters are updated at their events.
+            val stats = app.surrealar.util.ArResourceStats
+            stats.activeFilamentAssets = anchorAssets.size.toLong()
+            stats.pendingAsyncLoads = loadingKeys.size.toLong()
+            stats.liveNativeResources = resources.liveResources.size.toLong()
+            stats.retainedGeometryIndexBytes = anchorAssets.values.sumOf { it.indexBytes }
+        }
 
         // Remove stale test-grid assets when their anchors are gone (so "Clear Tests" actually
         // removes already-added entities). A key with no pose this frame but a live anchor is NOT
@@ -919,6 +936,7 @@ class ArFilamentRenderer {
                     scene.removeEntities(cached.asset.entities)
                 }
                 runCatching { assetLoader.destroyAsset(cached.asset) }
+                    .onSuccess { app.surrealar.util.ArResourceStats.filamentAssetsDestroyed.incrementAndGet() }
                     .onFailure { DiagnosticsLogger.w(DIAG, "Test grid stale asset destroy failed key=$key", it) }
                 loadingKeys.remove(key)
             }
@@ -1170,6 +1188,7 @@ class ArFilamentRenderer {
             scene.indirectLight = ibl
             indirectLight?.let { old -> runCatching { engine.destroyIndirectLight(old) } }
             indirectLight = ibl
+            app.surrealar.util.ArResourceStats.iblRebuilds.incrementAndGet()
             lastIblSh = state.ambientSh.copyOf()
             lastIblRebuildMs = now
         }
@@ -1241,6 +1260,7 @@ class ArFilamentRenderer {
         if (renderer.beginFrame(sc, frameTimeNs)) {
             renderer.render(view)
             renderer.endFrame()
+            app.surrealar.util.ArResourceStats.onFrameRendered()
             return true
         }
         return false
@@ -1294,6 +1314,7 @@ class ArFilamentRenderer {
         anchorAssets.values.forEach { cached ->
             runCatching { scene.removeEntities(cached.asset.entities) }
             runCatching { assetLoader.destroyAsset(cached.asset) }
+                .onSuccess { app.surrealar.util.ArResourceStats.filamentAssetsDestroyed.incrementAndGet() }
         }
         anchorAssets.clear()
 
