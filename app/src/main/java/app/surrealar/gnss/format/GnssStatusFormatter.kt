@@ -73,6 +73,29 @@ object GnssStatusFormatter {
     /** Satellites used/visible, e.g. "12/20". */
     fun formatSatellites(used: Int, visible: Int): String = "$used/$visible"
 
+    /** Prefer available sky counts, otherwise reported fix counts. Never invent a denominator. */
+    data class SatelliteCounts(val used:Int?,val visible:Int?) {
+        fun compact():String?=when {
+            used!=null && visible!=null -> "$used/$visible"
+            used!=null -> "$used used"
+            visible!=null -> "$visible visible"
+            else -> null
+        }
+        fun description():String?=when {
+            used!=null && visible!=null -> "Satellites $used used of $visible"
+            used!=null -> "Satellites $used used, visible count unknown"
+            visible!=null -> "Satellites $visible visible, used count unknown"
+            else -> null
+        }
+    }
+
+    fun satelliteCounts(skyUsed:Int,skyVisible:Int,fixUsed:Int?,fixVisible:Int?):SatelliteCounts {
+        val used=skyUsed.takeIf { it>0 } ?: fixUsed?.takeIf { it>=0 }
+        val visible=skyVisible.takeIf { it>0 } ?: fixVisible?.takeIf { it>=0 }
+        // Inconsistent counts can come from different epochs. Do not invent a new visible count.
+        return SatelliteCounts(used,visible?.takeUnless { used!=null && it<used })
+    }
+
     /** Differential/RTK correction age, e.g. "Age 3s"; null when not reported or negative. */
     fun formatCorrectionAge(diffAgeS: Double?): String? =
         diffAgeS?.let { if (it >= 0) "Age ${formatAgeSeconds(it)}" else null }

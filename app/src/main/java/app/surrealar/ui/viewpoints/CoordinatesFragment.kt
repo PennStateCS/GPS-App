@@ -174,15 +174,22 @@ class CoordinatesFragment : Fragment() {
                     adapter.positionFormatter = { c ->
                         runCatching {
                             val p = coordinateSystemService.convertCoordinate(c, s)
-                            "${app.surrealar.coords.CoordinateFormat.horizontal(p, latLonDecimals = 6)} · " +
+                            (p.systemNote?.let { "$it · " } ?: "")+
+                                (if(app.surrealar.coords.StoredDatum.knownDatum(c.crsEpsg)==null)"Assumed WGS84 · " else "")+
+                                "${app.surrealar.coords.CoordinateFormat.horizontal(p, latLonDecimals = 6)} · " +
                                 CoordinateListFormatter.rowHeightText(p) {
                                     coordinateSystemService.convertCoordinate(c,
                                         s.copy(vertical = app.surrealar.settings.model.VerticalReference.ELLIPSOIDAL))
                                 }
-                        }.getOrElse { CoordinateListFormatter.latLonLine(c) }
+                        }.getOrElse { "Stored (conversion unavailable): "+CoordinateListFormatter.latLonLine(c) }
                     }
                     adapter.notifyDataSetChanged()
                 }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                coordinateSystemService.heightDataVersion.collect { adapter.notifyDataSetChanged() }
             }
         }
         recycler.setHasFixedSize(true)

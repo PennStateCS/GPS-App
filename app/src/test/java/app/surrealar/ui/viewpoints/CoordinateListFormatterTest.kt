@@ -29,32 +29,32 @@ class CoordinateListFormatterTest {
 
     @Test fun externalRtk_showsSourceFixAccuracy() {
         val c = coord(provider = "rs2-external", rtkStatus = "FIX", hAcc = 0.03, sourceDevice = "Reach6")
-        assertEquals("Reach6 · Fix · H ±0.03 m", CoordinateListFormatter.summaryLine(c, null))
+        assertEquals("Reach6 · Fix · H ±0.03 m (origin unknown)", CoordinateListFormatter.summaryLine(c, null))
     }
 
     @Test fun externalRtk_defaultsToGeneric_whenNoDeviceName() {
         val c = coord(captureMethod = "external_gnss", rtkStatus = "FLOAT", hAcc = 0.12)
-        assertEquals("External GNSS · Float · H ±0.12 m", CoordinateListFormatter.summaryLine(c, null))
+        assertEquals("External GNSS · Float · H ±0.12 m (origin unknown)", CoordinateListFormatter.summaryLine(c, null))
     }
 
     @Test fun unconfirmedReference_isFlaggedInTheList() {
         val c = coord(provider = "external-tcp", rtkStatus = "FIX", hAcc = 0.03, sourceDevice = "Emlid Reach RS4",
             captureMethod = "EXTERNAL_GNSS_REFERENCE_UNCONFIRMED")
-        assertEquals("Emlid Reach RS4 · reference unconfirmed · Fix · H ±0.03 m", CoordinateListFormatter.summaryLine(c, null))
+        assertEquals("Emlid Reach RS4 · reference unconfirmed · Fix · H ±0.03 m (origin unknown)", CoordinateListFormatter.summaryLine(c, null))
         val pole = coord(provider = "external-tcp", rtkStatus = "FIX", hAcc = 0.03, sourceDevice = "Emlid Reach RS4",
             captureMethod = "EXTERNAL_GNSS_POLE_TIP")
-        assertEquals("Emlid Reach RS4 · Fix · H ±0.03 m", CoordinateListFormatter.summaryLine(pole, null))
+        assertEquals("Emlid Reach RS4 · Fix · H ±0.03 m (origin unknown)", CoordinateListFormatter.summaryLine(pole, null))
     }
 
     @Test fun modelLinked_usesModelNameOrFallback() {
         val c = coord(modelId = "m1", rtkStatus = "FIX", hAcc = 0.03)
-        assertEquals("Barn · Fix · H ±0.03 m", CoordinateListFormatter.summaryLine(c, "Barn"))
-        assertEquals("Model linked · Fix · H ±0.03 m", CoordinateListFormatter.summaryLine(c, null))
+        assertEquals("Barn · Fix · H ±0.03 m (origin unknown)", CoordinateListFormatter.summaryLine(c, "Barn"))
+        assertEquals("Model linked · Fix · H ±0.03 m (origin unknown)", CoordinateListFormatter.summaryLine(c, null))
     }
 
     @Test fun modelLinked_keepsSourceDevice() {
         val c = coord(provider = "external-tcp", rtkStatus = "FIX", hAcc = 0.03, sourceDevice = "Emlid Reach RS2+", modelId = "m1")
-        assertEquals("Emlid Reach RS2+ · Fix · H ±0.03 m", CoordinateListFormatter.summaryLine(c, "Barn"))
+        assertEquals("Emlid Reach RS2+ · Fix · H ±0.03 m (origin unknown)", CoordinateListFormatter.summaryLine(c, "Barn"))
     }
 
     private fun pos(vertical: VerticalReference, height: Double?) = ConvertedPosition(

@@ -48,7 +48,11 @@ class GnssToolbarStateMapperTest {
         satsUsed = satsUsed,
         satsVisible = satsVisible,
         diffAgeS = 1.0,
-        speedMps = null, courseDeg = null
+        speedMps = null, courseDeg = null,
+        provenance=io.github.pennstatecs.geokit.gnss.model.FixProvenance(measurements=
+            io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance(
+                horizontalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA,
+                verticalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA))
     )
 
     private fun render(result: ToolbarMapResult): GnssToolbarState {

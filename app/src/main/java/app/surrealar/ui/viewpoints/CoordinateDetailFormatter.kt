@@ -107,30 +107,18 @@ object CoordinateDetailFormatter {
      * "12.5 s old" for older ones. Null when missing or negative.
      */
     fun correctionFreshnessText(correctionAgeS: Double?): String? {
-        if (correctionAgeS == null || correctionAgeS < 0.0) return null
+        if (correctionAgeS == null || !correctionAgeS.isFinite() || correctionAgeS < 0.0) return null
         val age = String.format(Locale.US, "%.1f s old", correctionAgeS)
-        return if (correctionAgeS <= FRESH_CORRECTION_AGE_S) "Fresh, $age" else age
+        return if (app.surrealar.gnss.status.GnssStatusInterpreter.rawStale(correctionAgeS)==io.github.pennstatecs.geokit.gnss.accuracy.CorrectionAgeState.STALE) "Stale at capture, $age" else age
     }
 
     /**
      * One-line survey-quality summary from fix status (primary) and accuracy (fallback), e.g.
      * "RTK fix · survey grade", "RTK float · sub-meter", or "Approximate". Null when nothing is known.
      */
-    fun surveyQualitySummaryText(rtkStatus: String?, horizontalAccuracyM: Double?, hdop: Double?): String? {
-        if (rtkStatus.isNullOrBlank() && horizontalAccuracyM == null && hdop == null) return null
-        return when (rtkStatus?.uppercase(Locale.US)) {
-            "FIX"    -> "RTK fix · survey grade"
-            "FLOAT"  -> "RTK float · sub-meter"
-            "DGPS"   -> "DGPS · meter-level"
-            "SINGLE" -> "Single · approximate"
-            else -> when {
-                horizontalAccuracyM != null && horizontalAccuracyM < 0.05 -> "Survey grade"
-                horizontalAccuracyM != null && horizontalAccuracyM < 0.5  -> "Sub-meter"
-                horizontalAccuracyM != null && horizontalAccuracyM < 2.0  -> "Meter-level"
-                else -> "Approximate"
-            }
-        }
-    }
+    fun surveyQualitySummaryText(rtkStatus: String?, horizontalAccuracyM: Double?, hdop: Double?): String? =
+        StoredMeasurementDetails.quality(rtkStatus,horizontalAccuracyM,null)
+            ?: hdop?.takeIf { it.isFinite() && it>0 }?.let { "DOP available; accuracy unverified" }
 
     /**
      * Compact model-placement summary, including only the fields that are present, e.g.
@@ -210,7 +198,7 @@ object CoordinateDetailFormatter {
 
     /** A coordinate epoch as a decimal year ("2026.886"); NULL → "unknown". */
     fun coordinateEpochLabel(epoch: Double?): String =
-        epoch?.takeIf { it.isFinite() }?.let { String.format(Locale.US, "%.3f", it) } ?: UNKNOWN
+        app.surrealar.domain.model.validCoordinateEpochOrNull(epoch)?.let { String.format(Locale.US, "%.3f", it) } ?: UNKNOWN
 
     /** Where the stored orthometric height (altitudeMsl) came from; NULL → "unknown". */
     fun orthometricHeightSourceLabel(source: String?): String = when (source) {
@@ -294,7 +282,7 @@ object CoordinateDetailFormatter {
      */
     fun accuracyTileText(m: Double?, confidence: String? = null): String? {
         val v = when {
-            m == null    -> return null
+            m == null || !m.isFinite() || m <= 0.0 -> return null
             m < 1.0      -> String.format(Locale.US, "±%.2f m", m)
             m < 10.0     -> String.format(Locale.US, "±%.1f m", m)
             else         -> String.format(Locale.US, "±%.0f m", m)
@@ -380,6 +368,5 @@ object CoordinateDetailFormatter {
         return RecordHistory(showCreated, showUpdated)
     }
 
-    /** Corrections at or below this age (seconds) are labeled "Fresh". */
-    private const val FRESH_CORRECTION_AGE_S = 5.0
+
 }

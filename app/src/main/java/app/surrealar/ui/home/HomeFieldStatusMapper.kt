@@ -159,6 +159,8 @@ object HomeFieldStatusMapper {
          * contradiction.
          */
         val correctionRecovering: Boolean = false,
+        val accuracyOrigin:String?=null,
+        val accuracyUnit:app.surrealar.settings.model.LinearUnit=app.surrealar.settings.model.LinearUnit.METERS,
     )
 
     fun map(i: Inputs): FieldStatus {
@@ -280,13 +282,20 @@ object HomeFieldStatusMapper {
 
     // ── Detail lines ──────────────────────────────────────────────────────────────────────────
 
+    private fun formatAccuracy(m:Double,unit:app.surrealar.settings.model.LinearUnit):String =
+        if(unit==app.surrealar.settings.model.LinearUnit.METERS)GnssStatusFormatter.formatAccuracyMeters(m)
+        else "±"+app.surrealar.coords.CoordinateFormat.length(m,unit,3)
+
     private fun buildPrimaryDetail(source: String, i: Inputs, internal: Boolean): String {
         val parts = mutableListOf(source, GnssStatusFormatter.formatFixStatus(i.rtkStatus, internal))
-        i.hAccM?.let { parts += "H " + GnssStatusFormatter.formatAccuracyMeters(it) + if (i.hAccEstimated) " (est.)" else "" }
+        i.hAccM?.takeIf { it.isFinite() && it>0 }?.let {
+            val origin=i.accuracyOrigin ?: if(i.hAccEstimated)"est." else null
+            parts += "H " + formatAccuracy(it,i.accuracyUnit) + (origin?.let { " ($it)" } ?: "")
+        }
         // Vertical accuracy is meaningful for external RTK; tablet GNSS shows horizontal only.
         if (!internal) {
             if (i.vAccInvalid) parts += "V invalid"   // never show a 999 m marker as an accuracy
-            else i.vAccM?.let { parts += "V " + GnssStatusFormatter.formatAccuracyMeters(it) }
+            else i.vAccM?.takeIf { it.isFinite() && it>0 }?.let { parts += "V " + formatAccuracy(it,i.accuracyUnit) }
         }
         return parts.joinToString(" · ")
     }
@@ -336,28 +345,20 @@ object HomeFieldStatusMapper {
         null -> null
     }
 
-    /**
-     * Satellite chip that matches the app-wide GNSS toolbar exactly: prefer SkyBus counts, fall
-     * back to the fix, and when the visible count is unknown use "used" for both so it reads
-     * "used/used" (e.g. "Sats 27/27") like the toolbar — never "Sats 27" alone.
-     */
-    private fun satsChip(i: Inputs): Chip? {
-        val used = if (i.skyTotalUsed > 0) i.skyTotalUsed else (i.satsUsed ?: 0)
-        val vis = if (i.skyTotalVisible > 0) i.skyTotalVisible else (i.satsVisible ?: used)
-        if (used <= 0 && vis <= 0) return null
-        return Chip("Sats " + GnssStatusFormatter.formatSatellites(used, maxOf(vis, used)))
-    }
+    private fun satsChip(i: Inputs): Chip? =
+        GnssStatusFormatter.satelliteCounts(i.skyTotalUsed,i.skyTotalVisible,i.satsUsed,i.satsVisible)
+            .compact()?.let { Chip("Sats $it") }
 
     /** Prefer HDOP; fall back to PDOP. */
     private fun dopChip(i: Inputs): Chip? {
-        i.hdop?.let { return Chip("HDOP ${fmt1(it)}") }
-        i.pdop?.let { return Chip("PDOP ${fmt1(it)}") }
+        i.hdop?.takeIf { it.isFinite() && it>0 }?.let { return Chip("HDOP ${fmt1(it)}") }
+        i.pdop?.takeIf { it.isFinite() && it>0 }?.let { return Chip("PDOP ${fmt1(it)}") }
         return null
     }
 
     private fun rtkChip(i: Inputs): Chip? {
         val age = i.correctionAgeS ?: return null
-        if (age < 0) return null
+        if (!age.isFinite() || age < 0) return null
         return when {
             age > STALE_CORRECTION_S -> Chip("RTK stale", Severity.WARNING)
             // A correction warning still shown (hysteresis) while the live age is fine again: say so on the chip.
@@ -378,7 +379,7 @@ object HomeFieldStatusMapper {
      */
     private fun nmeaChip(i: Inputs): Chip? {
         val rate = i.nmeaLinesPerSecond ?: return null
-        if (rate < 1.0) return null
+        if (!rate.isFinite() || rate < 1.0) return null
         return Chip("NMEA ${rate.toInt()}/s")
     }
 
