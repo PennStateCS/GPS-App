@@ -1,0 +1,69 @@
+# AR memory stabilization — benchmark plan (DEFINITION ONLY; this session did NOT run it)
+#
+# Feed to:  python scripts/bench/overnight.py --plan scripts/bench/plan-ar-memory-stabilization.txt --deadline 08:00
+# Device:   Samsung SM-X940, Android 17, Samsung DeX. Build under test: the feature/ar-memory-
+#           stabilization APK (record its sha256 and commit in environment notes before starting).
+# Each task writes _out/<task>/metrics.csv with, new this round: thermal, batt_c, top_pkg, mono_s and
+# the in-app AR_RESSTATS counters (rs_assets_*, rs_occ_bytes, rs_depth_meshes, rs_frames, ...), so
+# native growth can be plotted against its source directly from the CSV.
+#
+# ORDER MATTERS: put the long primary soaks first while the device is coolest and most charged. The
+# runner skips any task that would overrun --deadline, and records PARTIALLY_COMPLETED (not COMPLETED)
+# with usable_ar_minutes if AR is lost mid-soak.
+#
+# ================================ THE DECISIVE COMPARISON ====================================
+# N-12 (native ~20 MB/h in a single AR session) is most likely GC-reclaimed allocation churn, not an
+# unbounded leak. Two comparisons decide it. Run them FIRST:
+#
+#   (A) Occlusion OFF vs ON, same duration. Occlusion (depth) is OFF by default; the depth occluder
+#       allocates fresh direct buffers per depth frame (rs_occ_bytes climbs). If native grows only
+#       with occlusion ON and tracks rs_occ_bytes, the growth is the in-app depth-buffer churn
+#       (bounded, reclaimed on GC; a ring-buffer fix is the follow-up). If native grows with
+#       occlusion OFF too, it is ARCore-internal (depth/Geospatial native) — not in-app.
+#         Precondition for each: open Settings/AR toolbar and set Occlusion to the wanted state, then
+#         leave it. Confirm from the first AR_RESSTATS line (occInScene / occBytes moving or flat).
+#
+#   (B) Recovery (scenario 10). If the native heap falls back toward the pre-AR baseline after leaving
+#       AR, the in-AR growth was reclaimable (benign). If the post-AR floor stays well above baseline,
+#       that residue is the real finding.
+
+# ---- PRIMARY: extended static soaks (scenario 8) --------------------------------------------
+# Run the SAME duration twice, occlusion OFF then ON (set the toggle between runs; use --repeat to
+# keep both). 4 h is ideal if the deadline allows; 2 h is the fallback.
+ar_soak_240          # occlusion OFF (default). Precondition: AR open, no interaction. Primary plateau test.
+# ar_soak_240        # occlusion ON  — re-run with --repeat occON after toggling occlusion on.
+
+# ---- PRIMARY: post-AR recovery (scenario 10, comparison B) ----------------------------------
+ar_recovery_60       # pre_ar baseline -> 60 min AR -> leave -> 15 min idle. bounded vs leak.
+
+# ---- Repeated enter/exit (scenario 7) ------------------------------------------------------
+# Per-cycle native residue at the leave floor + ARCore Geospatial thread accrual (N-2, upstream).
+# rs_assets_created vs rs_assets_destroyed should balance; rs_frames shows AR actually ran each cycle.
+ar_cycles_20
+
+# ---- Non-AR baseline (scenario 1) ----------------------------------------------------------
+# Contrast number: the app is quiet outside AR (~2 MB/h native). Confirms the device/build baseline.
+idle_20
+
+# ============================================================================================
+# SCENARIOS THAT NEED APP STATE OR A HUMAN DRIVER — set up, then run the named task.
+# The harness cannot place models or drive model UI (model-placement taps are uncalibrated and AR
+# re-open within a cycle is flaky). Prepare the scene by hand, confirm it on screen, THEN run.
+#
+#   Scenario 2  empty AR scene            -> ar_soak_60   with NO model-linked coordinates visible
+#                                            (clear the visibility filter / use a job with no models).
+#   Scenario 3  AR, one small model       -> ar_soak_60   with exactly one small GLB placed & visible
+#                                            (surreal-test-cube-1m.glb is the reference small model).
+#   Scenario 4  AR, one complex model     -> ar_soak_60   with one large/complex GLB placed & visible.
+#   Scenario 5  AR, multiple models       -> ar_soak_60   with several models visible (or the test grid
+#                                            via the AR "Test" button before starting the soak).
+#   Scenario 6  repeated load/remove      -> manual: in AR, repeatedly link/unlink a model to a
+#                                            coordinate while sampling (watch rs_assets_created vs
+#                                            rs_assets_destroyed — they must stay balanced).
+#   Scenario 9  extended interactive soak -> ar_soak_240 while a human periodically pans/moves a model
+#                                            and toggles visibility (exercises updatePlacement + re-add).
+#
+# To record which scenario a soak was, pass --repeat <tag>, e.g.:
+#   python scripts/bench/overnight.py --run ar_soak_60 --repeat s3_small_model
+#   python scripts/bench/overnight.py --run ar_soak_60 --repeat s4_complex_model
+# The tag becomes the _out/<task>_<tag>/ directory and the manifest key, so scenarios don't overwrite.

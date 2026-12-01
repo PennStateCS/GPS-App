@@ -499,6 +499,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     /** VPS (visual positioning) coverage at this site: true/false, null = not checked / unknown / error. */
     @Volatile private var vpsAvailable: Boolean? = null
     private var vpsCheckStarted = false
+    /**
+     * The in-flight VPS availability check. Its callback captures the fragment, so it is held and
+     * cancelled in [onDestroyView] (the `pendingTerrainAnchors` pattern) rather than discarded —
+     * otherwise a check that resolves after teardown keeps the fragment reachable until it completes.
+     */
+    private var vpsCheckFuture: com.google.ar.core.Future? = null
 
     /**
      * Asks ARCore once per AR screen whether this site has VPS coverage (Street View–based visual
@@ -512,7 +518,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if (!latDeg.isFinite() || !lonDeg.isFinite()) return
         vpsCheckStarted = true
         runCatching {
-            ses.checkVpsAvailabilityAsync(latDeg, lonDeg) { result ->
+            vpsCheckFuture = ses.checkVpsAvailabilityAsync(latDeg, lonDeg) { result ->
                 vpsAvailable = when (result) {
                     com.google.ar.core.VpsAvailability.AVAILABLE -> true
                     com.google.ar.core.VpsAvailability.UNAVAILABLE -> false
@@ -791,6 +797,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     ): View {
         _binding = FragmentOpenInArBinding.inflate(inflater, container, false)
         ArSessionDiagnostics.startSession()
+        app.surrealar.util.ArResourceStats.reset()   // resource counters span exactly this AR session
         lastEarthTrackingLogged = null
         lastCameraTrackingLogged = null
         loggedArSessionHeader = false
@@ -1471,6 +1478,11 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         DiagnosticsLogger.i(DIAG, "AR screen closed ar=${arId ?: "unknown"} " +
             "anchors=${geoAnchors.size} modelPoses=${arRenderSnapshot?.modelPoses?.size ?: 0} items=${geoItems.size}")
         writeArSessionSummary()
+        // VPS check: its callback captures the fragment — cancel the in-flight future so a late
+        // resolution cannot keep the fragment reachable after teardown (N-6 hygiene).
+        runCatching { vpsCheckFuture?.cancel() }
+        vpsCheckFuture = null
+        vpsCheckStarted = false
         choreographerInstance?.removeFrameCallback(filamentFrameCallback)
         choreographerInstance = null
         choreoPrevHadModels = false
@@ -1508,9 +1520,19 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         session = null
         sessionReady = false
         if (closing != null) {
+            val closeAr = arId ?: "unknown"
+            app.surrealar.util.ArResourceStats.arSessionCloseStarted.incrementAndGet()
+            // N-7: nothing recorded when an async close finished, so overlap with the next session's
+            // construction could be neither shown nor excluded. Log start and completion with the id.
+            DiagnosticsLogger.i(DIAG, "AR session close started ar=$closeAr")
             appScope.launch(Dispatchers.Default) {
+                val t0 = android.os.SystemClock.elapsedRealtime()
                 try { closing.close() } catch (e: Exception) {
                     DiagnosticsLogger.w(DIAG, "AR session close failed", e)
+                } finally {
+                    app.surrealar.util.ArResourceStats.arSessionCloseCompleted.incrementAndGet()
+                    DiagnosticsLogger.i(DIAG, "AR session close completed ar=$closeAr " +
+                        "elapsedMs=${android.os.SystemClock.elapsedRealtime() - t0}")
                 }
             }
         }
@@ -1589,6 +1611,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         var created: Session? = null
         try {
             val ses = Session(requireContext())
+            app.surrealar.util.ArResourceStats.arSessionsCreated.incrementAndGet()
             created = ses
             session = ses
             configureSession()
@@ -1611,8 +1634,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private fun discardSession(ses: Session?) {
         if (ses == null) return
         if (session === ses) { session = null; sessionReady = false }
+        app.surrealar.util.ArResourceStats.arSessionCloseStarted.incrementAndGet()
         runCatching { ses.close() }
             .onFailure { DiagnosticsLogger.w(DIAG, "AR session close after failed setup failed", it) }
+        app.surrealar.util.ArResourceStats.arSessionCloseCompleted.incrementAndGet()
     }
 
     /**
@@ -2394,6 +2419,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     depthOcclusionSampler.reset()
                     null
                 }
+                app.surrealar.util.ArResourceStats.activeAnchors =
+                    (geoAnchors.size + pendingTerrainAnchors.size).toLong()
                 // Publish a single atomic snapshot so the Choreographer always reads a camera matrix
                 // and model poses from the SAME ARCore frame — see ArRenderSnapshot kdoc.
                 arRenderSnapshot = ArRenderSnapshot(
@@ -2428,6 +2455,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             val camFailure = runCatching { camera.trackingFailureReason?.name }.getOrNull()
             val optics = if (debugOverlayVisible) computeOptics(camera) else null
             postDebugPanelUpdate(earth, earthStatus, planeCount, pointCount, featuresCounted, camFailure, optics)
+
+            // Periodic resource-lifecycle sample for memory attribution; one compact line a minute,
+            // captured by the benchmark's logcat. Full breakdown lands in ar-last-session.txt.
+            DiagnosticsLogger.every(DIAG, "ar.resstats", 60_000L, 'I') {
+                app.surrealar.util.ArResourceStats.compactLine()
+            }
 
         } catch (_: CameraNotAvailableException) {
             // The camera was taken (e.g. by another app): stop calling update() and let the main thread
