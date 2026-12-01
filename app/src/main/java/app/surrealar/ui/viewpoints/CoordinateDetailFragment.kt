@@ -287,7 +287,9 @@ class CoordinateDetailFragment : Fragment() {
 
     private fun copyCoordinateText(label:String,text:String) {
         val cm=requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText(label,text))
+        val c=lastCoordinate ?: return copyUnavailable()
+        val reference=CoordinateReferenceDetails.rows(c,coordSystemSettings).joinToString("; ") { "${it.label}: ${it.value}" }
+        cm.setPrimaryClip(ClipData.newPlainText(label,"$text; $reference"))
         Toast.makeText(requireContext(),"$label copied with reference information",Toast.LENGTH_SHORT).show()
     }
 
@@ -999,15 +1001,10 @@ class CoordinateDetailFragment : Fragment() {
         val lines = mutableListOf(placementSource)
         lastCoordinate?.let { c ->
             lines += if (c.renderEnabled) "AR: Visible" else "AR: Hidden"
-            CoordinateDetailFormatter.modelPlacementSummaryText(
-                c.modelScale, c.modelYawDeg, c.modelPitchDeg, c.modelRollDeg,
-                c.modelVerticalOffsetM, c.modelOriginOffsetXM, c.modelOriginOffsetYM, c.modelOriginOffsetZM
-            )?.let { lines += it }
-            // Saved AR move (Move model → Save to point): the model sits this far from the surveyed point.
-            if (c.modelMoveEastM != null || c.modelMoveNorthM != null || c.modelMoveUpM != null) {
-                lines += String.format(java.util.Locale.US, "AR move: E %+.2f m · N %+.2f m · Up %+.2f m",
-                    c.modelMoveEastM ?: 0.0, c.modelMoveNorthM ?: 0.0, c.modelMoveUpM ?: 0.0)
-            }
+            if(model!=null) lines += CoordinateModelPlacementDetails.summary(c,model,coordSystemSettings.unit)
+            else lines += "Resolved model placement unavailable"
+            lines += "Saved placement only; excludes live AR tracking, session moves and renderer normalization."
+            lines += "Current alignment not independently verified here."
         }
         textModelPlacement?.text = lines.joinToString("\n")
         textModelPlacement?.visibility = View.VISIBLE
