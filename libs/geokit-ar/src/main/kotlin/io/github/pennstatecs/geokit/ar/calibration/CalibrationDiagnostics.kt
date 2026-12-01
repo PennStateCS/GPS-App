@@ -101,13 +101,18 @@ public object CalibrationDiagnostics {
     internal fun uncertaintyForFit(points:List<ControlPoint>,f:CalibrationFit,heading:Boolean,
         absoluteWeights:Boolean):CalibrationUncertainty? {
         val c=if(heading)weightedCentroid(points) else CalibrationPoint(0.0,0.0,0.0)
+        // Relative weights may be rescaled without changing the fit or covariance.
+        // Absolute weights retain their physical inverse-variance meaning.
+        val maxWeight=if(absoluteWeights)1.0 else points.maxOf { it.weight }
         val rows=ArrayList<DoubleArray>();val obs=ArrayList<Double>();val w=ArrayList<Double>()
         for(p in points) {
             val q=f.transform.apply(p.source)
             val local=CalibrationPoint(p.source.eastM-c.eastM,p.source.northM-c.northM,p.source.upM-c.upM)
             rows.addAll(calibrationJacobian(f.transform,local,heading))
             obs.add(p.target.eastM-q.eastM);obs.add(p.target.northM-q.northM);obs.add(p.target.upM-q.upM)
-            repeat(3){w.add(p.weight)}
+            val weight=p.weight/maxWeight
+            require(weight.isFinite() && weight>0) { "Unrepresentable relative control weight" }
+            repeat(3){w.add(weight)}
         }
         val ls=WeightedLeastSquares.solve(rows.toTypedArray(),obs.toDoubleArray(),w.toDoubleArray())
         val covariance=if(absoluteWeights)ls.knownVarianceCovariance() else ls.estimatedParameterCovariance()?:return null

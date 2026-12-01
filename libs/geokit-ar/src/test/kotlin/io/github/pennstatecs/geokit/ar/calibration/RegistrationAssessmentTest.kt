@@ -167,6 +167,21 @@ class RegistrationAssessmentTest {
         assertEquals(criteria,r.quality.criteria)
     }
 
+    @Test fun relativeWeightRescalingPreservesFitAndConditionalDiagnostics() {
+        val fit=listOf(
+            ControlPoint("a",p(-5.0,0.0),p(-4.9,0.1),1.0),
+            ControlPoint("b",p(5.0,0.0),p(5.2,-0.1),2.0),
+            ControlPoint("c",p(0.0,8.0),p(-0.1,8.3),3.0),
+            ControlPoint("d",p(0.0,-8.0),p(0.2,-7.9),4.0))
+        val a=RegistrationAssessment.calculate(fit,emptyList(),.1,RegistrationQuality.Criteria())
+        val b=RegistrationAssessment.calculate(fit.map { ControlPoint(it.id,it.source,it.target,it.weight*1e200) },
+            emptyList(),.1,RegistrationQuality.Criteria())
+        assertEquals(a.heading!!.transform.headingDeg,b.heading!!.transform.headingDeg,1e-10)
+        assertArrayEquals(a.quality.heading!!.uncertainty!!.covariance.centredParameterCovariance(),
+            b.quality.heading!!.uncertainty!!.covariance.centredParameterCovariance(),1e-10)
+        assertEquals(a.quality.heading!!.failures,b.quality.heading!!.failures)
+    }
+
     @Test fun insufficientSpreadDoesNotInventScale() {
         val result=RegistrationAssessment.calculate(listOf(ControlPoint("p",p(1.0,1.0),p(2.0,2.0))),emptyList(),.1,RegistrationQuality.Criteria())
         assertNull(result.horizontalScaleDiscrepancyPpm)

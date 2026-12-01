@@ -100,6 +100,7 @@ public object RegistrationAssessment {
             if (translationCheck != null && headingCheck != null &&
                 headingCheck.spatialRmsM > translationCheck.spatialRmsM + 1e-9)
                 add("Heading has worse check-point RMS than translation alone")
+            addAll(RegistrationSiteDiagnostics.uncertaintyWarnings(quality,fit.size,source.rmsRadiusM,check))
             val robustCheck = quality.robust?.check
             if (beforeCheck != null && robustCheck != null &&
                 robustCheck.spatialRmsM > beforeCheck.spatialRmsM + 1e-9)
@@ -107,6 +108,11 @@ public object RegistrationAssessment {
             if (headingCheck != null && robustCheck != null &&
                 robustCheck.spatialRmsM > headingCheck.spatialRmsM + 1e-9)
                 add("Robust heading has worse check-point RMS than ordinary heading")
+            for ((label, transform) in listOf("Translation" to translation.transform,
+                "Heading" to heading?.transform, "Robust heading" to quality.robust?.fit?.transform)) {
+                if (transform!=null) RegistrationSiteDiagnostics.scaleWarning(label,transform,check,
+                    minimumHeadingRadiusM,criteria.maxCheckRmsM)?.let { add(it) }
+            }
             if (beforeCheck != null) {
                 // Weighted RMS alone can conceal a deteriorating individual check.
                 for ((label, report) in listOf("Translation" to translationCheck,
