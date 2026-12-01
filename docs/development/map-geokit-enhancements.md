@@ -37,3 +37,6 @@ Based on combined validation revision 7a057e23. Separate feature branch; main an
 
 ## GeoKit extraction pass 2
 - Added pure StakeoutCalculation aggregating a single inverse measurement, existing proximity status and confidence; cut/fill classification in library. Map keeps observation attribution and UI/feedback, and displays undefined azimuth at coincidence. TrackPointFilter accepts typed positions/course with explicit thresholds; Map retains trail size and rendering. RegistrationNetworkGeometry reconstructs typed residual endpoints, magnitudes and fit hull/check coverage in anchor ENU; app retains archive decoding and StoredDatum plot conversion. Added library tests for all three and manually updated ABI declarations. No test execution yet.
+
+## Cross-screen integration pass 1
+- AR coordinate labels, anchor-input debug logs, resolved anchor diagnostics and pending terrain diagnostics now share one inverse calculation per distance/azimuth pair. Coincident point labels omit direction; diagnostic numeric sentinel retained for compatibility. Moved height comparison adapter into shared coords/ElevationComparison, retaining Map alias. AR antenna/pole-tip and static-site epoch policies unchanged. Build/tests pending; remaining cross-screen UI and geometry work not included.
