@@ -38,6 +38,10 @@ class ToolbarInterpretationTest {
         hDop = 0.8, vDop = 1.2, pDop = 1.4, hAccM = h, vAccM = v,
         stdDevEastM = null, stdDevNorthM = null, stdDevUpM = null, rtkStatus = rtk,
         satsUsed = 20, satsVisible = 25, diffAgeS = age, speedMps = null, courseDeg = null,
+        provenance=io.github.pennstatecs.geokit.gnss.model.FixProvenance(measurements=
+            io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance(
+                horizontalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA,
+                verticalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA))
     )
 
     private val liveExt = ToolbarLiveSource(LiveSourceKind.EXTERNAL, null)
@@ -56,6 +60,15 @@ class ToolbarInterpretationTest {
         assertEquals(GnssStatusLevel.SUCCESS, s.accuracyLevel)
         assertNull("no permanent OK", s.primaryWarning)
         assertEquals(GnssStatusInterpreter.Quality.HIGH_ACCURACY, s.quality)
+    }
+
+    @Test fun `untagged and mixed origin values cannot verify RTK fixed`() {
+        val untagged=state(fix().copy(provenance=null))
+        assertEquals(GnssStatusInterpreter.Quality.FIX_UNVERIFIED,untagged.quality)
+        val mixed=state(fix().copy(provenance=io.github.pennstatecs.geokit.gnss.model.FixProvenance(
+            measurements=io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance(
+                horizontalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.DERIVED_MIXED))))
+        assertEquals(GnssStatusInterpreter.Quality.FIX_UNVERIFIED,mixed.quality)
     }
 
     @Test fun `RTK fix is never green without a reported accuracy within target`() {

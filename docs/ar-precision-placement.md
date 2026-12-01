@@ -228,13 +228,16 @@ the screen says it is not proof of current placement.
 
 ## Known limitations
 
-See §10 of the verification report for the full list with severities. The ones to know before field
-use: correspondence capture does not test for occluding models; when exact picking is unavailable (model >4 MiB, not `.glb`, >20k vertices, >30k
-triangles, unsupported geometry, or the 5th indexed model) the only message is "No exact surface or
-snap within 25 cm", which is misleading; duplicate-control detection uses exact `Double` equality so
-near-duplicate picks are accepted; control weighting is declared in the UI but not wired (every
-weight is 1.0); and registration session state does not survive process death or a `uiMode` /
-`locale` / `fontScale` configuration change.
+The 2026-11-29 verification report is historical; its findings table predates follow-up fixes. Current
+correspondence capture checks visible foreground models, rejects duplicate model/survey locations
+within its documented 1 mm separation guard, and reports why exact geometry is unavailable. The
+effective vertex/triangle cap depends on the free retained-index budget, and its message is an
+estimate of retained JVM geometry only, not a whole-process memory guarantee.
+
+Remaining product limitations include: control weights are still 1.0; registration session state
+does not survive process death or a `uiMode` / `locale` / `fontScale` configuration change; archive
+processing and some history paths still need lifecycle and responsiveness work. See the Phase 2
+roadmap and validation report for current status.
 
 ## Field testing
 

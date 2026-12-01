@@ -48,4 +48,19 @@ class GeometryIndexBudgetTest {
         org.junit.Assert.assertEquals(0 to 0,GeometryIndexBudget.buildLimits(0))
         org.junit.Assert.assertEquals(0 to 0,GeometryIndexBudget.buildLimits(GeometryIndexBudget.MIB))
     }
+
+    @Test fun onDemandLimitsReflectTheCurrentlyFreeBudget() {
+        val smallFreeBudget = 8L * GeometryIndexBudget.MIB
+        val largeFreeBudget = 48L * GeometryIndexBudget.MIB
+        val small = GeometryIndexBudget.buildLimits(smallFreeBudget)
+        val large = GeometryIndexBudget.buildLimits(largeFreeBudget)
+
+        assertTrue(small.first > 0 && small.second > 0)
+        assertTrue(large.first > small.first)
+        assertTrue(large.second > small.second)
+        assertTrue(small.first < ModelGeometryAvailability.MAX_VERTICES)
+        assertTrue(small.second < ModelGeometryAvailability.MAX_TRIANGLES)
+        assertTrue(GeometryIndexBudget.buildEstimate(small.first, small.second) <= smallFreeBudget)
+        assertTrue(GeometryIndexBudget.buildEstimate(large.first, large.second) <= largeFreeBudget)
+    }
 }

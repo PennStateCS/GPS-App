@@ -131,6 +131,9 @@ class SurRealApplication : Application() {
         DevLog.d("SurRealApplication") { "Application started; global crash handler installed" }
 
         setupSettings()
+        appScope.launch(Dispatchers.IO) {
+            app.surrealar.ui.openinar.RegistrationExports.prune(cacheDir)
+        }
         // Background: deletes model files no saved model points to (older than 10 min, so never mid-import).
         app.surrealar.data.files.ModelOrphanSweeper.start(this)
         applyThemeFromSettings()

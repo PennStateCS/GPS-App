@@ -93,9 +93,9 @@ class CoordinateDetailUiMapperTest {
     @Test
     fun accuracyBadge_surveyGradeColorAndText() {
         val b = CoordinateDetailUiMapper.accuracyBadge(coord(horizontalAccuracyM = 0.02), showAccuracyIndicators = true)!!
-        assertEquals("H ±0.02 m", b.text)
-        assertEquals(app.surrealar.ui.theme.StatusTone.SUCCESS, b.tone)
-        assertEquals("Horizontal accuracy plus or minus 0.02 meters, 68 percent confidence", b.contentDescription)
+        assertEquals("H ±0.02 m (origin unknown)", b.text)
+        assertEquals(app.surrealar.ui.theme.StatusTone.NEUTRAL, b.tone)
+        assertEquals("Stored horizontal accuracy 0.02 meters, origin unknown; not independently verified", b.contentDescription)
     }
 
     @Test
@@ -128,7 +128,7 @@ class CoordinateDetailUiMapperTest {
         assertEquals("EXTERNAL GNSS", b.source?.text)
         assertEquals("FIX", b.fix?.text)
         assertEquals("AVERAGED", b.extra?.text)
-        assertEquals("H ±0.03 m", b.accuracy?.text)
+        assertEquals("H ±0.03 m (origin unknown)", b.accuracy?.text)
         assertEquals(true, b.anyVisible)
     }
 }

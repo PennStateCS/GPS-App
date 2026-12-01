@@ -367,17 +367,16 @@ object GnssToolbarStateMapper {
         }
 
         // --- SATS ---
-        val used = if (sky.totalUsed > 0) sky.totalUsed else (fix.satsUsed ?: 0).coerceIn(0, 100)
-        val vis = if (sky.totalVisible > 0) sky.totalVisible else (fix.satsVisible ?: used).coerceIn(used, 100)
-        val satelliteText = if (used > 0 || vis > 0) GnssStatusFormatter.formatSatellites(used, vis) else null
+        val counts=GnssStatusFormatter.satelliteCounts(sky.totalUsed,sky.totalVisible,fix.satsUsed,fix.satsVisible)
+        val satelliteText=counts.compact()
 
         // --- ACCURACY ---
         // Receiver-reported (GST / platform) when available; otherwise the same DOP × UERE estimate
         // capture uses, marked with "~" so it is never mistaken for a reported value. Many phones'
         // NMEA has no GST, so without this the internal source never showed an accuracy.
-        val reportedH = fix.hAccM
-        val hAcc = reportedH ?: AccuracyEstimator.estimate(fix, uereTable).horizontalM
-        val estimated = reportedH == null
+        val suppliedH = app.surrealar.gnss.status.LiveMeasurementQuality.horizontal(fix)
+        val hAcc = suppliedH ?: AccuracyEstimator.estimate(fix, uereTable).horizontalM
+        val estimated = suppliedH == null || !app.surrealar.gnss.status.LiveMeasurementQuality.horizontalReported(fix)
         // Vertical (1σ) alongside it for an external receiver that reports it, like the Home card;
         // never estimated, and never for internal GNSS (Android's vertical accuracy is unreliable).
         // An invalid vertical-accuracy marker (e.g. Emlid's 999 m when receiver-side height corrections are
@@ -480,7 +479,7 @@ object GnssToolbarStateMapper {
                 isReplay = isReplay,
                 sourceDescription = sourceDescription(isInternal, externalLabel, isReplay),
                 fixDescription = fixDescription(fix.rtkStatus, isInternal),
-                satsDescription = if (satelliteText != null) satsDescription(used, vis) else null,
+                satsDescription = counts.description(),
                 accuracyDescription = if (accuracyText != null && hAcc != null) accuracyDescription(hAcc, estimated, vAcc) else null,
                 accuracyHDescription = if (accuracyText != null && hAcc != null) accuracyDescription(hAcc, estimated) else null,
                 warnings = interp?.warnings.orEmpty(),

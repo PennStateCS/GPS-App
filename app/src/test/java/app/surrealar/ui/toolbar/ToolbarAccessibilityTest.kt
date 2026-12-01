@@ -2,6 +2,9 @@ package app.surrealar.ui.toolbar
 
 import app.surrealar.domain.model.LocationSourceType
 import io.github.pennstatecs.geokit.gnss.model.Fix
+import io.github.pennstatecs.geokit.gnss.model.FixProvenance
+import io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin
+import io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.gnss.model.RtkStatus
 import io.github.pennstatecs.geokit.gnss.model.SkySnapshot
@@ -20,6 +23,9 @@ class ToolbarAccessibilityTest {
         hDop = 1.0, vDop = 1.2, pDop = null, hAccM = hAcc, vAccM = null,
         stdDevEastM = null, stdDevNorthM = null, stdDevUpM = null, rtkStatus = rtk,
         satsUsed = 18, satsVisible = 24, diffAgeS = age, speedMps = null, courseDeg = null,
+        provenance = hAcc?.let {
+            FixProvenance(measurements = MeasurementProvenance(horizontalAccuracy = MeasurementOrigin.NMEA))
+        },
     )
 
     private fun live(f: Fix, source: LocationSourceType = LocationSourceType.EXTERNAL) =
