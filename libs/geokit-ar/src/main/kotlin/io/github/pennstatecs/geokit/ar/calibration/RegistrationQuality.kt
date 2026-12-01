@@ -54,8 +54,8 @@ public object RegistrationQuality {
     public fun calculate(fit:List<ControlPoint>,check:List<ControlPoint>,translation:CalibrationFit?,
         heading:CalibrationFit?,minRadius:Double,criteria:Criteria):Result {
         fun evaluate(t:HeadingTransform)=if(check.isEmpty())null else ControlPointCalibration.evaluate(t,check)
-        fun uncertainty(isHeading:Boolean):Uncertainty? = try {
-            CalibrationDiagnostics.uncertainty(fit,isHeading,absoluteWeights=false)?.let { u ->
+        fun uncertainty(solution:CalibrationFit,isHeading:Boolean):Uncertainty? = try {
+            CalibrationDiagnostics.uncertaintyForFit(fit,solution,isHeading,absoluteWeights=false)?.let { u ->
                 val matrix=u.centredParameterCovariance()
                 Uncertainty(sigma(u.propagated(CalibrationPoint(0.0,0.0,0.0))),
                     sigma(u.propagated(u.centroid)),
@@ -71,29 +71,21 @@ public object RegistrationQuality {
         fun heldOut(isHeading:Boolean):List<HeldOut> {
             if(fit.size<2)return fit.map { HeldOut(it.id,null,"No remaining controls") }
             if(fit.size>128)return emptyList()
-            return CalibrationDiagnostics.leaveOneOut(fit,isHeading).map { v ->
-                val issue=if(isHeading)try {
-                    ControlPointCalibration.fitHeading(fit.filter { it.id!=v.id },minRadius);null
-                } catch(e:InsufficientControlGeometryException){e.message ?: "Insufficient geometry"} else null
-                HeldOut(v.id,if(issue==null)v.residual?.spatialM else null,issue ?: v.unavailableReason)
+            return CalibrationDiagnostics.leaveOneOutWithBaseline(fit,isHeading,minRadius).map { v ->
+                HeldOut(v.id,v.residual?.spatialM,v.unavailableReason)
             }
         }
         fun solution(f:CalibrationFit?,isHeading:Boolean):Solution?=f?.let {
-            val u=uncertainty(isHeading)
+            val u=uncertainty(it,isHeading)
             Solution(u,heldOut(isHeading),failures(criteria,it,evaluate(it.transform),u,isHeading))
         }
         var unavailable:String?=null
         val robust=if(heading==null || fit.size<3) {
             unavailable="Robust heading requires at least three fit controls and valid heading geometry";null
         } else try {
-            val r=CalibrationDiagnostics.robustHeading(fit,criteria.robustCutoffM)
+            // The initial fit and every normalized reweighted fit enforce this same floor.
+            val r=CalibrationDiagnostics.robustHeadingWithBaseline(fit,criteria.robustCutoffM,50,minRadius)
             val weights=r.weightMultipliers()
-            val effective=fit.mapIndexed { i,p -> ControlPoint(p.id,p.source,p.target,p.weight*weights[i]) }
-            // Guard only, result intentionally discarded: reject a reweighted geometry that no
-            // longer meets the caller's heading-radius floor. Throws InsufficientControlGeometryException
-            // (an IllegalArgumentException), caught below as "robust unavailable". Do not delete.
-            @Suppress("UNUSED_VARIABLE") val robustGeometryGuard =
-                ControlPointCalibration.fitHeading(effective,minRadius)
             val checks=evaluate(r.fit.transform)
             // Ordinary least-squares covariance is not valid for a robust M-estimator.
             Robust(r.fit,checks,fit.mapIndexed { i,p -> p.id to weights[i] }.toMap(),

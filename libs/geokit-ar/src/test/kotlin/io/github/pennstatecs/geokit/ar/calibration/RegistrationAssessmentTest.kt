@@ -35,6 +35,47 @@ class RegistrationAssessmentTest {
         val withoutCheck=RegistrationAssessment.calculate(fit,emptyList(),.1,RegistrationQuality.Criteria())
         assertEquals(result.horizontalScaleDiscrepancyPpm,withoutCheck.horizontalScaleDiscrepancyPpm)
     }
+    @Test fun diagnosticsHonorCallerFloorBelowLibraryDefault() {
+        // RMS radius = 0.004 m, well below the public diagnostics' default 0.01 m.
+        // Removing any one control leaves a radius > 0.003 m, above the requested 0.001 m.
+        val fit=listOf(p(-.004,0.0),p(.004,0.0),p(0.0,-.004),p(0.0,.004))
+            .mapIndexed { i,v -> ControlPoint("p$i",v,p(v.eastM+.001,v.northM-.002)) }
+        val r=RegistrationAssessment.calculate(fit,emptyList(),.001,RegistrationQuality.Criteria())
+        assertEquals(0.0,r.heading!!.transform.headingDeg,1e-9)
+        val heading=r.quality.heading!!
+        assertNotNull(heading.uncertainty)
+        assertEquals(4,heading.heldOut.size)
+        assertTrue(heading.heldOut.all { it.residualM!=null && it.residualM<1e-12 && it.reason==null })
+        assertNotNull(r.quality.robust)
+        assertNull(r.quality.robustUnavailable)
+    }
+
+    @Test fun heldOutFitHonorsStricterCallerFloor() {
+        // Full network radius sqrt(2/3) m; any two adjacent controls have 0.5 m radius.
+        val fit=listOf(p(-1.0,0.0),p(0.0,0.0),p(1.0,0.0))
+            .mapIndexed { i,v -> ControlPoint("p$i",v,v) }
+        val r=RegistrationAssessment.calculate(fit,emptyList(),.75,RegistrationQuality.Criteria())
+        assertNotNull(r.heading)
+        val held=r.quality.heading!!.heldOut.associateBy { it.id }
+        assertNull(held.getValue("p0").residualM)
+        assertNotNull(held.getValue("p0").reason)
+        assertEquals(0.0,held.getValue("p1").residualM!!,1e-12)
+        assertNull(held.getValue("p2").residualM)
+        assertNotNull(held.getValue("p2").reason)
+    }
+
+    @Test fun weightedTranslationAndIndependentChecksHaveSeparateRoles() {
+        // Hand-derived weighted mean of E translations 1 and 5 with weights 3 and 1: 2 m.
+        val fit=listOf(ControlPoint("a",p(0.0,0.0),p(1.0,0.0),3.0),
+            ControlPoint("b",p(10.0,0.0),p(15.0,0.0),1.0))
+        val checks=listOf(ControlPoint("check",p(20.0,0.0),p(30.0,0.0),10000.0))
+        val r=RegistrationAssessment.calculate(fit,checks,.1,RegistrationQuality.Criteria())
+        assertEquals(2.0,r.translation!!.transform.translation.eastM,1e-12)
+        assertEquals(kotlin.math.sqrt(3.0),r.translation!!.fitResiduals.spatialRmsM,1e-12)
+        assertEquals(3.0,r.translation!!.fitResiduals.maxSpatialM,1e-12)
+        assertEquals(8.0,r.assessment.translationCheck!!.spatialRmsM,1e-12)
+    }
+
     @Test fun insufficientSpreadDoesNotInventScale() {
         val result=RegistrationAssessment.calculate(listOf(ControlPoint("p",p(1.0,1.0),p(2.0,2.0))),emptyList(),.1,RegistrationQuality.Criteria())
         assertNull(result.horizontalScaleDiscrepancyPpm)
