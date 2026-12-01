@@ -79,19 +79,24 @@ internal class FilamentDepthOccluder(private val engine: Engine, assets: AssetMa
      */
     fun update(scene: Scene, frame: OcclusionFrame?) {
         if (frame == null || frame.indexCount == 0) {
-            if (inScene) { scene.remove(entity); inScene = false }
+            if (inScene) {
+                scene.remove(entity); inScene = false
+                app.surrealar.util.ArResourceStats.occluderInScene = 0
+            }
             if (frame == null) uploaded = null
             return
         }
         if (frame !== uploaded) {
             // Fresh direct buffers each upload: Filament reads them asynchronously, so a buffer must
             // not be reused while a previous upload may still be pending.
-            val pos = ByteBuffer.allocateDirect(frame.positions.size * 4).order(ByteOrder.nativeOrder())
+            val posBytes = frame.positions.size * 4
+            val idxBytes = frame.indexCount * 2
+            val pos = ByteBuffer.allocateDirect(posBytes).order(ByteOrder.nativeOrder())
                 .asFloatBuffer()
             pos.put(frame.positions).flip()
             vertexBuffer.setBufferAt(engine, 0, pos)
 
-            val idx = ByteBuffer.allocateDirect(frame.indexCount * 2).order(ByteOrder.nativeOrder())
+            val idx = ByteBuffer.allocateDirect(idxBytes).order(ByteOrder.nativeOrder())
                 .asShortBuffer()
             idx.put(frame.indices, 0, frame.indexCount).flip()
             indexBuffer.setBuffer(engine, idx)
@@ -100,8 +105,17 @@ internal class FilamentDepthOccluder(private val engine: Engine, assets: AssetMa
             rm.setGeometryAt(rm.getInstance(entity), 0, RenderableManager.PrimitiveType.TRIANGLES,
                 vertexBuffer, indexBuffer, 0, frame.indexCount)
             uploaded = frame
+            // Each upload allocates direct buffers that Filament reclaims via GC — a leading
+            // candidate for the in-AR native sawtooth. Count uploads and their bytes so a soak can
+            // test whether native growth tracks occluder churn (see the stabilization report).
+            val stats = app.surrealar.util.ArResourceStats
+            stats.occluderUploads.incrementAndGet()
+            stats.occluderUploadBytes.addAndGet((posBytes + idxBytes).toLong())
         }
-        if (!inScene) { scene.addEntity(entity); inScene = true }
+        if (!inScene) {
+            scene.addEntity(entity); inScene = true
+            app.surrealar.util.ArResourceStats.occluderInScene = 1
+        }
     }
 
     /** Releases all Filament objects. Call before the scene / engine are destroyed. */
