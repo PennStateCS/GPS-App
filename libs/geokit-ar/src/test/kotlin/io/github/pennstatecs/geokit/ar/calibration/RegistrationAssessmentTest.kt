@@ -153,6 +153,20 @@ class RegistrationAssessmentTest {
         assertFalse(r.quality.heading!!.failures.any { it.contains("coverage") })
     }
 
+    @Test fun signedCheckResidualWarningDoesNotChangeTheFitOrCriteria() {
+        val fit=listOf(p(0.0,0.0),p(10.0,0.0),p(0.0,10.0)).mapIndexed { i,v ->
+            ControlPoint("f$i",v,v)
+        }
+        val checks=listOf(ControlPoint("c1",p(2.0,2.0),p(2.0,2.0,-.2)),
+            ControlPoint("c2",p(3.0,3.0),p(3.0,3.0,-.4)))
+        val criteria=RegistrationQuality.Criteria(maxCheckRmsM=.1)
+        val r=RegistrationAssessment.calculate(fit,checks,.1,criteria)
+        assertEquals(0.0,r.heading!!.transform.translation.upM,1e-12)
+        assertTrue(r.assessment.warnings.any { it.startsWith("Heading: mean signed vertical check residual -0.300 m") })
+        assertTrue(r.quality.heading!!.failures.contains("Check 3D RMS exceeds limit"))
+        assertEquals(criteria,r.quality.criteria)
+    }
+
     @Test fun insufficientSpreadDoesNotInventScale() {
         val result=RegistrationAssessment.calculate(listOf(ControlPoint("p",p(1.0,1.0),p(2.0,2.0))),emptyList(),.1,RegistrationQuality.Criteria())
         assertNull(result.horizontalScaleDiscrepancyPpm)

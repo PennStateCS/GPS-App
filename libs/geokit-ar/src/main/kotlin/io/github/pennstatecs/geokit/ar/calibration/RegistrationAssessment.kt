@@ -111,8 +111,11 @@ public object RegistrationAssessment {
                 // Weighted RMS alone can conceal a deteriorating individual check.
                 for ((label, report) in listOf("Translation" to translationCheck,
                     "Heading" to headingCheck, "Robust heading" to robustCheck)) {
-                    if (report != null && report.maxSpatialM > beforeCheck.maxSpatialM + 1e-9)
-                        add("$label worsens maximum check-point error")
+                    if (report != null) {
+                        if (report.maxSpatialM > beforeCheck.maxSpatialM + 1e-9)
+                            add("$label worsens maximum check-point error")
+                        addAll(CheckResidualDiagnostics.warnings(label,beforeCheck,report,criteria.maxCheckRmsM))
+                    }
                 }
             }
         }
