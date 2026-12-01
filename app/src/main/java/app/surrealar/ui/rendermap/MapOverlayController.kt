@@ -27,6 +27,8 @@ import io.github.pennstatecs.geokit.grid.GridUnsupportedReason
 import io.github.pennstatecs.geokit.grid.ProjectedGrid
 import kotlin.math.cos
 import kotlin.math.pow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The map's drawn overlays besides the coordinate glyphs: the survey meter grid (Off → Auto → Fine →
@@ -47,6 +49,7 @@ internal class MapOverlayController(
     private val mapUiVm: MapUiStateViewModel,
     private val logMapEvent: (category: String, message: String) -> Unit,
     private val showSnackbar: (String) -> Unit,
+    private val scope:()->kotlinx.coroutines.CoroutineScope,
 ) {
     private companion object {
         // Point-label safeguards: cap labelled points, hide at low zoom, throttle distance refreshes.
@@ -74,6 +77,8 @@ internal class MapOverlayController(
     private val labelMarkers = mutableMapOf<String, Marker>()
     private val labelDescriptorCache = android.util.LruCache<String, BitmapDescriptor>(128)
     private val labelTexts=mutableMapOf<String,String>()
+    private var gridJob:kotlinx.coroutines.Job?=null
+    private var gridGeneration=0L
     private var gridIdentity:String?=null
     private var gridUnavailable:String?=null
     private var lastDistanceLabelMs = 0L
@@ -129,6 +134,7 @@ internal class MapOverlayController(
      * cache and the toolbar row views. Modes are kept for the recreated view.
      */
     fun onDestroyView() {
+        gridGeneration++;gridJob?.cancel();gridJob=null
         try { clearGrid(); removeAllPointLabels() } catch (e: Exception) { logFail("onDestroyView cleanup", e) }
         labelDescriptorCache.evictAll()
         boundaryLines.clear()
@@ -164,63 +170,53 @@ internal class MapOverlayController(
      * Resolves the spacing for the current mode, redraws the meter grid, and refreshes the button.
      * Called on grid cycle and on camera-idle (so Auto spacing adapts to zoom).
      */
-    fun redrawGrid() {
-        clearGrid()
-        gridIdentity=null;gridUnavailable=null
-        if (gridMode == MapGridMode.OFF) {
-            currentGridSpacingM = null
-            updateGridButton()
-            return
-        }
-        val auto = MapGrid.autoSpacingMeters(metersPerDp())
-        val spacing = MapGrid.spacingForMode(gridMode, auto)
-        currentGridSpacingM = spacing?.let { drawMeterGrid(it) }
+    fun onCameraMoving() {
+        gridGeneration++;gridJob?.cancel();gridJob=null
+        clearGrid();currentGridSpacingM=null;gridIdentity=null;gridUnavailable="Moving"
         updateGridButton()
-        // Update the diagnostic snapshot summary (no per-redraw log — camera-idle is frequent).
-        val zoom = map()?.cameraPosition?.zoom ?: 0f
-        MapRuntimeDiagnostics.update {
-            it.copy(lastGridSummary = MapRuntimeDiagnostics.gridSummary(
-                gridMode.label, currentGridSpacingM?.let { m -> MapGrid.formatSpacing(m) }, gridLines.size, zoom))
-        }
     }
 
-    /**
-     * Draws the metre grid GeoKit computes for the visible bounds ([ProjectedGrid]: one UTM zone/hemisphere
-     * for the whole viewport, lines on round easting/northing multiples, curved lines as several vertices).
-     * When GeoKit refuses the viewport (antimeridian, too large, ...) no grid is drawn and the reason is
-     * logged once per change. Returns the spacing actually drawn (coarser than [spacingMeters] when the line
-     * cap needed it), or [spacingMeters] when nothing was drawn.
-     */
-    private fun drawMeterGrid(spacingMeters: Double): Double? {
-        val map = map() ?: return null
-        try {
-            val b = map.projection.visibleRegion.latLngBounds
-            val request = MapGrid.request(b.southwest.latitude, b.southwest.longitude, b.northeast.latitude, b.northeast.longitude, spacingMeters)
-            when (val result = ProjectedGrid.generate(request)) {
-                is GridResult.Unsupported -> {
-                    if (result.reason != lastGridRefusal) {
-                        lastGridRefusal = result.reason
-                        logMapEvent("MAP", "Map grid not drawn reason=${result.reason} ${result.detail}")
+    fun redrawGrid() {
+        gridJob?.cancel()
+        val generation=++gridGeneration
+        clearGrid()
+        currentGridSpacingM=null;gridIdentity=null;gridUnavailable=null
+        val owner=map()
+        if(gridMode==MapGridMode.OFF || owner==null){updateGridButton();return}
+        val spacing=MapGrid.spacingForMode(gridMode,MapGrid.autoSpacingMeters(metersPerDp())) ?: return
+        val b=owner.projection.visibleRegion.latLngBounds
+        val request=MapGrid.request(b.southwest.latitude,b.southwest.longitude,b.northeast.latitude,b.northeast.longitude,spacing)
+        gridUnavailable="Generating";updateGridButton()
+        gridJob=scope().launch {
+            try {
+                val result=withContext(kotlinx.coroutines.Dispatchers.Default){ProjectedGrid.generate(request)}
+                if(generation!=gridGeneration || map()!==owner)return@launch
+                when(result) {
+                    is GridResult.Unsupported -> {
+                        gridUnavailable=result.reason.name.lowercase().replace('_',' ')
+                        if(result.reason!=lastGridRefusal)logMapEvent("MAP","Map grid not drawn reason="+result.reason)
+                        lastGridRefusal=result.reason
                     }
-                    gridUnavailable=result.reason.name.lowercase().replace('_',' ')
-                    return null
-                }
-                is GridResult.Grid -> {
-                    lastGridRefusal = null
-                    val color = ContextCompat.getColor(requireContext(), R.color.map_grid_line)
-                    for (line in result.eastingLines + result.northingLines) {
-                        val options = PolylineOptions().color(color).width(1.5f).zIndex(0f)
-                        line.vertices.forEach { options.add(LatLng(it.latDeg, it.lonDeg)) }
-                        try { gridLines.add(map.addPolyline(options)) } catch (_: Exception) {}
+                    is GridResult.Grid -> {
+                        lastGridRefusal=null
+                        val color=ContextCompat.getColor(requireContext(),R.color.map_grid_line)
+                        for(line in result.eastingLines+result.northingLines) {
+                            val options=PolylineOptions().color(color).width(1.5f).zIndex(0f)
+                            line.vertices.forEach { options.add(LatLng(it.latDeg,it.lonDeg)) }
+                            gridLines.add(owner.addPolyline(options))
+                        }
+                        if(gridLines.isEmpty())gridUnavailable="No lines in viewport"
+                        else {gridUnavailable=null;gridIdentity=result.crs.name;currentGridSpacingM=result.spacingM}
                     }
-                    if(gridLines.isEmpty()){gridUnavailable="No lines in viewport";return null}
-                    gridIdentity=result.crs.name
-                    return result.spacingM
                 }
+            } catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(e:Exception){clearGrid();gridUnavailable="Grid unavailable";logFail("generate grid",e)}
+            if(generation==gridGeneration && map()===owner) {
+                updateGridButton()
+                MapRuntimeDiagnostics.update { it.copy(lastGridSummary=MapRuntimeDiagnostics.gridSummary(
+                    gridMode.label,currentGridSpacingM?.let(MapGrid::formatSpacing),gridLines.size,owner.cameraPosition.zoom)) }
             }
-        } catch (e: Exception) { logFail("drawMeterGrid", e) }
-        gridUnavailable="Grid unavailable"
-        return null
+        }
     }
 
     /** Updates the Grid toolbar row label (e.g. "Auto 10 m"), active state, and content description. */
