@@ -96,6 +96,7 @@ internal class StakeoutController(
     var isStakeoutMode = false
         private set
     private var stakeoutTarget: LatLng? = null
+    private var targetRecord:Coordinate?=null
     private var stakeoutMarker: Marker? = null
     private var stakeoutLine: Polyline? = null
     private var lastStakeoutMarkerHue: Float? = null
@@ -220,6 +221,7 @@ internal class StakeoutController(
             stopStakeout(reason = "Stakeout target was removed")
             return
         }
+        targetRecord=c
         val plot = app.surrealar.coords.StoredDatum.plot(c)
         val latLng = LatLng(plot.latDeg, plot.lonDeg)
         val moved = latLng != stakeoutTarget
@@ -313,6 +315,7 @@ internal class StakeoutController(
     /** Stakes out a saved coordinate (selected-point card "Stakeout"). */
     fun startForCoordinate(coord: Coordinate) {
         val id = coord.id
+        targetRecord=coord
         val plot = app.surrealar.coords.StoredDatum.plot(coord)
         val latLng = LatLng(plot.latDeg, plot.lonDeg)
 
@@ -347,6 +350,7 @@ internal class StakeoutController(
         isStakeoutMode = false
         stakeoutPanel?.visibility = View.GONE
         stakeoutTarget = null
+        targetRecord=null
         stakeoutTargetId = null
         targetLabel = "—"
         isTargetConfirmed = true
@@ -376,6 +380,7 @@ internal class StakeoutController(
         if (!isStakeoutMode) return false
         try {
             stakeoutTarget = latLng
+            targetRecord=null
             stakeoutTargetId = null   // free map-tap target (not tied to a saved coordinate)
             isTargetConfirmed = true
             lastStakeoutFixElapsedMs = null
@@ -435,6 +440,7 @@ internal class StakeoutController(
                     "Measured distance within tolerance"
                 else "Move ${compassDirectionWord(bearing)}"
 
+            updateVerticalReadout()
             updateStakeoutAccuracy()
             updateStakeoutMarkerColor(distance)
             updateStakeoutLine(currentPos, target)
@@ -442,6 +448,21 @@ internal class StakeoutController(
         } catch (e: Exception) {
             logFail("stakeout.calculations", e)
         }
+    }
+
+    private fun updateVerticalReadout() {
+        val target=targetRecord ?: return
+        val fix=currentFix() ?: return
+        val s=coordinateSystemService.settings
+        val comparison=runCatching {
+            MapVerticalComparison.compare(coordinateSystemService.elevationOfFix(fix,s),
+                coordinateSystemService.coordinateDetails(target,s).second)
+        }.getOrNull()
+        val delta=comparison?.deltaM
+        val label=if(delta==null) "Vertical: "+(comparison?.reason ?: "Unavailable")
+        else "Vertical: "+coordinateSystemService.deltaText(delta,3)+" target − current · "+
+            (if(delta>0)"fill" else if(delta<0)"cut" else "same height")+" · "+comparison.reason
+        txtStakeoutDelta?.append("\n"+label)
     }
 
     /** Target is set but there is no live fix yet — show a clear "waiting" state. Display-only. */

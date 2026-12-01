@@ -20,6 +20,7 @@ internal class MapMeasurementController(
 ) {
     private var first:LatLng?=null
     private var firstName=""
+    private var firstRecord:app.surrealar.domain.model.Coordinate?=null
     private var line:Polyline?=null
     private val endpoints=mutableListOf<Marker>()
     private var dialog:androidx.appcompat.app.AlertDialog?=null
@@ -32,12 +33,12 @@ internal class MapMeasurementController(
         active=true;activeChanged(true)
         notify("Measure: select first saved point or map location")
     }
-    fun accept(pos:LatLng,name:String):Boolean {
+    fun accept(pos:LatLng,name:String,record:app.surrealar.domain.model.Coordinate?=null):Boolean {
         if(!active)return false
         if(pos.latitude !in -90.0..90.0 || pos.longitude !in -180.0..180.0)return true
         val a=first
         if(a==null) {
-            first=pos;firstName=name
+            first=pos;firstName=name;firstRecord=record
             map()?.addMarker(MarkerOptions().position(pos).title("Measure A"))?.let(endpoints::add)
             notify("Measure: select second point")
             return true
@@ -55,6 +56,18 @@ internal class MapMeasurementController(
             append("\nTrue azimuth B → A: "+(result.reverseAzimuth?.let { app.surrealar.util.AzimuthFormat.azimuthText(it,3) } ?: "Undefined"))
             append("\nLocal ΔN: "+service.deltaText(result.northM,3))
             append("\nLocal ΔE: "+service.deltaText(result.eastM,3))
+            val start=firstRecord
+            if(start!=null && record!=null) {
+                val settings=service.settings
+                val vertical=runCatching {
+                    MapVerticalComparison.compare(service.coordinateDetails(start,settings).second,
+                        service.coordinateDetails(record,settings).second)
+                }.getOrNull()
+                append("\nHeight B − A: "+(vertical?.deltaM?.let { service.deltaText(it,3)+" · "+vertical.reason }
+                    ?: (vertical?.reason ?: "Unavailable")))
+                append("\nStored EPSG: "+(start.crsEpsg ?: "unknown")+" → "+(record.crsEpsg ?: "unknown"))
+                append("\nStored epochs: "+(start.coordinateEpoch ?: "unknown")+" → "+(record.coordinateEpoch ?: "unknown"))
+            } else append("\nHeight comparison unavailable for map taps")
             append("\n\nWGS84 map plotting positions. Epoch differences, target accuracy and datum assumptions are not verified. Map taps are approximate; not grid/ground distance or a survey accuracy certification.")
         }
         dialog=MaterialAlertDialogBuilder(ctx).setTitle("Point-to-point measurement").setMessage(body)
@@ -63,7 +76,7 @@ internal class MapMeasurementController(
     }
     fun clear() {
         active=false;activeChanged(false)
-        first=null;firstName=""
+        first=null;firstName="";firstRecord=null
         line?.remove();line=null
         endpoints.forEach { it.remove() };endpoints.clear()
         dialog?.dismiss();dialog=null
