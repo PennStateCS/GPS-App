@@ -133,7 +133,6 @@
         Toolbar overlay for dark-background toolbars (e.g. ModelViewerActivity).
         Replaced ThemeOverlay.AppCompat.Dark.ActionBar with the M3 equivalent.
     -->
-    <style name="Theme.SurveyingApp.AppBarOverlay" parent="ThemeOverlay.Material3.Dark" />
 
     <!--
         Popup overlay for the overflow menu anchored to the dark-navy toolbar.

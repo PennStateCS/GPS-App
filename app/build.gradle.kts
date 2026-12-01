@@ -136,6 +136,14 @@ android {
     }
     buildFeatures { viewBinding = true; buildConfig = true; resValues = true }
 
+    lint {
+        // Baseline created 2026-12-01 after removing unused resources. The remaining warnings
+        // (i18n HardcodedText/SetTextI18n, RTL-symmetry layout hints, accessibility copy, and
+        // Kotlin/style idioms) are acknowledged here rather than failing the build. To resurface
+        // and re-triage them, delete lint-baseline.xml and re-run :app:lintDebug.
+        baseline = file("lint-baseline.xml")
+    }
+
     bundle {
         language { enableSplit = true }
         density { enableSplit = true }
