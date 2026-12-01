@@ -30,6 +30,7 @@ public class RigidTransform3D(rotation:DoubleArray,public val translation:Calibr
     }
 }
 
+/** A rigid-body calibration fit: the estimated [RigidTransform3D] and the fit [ResidualReport]. */
 public class RigidCalibrationFit internal constructor(public val transform:RigidTransform3D,public val fitResiduals:ResidualReport)
 
 /** Weighted Horn quaternion alignment. Requires three non-collinear controls;

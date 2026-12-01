@@ -5,8 +5,11 @@ import kotlin.math.roundToInt
 
 /** Geometry-only inspection of a placed model; tolerances and display policy belong to callers. */
 public object PlacementInspection {
+    /** Where the placed model's base sits relative to the reference surface. */
     public enum class Contact { ON_REFERENCE, BELOW_REFERENCE, ABOVE_REFERENCE }
 
+    /** Inspection result: the model's bottom and top heights, the tolerance used, the [Contact] state,
+     *  the percent of model height below the reference, and a suggested vertical offset to seat it. */
     public data class Result(val bottomM: Double, val topM: Double, val toleranceM: Double,
         val contact: Contact, val belowReferenceHeightPercent: Int, val suggestedVerticalOffsetM: Double)
 

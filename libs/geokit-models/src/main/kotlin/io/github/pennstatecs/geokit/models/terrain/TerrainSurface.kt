@@ -73,6 +73,8 @@ public class SurfaceSample internal constructor(public val triangleIndex:Int,pub
     public val elevationM:Double get()=point.z
 }
 
+/** One sample along a terrain profile: the station distance and its east/north position, with the
+ *  sampled [SurfaceSample] (null where the profile line misses the surface). */
 public class ProfileSample internal constructor(public val stationM:Double,public val eastM:Double,
     public val northM:Double,public val surface:SurfaceSample?)
 

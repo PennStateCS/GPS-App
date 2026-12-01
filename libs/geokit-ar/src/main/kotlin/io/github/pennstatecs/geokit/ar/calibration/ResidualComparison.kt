@@ -8,6 +8,8 @@ public object ResidualComparison {
     public fun distanceM(a: CalibrationPoint, b: CalibrationPoint): Double =
         hypot(hypot(a.eastM-b.eastM,a.northM-b.northM),a.upM-b.upM)
 
+    /** Comparison result: the maximum spatial difference between matched residual vectors and the
+     *  number of points compared. */
     public data class Difference(val maximumDifferenceM: Double, val count: Int)
 
     /** Match signed residual vectors by unique control ID; reject mismatched sets. */

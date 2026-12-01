@@ -16,6 +16,14 @@ public sealed class ModelDeclaration {
     public class Rejected(public val reason:String) : ModelDeclaration()
 }
 
+/**
+ * Reads an explicit source-coordinate declaration from a prepared model as a [ModelDeclaration],
+ * without loading geometry. A declaration is either an embedded [EMBEDDED_KEY] block in the GLB's
+ * `asset.extras`, or a sidecar file bound to the source by SHA-256. Only bounded JSON is read; a
+ * malformed container, a sidecar whose hash does not match the source, an embedded block that tries
+ * to hash its enclosing file, or conflicting embedded and sidecar declarations yield
+ * [ModelDeclaration.Rejected] — never a silent [ModelDeclaration.Absent].
+ */
 public object ModelDeclarationReader {
     public const val EMBEDDED_KEY:String="geokitSourceReference"
     /** Inspect bounded JSON without loading geometry. If a sidecar is supplied,

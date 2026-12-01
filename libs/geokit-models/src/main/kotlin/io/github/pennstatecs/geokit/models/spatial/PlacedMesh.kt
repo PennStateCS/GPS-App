@@ -32,4 +32,6 @@ public class PlacedMesh(private val index:MeshSpatialIndex, matrix:FloatArray) {
         return PlacedMeshHit(hit.triangleIndex,toWorld(hit.hit.point),distance)
     }
 }
+/** A ray hit against a [PlacedMesh]: the source triangle index, the hit point in world coordinates,
+ *  and the world-space distance along the ray. */
 public class PlacedMeshHit internal constructor(public val triangleIndex:Int,public val point:MeshPoint,public val distance:Double)

@@ -6,7 +6,12 @@ import io.github.pennstatecs.geokit.models.mesh.*
  * world coordinates refer to the renderer's current affine transform, not surveyed coordinates. */
 public class MeshSnapping(public val mesh:TriangleMesh, leafSize:Int = 8) {
     private val index=MeshSpatialIndex(mesh,leafSize)
+    /** How [select] snaps a surface hit: to the raw surface point, the nearest vertex, the nearest
+     *  point on an edge, or an edge midpoint. */
     public enum class Snap { SURFACE, VERTEX, EDGE, EDGE_MIDPOINT }
+    /** A snap result: the point in flattened-local and renderer-world coordinates, its source triangle
+     *  index, the ray distance to the surface hit, the snap displacement in world metres, and the
+     *  [Snap] mode used. */
     public data class Selection(val local:MeshPoint,val world:MeshPoint,val triangleIndex:Int,
         val rayDistanceM:Double,val snapDisplacementM:Double,val snap:Snap)
 
