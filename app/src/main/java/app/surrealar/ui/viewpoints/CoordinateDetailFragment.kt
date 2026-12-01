@@ -657,6 +657,7 @@ class CoordinateDetailFragment : Fragment() {
         addCardSubheading(container, "Provenance")
         // Position reference first (antenna / receiver pole tip / unconfirmed), next to the coordinate epoch.
         renderStackedColumns(container, CoordinateDetailFormatter.provenanceRowsWithReference(c).map { DetailRow(it.label, it.value) })
+        renderStackedColumns(container, CoordinateReferenceDetails.rows(c,coordSystemSettings).map { DetailRow(it.label,it.value) })
 
         cardLocation?.visibility = View.VISIBLE
     }
@@ -741,13 +742,13 @@ class CoordinateDetailFragment : Fragment() {
 
         // Plain-language quality summary (adds the grade context the tiles don't show).
         var hasContent = (gnssTiles?.childCount ?: 0) > 0
-        CoordinateDetailFormatter.surveyQualitySummaryText(c.rtkStatus, c.horizontalAccuracyM, c.hdop)
+        StoredMeasurementDetails.quality(c)
             ?.let { addStackedDetailRow(cardGnssRows, "Quality", it); hasContent = true }
 
         // Corrections (left column on tablet) — none of these appear on a tile.
         val corrections = mutableListOf<DetailRow>()
         CoordinateDetailFormatter.correctionFreshnessText(c.correctionAgeS)
-            ?.let { corrections += DetailRow("Correction age", it) }
+            ?.let { corrections += DetailRow("Correction age at capture", it) }
         c.correctionStationId?.takeIf { it.isNotBlank() }?.let { corrections += DetailRow("Station ID", it) }
         // UNKNOWN only means "transport not reported" — the Station ID row already says where from.
         c.correctionSource?.takeIf { it.isNotBlank() && it != "UNKNOWN" }
@@ -755,6 +756,9 @@ class CoordinateDetailFragment : Fragment() {
 
         // Precision details (right column on tablet) — DOP/multipath are not on tiles.
         val precision = mutableListOf<DetailRow>()
+        if(io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyValidity.classify(c.verticalAccuracyM)==
+            io.github.pennstatecs.geokit.gnss.accuracy.VerticalAccuracyStatus.INVALID)
+            precision += DetailRow("Vertical accuracy","Invalid stored value; not usable")
         c.hdop?.let { precision += DetailRow("HDOP", fmtDop(it)) }
         c.vDop?.let { precision += DetailRow("VDOP", fmtDop(it)) }
         c.pDop?.let { precision += DetailRow("PDOP", fmtDop(it)) }
@@ -815,7 +819,8 @@ class CoordinateDetailFragment : Fragment() {
         // The stored measurement, in the datum it was captured in (WGS84, or NAD83(2011) for an
         // external receiver on NAD83 corrections; ITRF2020 for an imported 9989/9990 point). The
         // Location card below re-expresses it.
-        val stored = app.surrealar.coords.StoredDatum.label(c.crsEpsg)
+        val stored = if(app.surrealar.coords.StoredDatum.knownDatum(c.crsEpsg)==null) "CRS unknown"
+            else app.surrealar.coords.StoredDatum.label(c.crsEpsg)
         val tiles = listOf(
             // Same precision as the rows below: 8-decimal degrees, mm-level heights (0.01 in feet).
             DetailRow("Latitude ($stored)", "${CoordinateDetailFormatter.fmt8(c.latitude)}°"),
@@ -839,9 +844,11 @@ class CoordinateDetailFragment : Fragment() {
         val tiles = mutableListOf<DetailRow>()
         CoordinateDetailFormatter.fixTileValue(c.rtkStatus)?.let { tiles += DetailRow("Fix", it) }
         if (showAccuracyIndicators) {
-            CoordinateDetailFormatter.accuracyTileText(c.horizontalAccuracyM, CoordinateDetailFormatter.HORIZONTAL_CONFIDENCE)
+            CoordinateDetailFormatter.accuracyTileText(StoredMeasurementDetails.horizontal(c),
+                StoredMeasurementDetails.accuracyQualifier(StoredMeasurementDetails.horizontalOrigin(c)))
                 ?.let { tiles += DetailRow("Horizontal accuracy", it) }
-            CoordinateDetailFormatter.accuracyTileText(c.verticalAccuracyM, CoordinateDetailFormatter.VERTICAL_CONFIDENCE)
+            CoordinateDetailFormatter.accuracyTileText(StoredMeasurementDetails.vertical(c),
+                StoredMeasurementDetails.accuracyQualifier(StoredMeasurementDetails.verticalOrigin(c)))
                 ?.let { tiles += DetailRow("Vertical accuracy", it) }
         }
         CoordinateDetailFormatter.satellitesTileText(c.satsUsed, c.satsVisible)?.let {
@@ -908,6 +915,7 @@ class CoordinateDetailFragment : Fragment() {
         c.stdLatM?.let { rows += DetailRow("Std dev (lat)", fmtM3(it)) }
         c.stdLonM?.let { rows += DetailRow("Std dev (lon)", fmtM3(it)) }
         c.stdAltM?.let { rows += DetailRow("Std dev (alt)", fmtM3(it)) }
+        rows += StoredMeasurementDetails.originRows(c).map { DetailRow(it.label,it.value) }
         renderDetailRows(cardAveragingRows, rows)
         cardAveraging?.visibility = View.VISIBLE
     }
@@ -1233,8 +1241,10 @@ class CoordinateDetailFragment : Fragment() {
 
     private fun updateMapMarker(c: Coordinate) {
         val map = googleMap ?: return
-        val latLng = LatLng(c.latitude, c.longitude)
         map.clear()
+        val position=runCatching { app.surrealar.coords.StoredDatum.plot(c) }.getOrNull() ?: return
+        if(!position.latDeg.isFinite() || !position.lonDeg.isFinite()) return
+        val latLng = LatLng(position.latDeg, position.lonDeg)
         val marker = map.addMarker(MarkerOptions().position(latLng).title(c.name))
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(latLng, 17f))
         viewLifecycleOwner.lifecycleScope.launch {
