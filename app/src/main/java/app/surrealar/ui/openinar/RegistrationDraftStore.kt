@@ -64,9 +64,17 @@ internal object RegistrationDraftStore {
     }
 
     private fun write(next:Checkpoint) {
-        try {
+        try { writeOrThrow(next) }
+        catch(e:Exception) { Log.w("RegistrationDraft","Could not checkpoint registration draft") }
+    }
+
+    private fun writeOrThrow(next:Checkpoint) {
             val target=file(next.context,next.anchor.id)
-            if(next.pairs.isEmpty() && next.placement==null)target.delete()
+            if(next.pairs.isEmpty() && next.placement==null) {
+                target.delete()
+                check(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
+                    !File(target.baseFile.path+".new").exists()) { "Could not clear registration draft" }
+            }
             else {
                 val record=RegistrationArchive.draft(next.anchor,next.modelId,next.hash,next.pairs)
                 next.placement?.let { p ->
@@ -79,16 +87,23 @@ internal object RegistrationDraftStore {
                 try { stream.write(bytes);target.finishWrite(stream) }
                 catch(e:Exception) { target.failWrite(stream);throw e }
             }
-        } catch(e:Exception) {
-            Log.w("RegistrationDraft","Could not checkpoint registration draft")
-        }
+    }
+
+    /** Durable barrier before a database save: replace any recoverable move with pairs only.
+     * Failure propagates to the caller; the database save must not start in that case.
+     * Callers must block new placement checkpoints for this anchor until the save settles.
+     */
+    suspend fun invalidatePlacementBeforeSave(context:Context,anchor:CoordinateEntity,modelId:String,
+        hash:String,pairs:List<RegistrationArchive.CapturedPair>) = withContext(dispatcher) {
+        synchronized(lock) { pending.remove(anchor.id) }
+        writeOrThrow(Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),null))
     }
 
     suspend fun load(context: Context, id: String): JSONObject = withContext(dispatcher) {
         // If a checkpoint was enqueued while load was being dispatched, observe the
         // latest queued value for this anchor before reading disk. The worker can
         // neither race nor overwrite this write on the serialized dispatcher.
-        synchronized(lock) { pending.remove(id) }?.let(::write)
+        synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
         file(context, id).openRead().use { stream ->
             val content = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)

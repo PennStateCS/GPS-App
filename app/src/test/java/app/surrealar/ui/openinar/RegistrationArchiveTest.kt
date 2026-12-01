@@ -181,4 +181,23 @@ class RegistrationArchiveTest {
         RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList())
         assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
     }
+    @Test fun saveBarrierRemovesQueuedPlacementBeforeDatabaseWrite() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="save-barrier",updatedAt=42L)
+        val controller=SurveyReferenceController(point,"v1",AltitudePolicy.STORED)
+        val local=MeshPoint(0.0,0.0,0.0)
+        controller.pair(MeshSnapping.Selection(local,local,0,1.0,0.0,MeshSnapping.Snap.VERTEX),
+            reference,ControlPointCorrespondenceManager.Role.CHECK)
+        val pairs=RegistrationArchive.snapshotPairs(controller)
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,pairs,
+            RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state))
+        RegistrationDraftStore.invalidatePlacementBeforeSave(ctx,point,"model",hash,pairs)
+        val saved=RegistrationDraftStore.load(ctx,point.id)
+        assertFalse(saved.has("sessionPlacement"))
+        assertEquals(1,saved.getJSONArray("pairs").length())
+        RegistrationDraftStore.invalidatePlacementBeforeSave(ctx,point,"model",hash,emptyList())
+        assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
+    }
 }
