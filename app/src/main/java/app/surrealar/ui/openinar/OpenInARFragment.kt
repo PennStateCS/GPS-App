@@ -3328,7 +3328,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history","Resume registration draft")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history","Resume registration draft","Verify saved placement")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3355,6 +3355,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     23 -> showRegistrationCriteria()
                     24 -> showRegistrationHistory()
                     25 -> restoreRegistrationArchive(draft = true)
+                    26 -> showSavedPlacementVerification()
                 }
                 updateMovePanel()
             }.show()
@@ -3584,7 +3585,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     latest.modelId!=modelId || latest.modelFilePath!=path) {
                     showMoveMessage("Registration changed; recalculate");return@launch
                 }
-                val captureInput=RegistrationArchive.snapshot(latest.coordinate,modelId,hash,controller,placement,scale,result)
+                val captureInput=RegistrationArchive.snapshot(latest.coordinate,modelId,hash,controller,placement,scale,result,calculation?.third)
                 val record=withContext(Dispatchers.Default){RegistrationArchive.capture(captureInput){operationJob?.ensureActive()}}
                 val afterCapture=moveItem(id)
                 val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
@@ -3609,8 +3610,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 }
                 if(file==null){
                     app.surrealar.util.ArSessionDiagnostics.registrationArchiveSaved=true
-                    showMoveMessage("Calibration saved locally; no placement changed")
+                    showMoveMessage(if(registrationStillMatches(id,controller,calculationSnapshot))
+                        "Calibration saved locally; no placement changed"
+                        else "Earlier calibration snapshot saved; current session has changed")
                 }else{
+                    if(!registrationStillMatches(id,controller,calculationSnapshot)) {
+                        showMoveMessage("Registration changed during export; share cancelled")
+                        return@launch
+                    }
                     val uri=androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName+".fileprovider",file)
                     val send=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
                         type=if(action==1)"application/json" else "text/csv"
@@ -3877,19 +3884,56 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * stale while it was running, so an obsolete solution can never be offered or applied.
      */
     private suspend fun calculateRegistrationOffThread(id: String, controller: SurveyReferenceController):
-        Pair<RegistrationComputation,RegistrationAssessment.Result>? {
+        Triple<RegistrationComputation,RegistrationAssessment.Result,RegistrationVerticalAlignment.Result?>? {
         val snap = snapshotRegistration(id,controller) ?: return null
-        val result = withContext(Dispatchers.Default) {
-            val provenance=RegistrationModelProvenance.inspect(File(snap.path),snap.anchorFrame,snap.anchorEpoch)
+        val provenance=withContext(Dispatchers.IO) {
+            RegistrationModelProvenance.inspect(File(snap.path),snap.anchorFrame,snap.anchorEpoch)
+        }
+        val (result,vertical) = withContext(Dispatchers.Default) {
             val assessment=RegistrationCalculation.calculate(snap.inputs,criteria=snap.criteria)
             assessment.copy(assessment=assessment.assessment.copy(
-                warnings=assessment.assessment.warnings+provenance))
+                warnings=assessment.assessment.warnings+provenance)) to
+                RegistrationVerticalAlignment.calculate(snap.inputs,snap.criteria)
         }
         if (!registrationStillMatches(id,controller,snap)) return null
         app.surrealar.util.ArSessionDiagnostics.registrationFitCount=result.fitCount
         app.surrealar.util.ArSessionDiagnostics.registrationCheckCount=result.checkCount
         app.surrealar.util.ArSessionDiagnostics.registrationCalculated=true
-        return snap to result
+        return Triple(snap,result,vertical)
+    }
+
+    /** Recheck the actual stored placement, not a historical apply event or a pending session edit. */
+    private fun showSavedPlacementVerification() {
+        val id=moveTargetId ?: return
+        val controller=surveyReferences ?: run { showMoveMessage("Restore or pair controls first");return }
+        fun storedOnly():Boolean {
+            val item=moveItem(id) ?: return false
+            return moveSession.sessionMove(id).isZero && basePlacement(item)==item.placement &&
+                previewRenderedPlacement==null
+        }
+        if(!storedOnly()) { showMoveMessage("Finish or discard unsaved moves before verifying stored placement");return }
+        val snap=try { snapshotRegistration(id,controller) } catch(e:IllegalArgumentException) {
+            showMoveMessage(e.message ?: "Invalid controls");return
+        } ?: run { showMoveMessage("Current tracked saved placement unavailable");return }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val report=try {
+                val provenance=withContext(Dispatchers.IO) {
+                    RegistrationModelProvenance.inspect(File(snap.path),snap.anchorFrame,snap.anchorEpoch)
+                }
+                withContext(Dispatchers.Default) {
+                    RegistrationStoredVerification.report(snap.inputs,snap.criteria,provenance)
+                }
+            } catch(e:IllegalArgumentException) {
+                showMoveMessage(e.message ?: "Saved placement verification unavailable");return@launch
+            }
+            if(!storedOnly() || !registrationStillMatches(id,controller,snap)) {
+                showMoveMessage("Saved placement or controls changed; verify again");return@launch
+            }
+            val ctx=context ?: return@launch
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle("Saved placement verification").setMessage(report)
+                .setPositiveButton("Close",null).show()
+        }
     }
 
     private fun showRegistrationCalculation() {
@@ -3900,12 +3944,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             catch (e: IllegalArgumentException) {
                 showMoveMessage(e.message ?: "Invalid registration input"); return@launch
             } ?: run { showMoveMessage("Current tracked placement unavailable; retry when model is visible"); return@launch }
-            showRegistrationCalculationResult(id,controller,computed.second)
+            showRegistrationCalculationResult(id,controller,computed.second,computed.third)
         }
     }
 
     private fun showRegistrationCalculationResult(id: String, controller: SurveyReferenceController,
-        result: RegistrationAssessment.Result) {
+        result: RegistrationAssessment.Result, vertical:RegistrationVerticalAlignment.Result?) {
         val ctx = context ?: return
         fun geometry(name: String, g: io.github.pennstatecs.geokit.ar.calibration.ControlGeometry?): String =
             if (g == null) "$name: unavailable" else String.format(java.util.Locale.US,
@@ -3952,6 +3996,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             geometry("Model",result.sourceGeometry),geometry("Survey",result.targetGeometry),scaleDiagnostic,
             "Minimum heading RMS radius: ${result.minimumHeadingRadiusM} m in both frames",
             summary("Fit before",assessment.fitBefore),summary("Check before",assessment.checkBefore),
+            vertical?.let(RegistrationVerticalAlignment::describe) ?: "Vertical only: unavailable",
             solution("Translation only",result.translation,assessment.translationCheck),
             solution("Translation + heading",result.heading,assessment.headingCheck),
             if (warnings.isEmpty()) "" else warnings.joinToString("\n",prefix="Warnings:\n"),
@@ -3966,23 +4011,24 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Registration details")
                     .setItems(arrayOf("Point residuals","Uncertainty and quality","Diagnostic report")) { _,index ->
                         when(index) {
-                            0 -> showRegistrationResiduals(controller,result)
+                            0 -> showRegistrationResiduals(controller,result,vertical)
                             1 -> showRegistrationQuality(controller,result)
-                            else -> showRegistrationDiagnosticReport(result)
+                            else -> showRegistrationDiagnosticReport(result,vertical)
                         }
                     }.show()
             }
             .setNegativeButton("Close",null)
             .setPositiveButton("Preview solution") { _,_ ->
-                selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs)
+                selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs,vertical)
             }.show()
     }
 
-    private fun showRegistrationDiagnosticReport(result:RegistrationAssessment.Result) {
+    private fun showRegistrationDiagnosticReport(result:RegistrationAssessment.Result,
+        vertical:RegistrationVerticalAlignment.Result?) {
         val ctx=context ?: return
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Registration diagnostic report")
-            .setMessage(RegistrationDiagnosticReport.format(result))
+            .setMessage(RegistrationDiagnosticReport.format(result,vertical))
             .setPositiveButton("Close",null).show()
     }
 
@@ -3994,21 +4040,28 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         dialog?.dismiss()
     }
 
+    private data class RegistrationChoice(val name:String,val transform:HeadingTransform,
+        val fit:ResidualReport,val check:ResidualReport?,val failures:List<String>)
+
     private fun selectRegistrationSolution(id: String, controller: SurveyReferenceController,
         result: RegistrationAssessment.Result, original: ModelPlacement, originalMove: ModelMove,
-        scale: Float, pairs: List<ControlPointCorrespondenceManager.Pairing>) {
+        scale: Float, pairs: List<ControlPointCorrespondenceManager.Pairing>,
+        vertical:RegistrationVerticalAlignment.Result?) {
         val ctx = context ?: return
+        val q=result.quality
         val choices = listOfNotNull(
-            result.translation?.let { Triple("Translation only",it,result.assessment.translationCheck) },
-            result.heading?.let { Triple("Translation + heading",it,result.assessment.headingCheck) },
-            result.quality.robust?.takeIf { it.converged }?.let { Triple("Robust heading",it.fit,it.check) })
+            vertical?.let { RegistrationChoice(RegistrationVerticalAlignment.NAME,it.transform,it.fit,it.check,it.failures) },
+            result.translation?.let { RegistrationChoice("Translation only",it.transform,it.fitResiduals,
+                result.assessment.translationCheck,q.translation?.failures ?: listOf("Quality assessment unavailable")) },
+            result.heading?.let { RegistrationChoice("Translation + heading",it.transform,it.fitResiduals,
+                result.assessment.headingCheck,q.heading?.failures ?: listOf("Quality assessment unavailable")) },
+            q.robust?.takeIf { it.converged }?.let { RegistrationChoice("Robust heading",it.fit.transform,
+                it.fit.fitResiduals,it.check,it.failures) })
         if (choices.isEmpty()) { showMoveMessage("No registration solution available"); return }
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Preview registration solution")
-            .setItems(choices.map { it.first }.toTypedArray()) { _,index ->
-                val (name,fit,check) = choices[index]
-                val q=result.quality
-                val failures=when(name){"Translation only"->q.translation?.failures.orEmpty();"Translation + heading"->q.heading?.failures.orEmpty();else->q.robust?.failures.orEmpty()}
+            .setItems(choices.map { it.name }.toTypedArray()) { _,index ->
+                val (name,transform,fit,check,failures) = choices[index]
                 if(registrationCriteria!=q.criteria){showMoveMessage("Quality criteria changed; recalculate");return@setItems}
                 if(q.criteria.enforce && failures.isNotEmpty()){showMoveMessage("Criteria not met: "+failures.joinToString());return@setItems}
                 val item = moveItem(id) ?: return@setItems
@@ -4017,19 +4070,20 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     arModelScale != scale || controller.manager.snapshot() != pairs) {
                     showMoveMessage("Registration inputs changed; recalculate"); return@setItems
                 }
-                val candidate = try { precisionMove.coupled(originalMove,RegistrationComposition.delta(original,fit.transform)) }
+                val candidate = try { precisionMove.coupled(originalMove,RegistrationComposition.delta(original,transform)) }
                     catch (_: IllegalArgumentException) { null }
                 if (candidate == null) { showMoveMessage("Correction blocked by placement locks or numeric limits"); return@setItems }
                 val proposal = RegistrationPreview(originalMove,candidate,original,basePlacement(item)+candidate,
-                    scale,pairs,fit.fitResiduals,check)
+                    scale,pairs,fit,check)
                 showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings+failures,q.criteria,result,
-                    requiresAdvisoryAcknowledgment = !q.criteria.enforce && failures.isNotEmpty())
+                    requiresAdvisoryAcknowledgment = !q.criteria.enforce && failures.isNotEmpty(),vertical=vertical)
             }.setNegativeButton(android.R.string.cancel,null).show()
     }
 
     private fun showRegistrationPreview(id: String, controller: SurveyReferenceController, name: String,
         proposal: RegistrationPreview, warnings: List<String>, criteria: RegistrationQuality.Criteria,
-        result: RegistrationAssessment.Result, requiresAdvisoryAcknowledgment: Boolean) {
+        result: RegistrationAssessment.Result, requiresAdvisoryAcknowledgment: Boolean,
+        vertical:RegistrationVerticalAlignment.Result?) {
         val ctx = context ?: return
         if (registrationPreviewDialog != null) { showMoveMessage("A registration preview is already open"); return }
         var corrected = true
@@ -4130,7 +4184,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         if(registrationPreviewDialog!==dialog || !current() || hash!=filamentRenderer?.indexedModelFingerprint(id,path)){dialog.dismiss();showMoveMessage("Model or registration changed; correction not applied");return@launch}
                         val captureItem=moveItem(id) ?: run {dialog.dismiss();return@launch}
                         val captureInput=RegistrationArchive.snapshot(captureItem.coordinate,modelId,hash,controller,
-                            proposal.originalPlacement,proposal.scale,result)
+                            proposal.originalPlacement,proposal.scale,result,vertical)
                         val record=withContext(Dispatchers.Default){RegistrationArchive.capture(captureInput){operationJob?.ensureActive()}}
                         val finalHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
                         if(registrationPreviewDialog!==dialog || !current() || finalHash!=hash ||
@@ -4209,10 +4263,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
     }
 
-    private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationAssessment.Result) {
+    private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationAssessment.Result,
+        vertical:RegistrationVerticalAlignment.Result?) {
         val ctx = context ?: return
         val a = result.assessment
         val reports = listOf("Before fit" to a.fitBefore,"Before check" to a.checkBefore,
+            "Vertical fit" to vertical?.fit,"Vertical check" to vertical?.check,
             "Translation fit" to result.translation?.fitResiduals,"Translation check" to a.translationCheck,
             "Heading fit" to result.heading?.fitResiduals,"Heading check" to a.headingCheck,
             "Robust fit" to result.quality.robust?.fit?.fitResiduals,"Robust check" to result.quality.robust?.check)

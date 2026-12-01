@@ -6,7 +6,7 @@ import io.github.pennstatecs.geokit.ar.calibration.RegistrationAssessment
  * Preserve every diagnostic verbatim; unrecognized future messages remain visible.
  */
 internal object RegistrationDiagnosticReport {
-    fun format(result:RegistrationAssessment.Result):String=buildString {
+    fun format(result:RegistrationAssessment.Result,vertical:RegistrationVerticalAlignment.Result?=null):String=buildString {
         appendLine("${result.fitCount} fit controls / ${result.checkCount} independent checks")
         appendLine("Advisory diagnostics are not field-accuracy estimates or automatic corrections.")
         val warnings=result.assessment.warnings.toMutableList()
@@ -40,6 +40,7 @@ internal object RegistrationDiagnosticReport {
                 else -> failures.joinToString("; ")
             })
         }
+        criteria("Vertical only",vertical?.failures)
         criteria("Translation",result.quality.translation?.failures)
         criteria("Heading",result.quality.heading?.failures)
         criteria("Robust heading",result.quality.robust?.failures)
