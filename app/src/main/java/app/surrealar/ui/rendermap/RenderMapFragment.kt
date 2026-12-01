@@ -61,6 +61,8 @@ class RenderMapFragment : Fragment() {
     @Inject
     lateinit var sourceSettings: app.surrealar.gnss.source.SourceSettings
 
+    @Inject lateinit var receiverConnection:app.surrealar.receiver.selection.ReceiverConnectionController
+
     @Inject
     lateinit var locationSourceRepo: app.surrealar.domain.repository.LocationSourceSettingsRepository
 
@@ -93,6 +95,11 @@ class RenderMapFragment : Fragment() {
     private var mapView: MapView? = null
     private var googleMap: GoogleMap? = null
     private var dataObserved = false
+    private val registrationNetwork by lazy { RegistrationNetworkController({googleMap},{context},{viewLifecycleOwner.lifecycleScope},{selection.selectedCoordinateId},coordinateSystemService,::showSnackbar) }
+    private val conversionCache by lazy { MapConversionCache(coordinateSystemService) }
+    private val measurement by lazy { MapMeasurementController({googleMap},{context},coordinateSystemService,::showSnackbar,conversionCache) { active ->
+        view?.findViewById<View>(R.id.btnMapMeasure)?.isActivated=active
+    } }
     private var fragmentResumed = false
 
     // ── Map components ─────────────────────────────────────────────────────────
@@ -117,7 +124,9 @@ class RenderMapFragment : Fragment() {
             markers = markers,
             liveLatLng = { live.lastFixLatLng },
             coordinateSystemService = coordinateSystemService,
+            conversionCache=conversionCache,
             coordSystemSettings = { coordSystemSettings },
+            scope={viewLifecycleOwner.lifecycleScope},
             mapUiVm = mapUiVm,
             logMapEvent = ::logMapEvent,
             showSnackbar = ::showSnackbar,
@@ -154,6 +163,7 @@ class RenderMapFragment : Fragment() {
             markers = markers,
             modelRepository = modelRepository,
             coordinateSystemService = coordinateSystemService,
+            conversionCache=conversionCache,
             mapUiVm = mapUiVm,
             selectedId = { selection.selectedCoordinateId },
             onRowClick = { id -> selection.selectCoordinate(id) },
@@ -171,6 +181,7 @@ class RenderMapFragment : Fragment() {
             camera = camera,
             mapUiVm = mapUiVm,
             coordinateSystemService = coordinateSystemService,
+            conversionCache=conversionCache,
             modelRepository = modelRepository,
             liveLatLng = { live.lastFixLatLng },
             onSelectionChanged = { id -> drawer.setSelectedId(id) },
@@ -193,7 +204,12 @@ class RenderMapFragment : Fragment() {
                 try { stakeout.updateStakeoutCalculations(pos) } catch (e: Exception) { logFail("live.updateStakeoutCalculations", e) }
                 // Distance labels follow the live position, throttled to avoid heavy marker rebuilds.
                 overlays.refreshDistanceLabelsIfDue()
+                selection.refreshLiveRelationship()
             },
+            attributedFixes=kotlinx.coroutines.flow.combine(fixSwitchboard.currentFix,locationSourceRepo.locationSource,receiverConnection.liveSource,fixSwitchboard.fixStale) { fix,source,attribution,stale ->
+                if(stale)null else app.surrealar.gnss.status.AttributedFix.select(fix,source,attribution)
+            },
+            onPositionLost={ stakeout.onPositionLost(); selection.refreshLiveRelationship(); overlays.onPositionLost() },
         )
     }
 
@@ -223,6 +239,7 @@ class RenderMapFragment : Fragment() {
             view = { view },
             scope = { viewLifecycleOwner.lifecycleScope },
             coordinateSystemService = coordinateSystemService,
+            conversionCache=conversionCache,
             currentFix = { live.currentFix },
             liveLatLng = { live.lastFixLatLng },
             compassHeading = { compass.compassHeadingDeg },
@@ -277,8 +294,10 @@ class RenderMapFragment : Fragment() {
             onOpenDetails = { openSelectedDetails() },
         )
 
-        mapView?.onCreate(savedInstanceState)
-        mapView?.getMapAsync { map ->
+        val ownerMap=mapView
+        ownerMap?.onCreate(savedInstanceState)
+        ownerMap?.getMapAsync { map ->
+            if(mapView!==ownerMap)return@getMapAsync
             DevLog.d(TAG) { "onMapReady: map ready, mapType=${tools.currentMapType}" }
             googleMap = map
             tools.applyToMap(map)
@@ -292,7 +311,9 @@ class RenderMapFragment : Fragment() {
             })
 
             map.setOnMarkerClickListener { marker ->
+                if(registrationNetwork.onMarker(marker))return@setOnMarkerClickListener true
                 val id = marker.tag as? String
+                if(measurement.accept(marker.position,id?.let { markers.coordinate(it)?.name } ?: "Map location",id?.let(markers::coordinate)))return@setOnMarkerClickListener true
                 if (id != null && markers.coordinates.containsKey(id)) {
                     selection.selectCoordinate(id)
                 } else {
@@ -302,13 +323,16 @@ class RenderMapFragment : Fragment() {
             }
 
             map.setOnMapLoadedCallback {
+                if(googleMap!==map)return@setOnMapLoadedCallback
                 camera.onMapLoaded()
                 MapRuntimeDiagnostics.update { it.copy(mapLoaded = true) }
                 logMapEvent("MAP", "Map tiles loaded")
             }
             // Redraw the meter grid when the camera settles so Auto spacing adapts to zoom/pan.
             // Idle fires only after movement stops (not continuously), so this stays cheap.
+            map.setOnCameraMoveStartedListener { if(googleMap===map)overlays.onCameraMoving() }
             map.setOnCameraIdleListener {
+                if(googleMap!==map)return@setOnCameraIdleListener
                 camera.saveCameraState()
                 overlays.onCameraIdle()
             }
@@ -331,6 +355,12 @@ class RenderMapFragment : Fragment() {
         root.findViewById<View>(R.id.btnMapZoomIn)?.setOnClickListener { camera.zoomIn() }
         root.findViewById<View>(R.id.btnMapZoomOut)?.setOnClickListener { camera.zoomOut() }
         root.findViewById<View>(R.id.btnMapFit)?.setOnClickListener { camera.fitVisibleCoordinates() }
+        root.findViewById<View>(R.id.btnMapNetwork)?.setOnClickListener { measurement.clear();registrationNetwork.toggle() }
+        root.findViewById<View>(R.id.btnMapMeasure)?.setOnClickListener {
+            registrationNetwork.clear()
+            if(stakeout.isStakeoutMode) {showSnackbar("Stop stakeout before measuring");return@setOnClickListener}
+            measurement.toggle()
+        }
 
         drawer.restoreFromBundle(savedInstanceState)
         return root
@@ -354,15 +384,17 @@ class RenderMapFragment : Fragment() {
         // Coordinate system (Settings → Coordinates) for elevation labels.
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                coordinateSettingsRepo.coordinateSystemSettings.collect {
-                    coordSystemSettings = it
+                kotlinx.coroutines.flow.combine(coordinateSettingsRepo.coordinateSystemSettings,coordinateSystemService.heightDataVersion) { s,_ -> s }.collect {
+                    conversionCache.clear()
+                    coordSystemSettings=it
                     overlays.onCoordinateSettingsChanged()
+                    drawer.refreshToggleList()
+                    selection.restoreSelectedCard()
                 }
             }
         }
 
         drawer.initPanel()
-        live.observeProviderChanges(viewLifecycleOwner)
     }
 
     // ── Lifecycle pass-throughs ────────────────────────────────────────────────
@@ -393,6 +425,9 @@ class RenderMapFragment : Fragment() {
         // Map objects go before mapView.onDestroy(); each component catches/logs its own cleanup.
         // Stakeout: releases tone/keep-screen-on/stale watcher and the line, drops the marker + card
         // views; the stakeout (and guidance mode) is kept and restored by the next view.
+        registrationNetwork.clear()
+        measurement.clear()
+        conversionCache.clear()
         stakeout.onDestroyView()
         live.onDestroyView()       // trail, accuracy circle, current marker, heading arrow
         overlays.onDestroyView()   // grid lines, label markers + label cache, Grid/Labels rows
@@ -409,6 +444,7 @@ class RenderMapFragment : Fragment() {
         drawer.onDestroyView()
         selection.onDestroyView()
         tools.onDestroyView()
+        googleMap?.let { map -> runCatching { map.stopAnimation();map.setOnMapLoadedCallback(null);map.setOnCameraIdleListener(null);map.setOnCameraMoveStartedListener(null);map.setOnMarkerClickListener(null);map.setOnMapClickListener(null);map.setInfoWindowAdapter(null) } }
         try { mapView?.onDestroy() } catch (e: Exception) { logFail("mapView.onDestroy", e) }
         // Drop the destroyed map too (it used to be retained until the next onMapReady), so nothing
         // can draw on it between view destruction and recreation.
@@ -447,11 +483,13 @@ class RenderMapFragment : Fragment() {
                     if (googleMap == null) return@collect
                     // Preserve original records; map markers and stakeout resolve plotting positions.
                     val points = stored
+                    conversionCache.retain(points)
                     try {
                         if (points.isEmpty()) {
                             markers.clear()
                             camera.clearCoordinates()
                             drawer.showNoPoints()
+                            selection.dismissSelectedCoordinate();overlays.applyPointLabels()
                             // A coordinate-backed stakeout target no longer exists — end stakeout cleanly.
                             stakeout.revalidateTarget(points)
                             return@collect
@@ -566,6 +604,8 @@ class RenderMapFragment : Fragment() {
     private fun startStakeoutForSelectedCoordinate() {
         val id = selection.selectedCoordinateId ?: run { showSnackbar("Select a coordinate first"); return }
         val coord = markers.coordinate(id) ?: return
+        registrationNetwork.clear()
+        measurement.clear()
         stakeout.startForCoordinate(coord)
         selection.dismissSelectedCoordinate()
     }
@@ -573,6 +613,7 @@ class RenderMapFragment : Fragment() {
     private fun setupMapClickListener() {
         googleMap?.setOnMapClickListener { latLng ->
             // In stakeout mode a tap sets a free target; otherwise it closes the selected-point card.
+            if(measurement.accept(latLng,"Map location"))return@setOnMapClickListener
             if (!stakeout.onMapTap(latLng)) selection.dismissSelectedCoordinate()
         }
     }
@@ -590,20 +631,23 @@ class RenderMapFragment : Fragment() {
                 coordinate?.name ?: marker.title ?: "Current position"
             view.findViewById<TextView>(R.id.info_window_content).text = buildString {
                 if (coordinate != null) {
-                    append(coordinateSystemService.positionText(coordinate, latLonDecimals = 7))
-                    append("\nElevation: ${coordinateSystemService.heightText(coordinate)}")
+                    val (position,height)=MapCoordinatePresentation.describe(coordinateSystemService,coordinate,conversionCache)
+                    append(position)
+                    append("\nElevation: $height")
                     if (!coordinate.note.isNullOrBlank()) append("\n${coordinate.note}")
                 } else {
                     // Live position (or another non-point marker): in the chosen system, not raw doubles.
-                    val fix = fixSwitchboard.currentFix.value
+                    val fix=live.currentFix?.takeIf { marker.tag==LiveTrackingController.LIVE_MARKER_TAG }
                     val p = runCatching {
                         if (fix != null) coordinateSystemService.convertFix(fix, coordSystemSettings) else null
                     }.getOrNull()
-                    if (p != null && marker.title == null) {
+                    if (p != null) {
                         append(app.surrealar.coords.CoordinateFormat.horizontal(p, latLonDecimals = 7))
-                        append("\nElevation: ${app.surrealar.coords.CoordinateFormat.height(p)}")
+                        append("\n"+app.surrealar.coords.CoordinateFormat.systemSummary(p))
+                        append("\nElevation: "+MapCoordinatePresentation.height(p))
                     } else {
-                        append(String.format(Locale.US, "%.7f, %.7f", marker.position.latitude, marker.position.longitude))
+                        if(marker.tag==LiveTrackingController.LIVE_MARKER_TAG)append("Live conversion unavailable")
+                        else append(String.format(Locale.US, "Map WGS84: %.7f, %.7f", marker.position.latitude, marker.position.longitude))
                     }
                 }
             }

@@ -65,6 +65,14 @@
 
         </LinearLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_compare_coordinates"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Compare coordinates"
+            android:visibility="gone" />
+
         <!-- ── Status chips (gone until coordinate bound). Material 3 assist chips in a ChipGroup,
              which wraps to multiple rows on narrow screens. Per-chip color/text/visibility are still
              driven by CoordinateDetailUiMapper via applyBadge(). ──────────── -->

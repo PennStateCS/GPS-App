@@ -120,6 +120,12 @@ public final class io/github/pennstatecs/geokit/ar/calibration/HeldOutControl {
 	public final fun getUnavailableReason ()Ljava/lang/String;
 }
 
+public final class io/github/pennstatecs/geokit/ar/calibration/HorizontalControlCoverage {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/HorizontalControlCoverage;
+	public final fun coverage (Ljava/util/List;Ljava/util/List;)Lkotlin/Pair;
+	public final fun outsideCount (Ljava/util/List;Ljava/util/List;)Ljava/lang/Integer;
+}
+
 public final class io/github/pennstatecs/geokit/ar/calibration/InsufficientControlGeometryException : java/lang/IllegalArgumentException {
 	public fun <init> (Ljava/lang/String;)V
 }
@@ -210,6 +216,43 @@ public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationAsses
 public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationComposition {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/RegistrationComposition;
 	public final fun delta (Lio/github/pennstatecs/geokit/ar/model/ModelPlacement;Lio/github/pennstatecs/geokit/ar/calibration/HeadingTransform;)Lio/github/pennstatecs/geokit/ar/model/ModelMove;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry;
+	public final fun build (Lio/github/pennstatecs/geokit/local/LocalEnu;Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Network;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Control {
+	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Role;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)V
+	public final fun getId ()Ljava/lang/String;
+	public final fun getResidual ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun getRole ()Lio/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Role;
+	public final fun getTarget ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Network {
+	public fun <init> (Ljava/util/List;Ljava/util/List;Ljava/util/Set;)V
+	public final fun getHull ()Ljava/util/List;
+	public final fun getOutsideChecks ()Ljava/util/Set;
+	public final fun getPoints ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Point {
+	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;Ljava/lang/Double;Ljava/lang/Double;)V
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPredicted ()Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun getResidualM ()Ljava/lang/Double;
+	public final fun getTarget ()Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun getUpM ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Role : java/lang/Enum {
+	public static final field CHECK Lio/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Role;
+	public static final field FIT Lio/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Role;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Role;
+	public static fun values ()[Lio/github/pennstatecs/geokit/ar/calibration/RegistrationNetworkGeometry$Role;
 }
 
 public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationQuality {

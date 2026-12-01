@@ -10,8 +10,8 @@ import java.io.File
  * that AR anchors, mock location, map markers and stakeout use. Those paths read the stored / live WGS84
  * latitude, longitude and ellipsoidal height directly; display conversions produce text only.
  *
- * This guard scans the position-path sources for calls into the display conversion. The one allowed use is the
- * AR point sheet, which converts only to SHOW the position in the user's system (the anchor uses WGS84).
+ * This guard scans the position-path sources for calls into the display conversion. Narrow exceptions may format
+ * display-only text (the AR point sheet and stakeout's vertical comparison); neither supplies a plotted position.
  */
 class Wgs84PositionPathsGuardTest {
 
@@ -31,12 +31,14 @@ class Wgs84PositionPathsGuardTest {
     private val displayConversion = Regex("""\b(convertCoordinate|convertFix|convertWgs84|elevationOfFix|elevationOfCoordinate)\s*\(|\bConvertedPosition\b|\.easting\b|\.northing\b""")
 
     /**
-     * Display-only uses (label text), by file and a substring of the line. Empty on purpose: the AR
-     * point sheet's last `convertWgs84` call was replaced by `StoredDatum.plottedPosition` (a pure
-     * datum transform), so no position path may use a display conversion at all. Re-add an entry only
-     * with a comment saying why that line is text-only.
+     * Display-only uses (label text), by file and a substring of the line. The AR point sheet now uses
+     * `StoredDatum.plottedPosition`; stakeout's elevation conversion only formats its vertical readout.
+     * Re-add an entry only with a comment saying why that line is text-only.
      */
-    private val allowed = emptyList<Pair<String, String>>()
+    private val allowed = listOf(
+        // This line formats an informational vertical-comparison label; it does not supply map/AR position.
+        "app/surrealar/ui/rendermap/StakeoutController.kt" to "elevationOfFix",
+    )
 
     @Test fun positionPaths_neverUseDisplayConversions() {
         val violations = mutableListOf<String>()
