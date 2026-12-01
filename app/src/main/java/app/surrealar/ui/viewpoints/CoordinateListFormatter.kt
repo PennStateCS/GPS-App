@@ -19,7 +19,10 @@ object CoordinateListFormatter {
         val parts = mutableListOf<String>()
         sourceLabel(c, modelName)?.let { parts += it }
         CoordinateDetailFormatter.fixShortLabel(c.rtkStatus)?.let { parts += it }
-        c.horizontalAccuracyM?.let { parts += CoordinateDetailFormatter.accuracyBadgeText(it) }
+        StoredMeasurementDetails.horizontal(c)?.let {
+            val qualifier=StoredMeasurementDetails.accuracyQualifier(StoredMeasurementDetails.horizontalOrigin(c))
+            parts += CoordinateDetailFormatter.accuracyBadgeText(it)+(if(qualifier=="reported")"" else " ($qualifier)")
+        }
         return parts.joinToString(" · ")
     }
 

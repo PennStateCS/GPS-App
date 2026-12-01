@@ -121,7 +121,7 @@ class CoordinateDetailFormatterTest {
 
     @Test
     fun correctionFreshnessText_marksFreshBelowThreshold() {
-        assertEquals("Fresh, 1.2 s old", CoordinateDetailFormatter.correctionFreshnessText(1.2))
+        assertEquals("1.2 s old", CoordinateDetailFormatter.correctionFreshnessText(1.2))
         assertEquals("12.5 s old", CoordinateDetailFormatter.correctionFreshnessText(12.5))
         assertNull(CoordinateDetailFormatter.correctionFreshnessText(null))
         assertNull(CoordinateDetailFormatter.correctionFreshnessText(-1.0))
@@ -129,13 +129,13 @@ class CoordinateDetailFormatterTest {
 
     @Test
     fun surveyQualitySummaryText_coversFixStatusesAndFallbacks() {
-        assertEquals("RTK fix · survey grade", CoordinateDetailFormatter.surveyQualitySummaryText("FIX", 0.02, 0.8))
-        assertEquals("RTK float · sub-meter", CoordinateDetailFormatter.surveyQualitySummaryText("float", 0.4, 1.0))
-        assertEquals("DGPS · meter-level", CoordinateDetailFormatter.surveyQualitySummaryText("DGPS", null, null))
-        assertEquals("Single · approximate", CoordinateDetailFormatter.surveyQualitySummaryText("SINGLE", null, null))
+        assertEquals("RTK Fixed · accuracy unverified", CoordinateDetailFormatter.surveyQualitySummaryText("FIX", 0.02, 0.8))
+        assertEquals("RTK Float", CoordinateDetailFormatter.surveyQualitySummaryText("float", 0.4, 1.0))
+        assertEquals("DGPS", CoordinateDetailFormatter.surveyQualitySummaryText("DGPS", null, null))
+        assertEquals("Single", CoordinateDetailFormatter.surveyQualitySummaryText("SINGLE", null, null))
         // Unknown status falls back to the accuracy grade.
-        assertEquals("Sub-meter", CoordinateDetailFormatter.surveyQualitySummaryText(null, 0.3, null))
-        assertEquals("Approximate", CoordinateDetailFormatter.surveyQualitySummaryText("NONE", 5.0, null))
+        assertEquals("Accuracy origin: Unknown", CoordinateDetailFormatter.surveyQualitySummaryText(null, 0.3, null))
+        assertEquals("No or unknown fix", CoordinateDetailFormatter.surveyQualitySummaryText("NONE", 5.0, null))
         // Nothing known at all -> null, not "null".
         assertNull(CoordinateDetailFormatter.surveyQualitySummaryText(null, null, null))
     }

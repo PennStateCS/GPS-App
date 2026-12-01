@@ -104,14 +104,16 @@ object CoordinateDetailUiMapper {
     fun accuracyBadge(c: Coordinate, showAccuracyIndicators: Boolean): BadgeUi? {
         if (!showAccuracyIndicators) return null
         // Only use measured accuracy — do not estimate from HDOP (misleading as a badge).
-        val hAcc = c.horizontalAccuracyM ?: return null
+        val hAcc = StoredMeasurementDetails.horizontal(c) ?: return null
+        val qualifier = StoredMeasurementDetails.accuracyQualifier(StoredMeasurementDetails.horizontalOrigin(c))
         val color = when {
+            qualifier != "reported" -> StatusTone.NEUTRAL
             hAcc <= 0.05 -> StatusTone.SUCCESS   // survey-grade RTK
             hAcc <= 0.30 -> StatusTone.WARNING   // sub-metre
             else         -> StatusTone.ERROR     // degraded / single-point (was a deeper orange than sub-metre)
         }
-        val description = String.format(Locale.US, "Horizontal accuracy plus or minus %.2f meters, 68 percent confidence", hAcc)
-        return BadgeUi(CoordinateDetailFormatter.accuracyBadgeText(hAcc), color, description)
+        val description = String.format(Locale.US, "Stored horizontal accuracy %.2f meters, %s; not independently verified", hAcc,qualifier)
+        return BadgeUi(CoordinateDetailFormatter.accuracyBadgeText(hAcc)+(if(qualifier=="reported")"" else " ($qualifier)"), color, description)
     }
 
     /** Builds the full header badge row state. */

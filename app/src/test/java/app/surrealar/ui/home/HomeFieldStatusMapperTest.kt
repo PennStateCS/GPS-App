@@ -137,7 +137,7 @@ class HomeFieldStatusMapperTest {
         assertEquals(Severity.NEUTRAL, s.severity)
         assertEquals("Internal · Single · H ±3.40 m", s.primaryDetail)
         assertEquals("Tablet GNSS receiver", s.receiverDetail)
-        assertEquals(listOf("Sats 12/12", "Device GPS"), chipLabels(s))
+        assertEquals(listOf("Sats 12 used", "Device GPS"), chipLabels(s))
     }
 
     @Test fun `row 7 - replay is informational and carries no receiver identity`() {
@@ -289,7 +289,7 @@ class HomeFieldStatusMapperTest {
     // ── Satellite chip parity with the toolbar ──────────────────────────────────────────────────
 
     @Test fun `sats uses used over used when visible unavailable (matches toolbar)`() {
-        assertTrue(chipLabels(map(inputs(rtkStatus = RtkStatus.FIX, hAccM = 0.02, satsUsed = 24))).contains("Sats 24/24"))
+        assertTrue(chipLabels(map(inputs(rtkStatus = RtkStatus.FIX, hAccM = 0.02, satsUsed = 24))).contains("Sats 24 used"))
     }
 
     @Test fun `sats uses used over visible from the fix when both present`() {
