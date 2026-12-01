@@ -479,8 +479,12 @@ internal class StakeoutController(
         txtStakeoutDelta?.text = "—"
         txtStakeoutStatus?.text = "Waiting for live position…"
         txtStakeoutAccuracy?.visibility = View.GONE
-        imgStakeoutArrow?.visibility=View.GONE
-        txtStakeoutHeadingNote?.visibility=View.GONE
+        if (isGuidanceActive) {
+            showGuidanceControls()
+        } else {
+            imgStakeoutArrow?.visibility=View.GONE
+            txtStakeoutHeadingNote?.visibility=View.GONE
+        }
         stakeoutLine?.remove();stakeoutLine=null
     }
 

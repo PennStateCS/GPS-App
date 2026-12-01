@@ -270,6 +270,13 @@
     <color name="map_label_bg">#B3000000</color>
     <color name="map_label_text">#FFFFFFFF</color>
     <color name="map_grid_line">#80616161</color>        <!-- 50 % mid-gray – survey meter grid (reads on light + satellite tiles) -->
+    <color name="map_live_accuracy_reported_stroke">#880000FF</color>
+    <color name="map_live_accuracy_estimated_stroke">#88A66B00</color>
+    <color name="map_live_accuracy_reported_fill">#220000FF</color>
+    <color name="map_live_accuracy_estimated_fill">#22A66B00</color>
+    <color name="map_registration_hull_stroke">#AA1976D2</color>
+    <color name="map_registration_hull_fill">#221976D2</color>
+    <color name="map_registration_prediction">#FFFF9800</color>
 
     <!-- GNSS / satellite charts (SatelliteSignalChartView, SkyplotView, SnrBarView) ─────────────
          Drawn on the card surface. Axis / series / constellation colours ≥ 3:1 and text ≥ 4.5:1 on
