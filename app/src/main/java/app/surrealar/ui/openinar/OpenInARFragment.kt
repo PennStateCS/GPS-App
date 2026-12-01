@@ -3344,11 +3344,17 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
         p.btnMoveUndo.setOnClickListener {
             val id=moveTargetId ?: return@setOnClickListener
-            if (!moveSession.isConfirming) precisionMove.undo(moveSession.sessionMove(id))?.let { applySessionMove(id,it) }
+            if (!moveSession.isConfirming) precisionMove.undo(moveSession.sessionMove(id))?.let {
+                applySessionMove(id,it)
+                if(surveyReferences!=null) recordRegistrationEdit(id,RegistrationHistory.EditEvent.UNDO)
+            }
         }
         p.btnMoveRedo.setOnClickListener {
             val id=moveTargetId ?: return@setOnClickListener
-            if (!moveSession.isConfirming) precisionMove.redo(moveSession.sessionMove(id))?.let { applySessionMove(id,it) }
+            if (!moveSession.isConfirming) precisionMove.redo(moveSession.sessionMove(id))?.let {
+                applySessionMove(id,it)
+                if(surveyReferences!=null) recordRegistrationEdit(id,RegistrationHistory.EditEvent.REDO)
+            }
         }
         p.btnMoveNumeric.setOnClickListener { showNumericMove() }
         p.btnMoveReset.setOnClickListener { resetModelMove() }
@@ -3761,6 +3767,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         if(recovered!=null) {
                             precisionMove.restoreHistory(recovered.history)
                             applySessionMove(id,recovered.move)
+                            recordRegistrationEdit(id,RegistrationHistory.EditEvent.RECOVER)
                         }
                         checkpointRegistrationDraft(id, restored)
                         app.surrealar.util.ArSessionDiagnostics.registrationArchiveRestored=true
@@ -3772,6 +3779,21 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     } finally { registrationRestoreInFlight=false }
                 }
             }.show()
+    }
+
+    private fun recordRegistrationEdit(id:String,event:RegistrationHistory.EditEvent) {
+        val ctx=context?.applicationContext ?: return
+        val at=System.currentTimeMillis()
+        appScope.launch(Dispatchers.IO) {
+            try { RegistrationHistory.appendEdit(ctx,id,event,at) }
+            catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:Exception) {
+                // History is bounded. Do not pretend an already applied edit was rolled back.
+                withContext(Dispatchers.Main) {
+                    if(_binding!=null) showMoveMessage("Placement changed, but history event could not be recorded")
+                }
+            }
+        }
     }
 
     private fun showRegistrationHistory() {
@@ -3797,6 +3819,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         if(moveTargetId!=id || _binding==null)return@launch
                         val detail = if(record==null) {
                             "This record is unreadable or was removed. You can delete it to free a history slot."
+                        } else if(record.optString("kind")=="registration_edit_event") {
+                            "Historical placement event: "+e.status+"\nNot a calibration solution or evidence of field accuracy. No controls can be restored from this event."
                         } else {
                             val status = RegistrationHistory.displayStatus(e.token, record)
                             val difference = record.optDouble("verificationMaxDifferenceM").takeIf { it.isFinite() }
@@ -3820,8 +3844,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                                         }
                                     }}.show()
                             }
-                            .setPositiveButton(if(record==null) "Close" else "Restore controls"){_,_->
-                                record?.let { restoreRegistrationArchive(it) }
+                            .setPositiveButton(if(record!=null && RegistrationHistory.canRestoreControls(record)) "Restore controls" else "Close"){_,_->
+                                record?.takeIf(RegistrationHistory::canRestoreControls)?.let { restoreRegistrationArchive(it) }
                             }.show()
                     }
                 }.show()
@@ -4824,6 +4848,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             is MoveSessionController.End.Save -> {
                 val req = end.request
                 val appContext = context?.applicationContext
+                val registrationSave=surveyReferences!=null
                 val item = moveItem(req.id)
                 leaveMoveMode()
                 // The move is now a pending save: the model stays where it is on screen.
@@ -4836,6 +4861,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 }) { result ->
                     result.onSuccess { updatedAt ->
                         moveSession.saveSucceeded(req.id, req.token, updatedAt)
+                        if(registrationSave) recordRegistrationEdit(req.id,RegistrationHistory.EditEvent.SAVE)
                         showMoveMessage("Model placement saved to the point")
                     }.onFailure { err ->
                         // Not stored: back to a session move so nothing visibly changes.

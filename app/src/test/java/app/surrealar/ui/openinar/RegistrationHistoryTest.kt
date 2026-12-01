@@ -190,4 +190,13 @@ class RegistrationHistoryTest {
         RegistrationHistory.append(ctx, id, pending())
         assertEquals(0, RegistrationHistory.list(ctx, "other-anchor").size)
     }
+    @Test fun editEventsAreListedButNeverRestorableAsCalibration() {
+        val undo=RegistrationHistory.appendEdit(ctx,id,RegistrationHistory.EditEvent.UNDO,100L)
+        val save=RegistrationHistory.appendEdit(ctx,id,RegistrationHistory.EditEvent.SAVE,200L)
+        val rows=RegistrationHistory.list(ctx,id)
+        assertEquals(listOf(save,undo),rows.map { it.token })
+        assertEquals(listOf("database_save_confirmed","session_edit"),rows.map { it.status })
+        assertTrue(rows.all { !RegistrationHistory.canRestoreControls(RegistrationHistory.load(ctx,id,it.token)) })
+        assertTrue(RegistrationHistory.canRestoreControls(pending().put("pairs",org.json.JSONArray())))
+    }
 }
