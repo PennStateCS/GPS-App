@@ -102,7 +102,24 @@ object HomeFieldStatusMapper {
         val actionDestination: Action,
         /** Other warnings that apply but lost to the headline in the precedence order (empty when none). */
         val additionalWarnings: List<String> = emptyList(),
+        /**
+         * Longer-form capture-readiness sentence shown as a wrapping supporting line, never a compact
+         * chip (it is a full sentence that would clip in the single-line chip row). Null when absent.
+         */
+        val captureDetail: String? = null,
     )
+
+    /**
+     * Fold the app-flow capture-readiness sentence and the position freshness into a [FieldStatus] for
+     * display: the capture sentence becomes [FieldStatus.captureDetail] (a wrapping text line, not a
+     * chip, since a full sentence would clip in the compact chip row); the freshness, when present,
+     * stays a compact [Chip] appended after the existing chips.
+     */
+    fun withCaptureAndFreshness(status: FieldStatus, captureSentence: String, freshness: String?): FieldStatus =
+        status.copy(
+            captureDetail = captureSentence,
+            chips = status.chips + listOfNotNull(freshness?.let { Chip(it) }),
+        )
 
     /**
      * All inputs the card needs, gathered by the caller (it owns "now" / the live flows) so this function stays pure.

@@ -846,7 +846,15 @@ class MainActivity : AppCompatActivity(), app.surrealar.ui.toolbar.report.GnssSt
         runCatching {
             val fm = supportFragmentManager
             if (fm.isStateSaved || fm.findFragmentByTag(app.surrealar.ui.toolbar.report.GnssStatusSheet.TAG) != null) return
-            app.surrealar.ui.toolbar.report.GnssStatusSheet().show(fm, app.surrealar.ui.toolbar.report.GnssStatusSheet.TAG)
+            // Anchor the dropdown under the toolbar that controls it: its bottom edge relative to the
+            // app window (robust to freeform / multi-window, where the window is offset from the
+            // screen). When the toolbar is hidden (e.g. AR), fall back to the top.
+            val strip = findViewById<View>(R.id.location_status_bar)
+            val anchorY = if (strip != null && strip.isShown && strip.height > 0) {
+                val loc = IntArray(2); strip.getLocationInWindow(loc); loc[1] + strip.height
+            } else 0
+            app.surrealar.ui.toolbar.report.GnssStatusSheet.newInstance(anchorY)
+                .show(fm, app.surrealar.ui.toolbar.report.GnssStatusSheet.TAG)
         }.onFailure { DiagnosticsLogger.w(DiagTags.NAV, "GNSS status report could not open", it) }
     }
 
