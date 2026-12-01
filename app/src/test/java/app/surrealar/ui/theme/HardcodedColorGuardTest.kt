@@ -79,7 +79,6 @@ class HardcodedColorGuardTest {
         put("ic_menu_slideshow", "legacy stored marker icon key (data-tinted marker)")
         put("ic_stat_location", "notification small icon (system-tinted); tinted where shown in the app")
         put("ic_launcher_background", "launcher artwork")
-        put("ic_launcher_foreground", "launcher artwork")
     }
 
     private fun main(): File = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
