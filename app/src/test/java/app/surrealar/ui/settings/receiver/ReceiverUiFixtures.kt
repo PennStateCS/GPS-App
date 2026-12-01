@@ -26,6 +26,10 @@ internal object ReceiverUiFixtures {
             diffAge: Double? = 1.0) = Fix(
         provider, Instant.parse("2026-11-25T12:00:00Z"), TimestampSource.DEVICE, 41.25, -75.88, 180.0, 214.0, -34.0,
         0.7, 1.1, 1.3, 0.012, 0.02, null, null, null, rtk, used, visible, diffAge, null, null,
+        provenance=io.github.pennstatecs.geokit.gnss.model.FixProvenance(measurements=
+            io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance(
+                horizontalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA,
+                verticalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA))
     )
 
     fun sky(used: Int, visible: Int) = SkySnapshot(List(visible) { i ->

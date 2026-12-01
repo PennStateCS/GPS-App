@@ -15,8 +15,8 @@ import java.util.UUID
  * then moved to exactly one terminal status:
  *
  *  - [STATUS_PENDING]  verified against the renderer, application not yet committed. On restart a
- *                      record still in this state means the application never completed; it must
- *                      NOT be read as applied.
+ *                      record still in this state has no confirmed outcome and is displayed as
+ *                      [STATUS_INTERRUPTED].
  *  - [STATUS_APPLIED]  applied to the in-session placement. Says nothing about the saved placement
  *                      or about whether the correction is still in effect now (it can be undone).
  *  - [STATUS_REJECTED] a post-write check refused the application; nothing was applied.
@@ -26,6 +26,8 @@ import java.util.UUID
  */
 internal object RegistrationHistory {
     const val STATUS_PENDING = "verified_pending_application"
+    const val STATUS_INTERRUPTED = "application_interrupted"
+    private val activeApplications = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     const val STATUS_APPLIED = "applied_session_only"
     const val STATUS_REJECTED = "rejected_not_applied"
     const val STATUS_UNREADABLE = "unreadable"
@@ -36,13 +38,16 @@ internal object RegistrationHistory {
     private fun key(id:String)=MessageDigest.getInstance("SHA-256").digest(id.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it.toInt() and 255) }
     private fun dir(ctx:Context,id:String)=File(File(ctx.noBackupFilesDir,"registration_history"),key(id))
-    data class Entry(val token:String,val timestamp:Long,val status:String,val solution:String,val record:JSONObject)
+    /** Small list-row metadata. Full archive payloads are loaded only after an operator selects a row. */
+    data class Entry(val token:String,val timestamp:Long,val status:String,val solution:String,
+        val verificationMaxDifferenceM:Double?)
     @Synchronized fun append(ctx:Context,id:String,record:JSONObject):String {
         val token=UUID.randomUUID().toString()
         val d=dir(ctx,id).apply{mkdirs()}
         // No silent history eviction. User must explicitly remove entries.
         require((d.listFiles()?.count { it.extension=="json" } ?: 0) < MAX_RECORDS) { "History full" }
         write(d,token,record)
+        if (record.optString("status") == STATUS_PENDING) activeApplications.add(token)
         return token
     }
     private fun write(d:File,token:String,record:JSONObject) {
@@ -57,17 +62,46 @@ internal object RegistrationHistory {
      * status [STATUS_UNREADABLE]: [append] counts every `.json` file against [MAX_RECORDS], so a
      * record hidden from this list would consume a slot the user could never free.
      */
-    @Synchronized fun list(ctx:Context,id:String):List<Entry> =
+    @Synchronized fun list(ctx:Context,id:String,checkpoint:()->Unit = {}):List<Entry> =
         dir(ctx,id).listFiles().orEmpty().filter { it.extension=="json" }
             .map { f ->
-                val unreadable={ Entry(f.nameWithoutExtension,f.lastModified(),STATUS_UNREADABLE,"unknown",JSONObject()) }
-                if (f.length() !in 1..MAX_RECORD_BYTES) unreadable() else try {
-                    val r=BoundedJson.parseObject(AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_RECORD_CHARS)
-                    Entry(f.nameWithoutExtension,r.getLong("eventAtMs"),r.getString("status"),r.getString("selectedSolution"),r)
+                checkpoint()
+                val token=f.nameWithoutExtension
+                val unreadable={ Entry(token,f.lastModified(),STATUS_UNREADABLE,"unknown",null) }
+                if (!isSafeFileToken(token) || f.length() !in 1..MAX_RECORD_BYTES) unreadable() else try {
+                    val r=readRecord(f)
+                    Entry(token,r.getLong("eventAtMs").coerceAtLeast(0L),
+                        displayStatus(token, r),r.getString("selectedSolution").take(120),
+                        r.optDouble("verificationMaxDifferenceM").takeIf { it.isFinite() })
                 }catch(_:Exception){ unreadable() }
-            }.sortedByDescending { it.timestamp }
+            }.sortedWith(compareByDescending<Entry> { it.timestamp }.thenBy { it.token })
+
+    fun displayStatus(token: String, record: JSONObject): String {
+        val status = record.getString("status")
+        return if (status == STATUS_PENDING && token !in activeApplications) STATUS_INTERRUPTED
+        else status.take(48)
+    }
+
+    fun applicationFinished(token: String) {
+        activeApplications.remove(token)
+    }
+
+    /** Load one complete record only after an explicit history-row selection. */
+    @Synchronized fun load(ctx:Context,id:String,token:String):JSONObject {
+        require(isSafeFileToken(token))
+        val f=File(dir(ctx,id),"$token.json")
+        require(f.isFile && f.length() in 1..MAX_RECORD_BYTES) { "History record is missing or too large" }
+        return readRecord(f)
+    }
+
+    private fun readRecord(f:File):JSONObject = BoundedJson.parseObject(
+        AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_RECORD_CHARS)
+
+    private fun isSafeFileToken(token:String):Boolean = token.length<=128 &&
+        token != "." && token != ".." && token.all { it.isLetterOrDigit() || it=='-' || it=='_' || it=='.' }
     @Synchronized fun delete(ctx:Context,id:String,token:String) {
-        require(token.matches(Regex("[0-9a-f-]{36}")))
+        require(isSafeFileToken(token))
+        require(token !in activeApplications) { "Application is still running" }
         AtomicFile(File(dir(ctx,id),"$token.json")).delete()
     }
     private fun readPending(ctx:Context,id:String,token:String):Pair<File,JSONObject> {
@@ -94,6 +128,7 @@ internal object RegistrationHistory {
         record.put("verificationMaxDifferenceM",verificationMaxDifferenceM)
         record.put("verificationCount",verificationCount)
         write(d,token,record)
+        activeApplications.remove(token)
     }
 
     /** Terminal transition to [STATUS_REJECTED]: a check after the record was written refused the
@@ -104,5 +139,6 @@ internal object RegistrationHistory {
         record.put("rejectedAtMs",System.currentTimeMillis())
         record.put("rejectionReason",reason)
         write(d,token,record)
+        activeApplications.remove(token)
     }
 }

@@ -47,9 +47,9 @@ object FixSnapshots {
             correctionStationId  = it.correctionStationId,
             multipathIndex       = it.multipathIndex,
             rtkStatus            = it.rtkStatus.name,
-            stdLatM              = null,
-            stdLonM              = null,
-            stdAltM              = null
+            stdLatM              = it.stdDevNorthM,
+            stdLonM              = it.stdDevEastM,
+            stdAltM              = it.stdDevUpM
         )
     } ?: EMPTY
 }

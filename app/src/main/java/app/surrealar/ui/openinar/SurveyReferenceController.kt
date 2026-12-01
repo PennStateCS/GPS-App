@@ -51,13 +51,14 @@ internal class SurveyReferenceController(
 
     fun pair(selection: MeshSnapping.Selection, reference: CoordinateEntity,
         role: ControlPointCorrespondenceManager.Role, acknowledgeStaticEpoch: Boolean = false,
-        resolveSource: ((io.github.pennstatecs.geokit.models.mesh.MeshPoint) -> CalibrationPoint)? = null) {
+        resolveSource: ((io.github.pennstatecs.geokit.models.mesh.MeshPoint) -> CalibrationPoint)? = null,
+        weight: Double = 1.0) {
         require(issue(reference) == null) { issue(reference) ?: "Invalid reference" }
         require(epochGapDays(reference) == 0.0 || acknowledgeStaticEpoch) {
             "Acknowledge static-site epoch approximation first"
         }
         val enu = origin.toEnu(reference.latitude, reference.longitude, reference.altitude)
-        manager.add(reference.id, selection, CalibrationPoint(enu[0],enu[1],enu[2]),frameId,role, resolveSource = resolveSource)
+        manager.add(reference.id, selection, CalibrationPoint(enu[0],enu[1],enu[2]),frameId,role, weight = weight, resolveSource = resolveSource)
         references[reference.id] = reference
     }
 
@@ -80,6 +81,9 @@ internal class SurveyReferenceController(
 
     fun changeRole(id: String, role: ControlPointCorrespondenceManager.Role): Boolean =
         manager.changeRole(id, role)
+
+    fun changeWeight(id: String, weight: Double): Boolean =
+        manager.changeWeight(id, weight)
 
     /** Fail closed after coordinate edits/deletion; model-placement edits alone need not clear local selections. */
     fun isCurrent(currentAnchor: CoordinateEntity, revision: String,

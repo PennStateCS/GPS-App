@@ -48,7 +48,11 @@ class GnssToolbarStateMapperTest {
         satsUsed = satsUsed,
         satsVisible = satsVisible,
         diffAgeS = 1.0,
-        speedMps = null, courseDeg = null
+        speedMps = null, courseDeg = null,
+        provenance=io.github.pennstatecs.geokit.gnss.model.FixProvenance(measurements=
+            io.github.pennstatecs.geokit.gnss.model.MeasurementProvenance(
+                horizontalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA,
+                verticalAccuracy=io.github.pennstatecs.geokit.gnss.model.MeasurementOrigin.NMEA))
     )
 
     private fun render(result: ToolbarMapResult): GnssToolbarState {
@@ -231,12 +235,12 @@ class GnssToolbarStateMapperTest {
         assertTrue("was ${s.accuracyText}", s.accuracyText!!.startsWith("~±"))
     }
 
-    // sats fall back to fix counts when sky is empty; hidden when both are zero
+    // Missing counts hide the field, while a receiver-reported zero is meaningful.
     @Test fun `satellites hidden when none reported`() {
         val s = render(
             GnssToolbarStateMapper.map(
                 LocationSourceType.EXTERNAL,
-                fix(Provider.EXTERNAL_TCP, RtkStatus.FIX, satsUsed = 0, satsVisible = 0),
+                fix(Provider.EXTERNAL_TCP, RtkStatus.FIX, satsUsed = null, satsVisible = null),
                 SkySnapshot()
             )
         )

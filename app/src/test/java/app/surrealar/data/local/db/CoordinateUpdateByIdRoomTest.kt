@@ -60,6 +60,18 @@ class CoordinateUpdateByIdRoomTest {
     }
 
     @Test
+    fun fractionalYaw_survivesRoomRoundTrip() = runBlocking {
+        repo.insert(point.copy(modelYawDeg = 179.998))
+        val saved = SaveModelMoveUseCase(repo)("p", ModelMove(yawDeg = 0.004f), fallbackYawDeg = 0f)
+        val reopened = repo.getById("p")!!
+        assertEquals(-179.998, reopened.modelYawDeg!!, 1e-9)
+        assertEquals(saved.modelYawDeg!!.toRawBits(), reopened.modelYawDeg!!.toRawBits())
+        assertEquals(point.latitude.toRawBits(), reopened.latitude.toRawBits())
+        assertEquals(point.longitude.toRawBits(), reopened.longitude.toRawBits())
+        assertEquals(point.modelMoveEastM, reopened.modelMoveEastM)
+    }
+
+    @Test
     fun concurrentSaves_noneAreLost() = runBlocking {
         repo.insert(point.copy(modelMoveEastM = null))
         val save = SaveModelMoveUseCase(repo)

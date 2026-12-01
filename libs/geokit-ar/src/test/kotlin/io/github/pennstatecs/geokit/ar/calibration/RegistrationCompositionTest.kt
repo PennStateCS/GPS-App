@@ -85,6 +85,70 @@ class RegistrationCompositionTest {
         assertEquals(14.5,after.y.toDouble(),2e-5)
     }
 
+    /**
+     * Independent ground truth at site scale. Bottom centre (156,2,-40), effective scale 3.
+     * Local (160,5,-35) becomes (-12,9,-15) EUS before the outer nudge (202,8,104).
+     * ENU is therefore (190,-89,17). A clockwise 90-degree heading and (3,4,5) translation
+     * give (-86,-186,22). The outer nudge must itself rotate: delta (-303,-94,5).
+     */
+    @Test fun siteScaleLeverArmWithBottomCenter() {
+        val bounds=ModelBounds.fromMinMax(140f,2f,-60f,172f,20f,-20f)
+        val placement=ModelPlacement(scale=1.5f,verticalOffsetM=1f,
+            originOffsetXM=2f,originOffsetYM=3f,originOffsetZM=4f,
+            placementOrigin=ModelPlacementOrigin.BOTTOM_CENTER,
+            moveEastM=200f,moveNorthM=-100f,moveUpM=4f)
+        val correction=HeadingTransform(90.0,CalibrationPoint(3.0,4.0,5.0))
+        val delta=RegistrationComposition.delta(placement,correction)
+        assertEquals(-303f,delta.eastM,1e-4f)
+        assertEquals(-94f,delta.northM,1e-4f)
+        assertEquals(5f,delta.upM,1e-4f)
+        assertEquals(-90f,delta.yawDeg,1e-4f)
+        val before=ResolvedModelTransform(bounds,placement,2f)
+        val local=Vec3(160f,5f,-35f)
+        val initial=before.toAnchor(local)
+        assertEquals(190f,initial.x,1e-4f)
+        assertEquals(89f,initial.z,1e-4f)
+        assertEquals(17f,initial.y,1e-4f)
+        val after=ResolvedModelTransform(bounds,placement+delta,2f).toAnchor(local)
+        // 0.1 mm numerical rounding allowance at hundreds of metres, not survey accuracy.
+        assertEquals(-86f,after.x,1e-4f)
+        assertEquals(186f,after.z,1e-4f)
+        assertEquals(22f,after.y,1e-4f)
+    }
+
+    /**
+     * Independently derived fixture with normalization active. Largest extent = 8000,
+     * so normalization 1/8000 times placement scale 2 and global scale 4 = 0.001.
+     * Local (1000,500,-1000) becomes (-1,.5,1) EUS; yaw 90 gives (1,.5,1).
+     * Nudge (160,3,-80) gives ENU (161,79,3.5).
+     * With cos=.8, sin=.6 and t=(2,-3,4), corrected ENU is (178.2,-36.4,7.5).
+     */
+    @Test fun normalizedModelCompositionPreservesScaleAndLeverArm() {
+        val bounds=ModelBounds.fromMinMax(-4000f,-2000f,-1000f,4000f,2000f,1000f)
+        val placement=ModelPlacement(scale=2f,yawDeg=90f,
+            placementOrigin=ModelPlacementOrigin.ORIGIN,
+            moveEastM=160f,moveNorthM=80f,moveUpM=3f)
+        val correction=HeadingTransform(36.86989764584402,CalibrationPoint(2.0,-3.0,4.0))
+        val before=ResolvedModelTransform(bounds,placement,4f)
+        assertEquals(1f/8000f,before.normalizationScale,1e-10f)
+        assertEquals(.001f,before.effectiveScale,1e-9f)
+        val local=Vec3(1000f,500f,-1000f)
+        val initial=before.toAnchor(local)
+        assertEquals(161f,initial.x,1e-4f)
+        assertEquals(-79f,initial.z,1e-4f)
+        assertEquals(3.5f,initial.y,1e-4f)
+        val delta=RegistrationComposition.delta(placement,correction)
+        assertEquals(18f,delta.eastM,1e-4f)
+        assertEquals(-115f,delta.northM,1e-4f)
+        assertEquals(4f,delta.upM,1e-4f)
+        val after=ResolvedModelTransform(bounds,placement+delta,4f)
+        assertEquals(before.effectiveScale,after.effectiveScale,0f)
+        val actual=after.toAnchor(local)
+        assertEquals(178.2f,actual.x,1e-4f)
+        assertEquals(36.4f,actual.z,1e-4f)
+        assertEquals(7.5f,actual.y,1e-4f)
+    }
+
     /** Negative headings and the wraparound boundary compose the same way. */
     @Test fun negativeAndWrappedHeadingsCompose() {
         val bounds=ModelBounds.fromMinMax(-4f,-2f,-3f,6f,8f,9f)

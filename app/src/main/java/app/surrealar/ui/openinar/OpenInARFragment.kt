@@ -6,6 +6,8 @@ import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
 
 import io.github.pennstatecs.geokit.ar.calibration.RegistrationQuality
 import io.github.pennstatecs.geokit.ar.calibration.RegistrationAssessment
+import io.github.pennstatecs.geokit.ar.calibration.HeadingTransform
+import io.github.pennstatecs.geokit.ar.calibration.ResidualReport
 
 import app.surrealar.util.diagnostics.LogPrivacy
 import android.Manifest
@@ -64,9 +66,12 @@ import com.google.ar.core.*
 import com.google.ar.core.exceptions.*
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
@@ -3325,7 +3330,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history","Resume registration draft","Verify saved placement")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3351,6 +3356,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     22 -> restoreRegistrationArchive()
                     23 -> showRegistrationCriteria()
                     24 -> showRegistrationHistory()
+                    25 -> restoreRegistrationArchive(draft = true)
+                    26 -> showSavedPlacementVerification()
                 }
                 updateMovePanel()
             }.show()
@@ -3552,42 +3559,67 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     }
 
     private fun archiveRegistration(id:String, action:Int) {
-        val ctx=context?.applicationContext ?: return
-        val controller=surveyReferences ?: run { showMoveMessage("Pair control points first");return }
-        val item=moveItem(id) ?: return
-        val path=item.modelFilePath ?: return
-        val modelId=item.modelId ?: return
+        if(registrationArchiveInFlight){showMoveMessage("Calibration archive operation is already running");return}
+        registrationArchiveInFlight=true
+        val ctx=context?.applicationContext ?: run { registrationArchiveInFlight=false;return }
+        val controller=surveyReferences ?: run { registrationArchiveInFlight=false;showMoveMessage("Pair control points first");return }
+        val item=moveItem(id) ?: run { registrationArchiveInFlight=false;return }
+        val path=item.modelFilePath ?: run { registrationArchiveInFlight=false;return }
+        val modelId=item.modelId ?: run { registrationArchiveInFlight=false;return }
         val placement=effectivePlacement(item)
         val scale=arModelScale
         val pairs=controller.manager.snapshot()
         viewLifecycleOwner.lifecycleScope.launch {
+            var unsharedExport: File? = null
             try {
-                val result=try { calculateRegistrationOffThread(id,controller)?.second }
+                val operationJob=coroutineContext[Job]
+                val calculation=try { calculateRegistrationOffThread(id,controller) }
                     catch (_:IllegalArgumentException) { null }
+                val result=calculation?.second
+                val calculationSnapshot=calculation?.first
                 if(result==null || result.fitCount==0){showMoveMessage("Calculate a valid registration first");return@launch}
-                val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
+                val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
                 if(hash!=filamentRenderer?.indexedModelFingerprint(id,path)){showMoveMessage("Model bytes changed; reopen AR");return@launch}
                 val latest=moveItem(id)
-                if(latest==null || !currentControlSession(id,controller) || effectivePlacement(latest)!=placement ||
+                if(latest==null || calculationSnapshot==null || !registrationStillMatches(id,controller,calculationSnapshot) ||
+                    !currentControlSession(id,controller) || effectivePlacement(latest)!=placement ||
                     arModelScale!=scale || controller.manager.snapshot()!=pairs ||
                     latest.modelId!=modelId || latest.modelFilePath!=path) {
                     showMoveMessage("Registration changed; recalculate");return@launch
                 }
-                val record=RegistrationArchive.capture(latest.coordinate,modelId,hash,controller,placement,scale,result)
+                val captureInput=RegistrationArchive.snapshot(latest.coordinate,modelId,hash,controller,placement,scale,result,calculation?.third)
+                val record=withContext(Dispatchers.Default){RegistrationArchive.capture(captureInput){operationJob?.ensureActive()}}
+                val afterCapture=moveItem(id)
+                val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
+                if(afterCapture==null || !registrationStillMatches(id,controller,calculationSnapshot) ||
+                    !currentControlSession(id,controller) || currentFileHash!=hash ||
+                    effectivePlacement(afterCapture)!=placement || arModelScale!=scale ||
+                    controller.manager.snapshot()!=pairs || afterCapture.modelId!=modelId ||
+                    afterCapture.modelFilePath!=path || hash!=filamentRenderer?.indexedModelFingerprint(id,path)) {
+                    showMoveMessage("Registration changed while preparing the archive; retry");return@launch
+                }
                 val file=withContext(Dispatchers.IO) {
                     if(action==0){RegistrationArchive.save(ctx,id,record);null}
                     else {
-                        val dir=java.io.File(ctx.cacheDir,"registration_exports").apply{mkdirs()}
-                        dir.listFiles()?.filter { System.currentTimeMillis()-it.lastModified()>86400000L }?.forEach{it.delete()}
-                        java.io.File.createTempFile("registration-",if(action==1)".json" else ".csv",dir).apply {
-                            writeText(if(action==1)record.toString(2) else RegistrationArchive.csv(record))
-                        }
+                        RegistrationExports.prune(ctx.cacheDir)
+                        RegistrationExports.create(ctx.cacheDir, if (action == 1) ".json" else ".csv")
+                            .also { export ->
+                                unsharedExport = export
+                                export.writeText(if (action == 1) record.toString(2)
+                                    else RegistrationArchive.csv(record) { operationJob?.ensureActive() })
+                            }
                     }
                 }
                 if(file==null){
                     app.surrealar.util.ArSessionDiagnostics.registrationArchiveSaved=true
-                    showMoveMessage("Calibration saved locally; no placement changed")
+                    showMoveMessage(if(registrationStillMatches(id,controller,calculationSnapshot))
+                        "Calibration saved locally; no placement changed"
+                        else "Earlier calibration snapshot saved; current session has changed")
                 }else{
+                    if(!registrationStillMatches(id,controller,calculationSnapshot)) {
+                        showMoveMessage("Registration changed during export; share cancelled")
+                        return@launch
+                    }
                     val uri=androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName+".fileprovider",file)
                     val send=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
                         type=if(action==1)"application/json" else "text/csv"
@@ -3596,13 +3628,33 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     startActivity(android.content.Intent.createChooser(send,"Share calibration"))
+                    unsharedExport = null
                 }
             } catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(_:Exception){showMoveMessage("Calibration save/export failed")}
+            finally {
+                try {
+                    unsharedExport?.let { export ->
+                        withContext(NonCancellable + Dispatchers.IO) { export.delete() }
+                    }
+                } finally {
+                    registrationArchiveInFlight = false
+                }
+            }
         }
     }
 
-    private fun restoreRegistrationArchive(historyRecord: org.json.JSONObject? = null) {
+    private fun checkpointRegistrationDraft(id: String, controller: SurveyReferenceController) {
+        val appContext = context?.applicationContext ?: return
+        val item = moveItem(id) ?: return
+        val modelId = item.modelId ?: return
+        val path = item.modelFilePath ?: return
+        val hash = filamentRenderer?.indexedModelFingerprint(id, path) ?: return
+        RegistrationDraftStore.checkpoint(appContext, item.coordinate.copy(), modelId, hash,
+            RegistrationArchive.snapshotPairs(controller))
+    }
+
+    private fun restoreRegistrationArchive(historyRecord: org.json.JSONObject? = null, draft: Boolean = false) {
         val id=moveTargetId ?: return
         val ctx=context ?: return
         val item=moveItem(id) ?: return
@@ -3610,30 +3662,61 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val modelId=item.modelId ?: return
         val revision=registrationRevision(id) ?: return
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-            .setTitle("Restore saved calibration?")
+            .setTitle(if (draft) "Resume registration draft?" else "Restore saved calibration?")
             .setMessage("Replaces current control pairs only. The stored solution will not be applied; recalculate against the current model placement.")
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton("Restore") { _,_ ->
+                if(registrationRestoreInFlight){showMoveMessage("Calibration restore is already running");return@setPositiveButton}
+                val priorController = surveyReferences
+                val priorPairs = priorController?.manager?.snapshot()
+                registrationRestoreInFlight=true
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
+                        val operationJob=coroutineContext[Job]
                         val (record,hash)=withContext(Dispatchers.IO){
-                            (historyRecord ?: RegistrationArchive.load(ctx.applicationContext,id)) to RegistrationArchive.sha256(java.io.File(path))
+                            val record = when {
+                                draft -> RegistrationDraftStore.load(ctx.applicationContext, id)
+                                historyRecord != null -> historyRecord
+                                else -> RegistrationArchive.load(ctx.applicationContext, id)
+                            }
+                            record to RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}
                         }
                         val latest=moveItem(id)
                         if(hash!=filamentRenderer?.indexedModelFingerprint(id,path)){showMoveMessage("Model bytes changed; reopen AR");return@launch}
                         if(latest==null || moveTargetId!=id || moveSession.isConfirming ||
                             registrationRevision(id)!=revision || latest.modelId!=modelId ||
                             !hasLiveStoredAnchor(id)) {showMoveMessage("Current tracked model changed");return@launch}
-                        val restored=RegistrationArchive.restore(record,latest.coordinate,modelId,hash,revision,
-                            altitudeMode,lastDbItems.map{it.coordinate})
+                        val restoreAnchor=latest.coordinate.copy()
+                        val referenceSnapshot=lastDbItems.map{it.coordinate.copy()}
+                        val restoreAltitudeMode=altitudeMode
+                        val restored=withContext(Dispatchers.Default){RegistrationArchive.restore(record,
+                            restoreAnchor,modelId,hash,revision,restoreAltitudeMode,referenceSnapshot){operationJob?.ensureActive()}}
+                        val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
+                        val latestAfter=moveItem(id)
+                        if(latestAfter==null || surveyReferences !== priorController ||
+                            priorController?.manager?.snapshot() != priorPairs || moveTargetId!=id || moveSession.isConfirming ||
+                            registrationRevision(id)!=revision || latestAfter.modelId!=modelId ||
+                            latestAfter.coordinate!=restoreAnchor || lastDbItems.map{it.coordinate}!=referenceSnapshot ||
+                            altitudeMode!=restoreAltitudeMode || currentFileHash!=hash ||
+                            hash!=filamentRenderer?.indexedModelFingerprint(id,path) || !hasLiveStoredAnchor(id)) {
+                            showMoveMessage("Model or references changed while restoring; try again");return@launch
+                        }
+                        if (draft) {
+                            val resolution = filamentRenderer?.correspondenceResolution(id, path,
+                                restored.modelRevision, restored.frameId, effectivePlacement(latestAfter),
+                                arModelScale, restored.origin, restored.origin)
+                                ?: run { showMoveMessage("Current model geometry unavailable; try again"); return@launch }
+                            restored.manager.requireDistinctResolved(resolution::resolve)
+                        }
                         surveyReferences=restored
+                        checkpointRegistrationDraft(id, restored)
                         app.surrealar.util.ArSessionDiagnostics.registrationArchiveRestored=true
                         showMoveMessage("Control pairs restored; calculate registration again")
                     }catch(e:kotlinx.coroutines.CancellationException){throw e}
                     catch(_:Exception){
                         app.surrealar.util.ArSessionDiagnostics.registrationRestoreRejected=true
                         showMoveMessage("Cannot restore: missing archive, changed model/reference, or invalid record")
-                    }
+                    } finally { registrationRestoreInFlight=false }
                 }
             }.show()
     }
@@ -3642,7 +3725,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val id=moveTargetId ?: return
         val ctx=context ?: return
         viewLifecycleOwner.lifecycleScope.launch {
-            val entries=withContext(Dispatchers.IO){RegistrationHistory.list(ctx.applicationContext,id)}
+            val job=coroutineContext[Job]
+            val entries=withContext(Dispatchers.IO){
+                RegistrationHistory.list(ctx.applicationContext,id){job?.ensureActive()}
+            }
             if(moveTargetId!=id || _binding==null)return@launch
             if(entries.isEmpty()){showMoveMessage("No readable calibration history");return@launch}
             val labels=entries.map { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.timestamp))+
@@ -3650,26 +3736,48 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Calibration history")
                 .setItems(labels){_,index->
                     val e=entries[index]
-                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-                        .setTitle(e.solution)
-                        .setMessage("Historical event: "+e.status+"\nRenderer agreement (m): "+
-                            e.record.optString("verificationMaxDifferenceM","unknown")+
-                            "\nThis is not proof of current placement or field accuracy. Restore control pairs only; recalculate before applying.")
-                        .setNegativeButton("Close",null)
-                        .setNeutralButton("Delete"){_,_->
-                            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-                                .setTitle("Delete this history entry?").setNegativeButton("Cancel",null)
-                                .setPositiveButton("Delete"){_,_->viewLifecycleOwner.lifecycleScope.launch {
-                                    withContext(Dispatchers.IO){RegistrationHistory.delete(ctx.applicationContext,id,e.token)}
-                                    if(moveTargetId==id)showRegistrationHistory()
-                                }}.show()
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val record = if(e.status==RegistrationHistory.STATUS_UNREADABLE) null else try {
+                            withContext(Dispatchers.IO){RegistrationHistory.load(ctx.applicationContext,id,e.token)}
+                        }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                        catch(_:Exception){null}
+                        if(moveTargetId!=id || _binding==null)return@launch
+                        val detail = if(record==null) {
+                            "This record is unreadable or was removed. You can delete it to free a history slot."
+                        } else {
+                            val status = RegistrationHistory.displayStatus(e.token, record)
+                            val difference = record.optDouble("verificationMaxDifferenceM").takeIf { it.isFinite() }
+                            val outcome = if (status == RegistrationHistory.STATUS_INTERRUPTED)
+                                "\nThe application outcome was never confirmed." else ""
+                            "Historical event: $status\nRenderer agreement (m): ${difference ?: "unknown"}" + outcome +
+                                "\nThis is not proof of current placement or field accuracy. Restore control pairs only; recalculate before applying."
                         }
-                        .setPositiveButton("Restore controls"){_,_->restoreRegistrationArchive(e.record)}.show()
+                        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                            .setTitle(e.solution)
+                            .setMessage(detail)
+                            .setNeutralButton("Delete"){_,_->
+                                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                                    .setTitle("Delete this history entry?").setNegativeButton("Cancel",null)
+                                    .setPositiveButton("Delete"){_,_->viewLifecycleOwner.lifecycleScope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO){RegistrationHistory.delete(ctx.applicationContext,id,e.token)}
+                                            if(moveTargetId==id)showRegistrationHistory()
+                                        } catch (_: IllegalArgumentException) {
+                                            showMoveMessage("This application is still running")
+                                        }
+                                    }}.show()
+                            }
+                            .setPositiveButton(if(record==null) "Close" else "Restore controls"){_,_->
+                                record?.let { restoreRegistrationArchive(it) }
+                            }.show()
+                    }
                 }.show()
         }
     }
 
     private var registrationCriteria = RegistrationQuality.Criteria()
+    private var registrationArchiveInFlight = false
+    private var registrationRestoreInFlight = false
 
     private fun showRegistrationCriteria() {
         val id=moveTargetId ?: return
@@ -3743,7 +3851,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val scale: Float,
         val criteria: RegistrationQuality.Criteria,
         val modelId: String?,
-        val path: String)
+        val path: String,
+        val anchorFrame: String,
+        val anchorEpoch: Double)
 
     private fun snapshotRegistration(id: String, controller: SurveyReferenceController): RegistrationComputation? {
         if (!currentControlSession(id,controller) || !hasLiveStoredAnchor(id)) return null
@@ -3755,7 +3865,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             controller.modelRevision,controller.frameId,placement,scale,
             controller.origin,controller.origin) ?: return null
         return RegistrationComputation(RegistrationCalculation.snapshot(controller.manager,resolution),
-            controller.manager.snapshot(),placement,scale,registrationCriteria,item.modelId,path)
+            controller.manager.snapshot(),placement,scale,registrationCriteria,item.modelId,path,
+            item.coordinate.sourceFrame ?: return null,item.coordinate.coordinateEpoch ?: return null)
     }
 
     /** True while the live session still matches [snap]; otherwise a finished result is stale. */
@@ -3775,16 +3886,57 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      * stale while it was running, so an obsolete solution can never be offered or applied.
      */
     private suspend fun calculateRegistrationOffThread(id: String, controller: SurveyReferenceController):
-        Pair<RegistrationComputation,RegistrationAssessment.Result>? {
+        Triple<RegistrationComputation,RegistrationAssessment.Result,RegistrationVerticalAlignment.Result?>? {
         val snap = snapshotRegistration(id,controller) ?: return null
-        val result = withContext(Dispatchers.Default) {
-            RegistrationCalculation.calculate(snap.inputs,criteria=snap.criteria)
+        val provenance=withContext(Dispatchers.IO) {
+            RegistrationModelProvenance.inspect(File(snap.path),snap.anchorFrame,snap.anchorEpoch)
+        }
+        val (result,vertical) = withContext(Dispatchers.Default) {
+            val assessment=RegistrationCalculation.calculate(snap.inputs,criteria=snap.criteria)
+            assessment.copy(assessment=assessment.assessment.copy(
+                warnings=assessment.assessment.warnings+provenance)) to
+                RegistrationVerticalAlignment.calculate(snap.inputs,snap.criteria)
         }
         if (!registrationStillMatches(id,controller,snap)) return null
         app.surrealar.util.ArSessionDiagnostics.registrationFitCount=result.fitCount
         app.surrealar.util.ArSessionDiagnostics.registrationCheckCount=result.checkCount
         app.surrealar.util.ArSessionDiagnostics.registrationCalculated=true
-        return snap to result
+        return Triple(snap,result,vertical)
+    }
+
+    /** Recheck the actual stored placement, not a historical apply event or a pending session edit. */
+    private fun showSavedPlacementVerification() {
+        val id=moveTargetId ?: return
+        val controller=surveyReferences ?: run { showMoveMessage("Restore or pair controls first");return }
+        fun storedOnly():Boolean {
+            val item=moveItem(id) ?: return false
+            val base=basePlacement(item) // retire already-observed saves before testing pending state
+            return moveSession.sessionMove(id).isZero && !moveSession.hasPendingSave(id) && base==item.placement &&
+                previewRenderedPlacement==null
+        }
+        if(!storedOnly()) { showMoveMessage("Finish or discard unsaved moves before verifying stored placement");return }
+        val snap=try { snapshotRegistration(id,controller) } catch(e:IllegalArgumentException) {
+            showMoveMessage(e.message ?: "Invalid controls");return
+        } ?: run { showMoveMessage("Current tracked saved placement unavailable");return }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val report=try {
+                val provenance=withContext(Dispatchers.IO) {
+                    RegistrationModelProvenance.inspect(File(snap.path),snap.anchorFrame,snap.anchorEpoch)
+                }
+                withContext(Dispatchers.Default) {
+                    RegistrationStoredVerification.report(snap.inputs,snap.criteria,provenance)
+                }
+            } catch(e:IllegalArgumentException) {
+                showMoveMessage(e.message ?: "Saved placement verification unavailable");return@launch
+            }
+            if(!storedOnly() || !registrationStillMatches(id,controller,snap)) {
+                showMoveMessage("Saved placement or controls changed; verify again");return@launch
+            }
+            val ctx=context ?: return@launch
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle("Saved placement verification").setMessage(report)
+                .setPositiveButton("Close",null).show()
+        }
     }
 
     private fun showRegistrationCalculation() {
@@ -3795,12 +3947,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             catch (e: IllegalArgumentException) {
                 showMoveMessage(e.message ?: "Invalid registration input"); return@launch
             } ?: run { showMoveMessage("Current tracked placement unavailable; retry when model is visible"); return@launch }
-            showRegistrationCalculationResult(id,controller,computed.second)
+            showRegistrationCalculationResult(id,controller,computed.second,computed.third)
         }
     }
 
     private fun showRegistrationCalculationResult(id: String, controller: SurveyReferenceController,
-        result: RegistrationAssessment.Result) {
+        result: RegistrationAssessment.Result, vertical:RegistrationVerticalAlignment.Result?) {
         val ctx = context ?: return
         fun geometry(name: String, g: io.github.pennstatecs.geokit.ar.calibration.ControlGeometry?): String =
             if (g == null) "$name: unavailable" else String.format(java.util.Locale.US,
@@ -3847,6 +3999,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             geometry("Model",result.sourceGeometry),geometry("Survey",result.targetGeometry),scaleDiagnostic,
             "Minimum heading RMS radius: ${result.minimumHeadingRadiusM} m in both frames",
             summary("Fit before",assessment.fitBefore),summary("Check before",assessment.checkBefore),
+            vertical?.let(RegistrationVerticalAlignment::describe) ?: "Vertical only: unavailable",
             solution("Translation only",result.translation,assessment.translationCheck),
             solution("Translation + heading",result.heading,assessment.headingCheck),
             if (warnings.isEmpty()) "" else warnings.joinToString("\n",prefix="Warnings:\n"),
@@ -3859,14 +4012,27 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setTitle("Registration calculation").setMessage(message)
             .setNeutralButton("Details") { _,_ ->
                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Registration details")
-                    .setItems(arrayOf("Point residuals","Uncertainty and quality")) { _,index ->
-                        if(index==0)showRegistrationResiduals(controller,result) else showRegistrationQuality(controller,result)
+                    .setItems(arrayOf("Point residuals","Uncertainty and quality","Diagnostic report")) { _,index ->
+                        when(index) {
+                            0 -> showRegistrationResiduals(controller,result,vertical)
+                            1 -> showRegistrationQuality(controller,result)
+                            else -> showRegistrationDiagnosticReport(result,vertical)
+                        }
                     }.show()
             }
             .setNegativeButton("Close",null)
             .setPositiveButton("Preview solution") { _,_ ->
-                selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs)
+                selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs,vertical)
             }.show()
+    }
+
+    private fun showRegistrationDiagnosticReport(result:RegistrationAssessment.Result,
+        vertical:RegistrationVerticalAlignment.Result?) {
+        val ctx=context ?: return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Registration diagnostic report")
+            .setMessage(RegistrationDiagnosticReport.format(result,vertical))
+            .setPositiveButton("Close",null).show()
     }
 
     private var registrationPreviewDialog: androidx.appcompat.app.AlertDialog? = null
@@ -3877,21 +4043,28 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         dialog?.dismiss()
     }
 
+    private data class RegistrationChoice(val name:String,val transform:HeadingTransform,
+        val fit:ResidualReport,val check:ResidualReport?,val failures:List<String>)
+
     private fun selectRegistrationSolution(id: String, controller: SurveyReferenceController,
         result: RegistrationAssessment.Result, original: ModelPlacement, originalMove: ModelMove,
-        scale: Float, pairs: List<ControlPointCorrespondenceManager.Pairing>) {
+        scale: Float, pairs: List<ControlPointCorrespondenceManager.Pairing>,
+        vertical:RegistrationVerticalAlignment.Result?) {
         val ctx = context ?: return
+        val q=result.quality
         val choices = listOfNotNull(
-            result.translation?.let { Triple("Translation only",it,result.assessment.translationCheck) },
-            result.heading?.let { Triple("Translation + heading",it,result.assessment.headingCheck) },
-            result.quality.robust?.takeIf { it.converged }?.let { Triple("Robust heading",it.fit,it.check) })
+            vertical?.let { RegistrationChoice(RegistrationVerticalAlignment.NAME,it.transform,it.fit,it.check,it.failures) },
+            result.translation?.let { RegistrationChoice("Translation only",it.transform,it.fitResiduals,
+                result.assessment.translationCheck,q.translation?.failures ?: listOf("Quality assessment unavailable")) },
+            result.heading?.let { RegistrationChoice("Translation + heading",it.transform,it.fitResiduals,
+                result.assessment.headingCheck,q.heading?.failures ?: listOf("Quality assessment unavailable")) },
+            q.robust?.takeIf { it.converged }?.let { RegistrationChoice("Robust heading",it.fit.transform,
+                it.fit.fitResiduals,it.check,it.failures) })
         if (choices.isEmpty()) { showMoveMessage("No registration solution available"); return }
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Preview registration solution")
-            .setItems(choices.map { it.first }.toTypedArray()) { _,index ->
-                val (name,fit,check) = choices[index]
-                val q=result.quality
-                val failures=when(name){"Translation only"->q.translation?.failures.orEmpty();"Translation + heading"->q.heading?.failures.orEmpty();else->q.robust?.failures.orEmpty()}
+            .setItems(choices.map { it.name }.toTypedArray()) { _,index ->
+                val (name,transform,fit,check,failures) = choices[index]
                 if(registrationCriteria!=q.criteria){showMoveMessage("Quality criteria changed; recalculate");return@setItems}
                 if(q.criteria.enforce && failures.isNotEmpty()){showMoveMessage("Criteria not met: "+failures.joinToString());return@setItems}
                 val item = moveItem(id) ?: return@setItems
@@ -3900,19 +4073,20 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     arModelScale != scale || controller.manager.snapshot() != pairs) {
                     showMoveMessage("Registration inputs changed; recalculate"); return@setItems
                 }
-                val candidate = try { precisionMove.coupled(originalMove,RegistrationComposition.delta(original,fit.transform)) }
+                val candidate = try { precisionMove.coupled(originalMove,RegistrationComposition.delta(original,transform)) }
                     catch (_: IllegalArgumentException) { null }
                 if (candidate == null) { showMoveMessage("Correction blocked by placement locks or numeric limits"); return@setItems }
                 val proposal = RegistrationPreview(originalMove,candidate,original,basePlacement(item)+candidate,
-                    scale,pairs,fit.fitResiduals,check)
+                    scale,pairs,fit,check)
                 showRegistrationPreview(id,controller,name,proposal,result.assessment.warnings+failures,q.criteria,result,
-                    requiresAdvisoryAcknowledgment = !q.criteria.enforce && failures.isNotEmpty())
+                    requiresAdvisoryAcknowledgment = !q.criteria.enforce && failures.isNotEmpty(),vertical=vertical)
             }.setNegativeButton(android.R.string.cancel,null).show()
     }
 
     private fun showRegistrationPreview(id: String, controller: SurveyReferenceController, name: String,
         proposal: RegistrationPreview, warnings: List<String>, criteria: RegistrationQuality.Criteria,
-        result: RegistrationAssessment.Result, requiresAdvisoryAcknowledgment: Boolean) {
+        result: RegistrationAssessment.Result, requiresAdvisoryAcknowledgment: Boolean,
+        vertical:RegistrationVerticalAlignment.Result?) {
         val ctx = context ?: return
         if (registrationPreviewDialog != null) { showMoveMessage("A registration preview is already open"); return }
         var corrected = true
@@ -4006,11 +4180,20 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).isEnabled=false
                 val modelId=item.modelId ?: run {dialog.dismiss();return@setOnClickListener}
                 viewLifecycleOwner.lifecycleScope.launch {
+                    var activeToken: String? = null
                     try {
-                        val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path))}
+                        val operationJob=coroutineContext[Job]
+                        val hash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
                         if(registrationPreviewDialog!==dialog || !current() || hash!=filamentRenderer?.indexedModelFingerprint(id,path)){dialog.dismiss();showMoveMessage("Model or registration changed; correction not applied");return@launch}
-                        val record=RegistrationArchive.capture(item.coordinate,modelId,hash,controller,
-                            proposal.originalPlacement,proposal.scale,result)
+                        val captureItem=moveItem(id) ?: run {dialog.dismiss();return@launch}
+                        val captureInput=RegistrationArchive.snapshot(captureItem.coordinate,modelId,hash,controller,
+                            proposal.originalPlacement,proposal.scale,result,vertical)
+                        val record=withContext(Dispatchers.Default){RegistrationArchive.capture(captureInput){operationJob?.ensureActive()}}
+                        val finalHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
+                        if(registrationPreviewDialog!==dialog || !current() || finalHash!=hash ||
+                            finalHash!=filamentRenderer?.indexedModelFingerprint(id,path)) {
+                            dialog.dismiss();showMoveMessage("Model or registration changed while preparing history; correction not applied");return@launch
+                        }
                         record.put("eventAtMs",System.currentTimeMillis()).put("selectedSolution",name)
                             .put("status","verified_pending_application")
                             .put("verificationMaxDifferenceM",verification.maximumDifferenceM)
@@ -4021,7 +4204,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             .put(m.northM.toDouble()).put(m.upM.toDouble()).put(m.yawDeg.toDouble())
                         record.put("sessionMoveBefore",movement(proposal.original))
                             .put("sessionMoveAfter",movement(proposal.candidate))
-                        val token=withContext(Dispatchers.IO){RegistrationHistory.append(ctx.applicationContext,id,record)}
+                        val token=withContext(Dispatchers.IO){
+                            RegistrationHistory.append(ctx.applicationContext,id,record).also { activeToken = it }
+                        }
                         // From here the pending record exists on disk. Every path that refuses the
                         // application must move it to a terminal rejected status, or it stays
                         // "pending" forever: indistinguishable from an interrupted apply, and
@@ -4063,7 +4248,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         }catch(e:kotlinx.coroutines.CancellationException){throw e}
                         catch(_:Exception){showMoveMessage("Registration applied; history finalization failed")}
                     }catch(e:kotlinx.coroutines.CancellationException){throw e}
-                    catch(_:Exception){dialog.dismiss();showMoveMessage("Could not record registration; correction not applied")}
+                    catch(_:Exception){dialog.dismiss();showMoveMessage("Could not confirm the registration history outcome")}
+                    finally { activeToken?.let(RegistrationHistory::applicationFinished) }
                 }
             }
         }
@@ -4080,10 +4266,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
     }
 
-    private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationAssessment.Result) {
+    private fun showRegistrationResiduals(controller: SurveyReferenceController, result: RegistrationAssessment.Result,
+        vertical:RegistrationVerticalAlignment.Result?) {
         val ctx = context ?: return
         val a = result.assessment
         val reports = listOf("Before fit" to a.fitBefore,"Before check" to a.checkBefore,
+            "Vertical fit" to vertical?.fit,"Vertical check" to vertical?.check,
             "Translation fit" to result.translation?.fitResiduals,"Translation check" to a.translationCheck,
             "Heading fit" to result.heading?.fitResiduals,"Heading check" to a.headingCheck,
             "Robust fit" to result.quality.robust?.fit?.fitResiduals,"Robust check" to result.quality.robust?.check)
@@ -4118,7 +4306,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val fit = pairs.count { it.role == ControlPointCorrespondenceManager.Role.FIT }
         val check = pairs.size-fit
         val labels = pairs.map {
-            "${controller.reference(it.referenceId)?.name ?: it.referenceId} — ${it.role.name}"
+            "${controller.reference(it.referenceId)?.name ?: it.referenceId} — ${it.role.name} — weight ${it.weight}"
         }.toTypedArray()
         val readiness = when {
             fit == 0 -> "No fit controls"
@@ -4144,7 +4332,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         .setMessage("Surveyed coordinates and model placement will not change.")
                         .setNegativeButton(android.R.string.cancel,null)
                         .setPositiveButton("Clear") { _,_ ->
-                            if (currentControlSession(id,controller)) { controller.clear(); showControlPointManagement() }
+                            if (currentControlSession(id,controller)) { controller.clear(); checkpointRegistrationDraft(id, controller); showControlPointManagement() }
                         }.show()
                 }
         }
@@ -4156,7 +4344,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val ctx = context ?: return
         val ref = controller.reference(pair.referenceId) ?: return
         val message = String.format(java.util.Locale.US,
-            "Role: %s\nModel XYZ: %.6f, %.6f, %.6f\nSurvey ENU (m): %.4f, %.4f, %.4f\nEllipsoidal height: %.3f m\nEpoch: %.8f (gap %.3f days)\nFrame: %s\nReported H / V accuracy: %s / %s m\nSnap: %s (%.3f m)\nTriangle: %d\nWeight: %.3f",
+            "Role: %s\nModel XYZ: %.6f, %.6f, %.6f\nSurvey ENU (m): %.4f, %.4f, %.4f\nEllipsoidal height: %.3f m\nEpoch: %.8f (gap %.3f days)\nFrame: %s\nReported H / V accuracy: %s / %s m\nSnap: %s (%.3f m)\nTriangle: %d\nRelative weight: %s",
             pair.role.name,pair.local.x,pair.local.y,pair.local.z,
             pair.target.eastM,pair.target.northM,pair.target.upM,ref.altitude,
             ref.coordinateEpoch,controller.epochGapDays(ref),ref.sourceFrame,
@@ -4168,10 +4356,44 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setTitle(ref.name).setMessage(message)
             .setNegativeButton("Back") { _,_ -> showControlPointManagement() }
             .setPositiveButton("Make ${next.name}") { _,_ ->
-                if(currentControlSession(id,controller)) { controller.changeRole(pair.referenceId,next); showControlPointManagement() }
-            }.setNeutralButton("Remove") { _,_ ->
-                if(currentControlSession(id,controller)) { controller.remove(pair.referenceId); showControlPointManagement() }
+                if(currentControlSession(id,controller)) { controller.changeRole(pair.referenceId,next); checkpointRegistrationDraft(id, controller); showControlPointManagement() }
+            }.setNeutralButton("Actions") { _,_ ->
+                if (!currentControlSession(id,controller)) return@setNeutralButton
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                    .setTitle(ref.name).setItems(arrayOf("Edit relative weight","Remove pair")) { _,index ->
+                        if (!currentControlSession(id,controller) ||
+                            controller.manager.snapshot().firstOrNull { it.referenceId==pair.referenceId }!=pair)
+                            return@setItems
+                        if(index==0) showControlWeightEditor(id,controller,pair)
+                        else {
+                            controller.remove(pair.referenceId)
+                            checkpointRegistrationDraft(id,controller)
+                            showControlPointManagement()
+                        }
+                    }.setNegativeButton("Cancel",null).show()
             }.show()
+    }
+
+    private fun showControlWeightEditor(id:String,controller:SurveyReferenceController,
+        pair:ControlPointCorrespondenceManager.Pairing) {
+        showAlignmentNumbers(id,"Relative control weight",
+            "Default 1. Higher values give a fit control more influence; check weights affect reported RMS only, never fitting. This is relative importance, not GNSS inverse variance. Maximum individual residual is unweighted.",
+            listOf("Positive relative weight"),listOf(pair.weight)) { values ->
+            if(!currentControlSession(id,controller) ||
+                controller.manager.snapshot().firstOrNull { it.referenceId==pair.referenceId }!=pair) {
+                showMoveMessage("Control changed; reopen control management")
+                true
+            } else if(values[0]<=0.0) {
+                showMoveMessage("Enter a positive relative weight")
+                false
+            } else {
+                controller.changeWeight(pair.referenceId,values[0])
+                closeRegistrationPreview()
+                checkpointRegistrationDraft(id,controller)
+                showControlPointManagement()
+                true
+            }
+        }
     }
 
     private fun registrationRevision(id: String): String? {
@@ -4245,6 +4467,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             controller.pair(hit,point,if(roleIndex==0) ControlPointCorrespondenceManager.Role.FIT
                                 else ControlPointCorrespondenceManager.Role.CHECK, acknowledgeStaticEpoch = true,
                                 resolveSource = resolution::resolve)
+                            checkpointRegistrationDraft(id, controller)
                             val pairs = controller.manager.snapshot()
                             showMoveMessage("Paired ${point.name}: ${pairs.count { it.role == ControlPointCorrespondenceManager.Role.FIT }} fit, ${pairs.count { it.role == ControlPointCorrespondenceManager.Role.CHECK }} check")
                         } catch (e: IllegalArgumentException) {
@@ -4287,8 +4510,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if(availability!=ModelGeometryAvailability.READY){
             if(availability==ModelGeometryAvailability.INDEX_CAPACITY || availability==ModelGeometryAvailability.MEMORY_LIMIT){
                 renderer.requestGeometry(id,viewLifecycleOwner.lifecycleScope)
-                showMoveMessage(renderer.geometryAvailability(id).explanation)
-            }else showMoveMessage(availability.explanation)
+                showMoveMessage(renderer.geometryAvailabilityMessage(id))
+            }else showMoveMessage(renderer.geometryAvailabilityMessage(id))
             return
         }
         val distance=renderer.pickDistance(id,ray)

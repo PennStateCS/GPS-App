@@ -51,6 +51,17 @@ class SaveModelMoveUseCaseTest {
         assertNull(repo.store.single().modelMoveEastM)
     }
 
+    @Test fun `vertical save preserves existing horizontal offsets and rotations exactly`() = runTest {
+        val before = point(east = 1.23456, yaw = 27.04321).copy(
+            modelMoveNorthM = -3.45678, modelMoveUpM = 1.0,
+            modelPitchDeg = 4.25, modelRollDeg = -2.75, modelScale = 1.25,
+        )
+        val repo = FakeCoordinateRepository(listOf(before))
+        SaveModelMoveUseCase(repo)("p1", ModelMove(upM = 0.125f), fallbackYawDeg = 0f, nowMs = 9L)
+
+        assertEquals(before.copy(modelMoveUpM = 1.125, updatedAt = 9L), repo.store.single())
+    }
+
     @Test fun `a twist is saved relative to the yaw the model showed`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point(yaw = null)))
         SaveModelMoveUseCase(repo)("p1", ModelMove(yawDeg = -30f), fallbackYawDeg = 170f)
@@ -63,6 +74,50 @@ class SaveModelMoveUseCaseTest {
         val repo = FakeCoordinateRepository(listOf(point(yaw = 20.0)))
         SaveModelMoveUseCase(repo)("p1", ModelMove(yawDeg = 5f), fallbackYawDeg = 999f)
         assertEquals(25.0, repo.store.single().modelYawDeg!!, 1e-9)
+    }
+
+    @Test fun `sub tenth degree corrections survive permanent save and read back`() = runTest {
+        val before = point(yaw = 27.04321)
+        val repo = FakeCoordinateRepository(listOf(before))
+        val save = SaveModelMoveUseCase(repo)
+        save("p1", ModelMove(yawDeg = 0.004f), fallbackYawDeg = 0f)
+        assertEquals(27.04721000019, repo.store.single().modelYawDeg!!, 1e-9)
+        save("p1", ModelMove(yawDeg = -0.004f), fallbackYawDeg = 0f)
+        assertEquals(before.modelYawDeg!!, repo.store.single().modelYawDeg!!, 1e-12)
+    }
+
+    @Test fun `wrap preserves fractional heading without snapping to boundary`() {
+        assertEquals(-179.999, SaveModelMoveUseCase.normalizeDeg(180.001), 1e-12)
+        assertEquals(179.999, SaveModelMoveUseCase.normalizeDeg(-180.001), 1e-12)
+        assertEquals(180.0, SaveModelMoveUseCase.normalizeDeg(-180.0), 0.0)
+        assertEquals(0.0.toRawBits(), SaveModelMoveUseCase.normalizeDeg(-360.0).toRawBits())
+    }
+
+    @Test fun `invalid stored heading falls back and nonfinite edits fail closed`() = runTest {
+        val repo = FakeCoordinateRepository(listOf(point(yaw = Double.NaN)))
+        val save = SaveModelMoveUseCase(repo)
+        save("p1", ModelMove(yawDeg = 0.125f), fallbackYawDeg = 12.5f)
+        assertEquals(12.625, repo.store.single().modelYawDeg!!, 0.0)
+        val before = repo.store.single()
+        for (bad in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertTrue(runCatching { save("p1", ModelMove(yawDeg = bad), 0f) }.isFailure)
+            assertEquals(before, repo.store.single())
+        }
+    }
+
+    @Test fun `small heading at a kilometre retains millimetre scale displacement agreement`() {
+        val base = 27.04321
+        val delta = 0.004f
+        val stored = SaveModelMoveUseCase.addYaw(base, 0f, delta)
+        val preview = base.toFloat() + delta
+        val reopened = stored.toFloat()
+        // Chord between preview and read-back yaw, at a 1 km horizontal lever arm.
+        val difference = 2000.0 * kotlin.math.sin(Math.toRadians(kotlin.math.abs(
+            preview.toDouble() - reopened.toDouble())) / 2.0)
+        assertTrue("remaining Float precision, not storage quantization: $difference m", difference < 0.001)
+        val oldRounded = 27.0
+        val oldDifference = 2000.0 * kotlin.math.sin(Math.toRadians(kotlin.math.abs(stored - oldRounded)) / 2.0)
+        assertTrue(oldDifference > 0.8)
     }
 
     @Test fun `two saves both count`() = runTest {

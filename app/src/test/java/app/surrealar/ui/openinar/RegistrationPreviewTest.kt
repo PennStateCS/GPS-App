@@ -53,6 +53,13 @@ class RegistrationPreviewTest {
         assertFalse(p.isCurrent(original,placement,1f,manager))
     }
 
+    @Test fun weightEditInvalidatesPreview() {
+        val p=proposal()
+        assertTrue(p.isCurrent(original,placement,1f,manager))
+        manager.changeWeight("p0",2.0)
+        assertFalse(p.isCurrent(original,placement,1f,manager))
+    }
+
     @Test fun applicationIsOneUndoableEditAndLocksRejectCoupledCorrection() {
         val p=proposal()
         val editor=PrecisionMoveEditor()

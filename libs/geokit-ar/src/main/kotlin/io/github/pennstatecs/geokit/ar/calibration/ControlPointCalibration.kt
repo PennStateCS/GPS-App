@@ -46,7 +46,10 @@ public class ControlResidual(public val id: String, public val delta: Calibratio
     public val spatialM: Double get() = hypot(horizontalM,delta.upM)
 }
 
-/** Descriptive weighted residual statistics, not independently verified accuracy. */
+/** Descriptive residual statistics, not independently verified accuracy.
+ * RMS statistics are weighted; [maxSpatialM] is the largest individual residual regardless of weight,
+ * so an acceptance limit on the worst point cannot be hidden by assigning it a small weight.
+ */
 public class ResidualReport internal constructor(
     residuals: List<ControlResidual>, public val horizontalRmsM: Double,
     public val verticalRmsM: Double, public val spatialRmsM: Double, public val maxSpatialM: Double,

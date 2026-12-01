@@ -240,10 +240,14 @@ class CoordinateSystemService @Inject constructor(
         }
 
     /** Height parts (h, H, N, model, reference, epoch, beta) of a stored point, for the Details screen. */
-    fun elevationOfCoordinate(c: Coordinate, s: CoordinateSystemSettings): ElevationDetail {
-        val src = storedGeoSourcePosition(c, s)
-        val (d, p) = trackDetailed(src, s)
-        return converter.elevation(src, s, d, p)
+    fun elevationOfCoordinate(c: Coordinate, s: CoordinateSystemSettings): ElevationDetail =
+        coordinateDetails(c,s).second
+
+    /** Position and elevation from the same native conversion result. */
+    fun coordinateDetails(c:Coordinate,s:CoordinateSystemSettings):Pair<ConvertedPosition,ElevationDetail> {
+        val src=storedGeoSourcePosition(c,s)
+        val (d,p)=trackDetailed(src,s)
+        return p to converter.elevation(src,s,d,p)
     }
 
     /** Height parts of a live fix, for the Settings preview. */

@@ -94,14 +94,25 @@ public object CalibrationDiagnostics {
      */
     public fun uncertainty(points:List<ControlPoint>,heading:Boolean,absoluteWeights:Boolean):CalibrationUncertainty? {
         val f=if(heading)ControlPointCalibration.fitHeading(points) else ControlPointCalibration.fitTranslation(points)
+        return uncertaintyForFit(points, f, heading, absoluteWeights)
+    }
+
+    /** Linearize at the exact accepted ordinary least-squares fit, without refitting at another geometry floor. */
+    internal fun uncertaintyForFit(points:List<ControlPoint>,f:CalibrationFit,heading:Boolean,
+        absoluteWeights:Boolean):CalibrationUncertainty? {
         val c=if(heading)weightedCentroid(points) else CalibrationPoint(0.0,0.0,0.0)
+        // Relative weights may be rescaled without changing the fit or covariance.
+        // Absolute weights retain their physical inverse-variance meaning.
+        val maxWeight=if(absoluteWeights)1.0 else points.maxOf { it.weight }
         val rows=ArrayList<DoubleArray>();val obs=ArrayList<Double>();val w=ArrayList<Double>()
         for(p in points) {
             val q=f.transform.apply(p.source)
             val local=CalibrationPoint(p.source.eastM-c.eastM,p.source.northM-c.northM,p.source.upM-c.upM)
             rows.addAll(calibrationJacobian(f.transform,local,heading))
             obs.add(p.target.eastM-q.eastM);obs.add(p.target.northM-q.northM);obs.add(p.target.upM-q.upM)
-            repeat(3){w.add(p.weight)}
+            val weight=p.weight/maxWeight
+            require(weight.isFinite() && weight>0) { "Unrepresentable relative control weight" }
+            repeat(3){w.add(weight)}
         }
         val ls=WeightedLeastSquares.solve(rows.toTypedArray(),obs.toDoubleArray(),w.toDoubleArray())
         val covariance=if(absoluteWeights)ls.knownVarianceCovariance() else ls.estimatedParameterCovariance()?:return null
@@ -120,12 +131,19 @@ public object CalibrationDiagnostics {
      * insufficient geometry. Held-out residuals estimate how the fit generalises to that control; they are not
      * independent check points and not absolute accuracy.
      */
-    public fun leaveOneOut(points:List<ControlPoint>,heading:Boolean):List<HeldOutControl> {
+    public fun leaveOneOut(points:List<ControlPoint>,heading:Boolean):List<HeldOutControl> =
+        leaveOneOutWithBaseline(points, heading, 0.01)
+
+    /** Use the caller's geometry policy for each held-out fit, rather than fitting twice at different floors. */
+    internal fun leaveOneOutWithBaseline(points:List<ControlPoint>,heading:Boolean,
+        minBaselineM:Double):List<HeldOutControl> {
+        require(minBaselineM.isFinite() && minBaselineM > 0.0)
         require(points.isNotEmpty()&&points.map{it.id}.toSet().size==points.size)
         return points.indices.map { i ->
             val p=points[i];val rest=points.filterIndexed{j,_->j!=i}
+            if(rest.isEmpty()) return@map HeldOutControl(p.id,null,"No remaining controls")
             try {
-                val f=if(heading)ControlPointCalibration.fitHeading(rest) else ControlPointCalibration.fitTranslation(rest)
+                val f=if(heading)ControlPointCalibration.fitHeading(rest,minBaselineM) else ControlPointCalibration.fitTranslation(rest)
                 HeldOutControl(p.id,ControlPointCalibration.evaluate(f.transform,listOf(p)).residuals.single(),null)
             } catch(e:InsufficientControlGeometryException){HeldOutControl(p.id,null,e.message?:"Insufficient control geometry")}
         }
@@ -160,17 +178,22 @@ public object CalibrationDiagnostics {
      * started from the least-squares fit, it can miss high-leverage outliers and converge to a local optimum; a
      * reweighted geometry that can no longer determine the heading throws [InsufficientControlGeometryException].
      */
-    public fun robustHeading(points:List<ControlPoint>,cutoffM:Double,maxIterations:Int=50):RobustCalibration {
+    public fun robustHeading(points:List<ControlPoint>,cutoffM:Double,maxIterations:Int=50):RobustCalibration =
+        robustHeadingWithBaseline(points, cutoffM, maxIterations, 0.01)
+
+    /** Apply the same caller-specified observability floor to the initial fit and every IRLS refit. */
+    internal fun robustHeadingWithBaseline(points:List<ControlPoint>,cutoffM:Double,maxIterations:Int,
+        minBaselineM:Double):RobustCalibration {
         require(cutoffM.isFinite()&&cutoffM>0&&maxIterations in 1..1000)
         var multipliers=DoubleArray(points.size){1.0}
-        var fit=ControlPointCalibration.fitHeading(points)
+        var fit=ControlPointCalibration.fitHeading(points,minBaselineM)
         for(iter in 1..maxIterations) {
             val residual=ControlPointCalibration.evaluate(fit.transform,points)
             val next=DoubleArray(points.size){i-> val d=residual.residuals[i].spatialM;if(d<=cutoffM)1.0 else cutoffM/d}
             val changed=next.indices.maxOf{abs(next[it]-multipliers[it])}
             multipliers=next
             val maxWeight=points.maxOf{it.weight}
-            fit=ControlPointCalibration.fitHeading(points.mapIndexed{i,p->ControlPoint(p.id,p.source,p.target,max(p.weight/maxWeight*next[i],Double.MIN_VALUE))})
+            fit=ControlPointCalibration.fitHeading(points.mapIndexed{i,p->ControlPoint(p.id,p.source,p.target,max(p.weight/maxWeight*next[i],Double.MIN_VALUE))},minBaselineM)
             if(changed<1e-8)return RobustCalibration(CalibrationFit(fit.transform,ControlPointCalibration.evaluate(fit.transform,points)),multipliers,true,iter)
         }
         return RobustCalibration(CalibrationFit(fit.transform,ControlPointCalibration.evaluate(fit.transform,points)),multipliers,false,maxIterations)
