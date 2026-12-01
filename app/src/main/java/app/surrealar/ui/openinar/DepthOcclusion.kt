@@ -199,6 +199,11 @@ internal class DepthOcclusionSampler {
                 val count = DepthOccluderMesh.build(ndc, depthM, cameraToWorld, projMatrix, positions, indices)
                 last = OcclusionFrame(positions, indices, count)
                 lastTimestampNs = ts
+                // One Java position+index array pair per new depth image (GC-reclaimed); counted so a
+                // soak can attribute Java-heap churn and correlate depth rate with native growth.
+                val stats = app.surrealar.util.ArResourceStats
+                stats.depthMeshesBuilt.incrementAndGet()
+                stats.depthMeshBytes.addAndGet((positions.size * 4L) + (indices.size * 2L))
             }
         } catch (e: Exception) {
             // Never let occlusion break the AR frame; log once per session.

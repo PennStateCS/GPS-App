@@ -263,6 +263,9 @@ object ArSessionDiagnostics {
             }
         }
         appendLine()
+        // Native resource lifecycle counters (cumulative vs retained) for memory attribution.
+        appendLine(ArResourceStats.snapshot(sessionEnded = closedAtMs > 0))
+        appendLine()
         appendLine("(detailed per-event timeline is in app-log-*.txt under tag AR_MDL)")
     }
 }
