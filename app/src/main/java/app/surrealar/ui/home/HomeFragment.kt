@@ -58,8 +58,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -70,7 +68,6 @@ private const val TAG = "HomeFragment"
  * has replay=1, so right after a source switch the previous provider's last fix can replay.
  * This gate keeps the map from jumping to that stale position. Mirrors the toolbar's guard.
  */
-private const val MAP_FIX_MAX_AGE_MS = 15_000L
 
 /**
  * Home dashboard screen: hosts the map and the plain-language Field Status card. Observes
@@ -106,6 +103,8 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     private var lastCameraMoveMs = 0L
     private var lastCameraLocation: LatLng? = null
     private var loggedFirstMapFix = false // logs the first current-source fix applied to the map
+    private var selectedHomeSource:LocationSourceType?=null
+    private var attributedHomeFix:Fix?=null
     private var initialCameraKind = "none" // last initial-camera choice, reported in the MAP_LOADED line
 
     // Fix Badge component
@@ -220,28 +219,17 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
-                    combine(
-                        fixSwitchboard.currentFix,
-                        settingsRepo.locationSource
-                    ) { fix, source -> fix to source }
-                        .conflate()
-                        .sample(500)
-                        .collect { (fix, source) ->
-                            // No live position from the GNSS feed (acquiring, signal lost, source
-                            // switch): hide the dot instead of leaving it frozen where it last was.
-                            if (fix == null) {
-                                setLiveDotVisible(false); showGnssWaitingIfNoLiveFix(); return@collect
-                            }
-                            if (!fixMatchesSource(source, fix)) {
-                                setLiveDotVisible(false); showGnssWaitingIfNoLiveFix()
-                                logMapIgnore("wrong-provider"); return@collect
-                            }
-                            if (isFixStale(fix)) { logMapIgnore("stale"); return@collect }
-                            if (fix.latDeg !in -90.0..90.0 || fix.lonDeg !in -180.0..180.0) {
-                                logMapIgnore("invalid-coords"); return@collect
-                            }
-                            updateMapLocation(fix)
-                        }
+                    combine(fixSwitchboard.currentFix,settingsRepo.locationSource,receiverConnection.liveSource) { fix,source,live ->
+                        source to HomeAttributedFix.select(fix,source,live)
+                    }.collect { (source,fix) ->
+                        if(selectedHomeSource!=null && selectedHomeSource!=source)resetMapLiveLocation()
+                        selectedHomeSource=source
+                        attributedHomeFix=fix
+                        if(fix==null) {
+                            setLiveDotVisible(false)
+                            showGnssWaitingIfNoLiveFix()
+                        } else updateMapLocation(fix)
+                    }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     DiagnosticsLogger.e(DiagTags.MAP, "Home map fix collector failed: map no longer follows GNSS", e)
@@ -287,22 +275,6 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     private fun logMapIgnore(reason: String) {
         DiagnosticsLogger.every(DiagTags.MAP, "home.ignore.$reason", 60_000L, 'D') { "Home map ignored fix reason=$reason" }
     }
-
-    /** True when [fix]'s provider matches the user-selected [source]. */
-    private fun fixMatchesSource(source: LocationSourceType, fix: Fix): Boolean =
-        if (source == LocationSourceType.INTERNAL) {
-            fix.provider == Provider.INTERNAL
-        } else {
-            fix.provider != Provider.INTERNAL
-        }
-
-    /**
-     * Staleness is now enforced upstream: [app.surrealar.gnss.bus.FixSwitchboard.currentFix] goes null
-     * when fixes stop arriving (judged by receive time on a monotonic clock). Comparing the fix's GNSS
-     * timestamp with the tablet clock hid a perfectly live dot whenever the device clock was skewed.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    private fun isFixStale(fix: Fix): Boolean = false
 
     private fun setupFixBadgeObservers() {
         // Observe fix snapshot for GNSS quality indicators
@@ -494,6 +466,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         recentParseErrors = recentParseErrors,
         liveSource = liveSource,
         toolbarCorrection = toolbarCorrection,
+        nativeFix = fix,
     ).let { HomeFieldStatusMapper.map(it) }.also { status ->
         app.surrealar.gnss.debug.GnssDebugLog.every("home.fieldStatus", "toolbar") {
             "Home Field Status: '${status.headline}' ${status.additionalWarnings} / '${status.primaryDetail}' / " +
@@ -643,7 +616,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
 
 
     private fun shouldMoveHomeCamera(newLocation: LatLng): Boolean {
-        val now = System.currentTimeMillis()
+        val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastCameraMoveMs < 2_000) return false
         val prev = lastCameraLocation ?: return true
         // WGS84 geodesic (geokit-core), the project's one distance function.
@@ -675,7 +648,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                 if (fix.latDeg !in -90.0..90.0 || fix.lonDeg !in -180.0..180.0) return
                 val locationForDot = fixToLocation(fix)
                 setLiveDotVisible(true)
-                showGnssStatusChip(null)   // live position: no waiting chip
+                showGnssStatusChip(if(fix.provider==Provider.REPLAY)"NMEA replay · recorded position" else null)
                 onLocationChangedListener?.onLocationChanged(locationForDot)
 
                 if (!loggedFirstMapFix) {
@@ -692,7 +665,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                     if (!hasCenteredCamera) {
                         map.animateCamera(CameraUpdateFactory.newLatLngZoom(location, desiredFollowZoom))
                         hasCenteredCamera = true
-                        lastCameraMoveMs = System.currentTimeMillis()
+                        lastCameraMoveMs = android.os.SystemClock.elapsedRealtime()
                         lastCameraLocation = location
                     } else if (shouldMoveHomeCamera(location)) {
                         val currentZoom = map.cameraPosition.zoom
@@ -701,7 +674,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                         else
                             CameraUpdateFactory.newLatLng(location)
                         map.animateCamera(update)
-                        lastCameraMoveMs = System.currentTimeMillis()
+                        lastCameraMoveMs = android.os.SystemClock.elapsedRealtime()
                         lastCameraLocation = location
                     }
                 }
@@ -723,9 +696,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
      * user as before ([hasCenteredCamera] stays false for non-live choices).
      */
     private fun applyInitialCamera(map: GoogleMap) {
-        val live = fixSwitchboard.currentFix.value
-            ?.takeIf { it.latDeg in -90.0..90.0 && it.lonDeg in -180.0..180.0 }
-            ?.let { it.latDeg to it.lonDeg }
+        val live = currentAttributedFix()?.let { it.latDeg to it.lonDeg }
         val lastKnown = runCatching { lastKnownPositionStore.get() }
             .onFailure { DiagnosticsLogger.w(DiagTags.MAP, "Home map last-known position read failed", it) }
             .getOrNull()
@@ -738,7 +709,10 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         viewLifecycleOwner.lifecycleScope.launch {
             val points = runCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    coordinateRepository.getAllCoordinatesList().map { it.latitude to it.longitude }
+                    coordinateRepository.getAllCoordinatesList().mapNotNull { c ->
+                        runCatching { app.surrealar.coords.StoredDatum.plot(c) }.getOrNull()
+                            ?.let { it.latDeg to it.lonDeg }
+                    }
                 }
             }.onFailure {
                 if (it is kotlinx.coroutines.CancellationException) throw it
@@ -758,7 +732,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                     map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(choice.lat, choice.lon), desiredFollowZoom))
                     hasCenteredCamera = true
                     lastCameraLocation = LatLng(choice.lat, choice.lon)
-                    lastCameraMoveMs = System.currentTimeMillis()
+                    lastCameraMoveMs = android.os.SystemClock.elapsedRealtime()
                 }
                 is HomeInitialCamera.LastKnown ->
                     map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(choice.lat, choice.lon), desiredFollowZoom))
@@ -811,15 +785,18 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         }
     }
 
+    private fun currentAttributedFix():Fix? =
+        selectedHomeSource?.let { HomeAttributedFix.select(fixSwitchboard.currentFix.value,it,receiverConnection.liveSource.value) }
+
     private fun fixToLocation(fix: Fix): Location {
         return try {
             val loc = Location("LocationManagerFix")
             loc.latitude = fix.latDeg
             loc.longitude = fix.lonDeg
-            fix.altEllipsoidalM?.let { loc.altitude = it }
-            fix.hAccM?.let { loc.accuracy = it.toFloat() }
-            fix.courseDeg?.let { loc.bearing = it.toFloat() }
-            fix.speedMps?.let { loc.speed = it.toFloat() }
+            fix.altEllipsoidalM?.takeIf { it.isFinite() }?.let { loc.altitude = it }
+            fix.hAccM?.takeIf { it.isFinite() && it>0 && it.toFloat().isFinite() }?.let { loc.accuracy = it.toFloat() }
+            fix.courseDeg?.takeIf { it.isFinite() && it in 0.0..360.0 }?.let { loc.bearing = it.toFloat() }
+            fix.speedMps?.takeIf { it.isFinite() && it>=0 && it.toFloat().isFinite() }?.let { loc.speed = it.toFloat() }
             loc.time = fix.timeUtc.toEpochMilli()
             loc
         } catch (e: Exception) {
@@ -923,7 +900,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                 DevLog.d(TAG) { "onMapReady: location permission granted — My Location layer fed by GNSS" }
                 // Shown once the GNSS feed has a live fix (setLiveDotVisible); hidden until then so
                 // the map never shows a dot from any other source or a frozen position.
-                map.isMyLocationEnabled = fixSwitchboard.currentFix.value != null
+                map.isMyLocationEnabled = currentAttributedFix()!=null
                 map.uiSettings.isMyLocationButtonEnabled = false
                 map.uiSettings.isZoomControlsEnabled = false
                 map.uiSettings.isMapToolbarEnabled = false
@@ -954,19 +931,8 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
             // switchboard.currentFix — NOT the replay=1 buffer — so it can only ever apply a fix
             // from the active provider (it is null after a switch until the new source emits),
             // never a stale previous-provider position.
-            fixSwitchboard.currentFix.value?.let { fix ->
-                val validCoords = fix.latDeg in -90.0..90.0 && fix.lonDeg in -180.0..180.0
-                when {
-                    isFixStale(fix) ->
-                        DevLog.d(TAG) { "onMapReady: current fix is stale — ignoring" }
-                    !validCoords ->
-                        DevLog.d(TAG) { "onMapReady: current fix has invalid coords — ignoring" }
-                    else -> {
-                        DevLog.d(TAG) { "onMapReady: current fix available — applying immediately" }
-                        updateMapLocation(fix)
-                    }
-                }
-            }
+            currentAttributedFix()?.let(::updateMapLocation)
+
         } catch (e: Exception) {
             DiagnosticsLogger.e(DiagTags.MAP, "Home map ready handling failed", e)
         }
@@ -1011,6 +977,8 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         mapView?.onDestroy()
         mapView = null
         fixBadge = null
+        selectedHomeSource=null
+        attributedHomeFix=null
         super.onDestroyView()
         _binding = null
     }

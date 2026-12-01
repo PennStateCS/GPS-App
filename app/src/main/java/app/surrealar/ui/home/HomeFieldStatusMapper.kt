@@ -159,6 +159,7 @@ object HomeFieldStatusMapper {
          * contradiction.
          */
         val correctionRecovering: Boolean = false,
+        val accuracyOrigin:String?=null,
     )
 
     fun map(i: Inputs): FieldStatus {
@@ -282,11 +283,14 @@ object HomeFieldStatusMapper {
 
     private fun buildPrimaryDetail(source: String, i: Inputs, internal: Boolean): String {
         val parts = mutableListOf(source, GnssStatusFormatter.formatFixStatus(i.rtkStatus, internal))
-        i.hAccM?.let { parts += "H " + GnssStatusFormatter.formatAccuracyMeters(it) + if (i.hAccEstimated) " (est.)" else "" }
+        i.hAccM?.takeIf { it.isFinite() && it>0 }?.let {
+            val origin=i.accuracyOrigin ?: if(i.hAccEstimated)"est." else null
+            parts += "H " + GnssStatusFormatter.formatAccuracyMeters(it) + (origin?.let { " ($it)" } ?: "")
+        }
         // Vertical accuracy is meaningful for external RTK; tablet GNSS shows horizontal only.
         if (!internal) {
             if (i.vAccInvalid) parts += "V invalid"   // never show a 999 m marker as an accuracy
-            else i.vAccM?.let { parts += "V " + GnssStatusFormatter.formatAccuracyMeters(it) }
+            else i.vAccM?.takeIf { it.isFinite() && it>0 }?.let { parts += "V " + GnssStatusFormatter.formatAccuracyMeters(it) }
         }
         return parts.joinToString(" · ")
     }
@@ -350,14 +354,14 @@ object HomeFieldStatusMapper {
 
     /** Prefer HDOP; fall back to PDOP. */
     private fun dopChip(i: Inputs): Chip? {
-        i.hdop?.let { return Chip("HDOP ${fmt1(it)}") }
-        i.pdop?.let { return Chip("PDOP ${fmt1(it)}") }
+        i.hdop?.takeIf { it.isFinite() && it>0 }?.let { return Chip("HDOP ${fmt1(it)}") }
+        i.pdop?.takeIf { it.isFinite() && it>0 }?.let { return Chip("PDOP ${fmt1(it)}") }
         return null
     }
 
     private fun rtkChip(i: Inputs): Chip? {
         val age = i.correctionAgeS ?: return null
-        if (age < 0) return null
+        if (!age.isFinite() || age < 0) return null
         return when {
             age > STALE_CORRECTION_S -> Chip("RTK stale", Severity.WARNING)
             // A correction warning still shown (hysteresis) while the live age is fine again: say so on the chip.
@@ -378,7 +382,7 @@ object HomeFieldStatusMapper {
      */
     private fun nmeaChip(i: Inputs): Chip? {
         val rate = i.nmeaLinesPerSecond ?: return null
-        if (rate < 1.0) return null
+        if (!rate.isFinite() || rate < 1.0) return null
         return Chip("NMEA ${rate.toInt()}/s")
     }
 

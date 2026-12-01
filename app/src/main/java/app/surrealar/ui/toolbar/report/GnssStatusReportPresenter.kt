@@ -125,6 +125,8 @@ object GnssStatusReportPresenter {
             snapshot = FixSnapshots.of(inputs.fix), fixProvider = inputs.fix?.provider, source = inputs.source,
             receiver = receiver, diag = i.diag, sky = inputs.sky, conn = i.selection, tilt = i.tilt,
             recentParseErrors = i.recentParseErrors, liveSource = i.live,
+            toolbarCorrection = app.surrealar.ui.home.HomeToolbarCorrection.of(i.frame),
+            nativeFix=inputs.fix,
         ))
     }
 

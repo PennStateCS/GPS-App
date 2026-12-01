@@ -375,9 +375,9 @@ object GnssToolbarStateMapper {
         // Receiver-reported (GST / platform) when available; otherwise the same DOP × UERE estimate
         // capture uses, marked with "~" so it is never mistaken for a reported value. Many phones'
         // NMEA has no GST, so without this the internal source never showed an accuracy.
-        val reportedH = fix.hAccM
-        val hAcc = reportedH ?: AccuracyEstimator.estimate(fix, uereTable).horizontalM
-        val estimated = reportedH == null
+        val suppliedH = app.surrealar.gnss.status.LiveMeasurementQuality.horizontal(fix)
+        val hAcc = suppliedH ?: AccuracyEstimator.estimate(fix, uereTable).horizontalM
+        val estimated = suppliedH == null || !app.surrealar.gnss.status.LiveMeasurementQuality.horizontalReported(fix)
         // Vertical (1σ) alongside it for an external receiver that reports it, like the Home card;
         // never estimated, and never for internal GNSS (Android's vertical accuracy is unreliable).
         // An invalid vertical-accuracy marker (e.g. Emlid's 999 m when receiver-side height corrections are
