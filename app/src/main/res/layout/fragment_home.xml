@@ -70,14 +70,6 @@
 
                 </LinearLayout>
 
-                <!-- Fix Badge for GNSS quality and stream health indicators -->
-                <app.surrealar.ui.components.FixBadgeView
-                    android:id="@+id/fix_badge"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:visibility="gone" />
-
                 <!-- Map View -->
                 <FrameLayout
                     android:layout_width="match_parent"
@@ -276,8 +268,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:layout_marginStart="18dp"
-                    android:maxLines="2"
-                    android:ellipsize="end"
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurface"
                     android:visibility="gone" />
@@ -291,8 +281,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:layout_marginStart="18dp"
-                    android:maxLines="2"
-                    android:ellipsize="end"
                     android:text="--"
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurface" />
@@ -304,8 +292,6 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:layout_marginStart="18dp"
-                    android:maxLines="2"
-                    android:ellipsize="end"
                     android:text="--"
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant" />
@@ -388,7 +374,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="28dp"
-                    android:shrinkColumns="1"
+                    android:shrinkColumns="0,1"
                     android:stretchColumns="1" />
 
                 <TextView

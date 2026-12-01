@@ -81,11 +81,12 @@ class FixSwitchboard(
     val currentFix: StateFlow<Fix?> = _currentFix.asStateFlow()
 
     private val publicationRate=FixPublicationRate()
+    private var rateConnectionGeneration:Long?=null
     private val _publishedFixHz=MutableStateFlow<Double?>(null)
     /** Successfully normalized/published observations per second, after source conflation. */
     val publishedFixHz:StateFlow<Double?> = _publishedFixHz.asStateFlow()
 
-    private fun resetPublicationRate(){publicationRate.reset();_publishedFixHz.value=null}
+    private fun resetPublicationRate(){publicationRate.reset();_publishedFixHz.value=null;rateConnectionGeneration=null}
 
     /** Emits once for every raw NMEA sentence from the active external adapter. */
     private val _rawNmea = MutableSharedFlow<Unit>(
@@ -326,6 +327,11 @@ class FixSwitchboard(
                             "last: ${fix.provider} ${fix.rtkStatus} sats=${fix.satsUsed}/${fix.satsVisible} " +
                             "hAcc=${fix.hAccM} gnssTime=${fix.timeUtc} gap=${if (lastFixReceivedAtMs == 0L) "-" else "${now - lastFixReceivedAtMs}ms"}"
                     }
+                }
+                val connectionGeneration=out.provenance?.connectionGeneration
+                if(connectionGeneration!=rateConnectionGeneration) {
+                    resetPublicationRate()
+                    rateConnectionGeneration=connectionGeneration
                 }
                 publicationRate.record(now)?.let { _publishedFixHz.value=it }
                 lastFixReceivedAtMs = now
