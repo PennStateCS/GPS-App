@@ -16,6 +16,7 @@ internal class MapMeasurementController(
     private val context:()->Context?,
     private val service:CoordinateSystemService,
     private val notify:(String)->Unit,
+    private val conversionCache:MapConversionCache?=null,
     private val activeChanged:(Boolean)->Unit,
 ) {
     private var first:LatLng?=null
@@ -60,8 +61,8 @@ internal class MapMeasurementController(
             if(start!=null && record!=null) {
                 val settings=service.settings
                 val vertical=runCatching {
-                    MapVerticalComparison.compare(service.coordinateDetails(start,settings).second,
-                        service.coordinateDetails(record,settings).second)
+                    MapVerticalComparison.compare((conversionCache?.details(start,settings) ?: service.coordinateDetails(start,settings)).second,
+                        (conversionCache?.details(record,settings) ?: service.coordinateDetails(record,settings)).second)
                 }.getOrNull()
                 append("\nHeight B − A: "+(vertical?.deltaM?.let { service.deltaText(it,3)+" · "+vertical.reason }
                     ?: (vertical?.reason ?: "Unavailable")))

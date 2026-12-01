@@ -30,6 +30,7 @@ internal class MapDrawerController(
     private val markers: CoordinateMarkerLayer,
     private val modelRepository: ModelRepository,
     private val coordinateSystemService: CoordinateSystemService,
+    private val conversionCache:MapConversionCache?=null,
     private val mapUiVm: MapUiStateViewModel,
     private val selectedId: () -> String?,
     private val onRowClick: (String) -> Unit,
@@ -165,7 +166,7 @@ internal class MapDrawerController(
         id = p.id, name = p.name, checked = visible,
         icon = p.displayIconKey ?: "", modelId = p.linkedModelId, color = p.color,
         lat = markers.plottedPosition(p.id)?.latitude ?: p.latitude, lon = markers.plottedPosition(p.id)?.longitude ?: p.longitude,
-        meta = CoordinateText.rowMeta(p, runCatching { MapCoordinatePresentation.height(coordinateSystemService.convert(p)) }.getOrDefault("Height unavailable"))
+        meta = CoordinateText.rowMeta(p, runCatching { MapCoordinatePresentation.height(conversionCache?.details(p)?.first ?: coordinateSystemService.convert(p)) }.getOrDefault("Height unavailable"))
     )
 
     /** Shows freshly loaded rows (filtered by the search) and the counts. */

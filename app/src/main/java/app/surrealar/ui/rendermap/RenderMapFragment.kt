@@ -95,7 +95,8 @@ class RenderMapFragment : Fragment() {
     private var mapView: MapView? = null
     private var googleMap: GoogleMap? = null
     private var dataObserved = false
-    private val measurement by lazy { MapMeasurementController({googleMap},{context},coordinateSystemService,::showSnackbar) { active ->
+    private val conversionCache by lazy { MapConversionCache(coordinateSystemService) }
+    private val measurement by lazy { MapMeasurementController({googleMap},{context},coordinateSystemService,::showSnackbar,conversionCache) { active ->
         view?.findViewById<View>(R.id.btnMapMeasure)?.isActivated=active
     } }
     private var fragmentResumed = false
@@ -122,6 +123,7 @@ class RenderMapFragment : Fragment() {
             markers = markers,
             liveLatLng = { live.lastFixLatLng },
             coordinateSystemService = coordinateSystemService,
+            conversionCache=conversionCache,
             coordSystemSettings = { coordSystemSettings },
             scope={viewLifecycleOwner.lifecycleScope},
             mapUiVm = mapUiVm,
@@ -160,6 +162,7 @@ class RenderMapFragment : Fragment() {
             markers = markers,
             modelRepository = modelRepository,
             coordinateSystemService = coordinateSystemService,
+            conversionCache=conversionCache,
             mapUiVm = mapUiVm,
             selectedId = { selection.selectedCoordinateId },
             onRowClick = { id -> selection.selectCoordinate(id) },
@@ -177,6 +180,7 @@ class RenderMapFragment : Fragment() {
             camera = camera,
             mapUiVm = mapUiVm,
             coordinateSystemService = coordinateSystemService,
+            conversionCache=conversionCache,
             modelRepository = modelRepository,
             liveLatLng = { live.lastFixLatLng },
             onSelectionChanged = { id -> drawer.setSelectedId(id) },
@@ -234,6 +238,7 @@ class RenderMapFragment : Fragment() {
             view = { view },
             scope = { viewLifecycleOwner.lifecycleScope },
             coordinateSystemService = coordinateSystemService,
+            conversionCache=conversionCache,
             currentFix = { live.currentFix },
             liveLatLng = { live.lastFixLatLng },
             compassHeading = { compass.compassHeadingDeg },
@@ -376,6 +381,7 @@ class RenderMapFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 kotlinx.coroutines.flow.combine(coordinateSettingsRepo.coordinateSystemSettings,coordinateSystemService.heightDataVersion) { s,_ -> s }.collect {
+                    conversionCache.clear()
                     coordSystemSettings=it
                     overlays.onCoordinateSettingsChanged()
                     drawer.refreshToggleList()
@@ -416,6 +422,7 @@ class RenderMapFragment : Fragment() {
         // Stakeout: releases tone/keep-screen-on/stale watcher and the line, drops the marker + card
         // views; the stakeout (and guidance mode) is kept and restored by the next view.
         measurement.clear()
+        conversionCache.clear()
         stakeout.onDestroyView()
         live.onDestroyView()       // trail, accuracy circle, current marker, heading arrow
         overlays.onDestroyView()   // grid lines, label markers + label cache, Grid/Labels rows
@@ -471,6 +478,7 @@ class RenderMapFragment : Fragment() {
                     if (googleMap == null) return@collect
                     // Preserve original records; map markers and stakeout resolve plotting positions.
                     val points = stored
+                    conversionCache.retain(points)
                     try {
                         if (points.isEmpty()) {
                             markers.clear()
@@ -617,7 +625,7 @@ class RenderMapFragment : Fragment() {
                 coordinate?.name ?: marker.title ?: "Current position"
             view.findViewById<TextView>(R.id.info_window_content).text = buildString {
                 if (coordinate != null) {
-                    val (position,height)=MapCoordinatePresentation.describe(coordinateSystemService,coordinate)
+                    val (position,height)=MapCoordinatePresentation.describe(coordinateSystemService,coordinate,conversionCache)
                     append(position)
                     append("\nElevation: $height")
                     if (!coordinate.note.isNullOrBlank()) append("\n${coordinate.note}")

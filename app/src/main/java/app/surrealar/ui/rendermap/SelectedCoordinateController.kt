@@ -33,6 +33,7 @@ internal class SelectedCoordinateController(
     private val camera: MapCameraController,
     private val mapUiVm: MapUiStateViewModel,
     private val coordinateSystemService: CoordinateSystemService,
+    private val conversionCache:MapConversionCache?=null,
     private val modelRepository: ModelRepository,
     private val liveLatLng: () -> LatLng?,
     /** The selection changed (the drawer highlights the row). */
@@ -130,7 +131,7 @@ internal class SelectedCoordinateController(
         selectedCoordinateCard?.visibility = View.VISIBLE
         txtSelectedName?.text = coord.name.ifBlank { "—" }
         // Position and height in the system chosen under Settings → Coordinates.
-        val (position,height)=MapCoordinatePresentation.describe(coordinateSystemService,coord)
+        val (position,height)=MapCoordinatePresentation.describe(coordinateSystemService,coord,conversionCache)
         txtSelectedCoords?.text=position
         txtSelectedElevation?.text="Elev: "+height
         loadCoordinateIconIntoView(coord, imgSelectedIcon)
