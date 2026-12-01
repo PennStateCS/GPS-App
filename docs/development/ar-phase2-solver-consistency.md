@@ -40,3 +40,10 @@ Review operator-assigned control weights, archive round-trip coverage, independe
 - Flag strongly concentrated fit/check weights (at least three observations, equivalent equal-weight count below two). This is an advisory concentration indicator, not an acceptance threshold, a redundancy estimate, or proof of independence. Actual counts and existing criteria are unchanged.
 - Added six tests: robust-vs-ordinary independent checks, maximum deterioration despite improved RMS, concentrated weights, overlapping/duplicate identifiers, direct quality API overlap, and hand-derived weighted geometry/scaling invariance.
 - No public signatures, Android UI files, geometry budget, or numerical acceptance criteria changed. Existing warning consumers display the additional warnings; physical validation is still required.
+
+## Follow-up: horizontal network coverage and extrapolation
+
+- Compute independent check coverage against the unweighted horizontal convex hull of fit controls in both source/model and target/survey frames. The diagnostic uses normalized local coordinates, a monotone-chain hull and logarithmic fan-triangle lookup; it does not add a quadratic per-check scan.
+- Warn when checks are outside the network, or when a meaningful coverage polygon cannot be formed. Outside checks can be valuable; the warning is advisory, not an acceptance failure. Boundary tolerance is a floating-point calculation allowance, not field accuracy. This is extent, not statistical leverage, uncertainty or proof of independence.
+- Six new regression methods: exterior/boundary/permutation, triangular vs bounding-box coverage, degenerate geometry, projected-size offsets and vertical independence, grid comparison against independent octagon inequalities, and separate model/survey coverage in registration assessment.
+- CI run 46543033275: GeoKit JVM, ABI and consumer checks passed for the preceding commit (891f0824); Android job was in progress when checked. New coverage work is pending CI.
