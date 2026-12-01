@@ -10,7 +10,7 @@ import kotlin.math.max
  * numerically degenerate geometry. Boundary tolerance is dimensionless numerical roundoff
  * allowance in normalized coordinates, not a surveying tolerance.
  */
-internal object HorizontalControlCoverage {
+public object HorizontalControlCoverage {
     private const val EPS = 1e-12
     private data class Point(val x: Double, val y: Double)
     private fun cross(a: Point, b: Point, c: Point): Double =
@@ -19,14 +19,18 @@ internal object HorizontalControlCoverage {
     /** Number of checks strictly outside the fit hull; null if no meaningful area is available.
      * O(n log n + m log n) for n fits and m checks.
      */
-    fun outsideCount(fit: List<CalibrationPoint>, check: List<CalibrationPoint>): Int? {
-        if (fit.size < 3) return null
+    public fun outsideCount(fit: List<CalibrationPoint>, check: List<CalibrationPoint>): Int? = coverage(fit,check)?.second?.count { it }
+
+    /** Hull vertices in original ENU, and one exterior flag per independent check. */
+    public fun coverage(fit: List<CalibrationPoint>, check: List<CalibrationPoint>): Pair<List<CalibrationPoint>,List<Boolean>>? {
+        if (fit.size < 3 || (fit+check).any { !it.eastM.isFinite() || !it.northM.isFinite() }) return null
         val origin = fit.first()
         val scale = fit.maxOf { max(abs(it.eastM-origin.eastM),abs(it.northM-origin.northM)) }
         if (!scale.isFinite() || scale <= 0.0) return null
         fun normalize(p: CalibrationPoint) = Point(
             (p.eastM-origin.eastM)/scale,(p.northM-origin.northM)/scale)
-        val points = fit.map(::normalize).distinct().sortedWith(compareBy<Point> { it.x }.thenBy { it.y })
+        val original=fit.associateBy(::normalize)
+        val points = original.keys.sortedWith(compareBy<Point> { it.x }.thenBy { it.y })
         if (points.size < 3) return null
         fun half(sequence: List<Point>): MutableList<Point> {
             val result = ArrayList<Point>()
@@ -65,6 +69,6 @@ internal object HorizontalControlCoverage {
             }
             return cross(hull[low],hull[high],p) >= -EPS
         }
-        return check.count { !contains(normalize(it)) }
+        return hull.map { original.getValue(it) } to check.map { !contains(normalize(it)) }
     }
 }

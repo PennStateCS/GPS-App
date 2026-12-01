@@ -22,6 +22,7 @@ internal class RegistrationNetworkController(
     private var dialog:androidx.appcompat.app.AlertDialog?=null
     private val markers=mutableListOf<Marker>()
     private val lines=mutableListOf<Polyline>()
+    private var hull:Polygon?=null
     private val details=mutableMapOf<Marker,String>()
     private var summary:String?=null
     fun toggle(){
@@ -58,13 +59,17 @@ internal class RegistrationNetworkController(
                         .icon(BitmapDescriptorFactory.defaultMarker(hue)))?.let{markers.add(it);details[it]=body}
                 }
                 pin(pos(network.anchor),"Archived anchor",BitmapDescriptorFactory.HUE_VIOLET,"Historical anchor; not current placement")
+                if(network.hull.size>=3)hull=owner.addPolygon(PolygonOptions().addAll(network.hull.map(::pos))
+                    .strokeColor(0xAA1976D2.toInt()).fillColor(0x221976D2).strokeWidth(2f).zIndex(2f))
                 for(c in network.controls){
-                    val text="Archived "+c.role+" control · "+c.name+"\nSpatial residual: "+
+                    val outside=network.outsideChecks?.contains(c.id)
+                    val coverage=if(c.role!="CHECK")"Fit control" else when(outside){true->"Outside fit coverage (extrapolation)";false->"Inside/on fit coverage";null->"Fit coverage unavailable"}
+                    val text=coverage+"\nArchived "+c.role+" control · "+c.name+"\nSpatial residual: "+
                         (c.residualM?.let{service.lengthText(it,3)} ?: "Unavailable")+
                         "\nUp residual: "+(c.upM?.let{service.deltaText(it,3)} ?: "Unavailable")+
                         "\nHistorical solution: "+network.solution+" · "+status
                     pin(pos(c.target),c.role+" · "+c.name,
-                        if(c.role=="FIT")BitmapDescriptorFactory.HUE_AZURE else BitmapDescriptorFactory.HUE_GREEN,text)
+                        if(c.role=="FIT")BitmapDescriptorFactory.HUE_AZURE else if(outside==true)BitmapDescriptorFactory.HUE_ORANGE else BitmapDescriptorFactory.HUE_GREEN,text)
                     c.predicted?.let{predicted->
                         lines.add(owner.addPolyline(PolylineOptions().add(pos(predicted),pos(c.target))
                             .color(0xFFFF9800.toInt()).width(4f).zIndex(4f).geodesic(true)))
@@ -74,6 +79,8 @@ internal class RegistrationNetworkController(
                     " · Check controls: "+network.controls.count{it.role=="CHECK"}+
                     "\nHorizontal fit RMS: "+(network.fitRmsM?.let{service.lengthText(it,3)} ?: "Unavailable")+
                     "\nHorizontal check RMS: "+(network.checkRmsM?.let{service.lengthText(it,3)} ?: "Unavailable")+
+                    "\nChecks outside fit hull: "+(network.outsideChecks?.size?.toString() ?: "Unavailable (degenerate fit geometry)")+
+                    "\nBlue polygon: archived fit extent, not an accuracy bound."+ 
                     "\nOrange lines: predicted → surveyed target, actual horizontal scale. Vertical residuals appear in marker details. Archived event, not proof of current placement or field accuracy."
                 dialog=MaterialAlertDialogBuilder(ctx).setTitle("Historical registration").setMessage(summary)
                     .setPositiveButton("Show network",null).setNegativeButton("Clear"){_,_->clear()}.show()
@@ -91,6 +98,6 @@ internal class RegistrationNetworkController(
         generation++;job?.cancel();job=null
         dialog?.dismiss();dialog=null
         markers.forEach{runCatching{it.remove()}};markers.clear();details.clear()
-        lines.forEach{runCatching{it.remove()}};lines.clear();summary=null
+        lines.forEach{runCatching{it.remove()}};lines.clear();runCatching{hull?.remove()};hull=null;summary=null
     }
 }

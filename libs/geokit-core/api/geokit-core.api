@@ -2133,6 +2133,22 @@ public final class io/github/pennstatecs/geokit/stakeout/StakeoutFeedback : java
 	public static fun values ()[Lio/github/pennstatecs/geokit/stakeout/StakeoutFeedback;
 }
 
+public final class io/github/pennstatecs/geokit/stakeout/StakeoutConfidence {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence;
+	public final fun assess (Ljava/lang/Double;DLjava/lang/Double;Z)Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment;
+}
+
+public final class io/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment : java/lang/Enum {
+	public static final field OUTSIDE_TOLERANCE Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment;
+	public static final field PROXIMITY_ONLY Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment;
+	public static final field RADIUS_EXTENDS_OUTSIDE Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment;
+	public static final field RADIUS_FITS Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment;
+	public static final field UNAVAILABLE Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment;
+	public static fun values ()[Lio/github/pennstatecs/geokit/stakeout/StakeoutConfidence$Assessment;
+}
+
 public final class io/github/pennstatecs/geokit/stakeout/StakeoutFeedbackGate {
 	public fun <init> ()V
 	public fun <init> (J)V
