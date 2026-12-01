@@ -75,7 +75,18 @@ public object RegistrationAssessment {
             if (check.size >= 3 && equivalentEqualWeightCount(check) < 2.0)
                 add("Check weights are concentrated; inspect individual check residuals")
             if (check.isEmpty()) add("No independent check points")
-            else if (check.size == 1) add("Only one independent check point")
+            else {
+                if (check.size == 1) add("Only one independent check point")
+                fun coverage(label: String, coordinate: (ControlPoint)->CalibrationPoint) {
+                    val outside = HorizontalControlCoverage.outsideCount(fit.map(coordinate),check.map(coordinate))
+                    if (outside == null)
+                        add("$label fit-control horizontal coverage has no measurable polygon")
+                    else if (outside > 0)
+                        add("$outside of ${check.size} check points outside $label fit-control horizontal coverage; assess extrapolation")
+                }
+                coverage("model") { it.source }
+                coverage("survey") { it.target }
+            }
             if (source.spreadRatio?.let { it < .1 } == true ||
                 target.spreadRatio?.let { it < .1 } == true) add("Controls are nearly collinear; limited spatial coverage")
             if (minOf(source.rmsRadiusM,target.rmsRadiusM) < minimumHeadingRadiusM*3)

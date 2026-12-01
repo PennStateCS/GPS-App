@@ -140,6 +140,19 @@ class RegistrationAssessmentTest {
         }
     }
 
+    @Test fun distinguishesModelAndSurveyCheckCoverage() {
+        val fit=listOf(p(0.0,0.0),p(10.0,0.0),p(0.0,10.0)).mapIndexed { i,v ->
+            ControlPoint("f$i",v,v)
+        }
+        val checks=listOf(ControlPoint("outsideModel",p(9.0,9.0),p(3.0,3.0)),
+            ControlPoint("insideBoth",p(2.0,2.0),p(3.0,2.0)))
+        val r=RegistrationAssessment.calculate(fit,checks,.1,RegistrationQuality.Criteria())
+        assertTrue(r.assessment.warnings.any { it.startsWith("1 of 2 check points outside model") })
+        assertFalse(r.assessment.warnings.any { it.contains("outside survey") })
+        assertEquals(0.0,r.heading!!.fitResiduals.spatialRmsM,1e-12)
+        assertFalse(r.quality.heading!!.failures.any { it.contains("coverage") })
+    }
+
     @Test fun insufficientSpreadDoesNotInventScale() {
         val result=RegistrationAssessment.calculate(listOf(ControlPoint("p",p(1.0,1.0),p(2.0,2.0))),emptyList(),.1,RegistrationQuality.Criteria())
         assertNull(result.horizontalScaleDiscrepancyPpm)
