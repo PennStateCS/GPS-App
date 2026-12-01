@@ -71,6 +71,9 @@ class MoveSessionController(private val testCubeId: String) {
 
     fun sessionMove(id: String): ModelMove = sessionMoves[id] ?: ModelMove()
 
+    /** True until the database has reflected every pending save for this coordinate. */
+    internal fun hasPendingSave(id:String):Boolean = pending[id].orEmpty().isNotEmpty()
+
     fun setSessionMove(id: String, move: ModelMove) {
         if (move.isZero) sessionMoves.remove(id) else sessionMoves[id] = move
     }

@@ -6,6 +6,8 @@ import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
 
 import io.github.pennstatecs.geokit.ar.calibration.RegistrationQuality
 import io.github.pennstatecs.geokit.ar.calibration.RegistrationAssessment
+import io.github.pennstatecs.geokit.ar.calibration.HeadingTransform
+import io.github.pennstatecs.geokit.ar.calibration.ResidualReport
 
 import app.surrealar.util.diagnostics.LogPrivacy
 import android.Manifest
@@ -3908,7 +3910,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val controller=surveyReferences ?: run { showMoveMessage("Restore or pair controls first");return }
         fun storedOnly():Boolean {
             val item=moveItem(id) ?: return false
-            return moveSession.sessionMove(id).isZero && basePlacement(item)==item.placement &&
+            val base=basePlacement(item) // retire already-observed saves before testing pending state
+            return moveSession.sessionMove(id).isZero && !moveSession.hasPendingSave(id) && base==item.placement &&
                 previewRenderedPlacement==null
         }
         if(!storedOnly()) { showMoveMessage("Finish or discard unsaved moves before verifying stored placement");return }
