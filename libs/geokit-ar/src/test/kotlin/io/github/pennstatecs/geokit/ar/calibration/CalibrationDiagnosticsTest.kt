@@ -16,6 +16,26 @@ class CalibrationDiagnosticsTest {
         assertEquals(1.0,CalibrationDiagnostics.geometry(controls()).spreadRatio!!,1e-12)
         assertTrue(CalibrationDiagnostics.leaveOneOut(controls().take(2),true).all{it.residual==null})
     }
+    @Test fun robustRefitCannotCrossCallerGeometryFloor() {
+        // Initial horizontal RMS radius is about 0.473 m. Downweighting the remote
+        // control's vertical residual reduces its leverage below a 0.44 m floor.
+        val c=listOf(ControlPoint("a",p(-.05,0.0),p(-.05,0.0)),
+            ControlPoint("b",p(.05,0.0),p(.05,0.0)),
+            ControlPoint("remote",p(1.0,0.0),p(1.0,0.0,10.0)))
+        assertNotNull(ControlPointCalibration.fitHeading(c,.44))
+        try {
+            CalibrationDiagnostics.robustHeadingWithBaseline(c,.1,50,.44)
+            fail("Reweighted geometry must not cross the caller's floor")
+        } catch (e:InsufficientControlGeometryException) {
+            assertTrue(e.message.orEmpty().contains("spread"))
+        }
+        val result=RegistrationAssessment.calculate(c,emptyList(),.44,RegistrationQuality.Criteria())
+        assertNull(result.quality.robust)
+        assertNotNull(result.quality.robustUnavailable)
+        // Existing public API retains the original, less restrictive default.
+        assertNotNull(CalibrationDiagnostics.robustHeading(c,.1))
+    }
+
     @Test fun downweightsGrossResidual() {
         val c=controls()+ControlPoint("bad",p(0.0,0.0),p(100.0,100.0),100.0)
         val f=CalibrationDiagnostics.robustHeading(c,.1)
