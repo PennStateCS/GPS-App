@@ -21,9 +21,8 @@ import app.surrealar.ui.home.RecentCountWindow
 import app.surrealar.ui.settings.receiver.ReceiverPickerSheet
 import app.surrealar.util.DiagnosticsLogger
 import app.surrealar.util.diagnostics.DiagTags
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import androidx.appcompat.app.AppCompatDialogFragment
+import app.surrealar.ui.components.MaxHeightNestedScrollView
 import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -48,7 +47,7 @@ import java.time.format.DateTimeFormatter
  * their texts updated in place (keyed by section + label), so scroll position, the expanded Advanced section and
  * accessibility focus survive; views are rebuilt only when rows appear or disappear.
  */
-class GnssStatusSheet : BottomSheetDialogFragment() {
+class GnssStatusSheet : AppCompatDialogFragment() {
 
     private lateinit var deps: GnssStatusDeps
     private var rows: LinearLayout? = null
@@ -97,15 +96,35 @@ class GnssStatusSheet : BottomSheetDialogFragment() {
         super.onDestroyView()
     }
 
+    /**
+     * Position the drawer as a dropdown from the toolbar that opened it: its top edge at the toolbar's
+     * bottom ([ARG_ANCHOR_Y], a screen-Y in px), width capped like the old sheet, and height capped to
+     * the room below the toolbar so it stays on screen and the content scrolls instead of overflowing.
+     */
     override fun onStart() {
         super.onStart()
-        val d = dialog as? BottomSheetDialog ?: return
-        val sheet = d.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
-        BottomSheetBehavior.from(sheet).apply {
-            val widthDp = if (twoColumns()) WIDE_MAX_WIDTH_DP else ReceiverPickerSheet.MAX_WIDTH_DP
-            maxWidth = (widthDp * resources.displayMetrics.density).toInt()
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
+        val window = dialog?.window ?: return
+        val dm = resources.displayMetrics
+        val anchorY = (arguments?.getInt(ARG_ANCHOR_Y, 0) ?: 0).coerceAtLeast(0)
+        val widthDp = if (twoColumns()) WIDE_MAX_WIDTH_DP else ReceiverPickerSheet.MAX_WIDTH_DP
+        val width = minOf((widthDp * dm.density).toInt(), dm.widthPixels)
+        val margin = (8 * dm.density).toInt()
+        val minH = (120 * dm.density).toInt()
+        val maxH = (dm.heightPixels - anchorY - margin).coerceAtLeast(minH)
+        (view as? MaxHeightNestedScrollView)?.maxHeightPx = maxH
+
+        // Rounded-bottom surface attached flush under the toolbar (square top, rounded bottom).
+        val r = 16f * dm.density
+        val surface = MaterialColors.getColor(requireView(), com.google.android.material.R.attr.colorSurface)
+        window.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+            setColor(surface)
+            cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
+        })
+        window.setGravity(android.view.Gravity.TOP)
+        window.attributes = window.attributes.apply {
+            this.width = width
+            height = android.view.WindowManager.LayoutParams.WRAP_CONTENT
+            y = anchorY
         }
     }
 
@@ -281,7 +300,13 @@ class GnssStatusSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "GnssStatusSheet"
         private const val KEY_EXPANDED = "gnss_report_expanded"
+        private const val ARG_ANCHOR_Y = "anchor_y"
         /** Maximum sheet width with two columns (tablets). */
         const val WIDE_MAX_WIDTH_DP = 1200
+
+        /** @param anchorY the toolbar's bottom edge in screen pixels — the drawer's top is placed there. */
+        fun newInstance(anchorY: Int): GnssStatusSheet = GnssStatusSheet().apply {
+            arguments = android.os.Bundle().apply { putInt(ARG_ANCHOR_Y, anchorY) }
+        }
     }
 }
