@@ -151,11 +151,13 @@ class OpenInARViewModel @Inject constructor(
         request: MoveSessionController.SaveRequest,
         fallbackYawDeg: Float,
         provenance: MoveSaveProvenance,
+        beforeSave: suspend () -> Unit = {},
         onResult: (Result<Long>) -> Unit,
     ) =
         viewModelScope.launch {
             val result = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 try {
+                    beforeSave()
                     val nowMs = maxOf(System.currentTimeMillis(), request.startedAtMs)
                     val saved = saveModelMoveUseCase(request.id, request.move, fallbackYawDeg, nowMs)
                     val storedHorizM = kotlin.math.hypot(saved.modelMoveEastM ?: 0.0, saved.modelMoveNorthM ?: 0.0)

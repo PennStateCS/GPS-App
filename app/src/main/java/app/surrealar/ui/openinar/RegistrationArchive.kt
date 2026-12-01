@@ -205,7 +205,8 @@ internal object RegistrationArchive {
         val pointById=HashMap<String,CoordinateEntity>(points.size)
         points.forEach { checkpoint();pointById.putIfAbsent(it.id,it) }
         val c=SurveyReferenceController(anchor,revision,altitudeMode)
-        val pairs=record.getJSONArray("pairs");require(pairs.length() in 1..10000)
+        val pairs=record.getJSONArray("pairs");require(pairs.length() in 1..10000 ||
+            (pairs.length()==0 && record.optString("kind")=="registration_draft" && record.has("sessionPlacement")))
         for(i in 0 until pairs.length()) {
             checkpoint()
             val row=pairs.getJSONObject(i);val saved=row.getJSONObject("reference")

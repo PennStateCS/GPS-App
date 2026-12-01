@@ -81,11 +81,7 @@ internal object RegistrationDraftStore {
                     record.put("sessionPlacement",RegistrationPlacementDraft.encode(
                         p.base,next.anchor.updatedAt,p.globalScale,p.state))
                 }
-                val bytes=record.toString().toByteArray(Charsets.UTF_8)
-                require(bytes.size<=MAX_BYTES)
-                val stream=target.startWrite()
-                try { stream.write(bytes);target.finishWrite(stream) }
-                catch(e:Exception) { target.failWrite(stream);throw e }
+                writeRecord(target,record)
             }
     }
 
@@ -99,12 +95,43 @@ internal object RegistrationDraftStore {
         writeOrThrow(Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),null))
     }
 
+    private fun writeRecord(target:AtomicFile,record:JSONObject) {
+        val bytes=record.toString().toByteArray(Charsets.UTF_8)
+        require(bytes.size<=MAX_BYTES)
+        val stream=target.startWrite()
+        try { stream.write(bytes);target.finishWrite(stream) }
+        catch(e:Exception) { target.failWrite(stream);throw e }
+    }
+
+    /** Works even when the renderer or control session has already been detached. */
+    suspend fun invalidateExistingPlacementBeforeSave(context:Context,id:String) = withContext(dispatcher) {
+        synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
+        val target=file(context,id)
+        if(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
+            !File(target.baseFile.path+".new").exists()) return@withContext
+        val record=read(context,id)
+        if(record.has("sessionPlacement")) {
+            record.remove("sessionPlacement")
+            if(record.getJSONArray("pairs").length()==0) {
+                target.delete()
+                check(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
+                    !File(target.baseFile.path+".new").exists())
+            } else {
+                writeRecord(target,record)
+                check(!read(context,id).has("sessionPlacement")) { "Placement draft invalidation failed" }
+            }
+        }
+    }
+
     suspend fun load(context: Context, id: String): JSONObject = withContext(dispatcher) {
         // If a checkpoint was enqueued while load was being dispatched, observe the
         // latest queued value for this anchor before reading disk. The worker can
         // neither race nor overwrite this write on the serialized dispatcher.
         synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
-        file(context, id).openRead().use { stream ->
+        read(context,id)
+    }
+
+    private fun read(context:Context,id:String):JSONObject = file(context, id).openRead().use { stream ->
             val content = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             while (true) {
@@ -119,5 +146,4 @@ internal object RegistrationDraftStore {
                 require(it.getString("kind") == "registration_draft")
             }
         }
-    }
 }
