@@ -53,6 +53,8 @@ public object RegistrationQuality {
 
     public fun calculate(fit:List<ControlPoint>,check:List<ControlPoint>,translation:CalibrationFit?,
         heading:CalibrationFit?,minRadius:Double,criteria:Criteria):Result {
+        require(minRadius.isFinite() && minRadius>0)
+        requireIndependentControlIds(fit,check)
         fun evaluate(t:HeadingTransform)=if(check.isEmpty())null else ControlPointCalibration.evaluate(t,check)
         fun uncertainty(solution:CalibrationFit,isHeading:Boolean):Uncertainty? = try {
             CalibrationDiagnostics.uncertaintyForFit(fit,solution,isHeading,absoluteWeights=false)?.let { u ->

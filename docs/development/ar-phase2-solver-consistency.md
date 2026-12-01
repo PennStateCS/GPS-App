@@ -32,3 +32,11 @@ Review operator-assigned control weights, archive round-trip coverage, independe
 - Add relative-weight scale invariance coverage for conditional covariance.
 - Add independent, hand-derived end-to-end composition fixtures with a 156 m model origin offset, a 200 m placement lever arm and active 1/8000 normalization. These close explicit gaps from the original verification report without changing production renderer tolerances or scaling rules.
 - All new tests await CI; no on-device results claimed.
+
+## Follow-up: independent check and network diagnostics
+
+- Reject duplicate fit/check identifiers and overlap at both public registration assessment entry points. Distinct identifiers do not establish physical or statistical independence; the application still owns physical correspondence validation.
+- Compare robust heading against the original placement and ordinary heading using independent check RMS. Warn on increased maximum individual check error for each candidate, even when weighted RMS improves.
+- Flag strongly concentrated fit/check weights (at least three observations, equivalent equal-weight count below two). This is an advisory concentration indicator, not an acceptance threshold, a redundancy estimate, or proof of independence. Actual counts and existing criteria are unchanged.
+- Added six tests: robust-vs-ordinary independent checks, maximum deterioration despite improved RMS, concentrated weights, overlapping/duplicate identifiers, direct quality API overlap, and hand-derived weighted geometry/scaling invariance.
+- No public signatures, Android UI files, geometry budget, or numerical acceptance criteria changed. Existing warning consumers display the additional warnings; physical validation is still required.

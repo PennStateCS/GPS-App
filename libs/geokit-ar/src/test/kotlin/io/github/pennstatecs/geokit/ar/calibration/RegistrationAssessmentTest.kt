@@ -76,6 +76,70 @@ class RegistrationAssessmentTest {
         assertEquals(8.0,r.assessment.translationCheck!!.spatialRmsM,1e-12)
     }
 
+    @Test fun robustCheckComparisonUsesIndependentObservations() {
+        // Four symmetric controls have E translation 2; the centre control has 12.
+        // Ordinary heading stays zero and the weighted mean translation is exactly 4.
+        val fit=listOf(p(-5.0,-5.0),p(5.0,-5.0),p(5.0,5.0),p(-5.0,5.0))
+            .mapIndexed { i,v -> ControlPoint("fit$i",v,p(v.eastM+2,v.northM)) } +
+            ControlPoint("bad",p(0.0,0.0),p(12.0,0.0))
+        val checks=listOf(ControlPoint("check",p(20.0,20.0),p(24.0,20.0)))
+        val result=RegistrationAssessment.calculate(fit,checks,.1,RegistrationQuality.Criteria())
+        assertEquals(4.0,result.heading!!.transform.translation.eastM,1e-12)
+        assertEquals(0.0,result.assessment.headingCheck!!.spatialRmsM,1e-12)
+        assertTrue(result.quality.robust!!.check!!.spatialRmsM>1.0)
+        assertTrue(result.assessment.warnings.contains(
+            "Robust heading has worse check-point RMS than ordinary heading"))
+        assertFalse(result.assessment.warnings.contains("Robust heading worsens check-point RMS"))
+    }
+
+    @Test fun maximumCheckDeteriorationIsReportedDespiteImprovedRms() {
+        val fit=listOf(ControlPoint("fit",p(0.0,0.0),p(2.0,0.0)))
+        val check=listOf(2.0,2.0,2.0,-1.0).mapIndexed { i,e ->
+            val source=p(10.0*i,20.0)
+            ControlPoint("c$i",source,p(source.eastM+e,source.northM))
+        }
+        val result=RegistrationAssessment.calculate(fit,check,.1,RegistrationQuality.Criteria())
+        assertEquals(kotlin.math.sqrt(13.0/4),result.assessment.checkBefore!!.spatialRmsM,1e-12)
+        assertEquals(1.5,result.assessment.translationCheck!!.spatialRmsM,1e-12)
+        assertEquals(3.0,result.assessment.translationCheck!!.maxSpatialM,1e-12)
+        assertTrue(result.assessment.warnings.contains("Translation worsens maximum check-point error"))
+        assertFalse(result.assessment.warnings.contains("Translation worsens check-point RMS"))
+    }
+
+    @Test fun concentratedWeightsWarnWithoutChangingControlCount() {
+        val fit=listOf(ControlPoint("a",p(0.0,0.0),p(0.0,0.0),100.0),
+            ControlPoint("b",p(10.0,0.0),p(10.0,0.0),1.0),
+            ControlPoint("c",p(0.0,10.0),p(0.0,10.0),1.0))
+        val check=listOf(ControlPoint("d",p(20.0,0.0),p(20.0,0.0),100.0),
+            ControlPoint("e",p(20.0,10.0),p(20.0,10.0),1.0),
+            ControlPoint("f",p(20.0,20.0),p(20.0,20.0),1.0))
+        val result=RegistrationAssessment.calculate(fit,check,.1,RegistrationQuality.Criteria())
+        assertEquals(3,result.fitCount)
+        assertEquals(3,result.checkCount)
+        assertTrue(result.assessment.warnings.any { it.startsWith("Fit weights are concentrated") })
+        assertTrue(result.assessment.warnings.any { it.startsWith("Check weights are concentrated") })
+        val equal=fit.map { ControlPoint(it.id,it.source,it.target) }
+        assertFalse(RegistrationAssessment.calculate(equal,emptyList(),.1,RegistrationQuality.Criteria())
+            .assessment.warnings.any { it.contains("weights are concentrated") })
+    }
+
+    @Test fun overlappingOrDuplicateControlIdsAreRejected() {
+        val fit=listOf(ControlPoint("a",p(0.0,0.0),p(0.0,0.0)))
+        val check=ControlPoint("a",p(10.0,0.0),p(10.0,0.0))
+        try {
+            RegistrationAssessment.calculate(fit,listOf(check),.1,RegistrationQuality.Criteria())
+            fail("A fit identifier must not also be an independent check")
+        } catch(e:IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("distinct"))
+        }
+        try {
+            RegistrationAssessment.calculate(emptyList(),listOf(check,check),.1,RegistrationQuality.Criteria())
+            fail("Duplicate checks must not count toward independence")
+        } catch(e:IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("unique"))
+        }
+    }
+
     @Test fun insufficientSpreadDoesNotInventScale() {
         val result=RegistrationAssessment.calculate(listOf(ControlPoint("p",p(1.0,1.0),p(2.0,2.0))),emptyList(),.1,RegistrationQuality.Criteria())
         assertNull(result.horizontalScaleDiscrepancyPpm)

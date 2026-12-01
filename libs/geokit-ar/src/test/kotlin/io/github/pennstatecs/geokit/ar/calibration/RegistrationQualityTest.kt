@@ -42,6 +42,15 @@ class RegistrationQualityTest {
         assertEquals("check",robust.check!!.residuals.single().id)
         assertTrue(robust.failures.any{it.contains("uncertainty")})
     }
+    @Test fun directQualityApiRejectsOverlappingIdentifiers() {
+        val fit=listOf(control("a",0.0,0.0),control("b",10.0,0.0))
+        try {
+            quality(fit,listOf(control("a",30.0,30.0)))
+            fail("Fit and check identifiers must be distinct")
+        } catch(e:IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("distinct"))
+        }
+    }
     @Test fun configuredLimitsDetectBadCheck() {
         val fit=listOf(control("a",0.0,0.0),control("b",10.0,0.0),control("c",0.0,10.0))
         val q=quality(fit,listOf(control("check",3.0,3.0,1.0)),
