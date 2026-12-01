@@ -33,3 +33,13 @@ Starting revision JaCoCo report [15442094857](https://github.com/PennStateCS/GPS
 | geokit-receiver-emlid | 1146 / 1191 | 898 / 1058 |
 
 The JVM smoke test module has no production coverage counters.
+
+## Passing rerun
+
+[46558204806](https://github.com/PennStateCS/GPS-App/actions/runs/46558204806) passed on `bfcb03bcb278230a123328e04b351b6b18b3293a`. The GeoKit job passed JVM tests and JaCoCo across the standalone build, public ABI, local publication and separate published-artifact consumer. Android ran `:app:testDebugUnitTest` via `:app:createDebugUnitTestCoverageReport`, then passed `:app:lintDebug` and `:app:assembleDebug` and uploaded the [debug APK](https://github.com/PennStateCS/GPS-App/actions/runs/46558204806/artifacts/15445910687). Lint reported no fatal errors. The workflow only uploads lint and test XML reports on failure, so the exact warning count and passing-run case/skip counts are unavailable. The fixture-only correction adds or removes no test methods.
+
+Android JaCoCo [report](https://github.com/PennStateCS/GPS-App/actions/runs/46558204806/artifacts/15444547417): 20,234 / 42,301 lines (47.8%), 13,287 / 30,066 branches (44.2%), and 167,947 / 329,267 instructions (51.0%). These are app-wide totals.
+
+Corrective commits:
+- `ee3ad71ee3ce50e25a2b31a403c42775ef335195` preserves untouched stored placement axes and cancels stale coordinate markers.
+- `bfcb03bcb278230a123328e04b351b6b18b3293a` fixes GNSS fixtures and records the failing run.
