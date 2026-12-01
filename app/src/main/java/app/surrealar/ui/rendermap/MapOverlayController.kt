@@ -113,7 +113,8 @@ internal class MapOverlayController(
 
     /** Settings → Coordinates changed: elevation labels follow the new height system/units. */
     fun onCoordinateSettingsChanged() {
-        if (pointLabelMode == PointLabelMode.ELEVATION) runCatching { applyPointLabels() }
+        if (pointLabelMode == PointLabelMode.ELEVATION || pointLabelMode==PointLabelMode.DISTANCE) runCatching { applyPointLabels() }
+        if(gridMode!=MapGridMode.OFF)redrawGrid()
     }
 
     fun onPositionLost() { if(pointLabelMode==PointLabelMode.DISTANCE)applyPointLabels() }
@@ -186,10 +187,13 @@ internal class MapOverlayController(
         val spacing=MapGrid.spacingForMode(gridMode,MapGrid.autoSpacingMeters(metersPerDp())) ?: return
         val b=owner.projection.visibleRegion.latLngBounds
         val request=MapGrid.request(b.southwest.latitude,b.southwest.longitude,b.northeast.latitude,b.northeast.longitude,spacing)
+        val settings=coordSystemSettings()
+        val epoch=io.github.pennstatecs.geokit.datum.CoordinateEpoch.fromEpochMillis(System.currentTimeMillis())
         gridUnavailable="Generating";updateGridButton()
         gridJob=scope().launch {
             try {
-                val result=withContext(kotlinx.coroutines.Dispatchers.Default){ProjectedGrid.generate(request)}
+                val drawing=withContext(kotlinx.coroutines.Dispatchers.Default){MapProjectedGrid.generate(request,settings,epoch)}
+                val result=drawing.result
                 if(generation!=gridGeneration || map()!==owner)return@launch
                 when(result) {
                     is GridResult.Unsupported -> {
@@ -206,7 +210,7 @@ internal class MapOverlayController(
                             gridLines.add(owner.addPolyline(options))
                         }
                         if(gridLines.isEmpty())gridUnavailable="No lines in viewport"
-                        else {gridUnavailable=null;gridIdentity=result.crs.name;currentGridSpacingM=result.spacingM}
+                        else {gridUnavailable=null;gridIdentity=result.crs.name+" · "+drawing.note;currentGridSpacingM=result.spacingM}
                     }
                 }
             } catch(e:kotlinx.coroutines.CancellationException){throw e}

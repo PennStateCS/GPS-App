@@ -306,7 +306,7 @@ class RenderMapFragment : Fragment() {
 
             map.setOnMarkerClickListener { marker ->
                 val id = marker.tag as? String
-                if(measurement.accept(marker.position,id?.let { markers.coordinate(it)?.name } ?: "Map location"))return@setOnMarkerClickListener true
+                if(measurement.accept(marker.position,id?.let { markers.coordinate(it)?.name } ?: "Map location",id?.let(markers::coordinate)))return@setOnMarkerClickListener true
                 if (id != null && markers.coordinates.containsKey(id)) {
                     selection.selectCoordinate(id)
                 } else {
