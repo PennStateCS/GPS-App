@@ -31,13 +31,15 @@ internal object RegistrationArchive {
         val placement:ModelPlacement,
         val scale:Float,
         val result:RegistrationAssessment.Result,
-        val pairs:List<CapturedPair>
+        val pairs:List<CapturedPair>,
+        val vertical:RegistrationVerticalAlignment.Result?=null
     )
 
     /** Main-thread boundary: copy mutable session membership into immutable archive inputs. */
     fun snapshot(anchor:CoordinateEntity,modelId:String,hash:String,controller:SurveyReferenceController,
-        p:ModelPlacement,scale:Float,result:RegistrationAssessment.Result):CaptureInput {
-        return CaptureInput(anchor.copy(),modelId,hash,p,scale,result,snapshotPairs(controller))
+        p:ModelPlacement,scale:Float,result:RegistrationAssessment.Result,
+        vertical:RegistrationVerticalAlignment.Result?=null):CaptureInput {
+        return CaptureInput(anchor.copy(),modelId,hash,p,scale,result,snapshotPairs(controller),vertical)
     }
 
     fun snapshotPairs(controller: SurveyReferenceController): List<CapturedPair> =
@@ -108,6 +110,16 @@ internal object RegistrationArchive {
         put("fitBefore",report(result.assessment.fitBefore,checkpoint));put("checkBefore",report(result.assessment.checkBefore,checkpoint))
         put("translation",solution(result.translation,result.assessment.translationCheck,p,checkpoint))
         put("heading",solution(result.heading,result.assessment.headingCheck,p,checkpoint))
+        input.vertical?.let { v ->
+            val d=RegistrationComposition.delta(p,v.transform)
+            put("vertical",JSONObject().put("headingClockwiseDeg",0.0)
+                .put("translationEnu",point(0.0,0.0,v.transform.translation.upM))
+                .put("rendererMoveEnu",point(d.eastM.toDouble(),d.northM.toDouble(),d.upM.toDouble()))
+                .put("rendererYawDelta",d.yawDeg.toDouble())
+                .put("fit",report(v.fit,checkpoint)).put("check",report(v.check,checkpoint))
+                .put("conditionalUpSigmaM",v.conditionalUpSigmaM ?: JSONObject.NULL)
+                .put("failures",JSONArray(v.failures)))
+        }
         put("headingUnavailable",result.headingUnavailable ?: JSONObject.NULL)
         fun geometry(g:ControlGeometry?):Any=g?.let { checkpoint();JSONObject().put("rmsRadiusM",it.rmsRadiusM)
             .put("majorSpreadM",it.majorSpreadM).put("minorSpreadM",it.minorSpreadM) } ?: JSONObject.NULL
@@ -244,7 +256,7 @@ internal object RegistrationArchive {
             }
         }
         rows("before_fit",record.optJSONObject("fitBefore"));rows("before_check",record.optJSONObject("checkBefore"))
-        for(s in listOf("translation","heading")){val r=record.optJSONObject(s);rows(s+"_fit",r?.optJSONObject("fit"));rows(s+"_check",r?.optJSONObject("check"))}
+        for(s in listOf("vertical","translation","heading")){val r=record.optJSONObject(s);rows(s+"_fit",r?.optJSONObject("fit"));rows(s+"_check",r?.optJSONObject("check"))}
         val robust=record.optJSONObject("quality")?.optJSONObject("robust")?.optJSONObject("solution")
         rows("robust_fit",robust?.optJSONObject("fit"));rows("robust_check",robust?.optJSONObject("check"))
     }
