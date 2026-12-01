@@ -136,6 +136,7 @@ public object CalibrationDiagnostics {
         require(points.isNotEmpty()&&points.map{it.id}.toSet().size==points.size)
         return points.indices.map { i ->
             val p=points[i];val rest=points.filterIndexed{j,_->j!=i}
+            if(rest.isEmpty()) return@map HeldOutControl(p.id,null,"No remaining controls")
             try {
                 val f=if(heading)ControlPointCalibration.fitHeading(rest,minBaselineM) else ControlPointCalibration.fitTranslation(rest)
                 HeldOutControl(p.id,ControlPointCalibration.evaluate(f.transform,listOf(p)).residuals.single(),null)

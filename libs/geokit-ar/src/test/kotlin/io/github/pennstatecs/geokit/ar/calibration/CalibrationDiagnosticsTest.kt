@@ -36,6 +36,29 @@ class CalibrationDiagnosticsTest {
         assertNotNull(CalibrationDiagnostics.robustHeading(c,.1))
     }
 
+    @Test fun singleControlHasNoHeldOutFit() {
+        val point=ControlPoint("only",p(1.0,2.0),p(3.0,4.0))
+        for(heading in listOf(false,true)) {
+            val result=CalibrationDiagnostics.leaveOneOut(listOf(point),heading).single()
+            assertEquals("only",result.id)
+            assertNull(result.residual)
+            assertEquals("No remaining controls",result.unavailableReason)
+        }
+    }
+
+    @Test fun relativeWeightScalingDoesNotChangeConditionalUncertainty() {
+        val points=listOf(
+            ControlPoint("a",p(-5.0,0.0),p(-4.9,0.1),1.0),
+            ControlPoint("b",p(5.0,0.0),p(5.2,-0.1),2.0),
+            ControlPoint("c",p(0.0,8.0),p(-0.1,8.3),3.0),
+            ControlPoint("d",p(0.0,-8.0),p(0.2,-7.9),4.0))
+        val scaled=points.map { ControlPoint(it.id,it.source,it.target,it.weight*1000.0) }
+        val a=CalibrationDiagnostics.uncertainty(points,true,false)!!
+        val b=CalibrationDiagnostics.uncertainty(scaled,true,false)!!
+        assertEquals(a.transform.headingDeg,b.transform.headingDeg,1e-12)
+        assertArrayEquals(a.centredParameterCovariance(),b.centredParameterCovariance(),1e-10)
+    }
+
     @Test fun downweightsGrossResidual() {
         val c=controls()+ControlPoint("bad",p(0.0,0.0),p(100.0,100.0),100.0)
         val f=CalibrationDiagnostics.robustHeading(c,.1)
