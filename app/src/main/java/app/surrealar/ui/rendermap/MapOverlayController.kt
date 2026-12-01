@@ -108,6 +108,8 @@ internal class MapOverlayController(
         if (pointLabelMode == PointLabelMode.ELEVATION) runCatching { applyPointLabels() }
     }
 
+    fun onPositionLost() { if(pointLabelMode==PointLabelMode.DISTANCE)applyPointLabels() }
+
     /** Distance labels follow the live position, throttled to avoid heavy marker rebuilds. */
     fun refreshDistanceLabelsIfDue() {
         if (pointLabelMode == PointLabelMode.DISTANCE) {
