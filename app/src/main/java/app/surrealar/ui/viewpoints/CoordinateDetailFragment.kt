@@ -63,6 +63,9 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MarkerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -89,6 +92,9 @@ class CoordinateDetailFragment : Fragment() {
 
     private lateinit var viewModel: CoordinatesViewModel
     private var currentId: String? = null
+    private val selectedId=MutableStateFlow<String?>(null)
+    private var displayedPosition: app.surrealar.coords.ConvertedPosition? = null
+    private var modelBindGeneration=0L
 
     // Header
     private var textName: TextView? = null
@@ -245,32 +251,19 @@ class CoordinateDetailFragment : Fragment() {
         textModelPlacement     = v.findViewById(R.id.text_model_placement)
 
         btnCopyLatLng?.setOnClickListener {
-            lastCoordinate?.let { c ->
-                // Latitude/longitude in the output datum chosen under Settings → Coordinates.
-                val p = runCatching { coordinateSystemService.convertCoordinate(c, coordSystemSettings) }.getOrNull()
-                val text = if (p != null) String.format(Locale.US, "%.8f, %.8f", p.latDeg, p.lonDeg)
-                           else "${fmt6(c.latitude)}, ${fmt6(c.longitude)}"
-                val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Lat/Lon", text))
-                Toast.makeText(requireContext(), "Lat/Lon copied${p?.let { " (${it.datum.label})" } ?: ""}", Toast.LENGTH_SHORT).show()
-            }
+            val p=displayedPosition ?: return@setOnClickListener copyUnavailable()
+            copyCoordinateText("Lat/Lon",CoordinateClipboardText.geographic(p))
         }
-
         btnCopyUtm?.setOnClickListener {
-            // Copies the grid position (UTM or State Plane) in the configured system and units.
-            lastCoordinate?.let { c ->
-                val text = runCatching {
-                    app.surrealar.coords.CoordinateFormat.copyText(coordinateSystemService.convertCoordinate(c, coordSystemSettings))
-                }.getOrNull() ?: return@let
-                val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Grid coordinates", text))
-                Toast.makeText(requireContext(), "Grid coordinates copied", Toast.LENGTH_SHORT).show()
-            }
+            val p=displayedPosition ?: return@setOnClickListener copyUnavailable()
+            val text=CoordinateClipboardText.grid(p) ?: return@setOnClickListener copyUnavailable()
+            copyCoordinateText("Grid coordinates",text)
         }
 
         mapView = v.findViewById(R.id.mapView)
         mapView?.onCreate(savedInstanceState)
         mapView?.getMapAsync { map ->
+            if(view!==v)return@getMapAsync
             googleMap = map
             map.uiSettings.apply {
                 isMapToolbarEnabled = false
@@ -281,26 +274,34 @@ class CoordinateDetailFragment : Fragment() {
         }
 
         v.findViewById<View>(R.id.btn_copy_coordinates)?.setOnClickListener {
-            lastCoordinate?.let { c ->
-                // Position in the configured system plus height, e.g.
-                // "N 435037.47, E 2442754.19 ftUS (NAD83(2011) SPCS 3701), 1286.74 ftUS NAVD88".
-                val text = runCatching {
-                    val p = coordinateSystemService.convertCoordinate(c, coordSystemSettings)
-                    app.surrealar.coords.CoordinateFormat.copyText(p) +
-                        (p.height?.let { ", " + app.surrealar.coords.CoordinateFormat.height(p).replace(",", "") } ?: "")
-                }.getOrElse { "${fmt6(c.latitude)}, ${fmt6(c.longitude)}" }
-                val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Coordinates", text))
-                Toast.makeText(requireContext(), "Coordinates copied", Toast.LENGTH_SHORT).show()
-            }
+            val p=displayedPosition ?: return@setOnClickListener copyUnavailable()
+            copyCoordinateText("Coordinates",CoordinateClipboardText.complete(p))
         }
 
         return v
     }
 
+    private fun copyUnavailable() {
+        Toast.makeText(requireContext(),"Displayed coordinate unavailable; nothing copied",Toast.LENGTH_SHORT).show()
+    }
+
+    private fun copyCoordinateText(label:String,text:String) {
+        val cm=requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label,text))
+        Toast.makeText(requireContext(),"$label copied with reference information",Toast.LENGTH_SHORT).show()
+    }
+
     override fun onResume()    { super.onResume();    mapView?.onResume() }
     override fun onPause()     { super.onPause();     mapView?.onPause() }
-    override fun onDestroy()   { super.onDestroy();   mapView?.onDestroy() }
+    override fun onDestroyView() {
+        modelBindGeneration++
+        lastCoordinate=null
+        displayedPosition=null
+        googleMap=null
+        mapView?.onDestroy()
+        mapView=null
+        super.onDestroyView()
+    }
     override fun onLowMemory() { super.onLowMemory(); mapView?.onLowMemory() }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -308,7 +309,8 @@ class CoordinateDetailFragment : Fragment() {
         viewModel = ViewModelProvider(this)[CoordinatesViewModel::class.java]
 
         view.findViewById<View>(R.id.btn_edit_coordinate)?.setOnClickListener { launchEditDialog() }
-        currentId = arguments?.getString(ARG_ID)
+        currentId = savedInstanceState?.getString(ARG_ID) ?: currentId ?: arguments?.getString(ARG_ID)
+        selectedId.value=currentId
 
         // Pull the current collapse state from the parent two-pane host (if any) so the
         // header's show-list button reflects it as soon as the view is created.
@@ -318,8 +320,16 @@ class CoordinateDetailFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 settingsRepository.coordinateDisplaySettings.collect { settings ->
                     showAccuracyIndicators = settings.showAccuracyIndicators
-                    lastCoordinate?.let { bindCoordinate(it) } ?: loadCurrentId()
+                    lastCoordinate?.takeIf { it.id==currentId }?.let { bindCoordinate(it) }
                 }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(selectedId,viewModel.allCoordinates) { id,points -> points.firstOrNull { it.id==id } }
+                    .distinctUntilChanged().collect { c ->
+                        if(c==null) showEmpty() else if(c.id==currentId) bindCoordinate(c)
+                    }
             }
         }
         // Coordinate system (Settings → Coordinates): re-express the point when it changes.
@@ -362,20 +372,16 @@ class CoordinateDetailFragment : Fragment() {
 
     // ── Data loading ───────────────────────────────────────────────────────────
 
-    private fun loadCurrentId() {
-        val id = currentId
-        if (id.isNullOrBlank()) { showEmpty(); return }
-        viewLifecycleOwner.lifecycleScope.launch {
-            val coord = viewModel.getById(id)
-            if (coord == null) showEmpty() else bindCoordinate(coord)
-        }
+    fun updateId(newId: String) {
+        if(newId==currentId)return
+        currentId=newId
+        showEmpty()
+        selectedId.value=newId
     }
 
-    fun updateId(newId: String) {
-        DevLog.d("CoordinateDetailFragment") { "updateId: $currentId → $newId" }
-        if (newId == currentId) return
-        currentId = newId
-        loadCurrentId()
+    override fun onSaveInstanceState(outState:Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(ARG_ID,currentId)
     }
 
     // ── Dynamic row helper ─────────────────────────────────────────────────────
@@ -468,6 +474,10 @@ class CoordinateDetailFragment : Fragment() {
     // ── State: empty ───────────────────────────────────────────────────────────
 
     private fun showEmpty() {
+        lastCoordinate=null
+        displayedPosition=null
+        modelBindGeneration++
+        googleMap?.clear()
         textName?.text = "—"
         textEmpty?.visibility = View.VISIBLE
         rowBadges?.visibility = View.GONE
@@ -478,7 +488,9 @@ class CoordinateDetailFragment : Fragment() {
     // ── State: bound ───────────────────────────────────────────────────────────
 
     private fun bindCoordinate(c: Coordinate) {
+        if(c.id!=currentId || view==null)return
         lastCoordinate = c
+        displayedPosition=null
         textEmpty?.visibility = View.GONE
         textName?.text = c.name.ifBlank { "—" }
 
@@ -604,7 +616,9 @@ class CoordinateDetailFragment : Fragment() {
 
         // The point in the user's coordinate system (Settings → Coordinates): datum, grid or
         // geographic position, and height in the chosen reference and units.
-        runCatching { coordinateSystemService.convertCoordinate(c, coordSystemSettings) }.getOrNull()?.let { p ->
+        val details=runCatching { coordinateSystemService.coordinateDetails(c,coordSystemSettings) }.getOrNull()
+        displayedPosition=details?.first
+        details?.first?.let { p ->
             val rows = mutableListOf(DetailRow("Coordinate system", app.surrealar.coords.CoordinateFormat.systemSummary(p)))
             if (p.easting != null && p.northing != null) {
                 val d = app.surrealar.coords.CoordinateFormat.linearDecimals(p.unit)
@@ -625,7 +639,8 @@ class CoordinateDetailFragment : Fragment() {
         // under Settings → Coordinates (UTM included), so the card never shows two disagreeing grids.
         // The grid copy button copies that grid; it is hidden for latitude/longitude output.
         // The system actually shown (a beta system saved while the NSRS 2022 preview is off shows lat/lon).
-        val shownSystem = coordSystemSettings.effectiveHorizontal
+        if(details==null) addStackedDetailRow(container,"Coordinate conversion","Unavailable")
+        val shownSystem = details?.first?.horizontal ?: app.surrealar.settings.model.HorizontalSystem.GEOGRAPHIC
         btnCopyUtm?.visibility =
             if (shownSystem == app.surrealar.settings.model.HorizontalSystem.GEOGRAPHIC) View.GONE else View.VISIBLE
         (btnCopyUtm as? TextView)?.text = if (shownSystem.isStatePlane || shownSystem == app.surrealar.settings.model.HorizontalSystem.SPCS2022)
@@ -647,7 +662,7 @@ class CoordinateDetailFragment : Fragment() {
 
         // Elevation: h, H, N, geoid model + version, vertical reference, epoch and beta status of the height
         // above (display only; a loading model reads "Loading … data…", never a value).
-        runCatching { coordinateSystemService.elevationOfCoordinate(c, coordSystemSettings) }.getOrNull()?.let { e ->
+        details?.second?.let { e ->
             addCardSubheading(container, "Elevation")
             renderStackedColumns(container, app.surrealar.coords.ElevationFormat.rows(e).map { DetailRow(it.label, it.value) })
         }
@@ -936,6 +951,7 @@ class CoordinateDetailFragment : Fragment() {
     // ── Linked Model card ────────────────────────────────────────────────────────
 
     private fun bindModelCard(c: Coordinate) {
+        val generation=++modelBindGeneration
         cardModel?.visibility = View.VISIBLE
         val modelId = c.linkedModelId
         if (modelId == null) {
@@ -957,6 +973,7 @@ class CoordinateDetailFragment : Fragment() {
             val fileExists = model != null && withContext(Dispatchers.IO) {
                 try { model.filePath.isNotBlank() && File(model.filePath).exists() } catch (_: Exception) { false }
             }
+            if(view==null || generation!=modelBindGeneration || lastCoordinate?.id!=c.id)return@launch
             showModelLinkedState(model, fileExists)
         }
     }
@@ -1018,16 +1035,17 @@ class CoordinateDetailFragment : Fragment() {
 
     private fun loadModelThumbnail(model: Model?, fileExists: Boolean) {
         val iv = modelThumbnail ?: return
+        val generation=modelBindGeneration
         val thumbPath = model?.thumbnailFilePath
         if (model == null || thumbPath.isNullOrBlank()) { setDefaultThumbnail(iv); return }
         viewLifecycleOwner.lifecycleScope.launch {
             val bmp = withContext(Dispatchers.IO) {
                 try {
                     val f = File(thumbPath)
-                    if (f.exists()) BitmapFactory.decodeFile(thumbPath) else null
+                    if (f.exists()) decodeBoundedThumbnail(thumbPath) else null
                 } catch (_: Exception) { null }
             }
-            if (!isAdded) return@launch
+            if (!isAdded || view==null || generation!=modelBindGeneration) return@launch
             if (bmp != null) {
                 androidx.core.widget.ImageViewCompat.setImageTintList(iv, null)
                 iv.setImageBitmap(bmp)
@@ -1035,6 +1053,16 @@ class CoordinateDetailFragment : Fragment() {
                 setDefaultThumbnail(iv)
             }
         }
+    }
+
+    /** Decode a preview, never an arbitrary full-resolution imported image. */
+    private fun decodeBoundedThumbnail(path:String):Bitmap? {
+        val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+        BitmapFactory.decodeFile(path,bounds)
+        if(bounds.outWidth<=0 || bounds.outHeight<=0)return null
+        var sample=1
+        while(maxOf(bounds.outWidth,bounds.outHeight)/sample>512)sample*=2
+        return BitmapFactory.decodeFile(path,BitmapFactory.Options().apply { inSampleSize=sample })
     }
 
     private fun setDefaultThumbnail(iv: ImageView) {
@@ -1261,7 +1289,7 @@ class CoordinateDetailFragment : Fragment() {
                     val model = modelRepository.getModelById(modelId) ?: return@withContext null
                     val thumbPath = model.thumbnailFilePath
                     if (thumbPath.isNullOrBlank()) return@withContext null
-                    val thumbBmp = BitmapFactory.decodeFile(thumbPath) ?: return@withContext null
+                    val thumbBmp = decodeBoundedThumbnail(thumbPath) ?: return@withContext null
                     withContext(Dispatchers.Main) { buildModelMarkerBitmap(thumbBmp, ctx) }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
