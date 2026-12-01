@@ -162,4 +162,23 @@ class RegistrationArchiveTest {
         val modified=file.lastModified();file.writeText("abd");file.setLastModified(modified)
         assertNotEquals(first,RegistrationArchive.sha256(file))
     }
+    @Test fun privateDraftPersistsPlacementAndHistoryWithoutChangingArchiveSemantics() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="placement-draft",updatedAt=42L)
+        val base=ModelPlacement(moveEastM=3f)
+        val move=io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=.0123f)
+        val undo=mutableListOf(io.github.pennstatecs.geokit.ar.model.ModelMove())
+        val expected=RegistrationPlacementDraft.State(move,PrecisionMoveEditor.History(undo.toList(),emptyList()))
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList(),
+            RegistrationDraftStore.PlacementCheckpoint(base,1f,expected.copy(
+                history=PrecisionMoveEditor.History(undo,emptyList()))))
+        undo.clear()
+        val saved=RegistrationDraftStore.load(ctx,point.id)
+        assertEquals(0,saved.getJSONArray("pairs").length())
+        assertFalse(saved.has("placement"))
+        assertEquals(expected,RegistrationPlacementDraft.decode(
+            saved.getJSONObject("sessionPlacement"),base,42L,1f))
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList())
+        assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
+    }
 }

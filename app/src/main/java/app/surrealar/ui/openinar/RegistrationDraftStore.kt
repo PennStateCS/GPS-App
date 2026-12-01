@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import android.util.Log
 import app.surrealar.data.local.entity.CoordinateEntity
 import io.github.pennstatecs.geokit.models.glb.BoundedJson
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +21,12 @@ internal object RegistrationDraftStore {
     private val dispatcher = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private data class Checkpoint(val context:Context,val anchor:CoordinateEntity,val modelId:String,
-        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>)
+        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint?)
+    internal data class PlacementCheckpoint(val base:ModelPlacement,val globalScale:Float,
+        val state:RegistrationPlacementDraft.State) {
+        fun detached() = copy(state=state.copy(history=PrecisionMoveEditor.History(
+            state.history.undo.toList(),state.history.redo.toList())))
+    }
     private val lock=Any()
     private val pending=LinkedHashMap<String,Checkpoint>()
     private var draining=false
@@ -32,8 +38,8 @@ internal object RegistrationDraftStore {
     }
 
     fun checkpoint(context: Context, anchor: CoordinateEntity, modelId: String, hash: String,
-        pairs: List<RegistrationArchive.CapturedPair>) {
-        val next=Checkpoint(context.applicationContext,anchor,modelId,hash,pairs.toList())
+        pairs: List<RegistrationArchive.CapturedPair>, placement:PlacementCheckpoint?=null) {
+        val next=Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),placement?.detached())
         val launchWorker=synchronized(lock) {
             // Replacing a pending value also replaces an older write with a deletion, or vice versa.
             pending[anchor.id]=next
@@ -60,10 +66,14 @@ internal object RegistrationDraftStore {
     private fun write(next:Checkpoint) {
         try {
             val target=file(next.context,next.anchor.id)
-            if(next.pairs.isEmpty())target.delete()
+            if(next.pairs.isEmpty() && next.placement==null)target.delete()
             else {
-                val bytes=RegistrationArchive.draft(next.anchor,next.modelId,next.hash,next.pairs)
-                    .toString().toByteArray(Charsets.UTF_8)
+                val record=RegistrationArchive.draft(next.anchor,next.modelId,next.hash,next.pairs)
+                next.placement?.let { p ->
+                    record.put("sessionPlacement",RegistrationPlacementDraft.encode(
+                        p.base,next.anchor.updatedAt,p.globalScale,p.state))
+                }
+                val bytes=record.toString().toByteArray(Charsets.UTF_8)
                 require(bytes.size<=MAX_BYTES)
                 val stream=target.startWrite()
                 try { stream.write(bytes);target.finishWrite(stream) }
