@@ -7,11 +7,18 @@ import io.github.pennstatecs.geokit.local.LocalEnu
  * Residual convention is target minus transformed source. No placement or solve is performed.
  * Geographic outputs are in the anchor frame; the caller transforms to its plotting frame. */
 public object RegistrationNetworkGeometry {
+    /** Whether a control point is used in the fit or held back as an independent check. */
     public enum class Role { FIT, CHECK }
+    /** An input control point: id, [Role], its surveyed target, and the fit residual (target minus
+     *  transformed source), null if not solved. */
     public class Control(public val id:String,public val role:Role,public val target:CalibrationPoint,
         public val residual:CalibrationPoint?)
+    /** An output network point: id, surveyed target, predicted position (null without a residual),
+     *  spatial residual and up residual, all in the anchor frame. */
     public class Point(public val id:String,public val target:GeodeticPosition,public val predicted:GeodeticPosition?,
         public val residualM:Double?,public val upM:Double?)
+    /** Built network geometry: the [Point]s, the fit-point convex hull, and the ids of check points
+     *  that fall outside it. */
     public class Network(public val points:List<Point>,public val hull:List<GeodeticPosition>,
         public val outsideChecks:Set<String>?)
     public fun build(origin:LocalEnu,controls:List<Control>):Network {

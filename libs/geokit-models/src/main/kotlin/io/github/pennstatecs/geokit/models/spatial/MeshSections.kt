@@ -23,6 +23,13 @@ public class MeshSection internal constructor(segments:List<SectionSegment>,
     public val segments:List<SectionSegment> = java.util.Collections.unmodifiableList(ArrayList(segments))
 }
 
+/**
+ * Cross-sections a [TriangleMesh] with a [MeshPlane]: intersects every triangle independently and
+ * returns the raw [SectionSegment]s as a [MeshSection], counting coplanar faces and single-point
+ * touches rather than inventing contour lines from them. No joining, welding or ordering is done and
+ * shared edges may appear twice — the caller stitches segments into contours. Output is fail-closed
+ * by a maximum-segment budget.
+ */
 public object MeshSections {
     /** Intersect every triangle with a plane. tolerance is an absolute plane distance;
      * vertices within tolerance are projected onto the plane. No joining or welding.

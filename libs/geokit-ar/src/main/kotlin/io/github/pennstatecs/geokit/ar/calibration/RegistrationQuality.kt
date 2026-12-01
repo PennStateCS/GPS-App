@@ -4,6 +4,8 @@ import kotlin.math.*
 
 /** Conditional statistical diagnostics; relative weights are not GNSS inverse variances. */
 public object RegistrationQuality {
+    /** Engineering acceptance thresholds (fit/check RMS, per-point, heading-sigma and parameter-sigma
+     *  limits); [enforce] makes them fail the registration rather than only warn. */
     public data class Criteria(
         val maxFitRmsM: Double = .10, val maxCheckRmsM: Double = .10,
         val maxCheckPointM: Double = .20, val minChecks: Int = 1,
@@ -16,17 +18,29 @@ public object RegistrationQuality {
             require(minChecks in 0..10000)
         }
     }
+    /** Per-axis 1σ standard deviations, with horizontal and spatial magnitudes. */
     public data class Sigma(val east:Double,val north:Double,val up:Double) {
         public val horizontal: Double get()=hypot(east,north)
         public val spatial: Double get()=hypot(horizontal,up)
     }
+    /** A control point's id and its propagated position [Sigma]. */
     public data class Sample(val id:String,val sigma:Sigma)
+    /** Conditional registration uncertainty: anchor and centroid [Sigma], heading sigma, per-sample
+     *  sigmas and the full parameter [CalibrationUncertainty]. Conditional on the fit, not field accuracy. */
     public data class Uncertainty(val anchor:Sigma,val centroid:Sigma,val headingDeg:Double?,
         val samples:List<Sample>,val covariance:CalibrationUncertainty)
+    /** A leave-one-out check: the point id, its residual when excluded from the fit, and a reason if
+     *  it could not be evaluated. */
     public data class HeldOut(val id:String,val residualM:Double?,val reason:String?)
+    /** A per-parameter-set result: its [Uncertainty] (null if unavailable), leave-one-out [HeldOut]
+     *  checks, and any failure messages. */
     public data class Solution(val uncertainty:Uncertainty?,val heldOut:List<HeldOut>,val failures:List<String>)
+    /** A Huber-reweighted robust fit: the [CalibrationFit], independent-check report, per-point weight
+     *  multipliers, convergence state, iteration count and failures. */
     public data class Robust(val fit:CalibrationFit,val check:ResidualReport?,val multipliers:Map<String,Double>,
         val converged:Boolean,val iterations:Int,val failures:List<String>)
+    /** The full quality result: the [Criteria] used, translation and heading [Solution]s, and the
+     *  [Robust] fit (or why it was unavailable). */
     public data class Result(val criteria:Criteria,val translation:Solution?,val heading:Solution?,
         val robust:Robust?,val robustUnavailable:String?)
 

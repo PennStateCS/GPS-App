@@ -22,6 +22,8 @@ public object GeoreferenceRules {
     /** Method label stored with the location. */
     public const val METHOD: String = "GLB_POSITION_WGS_LIKE"
 
+    /** Why the geographic-heuristic georeference was rejected: a coordinate out of range, the
+     *  near-zero "null island" origin, or a model footprint too large to be a local scene. */
     public enum class Rejection { LONGITUDE_OUT_OF_RANGE, LATITUDE_OUT_OF_RANGE, HEIGHT_OUT_OF_RANGE, NULL_ISLAND, SPAN_TOO_LARGE }
 
     /**

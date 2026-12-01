@@ -16,6 +16,8 @@ public class TerrainSectionSegment internal constructor(public val triangleIndex
     public val startStationM:Double,public val startElevationM:Double,
     public val endStationM:Double,public val endElevationM:Double)
 
+/** A terrain cross-section result: the total section length, the retained [TerrainSectionSegment]s,
+ *  and counts of coplanar triangles and single-point touches that were not turned into segments. */
 public class TerrainCrossSection internal constructor(public val lengthM:Double,
     segments:List<TerrainSectionSegment>,public val coplanarTriangles:Int,public val pointTouches:Int) {
     public val segments:List<TerrainSectionSegment> = java.util.Collections.unmodifiableList(ArrayList(segments))
