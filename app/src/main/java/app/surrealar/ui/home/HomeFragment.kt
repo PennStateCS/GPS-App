@@ -436,7 +436,15 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                         val (f, conn, tilt) = t
                         val recentErrors = viewModel.parseErrorWindow.update(
                             android.os.SystemClock.elapsedRealtime(), f.diag.totalParseErrors)
-                        buildFieldStatus(f.fix, f.source, f.receiver, f.diag, f.sky, conn, tilt, recentErrors, live, corrections)
+                        val status=buildFieldStatus(f.fix, f.source, f.receiver, f.diag, f.sky, conn, tilt, recentErrors, live, corrections)
+                        status to HomeAttributedFix.select(f.fix,f.source,live)
+                    }.combine(settingsRepo.gnssCaptureSettings) { (status,fix),capture ->
+                        val now=android.os.SystemClock.elapsedRealtime()
+                        val age=fix?.provenance?.arrivalMonotonicMs?.takeIf { it>=0 && it<=now }?.let { now-it }
+                        val freshness=age?.let { if(it<1000)"Received <1 s ago" else "Received ${it/1000} s ago" }
+                        status.copy(chips=status.chips+listOfNotNull(
+                            HomeFieldStatusMapper.Chip(HomeCaptureReadiness.describe(fix,capture)),
+                            freshness?.let { HomeFieldStatusMapper.Chip(it) }))
                     }.distinctUntilChanged()   // diagnostics tick every second; rebuild the chips only on a real change
                         .collectLatest { status ->
                         val b = _binding ?: return@collectLatest
@@ -519,6 +527,8 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         group: com.google.android.material.chip.ChipGroup,
         chips: List<HomeFieldStatusMapper.Chip>,
     ) {
+        if(group.tag==chips)return
+        group.tag=chips.toList()
         group.removeAllViews()
         val inflater = LayoutInflater.from(group.context)
         for (chip in chips) {

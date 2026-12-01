@@ -17,3 +17,9 @@ Actual conversion health from toolbar frames; honest satellite count formatting;
 - Shared satellite count presentation retains unknown denominators and real zero values, and does not invent visible counts when reports disagree. Home and toolbar share this formatter.
 - Rate-limit map location updates to 500 ms while retaining immediate withdrawal on an unattributed/invalid fix. Track provider and connection generation for camera resets. Use original switchboard fix for status. Added focused regression source; tagged existing fixtures that explicitly intend receiver-reported accuracy. Additional older toolbar tests may require fixture updates.
 - Outstanding: fix arrival rate (must measure accepted observation arrivals rather than NMEA throughput), explicit capture readiness via existing policy, richer layout and configured accuracy units, full validation. No changes to capture thresholds.
+
+## Third implementation
+- Field Status displays a read-only capture admission summary using GeoKit CaptureAdmission and the selected capture preset. Replay and unattributed observations cannot qualify. Explicitly distinguish stateless basic admission from occupation-specific reference, freshness, duration, and precision gates.
+- Show coarse receive age from the existing monotonic arrival provenance, never GNSS UTC or wall-clock subtraction. Unknown arrival time remains hidden.
+- Skip chip reinflation if the actual chip presentation is unchanged.
+- Fix arrival rate remains outstanding: a reliable rate requires counting source observations at the switchboard rather than counting conflated StateFlow updates. No full validation performed.
