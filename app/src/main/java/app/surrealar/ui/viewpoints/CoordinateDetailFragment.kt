@@ -95,6 +95,7 @@ class CoordinateDetailFragment : Fragment() {
     private val selectedId=MutableStateFlow<String?>(null)
     private var displayedPosition: app.surrealar.coords.ConvertedPosition? = null
     private var modelBindGeneration=0L
+    private var markerJob: kotlinx.coroutines.Job? = null
 
     // Header
     private var textName: TextView? = null
@@ -296,6 +297,8 @@ class CoordinateDetailFragment : Fragment() {
     override fun onResume()    { super.onResume();    mapView?.onResume() }
     override fun onPause()     { super.onPause();     mapView?.onPause() }
     override fun onDestroyView() {
+        markerJob?.cancel()
+        markerJob = null
         modelBindGeneration++
         lastCoordinate=null
         displayedPosition=null
@@ -476,6 +479,8 @@ class CoordinateDetailFragment : Fragment() {
     // ── State: empty ───────────────────────────────────────────────────────────
 
     private fun showEmpty() {
+        markerJob?.cancel()
+        markerJob = null
         lastCoordinate=null
         displayedPosition=null
         modelBindGeneration++
@@ -1265,6 +1270,8 @@ class CoordinateDetailFragment : Fragment() {
     // ── Map ────────────────────────────────────────────────────────────────────
 
     private fun updateMapMarker(c: Coordinate) {
+        markerJob?.cancel()
+        markerJob = null
         val map = googleMap ?: return
         map.clear()
         val position=runCatching { app.surrealar.coords.StoredDatum.plot(c) }.getOrNull() ?: return
@@ -1272,9 +1279,11 @@ class CoordinateDetailFragment : Fragment() {
         val latLng = LatLng(position.latDeg, position.lonDeg)
         val marker = map.addMarker(MarkerOptions().position(latLng).title(c.name))
         map.moveCamera(CameraUpdateFactory.newLatLngZoom(latLng, 17f))
-        viewLifecycleOwner.lifecycleScope.launch {
+        markerJob = viewLifecycleOwner.lifecycleScope.launch {
             val descriptor = buildMarkerDescriptor(c.linkedModelId, c.displayIconKey, c.color)
-            if (descriptor != null) marker?.setIcon(descriptor)
+            if (descriptor != null && googleMap === map && lastCoordinate === c) {
+                marker?.setIcon(descriptor)
+            }
         }
     }
 

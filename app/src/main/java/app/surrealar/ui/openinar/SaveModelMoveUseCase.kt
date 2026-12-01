@@ -37,8 +37,9 @@ class SaveModelMoveUseCase @Inject constructor(private val repository: Coordinat
             updatedAt = nowMs,
         )
 
-        /** Saved + session, to the millimetre; null when it comes back to zero. */
+        /** Round a changed axis to the millimetre and preserve untouched stored values. */
         fun total(saved: Double?, sessionM: Float): Double? {
+            if (sessionM == 0f) return saved
             val mm = (((saved ?: 0.0) + sessionM) * 1000.0).roundToLong()
             return if (mm == 0L) null else mm / 1000.0
         }
