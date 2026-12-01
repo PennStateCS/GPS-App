@@ -25,4 +25,5 @@ kotlin {
 dependencies {
     api(project(":geokit-core"))
     testImplementation(libs.junit)
+    testImplementation(kotlin("test"))
 }
