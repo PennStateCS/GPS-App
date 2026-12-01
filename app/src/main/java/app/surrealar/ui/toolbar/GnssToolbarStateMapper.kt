@@ -367,9 +367,8 @@ object GnssToolbarStateMapper {
         }
 
         // --- SATS ---
-        val used = if (sky.totalUsed > 0) sky.totalUsed else (fix.satsUsed ?: 0).coerceIn(0, 100)
-        val vis = if (sky.totalVisible > 0) sky.totalVisible else (fix.satsVisible ?: used).coerceIn(used, 100)
-        val satelliteText = if (used > 0 || vis > 0) GnssStatusFormatter.formatSatellites(used, vis) else null
+        val counts=GnssStatusFormatter.satelliteCounts(sky.totalUsed,sky.totalVisible,fix.satsUsed,fix.satsVisible)
+        val satelliteText=counts.compact()
 
         // --- ACCURACY ---
         // Receiver-reported (GST / platform) when available; otherwise the same DOP × UERE estimate
@@ -480,7 +479,7 @@ object GnssToolbarStateMapper {
                 isReplay = isReplay,
                 sourceDescription = sourceDescription(isInternal, externalLabel, isReplay),
                 fixDescription = fixDescription(fix.rtkStatus, isInternal),
-                satsDescription = if (satelliteText != null) satsDescription(used, vis) else null,
+                satsDescription = counts.description(),
                 accuracyDescription = if (accuracyText != null && hAcc != null) accuracyDescription(hAcc, estimated, vAcc) else null,
                 accuracyHDescription = if (accuracyText != null && hAcc != null) accuracyDescription(hAcc, estimated) else null,
                 warnings = interp?.warnings.orEmpty(),

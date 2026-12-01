@@ -64,12 +64,6 @@ import javax.inject.Inject
 private const val TAG = "HomeFragment"
 
 /**
- * Max age of a fix (vs. its UTC timestamp) before the Home map ignores it. The fixes flow
- * has replay=1, so right after a source switch the previous provider's last fix can replay.
- * This gate keeps the map from jumping to that stale position. Mirrors the toolbar's guard.
- */
-
-/**
  * Home dashboard screen: hosts the map and the plain-language Field Status card. Observes
  * `HomeViewModel` and renders the summary from `HomeFieldStatusMapper`; holds no GNSS logic itself.
  */
@@ -104,7 +98,10 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
     private var lastCameraLocation: LatLng? = null
     private var loggedFirstMapFix = false // logs the first current-source fix applied to the map
     private var selectedHomeSource:LocationSourceType?=null
-    private var attributedHomeFix:Fix?=null
+    private var lastMapUpdateMs=0L
+    private var mapHasFix=false
+    private var lastMapProvider:Provider?=null
+    private var lastMapGeneration:Long?=null
     private var initialCameraKind = "none" // last initial-camera choice, reported in the MAP_LOADED line
 
     // Fix Badge component
@@ -224,11 +221,23 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                     }.collect { (source,fix) ->
                         if(selectedHomeSource!=null && selectedHomeSource!=source)resetMapLiveLocation()
                         selectedHomeSource=source
-                        attributedHomeFix=fix
                         if(fix==null) {
+                            mapHasFix=false
                             setLiveDotVisible(false)
                             showGnssWaitingIfNoLiveFix()
-                        } else updateMapLocation(fix)
+                        } else {
+                            val generation=fix.provenance?.connectionGeneration
+                            if(lastMapProvider!=fix.provider || lastMapGeneration!=generation)
+                                resetMapLiveLocation()
+                            lastMapProvider=fix.provider
+                            lastMapGeneration=generation
+                            val now=android.os.SystemClock.elapsedRealtime()
+                            if(!mapHasFix || now-lastMapUpdateMs>=500L) {
+                                mapHasFix=true
+                                lastMapUpdateMs=now
+                                updateMapLocation(fix)
+                            }
+                        }
                     }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -265,6 +274,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         hasCenteredCamera = false
         lastCameraLocation = null
         loggedFirstMapFix = false
+        mapHasFix=false
     }
 
     /**
@@ -329,8 +339,13 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
-                    settingsRepo.coordinateSystemSettings
-                        .map { HomeCoordinateSettingsFormatter.summary(it) }
+                    val frames=(activity as? app.surrealar.ui.toolbar.report.GnssStatusHost)?.gnssToolbarFrames
+                        ?: kotlinx.coroutines.flow.flowOf(null)
+                    combine(settingsRepo.coordinateSystemSettings,frames,settingsRepo.locationSource,
+                        settingsRepo.externalReceiverSettings,receiverConnection.liveSource) { settings,frame,source,receiver,live ->
+                        HomeCoordinateSettingsFormatter.withLiveHealth(settings,frame,source,
+                            app.surrealar.ui.toolbar.toolbarReceiverKey(receiver),live)
+                    }
                         .distinctUntilChanged()
                         .collectLatest { summary ->
                             val b = _binding ?: return@collectLatest
@@ -408,7 +423,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
                     combine(
-                        viewModel.liveFix,
+                        fixSwitchboard.currentFix,
                         settingsRepo.locationSource,
                         settingsRepo.externalReceiverSettings,
                         viewModel.diagnosticData,
@@ -978,7 +993,10 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         mapView = null
         fixBadge = null
         selectedHomeSource=null
-        attributedHomeFix=null
+        mapHasFix=false
+        lastMapProvider=null
+        lastMapGeneration=null
+        lastMapUpdateMs=0L
         super.onDestroyView()
         _binding = null
     }

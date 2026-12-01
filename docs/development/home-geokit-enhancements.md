@@ -11,3 +11,9 @@ Independent branch from main 42883fb4.
 
 ## Next
 Actual conversion health from toolbar frames; honest satellite count formatting; arrival rate/readiness; lifecycle and UI improvements.
+
+## Second implementation
+- Home coordinate settings consumes the existing toolbar conversion frame, matched against selected source/receiver, coordinate settings and connection generation. Shows actual output, grid coverage, height availability, live recorded source/output frame and transformation/epoch. No extra per-fix conversion and no stale coordinate numbers in this card.
+- Shared satellite count presentation retains unknown denominators and real zero values, and does not invent visible counts when reports disagree. Home and toolbar share this formatter.
+- Rate-limit map location updates to 500 ms while retaining immediate withdrawal on an unattributed/invalid fix. Track provider and connection generation for camera resets. Use original switchboard fix for status. Added focused regression source; tagged existing fixtures that explicitly intend receiver-reported accuracy. Additional older toolbar tests may require fixture updates.
+- Outstanding: fix arrival rate (must measure accepted observation arrivals rather than NMEA throughput), explicit capture readiness via existing policy, richer layout and configured accuracy units, full validation. No changes to capture thresholds.
