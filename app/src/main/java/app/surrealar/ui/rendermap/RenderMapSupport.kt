@@ -4,7 +4,6 @@ import android.content.Context
 import app.surrealar.util.DiagnosticsLogger
 import app.surrealar.util.diagnostics.DiagTags
 import com.google.android.gms.maps.model.LatLng
-import io.github.pennstatecs.geokit.heading.HeadingMath
 
 // Small helpers shared by RenderMapFragment and its map components (moved out of the fragment).
 
@@ -19,9 +18,6 @@ internal fun logFail(step: String, e: Throwable, level: Char = 'W') {
 // WGS84 geodesic (geokit-core) — a 6,371 km sphere was 0.13–0.26 % off at 41° N.
 internal fun calculateDistance(pos1: LatLng, pos2: LatLng): Double =
     io.github.pennstatecs.geokit.ellipsoid.Geodesic.distanceM(pos1.latitude, pos1.longitude, pos2.latitude, pos2.longitude)
-
-internal fun calculateHeadingChange(h1: Double, h2: Double): Double =
-    HeadingMath.angularDistanceDeg(h1, h2)
 
 internal fun calculateBearing(from: LatLng, to: LatLng): Double =
     io.github.pennstatecs.geokit.ellipsoid.Geodesic.initialBearingDeg(from.latitude, from.longitude, to.latitude, to.longitude)
