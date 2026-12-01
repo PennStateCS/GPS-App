@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SurReal AR</string>
-    <string name="degrees">%1$d°</string>
-    <string name="stop_rotate">Stop Rotate</string>
     <string name="auto_rotate">Auto Rotate</string>
 <!--    <string name="lighting_on">💡 Light On</string>-->
 <!--    <string name="lighting_off">💡 Light Off</string>-->
@@ -19,8 +16,6 @@
     <string name="dev_page_subtitle_ar_debug">ARCore, geospatial, anchors, and rendering diagnostics.</string>
     <string name="dev_page_title_maps_debug">Maps Debug</string>
     <string name="dev_page_subtitle_maps_debug">Map provider, Play Services, and location display diagnostics.</string>
-    <string name="dev_page_title_coordinates">Coordinates</string>
-    <string name="dev_page_subtitle_coordinates">Stored coordinate and model-link debugging tools.</string>
     <string name="dev_page_title_gnss">GNSS</string>
     <string name="dev_page_title_raw_nmea">Raw NMEA Recording</string>
     <string name="dev_page_subtitle_raw_nmea">Saves the NMEA sentences the active live GNSS source sends, in order and as received, to a file on this device for troubleshooting. Recording never changes positions or point capture. It stops when you leave this page.</string>
@@ -30,14 +25,9 @@
     <string name="dev_section_maps_diagnostics">Maps Diagnostics</string>
     <string name="dev_checking">Checking…</string>
     <string name="dev_section_permission_status">Permission Status</string>
-    <string name="dev_perm_open_settings">Open App Settings</string>
 
     <!-- Strings required by layouts -->
     <string name="icon_content_desc">Icon</string>
-    <string name="dev_coord_generate">Generate Coordinates</string>
-    <string name="dev_coord_clear_all">Clear All Coordinates</string>
-    <string name="dev_status_ready">Ready</string>
-    <string name="dev_coord_hint">Enter number of coordinates to generate</string>
     <string name="dev_request_core_permissions">Request Core Permissions</string>
     <string name="dev_section_app_info">App Info</string>
     <string name="dev_section_device_info">Device Info</string>
@@ -52,7 +42,6 @@
     <string name="no_model_linked">No model linked to this coordinate.</string>
     <string name="model_file_missing">Model file missing</string>
     <string name="model_linked_desc">Has linked model</string>
-    <string name="copy_coordinates">Copy Coordinates</string>
     <string name="empty_coordinates_text">No coordinates available</string>
     <string name="capture_coordinates">Capture Coordinates</string>
     <string name="dev_category_placeholder">Development tools</string>
@@ -71,19 +60,13 @@
     <string name="menu_models">Models</string>
     <string name="menu_development">Developer Tools</string>
     <string name="action_settings">Settings</string>
-    <string name="action_replay">Replay NMEA</string>
     <string name="title_coordinate_detail">Coordinate Detail</string>
-    <string name="menu_rs2">RS2+</string>
 
     <!-- Development / status strings -->
-    <string name="status_initial_no_fix">No fix</string>
     <string name="dev_refresh">Refresh</string>
     <string name="dev_perm_none">None</string>
     <string name="dev_perm_error">Error</string>
     <string name="dev_perm_total">Total</string>
-    <string name="dev_perm_status">Status</string>
-    <string name="dev_perm_name">Name</string>
-    <string name="dev_perm_full_path">Full path</string>
     <string name="dev_value_unknown">Unknown</string>
     <string name="dev_label_package_name">Package</string>
     <string name="dev_label_version_name">Version Name</string>
@@ -115,18 +98,9 @@
     <string name="camera_permission_denied">Camera permission denied</string>
     <string name="location_permission_needed">Location permission needed</string>
     <string name="checking_ar_availability">Checking AR availability…</string>
-    <string name="ar_running">AR running</string>
     <string name="camera_unavailable">Camera unavailable</string>
-    <string name="ar_session_created">AR session created</string>
-    <string name="geospatial_stopped">Geospatial stopped</string>
 
     <!-- Settings / scan / import strings -->
-    <string name="dev_toggle_developer_tools_toast">Developer tools toggled</string>
-    <string name="default_port">9001</string>
-    <string name="scan_scanning_rs2">Scanning for RS2+ devices…</string>
-    <string name="scan_select_device">Select device</string>
-    <string name="scan_none_found">No devices found</string>
-    <string name="no_nmea_hint">No NMEA data received</string>
     <string name="import_select_file_title">Select file to import</string>
     <string name="import_merge_replace_message">Do you want to merge or replace existing coordinates?</string>
     <string name="import_merge">Merge</string>
@@ -134,40 +108,19 @@
     <string name="import_cancel">Cancel</string>
 
     <!-- Settings: device connection/status -->
-    <string name="ip_port_placeholder">IP:PORT</string>
-    <string name="disconnected">Disconnected</string>
-    <string name="waiting_nmea">(Waiting for NMEA sentences…)</string>
-    <string name="connected_no_fix">Connected • No Fix</string>
-    <string name="host_port">%1$s:%2$d</string>
 
     <!-- Add coordinate dialog strings -->
-    <string name="fetching_location">Waiting for location…</string>
-    <string name="location_fix_failed">Couldn\'t get a location fix. Move to an area with a clear view of the sky and try again.</string>
-    <string name="add_coordinate_title">Add Coordinate</string>
     <string name="location_permission_required">Location permission required</string>
-    <string name="location_label_with_mode">Lat: %1$.6f, Lon: %2$.6f, Alt: %3$.2f (%4$s)</string>
-    <string name="location_unavailable">Location unavailable</string>
     <string name="dev_category_selected_desc">Selected category</string>
 
     <!-- Strings used by ModelViewerActivity -->
-    <string name="copying_content_uri">Copying content URI to cache...</string>
-    <string name="trying_candidate">Trying %1$s</string>
 
     <!-- Strings used by ModelViewer layout -->
     <string name="failed_load_model">Failed to load 3D model</string>
     <string name="now_loading_model">Now loading %1$s</string>
-    <string name="rotation_controls">Rotation Controls</string>
-    <string name="label_x">X:</string>
-    <string name="label_y">Y:</string>
-    <string name="label_z">Z:</string>
-    <string name="zero_degrees">0°</string>
     <string name="reset">Reset Rotation</string>
 
     <!-- Emlid Reach inline manual entry UI strings -->
-    <string name="hint_host">Host or IP</string>
-    <string name="hint_port">Port</string>
-    <string name="connect">Connect</string>
-    <string name="host_required">Host is required</string>
     <!-- Home: coordinate settings card -->
     <string name="home_coordinate_settings_title">Coordinate Settings</string>
     <string name="home_coordinate_settings_change">Change</string>
@@ -181,49 +134,18 @@
     <string name="capture_antenna_offset_unavailable">Can\'t save: the antenna height setting couldn\'t be read. Try again.</string>
 
     <!-- Diagnostic strings -->
-    <string name="diag_title">Diagnostic</string>
-    <string name="diag_btn_test">Test</string>
-    <string name="diag_testing">Testing…</string>
-    <string name="diag_status">Status: %1$s</string>
-    <string name="diag_preview">Preview: %1$s</string>
-    <string name="diag_connect_failed">❌ Connect failed</string>
-    <string name="diag_connected_no_data">✅ Connected, no data (check ReachView output)</string>
-    <string name="diag_receiving_nmea">✅ Receiving NMEA</string>
-    <string name="diag_receiving_binary">✅ Receiving binary/RTCM</string>
 
     <!-- Status bar token labels -->
     <string name="status_token_src">SRC</string>
     <string name="status_token_fix">SOL</string>
-    <string name="status_token_sats">SATS</string>
-    <string name="status_token_dop">DOP</string>
-    <string name="status_token_acc">ACC</string>
     <string name="status_token_hacc">H</string>
     <string name="status_token_ll">LL</string>
     <string name="status_token_alt">ALT</string>
-    <string name="status_token_bl">BL</string>
-    <string name="status_token_age">AGE</string>
     <string name="status_bar_show_setting_label">Show live GNSS status bar</string>
     <string name="status_bar_show_setting_desc">Displays live source, RTK status, accuracy, coordinates, altitude, and battery below the toolbar.</string>
-    <string name="ar_placeholder_dev">Feature under development</string>
 
-    <string name="capture_name_hint">Point name</string>
-    <string name="capture_note_hint">Note</string>
-    <string name="capture_progress">Progress</string>
-    <string name="capture_start">Start</string>
-    <string name="capture_save">Save</string>
-    <string name="capture_done">Done</string>
-    <string name="cancel">Cancel</string>
-    <string name="capture_default_name">Captured point</string>
 
     <!-- GNSS Live dev pane strings -->
-    <string name="dev_gnss_live_pause">⏸ Pause</string>
-    <string name="dev_gnss_live_resume">▶ Resume</string>
-    <string name="dev_gnss_live_reset_stats">Reset Statistics</string>
-    <string name="dev_gnss_live_reset_toast">Diagnostics counters reset</string>
-    <string name="dev_gnss_section_fix">GNSS Fix</string>
-    <string name="dev_gnss_section_stats">Stream Stats</string>
-    <string name="dev_gnss_section_history">NMEA History (newest first)</string>
-    <string name="dev_gnss_no_data">(no NMEA data yet)</string>
 
     <!-- Model yaw: the renderer rotates counterclockwise about up (+90 turns a north-facing model to
          face west). Stored values keep that meaning, so the label states the direction. -->
@@ -237,9 +159,6 @@
     <string name="fix_badge_stream_health">📊 %1$d/s • %2$s%% err</string>
 
     <!-- Location status strings -->
-    <string name="location_acquiring">Acquiring…</string>
-    <string name="location_acquired">Location acquired</string>
-    <string name="no_location">No location</string>
     <string name="model_diag_string">AR Readiness</string>
 
     <!-- Text reflects the action; name reflects the current state, matching lighting_on/off -->
@@ -260,7 +179,6 @@
 
     <!-- Model diagnostics dialog -->
     <string name="model_diag_file_size">File size: %1$s</string>
-    <string name="model_diag_triangles">Triangle count: %1$s</string>
     <string name="model_diag_dimensions">Model dimensions: %1$s</string>
     <string name="model_diag_origin">Local origin: %1$s</string>
     <string name="model_diag_origin_offset">Origin offset: %1$s from visible geometry center</string>
@@ -360,7 +278,6 @@
     <string name="receiver_state_reconnecting">Reconnecting…</string>
     <string name="receiver_state_unavailable">Unavailable</string>
     <string name="receiver_state_failed">Failed: %1$s</string>
-    <string name="receiver_state_failed_short">Failed</string>
     <string name="receiver_reason_unreachable">not reachable</string>
     <string name="receiver_reason_http_only">no NMEA on port %1$d</string>
     <string name="receiver_reason_no_data">no data on port %1$d</string>
@@ -414,7 +331,6 @@
     <string name="picker_recent_model">%1$s (previously reported by the receiver)</string>
     <string name="picker_recent_profile">%1$s profile (not confirmed by the receiver)</string>
     <string name="picker_last_connected">Last connected %1$s</string>
-    <string name="picker_forget">Forget</string>
     <string name="picker_forget_cd">Forget %1$s</string>
     <string name="picker_manual">Connect manually…</string>
     <string name="picker_manual_subtitle">Enter the receiver\'s IP address and NMEA port</string>
@@ -509,7 +425,6 @@
     <string name="details_disconnect_confirm_message">Tablet GNSS becomes the location source and the saved receiver address and port are removed. The receiver stays under Previously connected.</string>
     <string name="details_disconnect_confirm_capture_message">Disconnecting stops the current capture. Tablet GNSS becomes the location source and the saved receiver address and port are removed. The receiver stays under Previously connected.</string>
     <string name="details_disconnect_confirm">Disconnect</string>
-    <string name="details_tilt_setting_hint">Change it below the receiver card (Tilt and antenna setup).</string>
 
     <!-- Compact GNSS toolbar + GNSS Status report (docs/gnss-toolbar.md) -->
     <string name="gnss_toolbar_open_report_cd">GNSS status details</string>

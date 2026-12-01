@@ -13,22 +13,8 @@
     ══════════════════════════════════════════════════════════════════════════ -->
 
     <!-- Primary – Deep Blue ─────────────────────────────────────────────── -->
-    <color name="md_primary_10">#001B44</color>
-    <color name="md_primary_20">#002F65</color>
-    <color name="md_primary_30">#004688</color>
-    <color name="md_primary_40">#1A56A4</color>
-    <color name="md_primary_80">#ADC8FF</color>
-    <color name="md_primary_90">#D6E4FF</color>
-    <color name="md_primary_100">#FFFFFF</color>
 
     <!-- Secondary – Teal ────────────────────────────────────────────────── -->
-    <color name="md_secondary_10">#002019</color>
-    <color name="md_secondary_20">#003731</color>
-    <color name="md_secondary_30">#005049</color>
-    <color name="md_secondary_40">#006A5B</color>
-    <color name="md_secondary_80">#79D8C8</color>
-    <color name="md_secondary_90">#BCEDE4</color>
-    <color name="md_secondary_100">#FFFFFF</color>
 
     <!-- Tertiary – Amber (warning / caution) ────────────────────────────── -->
     <color name="md_tertiary_10">#271900</color>
@@ -40,39 +26,14 @@
     <color name="md_tertiary_100">#FFFFFF</color>
 
     <!-- Error – Red ─────────────────────────────────────────────────────── -->
-    <color name="md_error_10">#410002</color>
-    <color name="md_error_20">#690005</color>
-    <color name="md_error_30">#93000A</color>
-    <color name="md_error_40">#BA1A1A</color>
-    <color name="md_error_80">#FFB4AB</color>
-    <color name="md_error_90">#FFDAD6</color>
-    <color name="md_error_100">#FFFFFF</color>
 
     <!-- Neutral – Blue-gray ─────────────────────────────────────────────── -->
-    <color name="md_neutral_4">#0F1114</color>
-    <color name="md_neutral_6">#121416</color>
-    <color name="md_neutral_10">#1A1C1E</color>
-    <color name="md_neutral_20">#2F3134</color>
-    <color name="md_neutral_90">#E2E4E7</color>
-    <color name="md_neutral_95">#F3F5F8</color>
-    <color name="md_neutral_99">#FAFBFC</color>
 
     <!-- Neutral Variant – slightly more chroma than neutral ─────────────── -->
-    <color name="md_neutral_var_20">#3D4349</color>
-    <color name="md_neutral_var_30">#41484D</color>
-    <color name="md_neutral_var_50">#71787E</color>
-    <color name="md_neutral_var_60">#8B9198</color>
-    <color name="md_neutral_var_80">#C1C8CE</color>
-    <color name="md_neutral_var_90">#DDE3EA</color>
 
     <!-- Surface Container family (light) – neutral blue-gray, overrides M3 purple defaults -->
     <!-- Steps from near-white (lowest) to lightest visible container (highest).            -->
     <!-- Used by dropdowns, dialogs, nav drawer, bottom sheets, and other M3 surfaces.      -->
-    <color name="md_surface_container_lowest">#FFFFFF</color>  <!-- pure white elevated card -->
-    <color name="md_surface_container_low">#F5F7FB</color>     <!-- barely-there blue-gray   -->
-    <color name="md_surface_container">#EFF2F6</color>         <!-- standard container        -->
-    <color name="md_surface_container_high">#E9EDF2</color>    <!-- dropdown / menu surface   -->
-    <color name="md_surface_container_highest">#E3E7ED</color> <!-- chips / pressed state     -->
 
     <!-- ══════════════════════════════════════════════════════════════════════
          APP SEMANTIC COLORS  (light)
@@ -185,40 +146,21 @@
     ══════════════════════════════════════════════════════════════════════════ -->
 
     <!-- Launcher icon background -->
-    <color name="ic_launcher_background">#020B1A</color>
 
     <!-- Always-on neutrals (for things that genuinely need black/white) -->
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
 
     <!-- Coordinate list / card ───────────────────────────────────────────── -->
-    <color name="coordinate_row_even">#FFFFFFFF</color>
-    <color name="coordinate_row_odd">#FFF5F5F5</color>
     <!-- Normal outline uses a 20 % black scrim; selected uses new primary -->
-    <color name="coordinate_card_stroke_normal">#33000000</color>
-    <color name="coordinate_card_stroke_selected">@color/app_primary</color>
     <color name="coordinate_list_bg">@color/app_background</color>
     <color name="coordinate_divider">@color/app_outline_variant</color>
 
     <!-- Developer panel ─────────────────────────────────────────────────── -->
-    <color name="dev_panel_bg">#F5F5F5</color>
     <color name="dev_category_selected_bg">@color/nav_selected_bg</color>
     <!-- Accent now follows the new primary blue instead of M2 purple -->
     <color name="dev_category_selected_accent">@color/app_primary</color>
     <color name="dev_category_ripple_mask">#33000000</color>
-    <color name="dev_info_label">#212121</color>
-    <color name="dev_info_value">#000000</color>
-    <color name="dev_info_section_bg">#FFFFFFFF</color>
-    <color name="dev_info_row_alt">#FFF7F7F7</color>
 
     <!-- Permissions table ───────────────────────────────────────────────── -->
-    <color name="dev_perm_header_bg">#263238</color>
-    <color name="dev_perm_header_text">#FFFFFFFF</color>
-    <color name="dev_perm_row_even">#FFFFFFFF</color>
-    <color name="dev_perm_row_odd">#EEF3F8</color>
-    <color name="dev_perm_row_divider">#1F000000</color>
-    <color name="dev_perm_status_granted">#1B5E20</color>
-    <color name="dev_perm_status_denied">#B71C1C</color>
 
     <!-- RTK / GNSS status chips ─────────────────────────────────────────── -->
     <!-- Theme-aware (night overrides exist); same hues as the semantic roles. -->
@@ -229,10 +171,8 @@
     <color name="status_no_fix">@color/status_error</color>
 
     <!-- Home screen ─────────────────────────────────────────────────────── -->
-    <color name="home_right_column_bg">@color/md_neutral_var_90</color>
 
     <!-- Card outlines ───────────────────────────────────────────────────── -->
-    <color name="card_stroke_light">@color/md_neutral_var_80</color>
 
     <!-- Navigation drawer selected pill ───────────────────────────────────── -->
     <!-- Night override in values-night/colors.xml                             -->
@@ -245,10 +185,6 @@
 
     <!-- Quick-action chip backgrounds ───────────────────────────────────── -->
     <!-- Map and AR chips keep their distinct brand colors; Settings now uses primary -->
-    <color name="chip_map_bg">@color/md_primary_40</color>
-    <color name="chip_ar_bg">@color/md_secondary_40</color>
-    <color name="chip_settings_bg">@color/md_primary_40</color>
-    <color name="chip_ripple_overlay">#40FFFFFF</color>
 
     <!-- AR / Map camera overlay backgrounds ────────────────────────────── -->
     <!-- These are intentional non-theme values used over a camera preview.  -->
@@ -263,8 +199,6 @@
     <color name="ar_overlay_text_secondary">#FFCCCCCC</color>  <!-- distance / bearing line -->
     <color name="ar_overlay_model_accent">#FF00E5FF</color>    <!-- cyan: model-linked pins (text, border, arrow) -->
     <color name="ar_overlay_text">#FFFFFFFF</color>       <!-- pure white – primary text -->
-    <color name="ar_overlay_alert">#FFFFC107</color>      <!-- amber – alert/debug text -->
-    <color name="map_overlay_bg">#AAFFFFFF</color>        <!-- 67 % white – map panel -->
     <!-- Point labels drawn into map marker bitmaps (MapOverlayController): white on a 70 % black halo,
          ≥ 4.5:1 composited over a white map tile (and over satellite imagery, which is darker). -->
     <color name="map_label_bg">#B3000000</color>
