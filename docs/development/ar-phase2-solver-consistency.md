@@ -24,3 +24,11 @@ Source review only at commit creation. Run GeoKit JVM tests and ABI/consumer com
 ## Next steps
 
 Review operator-assigned control weights, archive round-trip coverage, independent registration diagnostics, and field verification separately. Keep app lifecycle work on the parent Phase 2 branch.
+
+## Follow-up: independent site-scale and normalization coverage
+
+- Fix the public leave-one-out diagnostic for a single control: report unavailable, not an unrelated empty-fit exception.
+- Document that the maximum individual residual is deliberately unweighted, even when RMS is weighted.
+- Add relative-weight scale invariance coverage for conditional covariance.
+- Add independent, hand-derived end-to-end composition fixtures with a 156 m model origin offset, a 200 m placement lever arm and active 1/8000 normalization. These close explicit gaps from the original verification report without changing production renderer tolerances or scaling rules.
+- All new tests await CI; no on-device results claimed.
