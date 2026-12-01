@@ -43,6 +43,7 @@ internal class SelectedCoordinateController(
     var selectedCoordinateId: String? = null
         private set
 
+    private var iconJob:kotlinx.coroutines.Job?=null
     private var selectedCoordinateCard: View? = null
     private var imgSelectedIcon: ImageView? = null
     private var txtSelectedName: TextView? = null
@@ -85,6 +86,7 @@ internal class SelectedCoordinateController(
     }
 
     fun onDestroyView() {
+        iconJob?.cancel();iconJob=null
         selectedCoordinateCard = null; imgSelectedIcon = null; txtSelectedName = null
         txtSelectedCoords = null; txtSelectedElevation = null; layoutSelectedLive = null
         txtSelectedDistance = null; txtSelectedBearing = null; layoutSelectedCapture = null
@@ -116,6 +118,7 @@ internal class SelectedCoordinateController(
     }
 
     fun dismissSelectedCoordinate() {
+        iconJob?.cancel();iconJob=null
         selectedCoordinateId = null
         mapUiVm.update { it.copy(selectedCoordinateId = null) }
         selectedCoordinateCard?.visibility = View.GONE
@@ -127,16 +130,19 @@ internal class SelectedCoordinateController(
         selectedCoordinateCard?.visibility = View.VISIBLE
         txtSelectedName?.text = coord.name.ifBlank { "—" }
         // Position and height in the system chosen under Settings → Coordinates.
-        txtSelectedCoords?.text = coordinateSystemService.positionText(coord, latLonDecimals = 7)
-        txtSelectedElevation?.text = "Elev: " + coordinateSystemService.heightText(coord)
+        val (position,height)=MapCoordinatePresentation.describe(coordinateSystemService,coord)
+        txtSelectedCoords?.text=position
+        txtSelectedElevation?.text="Elev: "+height
         loadCoordinateIconIntoView(coord, imgSelectedIcon)
 
         refreshLiveRelationship()
 
         // Capture-quality summary from the SAVED point metadata (not live receiver status).
         val sourceText = CoordinateText.captureSourceText(coord)
-        val accText = coord.horizontalAccuracyM?.let {
-            String.format(Locale.getDefault(), "Accuracy: ±%.2f m", it)
+        val accText=app.surrealar.ui.viewpoints.StoredMeasurementDetails.horizontal(coord)?.let {
+            "H accuracy: ±"+coordinateSystemService.lengthText(it,3)+" ("+
+                app.surrealar.ui.viewpoints.StoredMeasurementDetails.accuracyQualifier(
+                    app.surrealar.ui.viewpoints.StoredMeasurementDetails.horizontalOrigin(coord))+")"
         }
         txtSelectedSource?.text = sourceText.orEmpty()
         txtSelectedSource?.visibility = if (sourceText != null) View.VISIBLE else View.INVISIBLE
@@ -163,18 +169,19 @@ internal class SelectedCoordinateController(
     }
 
     private fun loadCoordinateIconIntoView(coord: Coordinate, iv: ImageView?) {
+        iconJob?.cancel();iconJob=null
         iv ?: return
         val modelId = coord.linkedModelId
         if (modelId != null) {
             iv.setImageResource(R.drawable.ic_pin)
-            scope().launch {
+            iconJob=scope().launch {
                 val bmp = withContext(Dispatchers.IO) {
                     try {
                         val path = modelRepository.getModelById(modelId)?.thumbnailFilePath ?: return@withContext null
-                        BitmapFactory.decodeFile(path)
-                    } catch (_: Exception) { null }
+                        app.surrealar.util.ThumbnailBitmaps.decodeSampled(path)
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                 }
-                if (bmp != null) { iv.clearColorFilter(); iv.setImageBitmap(bmp) }
+                if (bmp != null && imgSelectedIcon===iv && selectedCoordinateId==coord.id && markers.coordinate(coord.id)?.linkedModelId==modelId) { iv.clearColorFilter(); iv.setImageBitmap(bmp) }
             }
         } else {
             val iconName = coord.displayIconKey ?: ""
