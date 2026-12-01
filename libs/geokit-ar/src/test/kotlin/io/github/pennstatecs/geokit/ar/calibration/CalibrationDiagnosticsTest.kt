@@ -59,6 +59,22 @@ class CalibrationDiagnosticsTest {
         assertArrayEquals(a.centredParameterCovariance(),b.centredParameterCovariance(),1e-10)
     }
 
+    @Test fun weightedNetworkGeometryMatchesHandDerivedScatter() {
+        // Weighted centroid (1,.75), scatter [[3,-.75],[-.75,1.6875]].
+        val c=listOf(ControlPoint("a",p(0.0,0.0),p(0.0,0.0),2.0),
+            ControlPoint("b",p(4.0,0.0),p(4.0,0.0)),
+            ControlPoint("c",p(0.0,3.0),p(0.0,3.0)))
+        val g=CalibrationDiagnostics.geometry(c)
+        val trace=4.6875
+        val gap=kotlin.math.sqrt(1.3125*1.3125+4*.75*.75)
+        assertEquals(kotlin.math.sqrt(trace),g.rmsRadiusM,1e-12)
+        assertEquals(kotlin.math.sqrt((trace+gap)/2),g.majorSpreadM,1e-12)
+        assertEquals(kotlin.math.sqrt((trace-gap)/2),g.minorSpreadM,1e-12)
+        val scaled=CalibrationDiagnostics.geometry(c.map { ControlPoint(it.id,it.source,it.target,it.weight*1000) })
+        assertEquals(g.rmsRadiusM,scaled.rmsRadiusM,1e-12)
+        assertEquals(g.spreadRatio!!,scaled.spreadRatio!!,1e-12)
+    }
+
     @Test fun downweightsGrossResidual() {
         val c=controls()+ControlPoint("bad",p(0.0,0.0),p(100.0,100.0),100.0)
         val f=CalibrationDiagnostics.robustHeading(c,.1)

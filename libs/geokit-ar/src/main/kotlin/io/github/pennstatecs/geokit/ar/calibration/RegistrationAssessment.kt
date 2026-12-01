@@ -45,6 +45,7 @@ public object RegistrationAssessment {
     public fun calculate(fit: List<ControlPoint>, check: List<ControlPoint>,
         minimumHeadingRadiusM: Double, criteria: RegistrationQuality.Criteria): Result {
         require(minimumHeadingRadiusM.isFinite() && minimumHeadingRadiusM > 0)
+        requireIndependentControlIds(fit,check)
         val identity = HeadingTransform(0.0,CalibrationPoint(0.0,0.0,0.0))
         fun evaluate(t: HeadingTransform, points: List<ControlPoint>): ResidualReport? =
             if (points.isEmpty()) null else ControlPointCalibration.evaluate(t,points)
@@ -66,8 +67,13 @@ public object RegistrationAssessment {
         }
         val translationCheck = evaluate(translation.transform,check)
         val headingCheck = heading?.let { evaluate(it.transform,check) }
+        val quality = RegistrationQuality.calculate(fit,check,translation,heading,minimumHeadingRadiusM,criteria)
         val warnings = buildList {
             if (fit.size < 3) add("Few fit controls; limited redundancy")
+            if (fit.size >= 3 && equivalentEqualWeightCount(fit) < 2.0)
+                add("Fit weights are concentrated; fewer than two equivalent equal-weight controls")
+            if (check.size >= 3 && equivalentEqualWeightCount(check) < 2.0)
+                add("Check weights are concentrated; inspect individual check residuals")
             if (check.isEmpty()) add("No independent check points")
             else if (check.size == 1) add("Only one independent check point")
             if (source.spreadRatio?.let { it < .1 } == true ||
@@ -83,9 +89,46 @@ public object RegistrationAssessment {
             if (translationCheck != null && headingCheck != null &&
                 headingCheck.spatialRmsM > translationCheck.spatialRmsM + 1e-9)
                 add("Heading has worse check-point RMS than translation alone")
+            val robustCheck = quality.robust?.check
+            if (beforeCheck != null && robustCheck != null &&
+                robustCheck.spatialRmsM > beforeCheck.spatialRmsM + 1e-9)
+                add("Robust heading worsens check-point RMS")
+            if (headingCheck != null && robustCheck != null &&
+                robustCheck.spatialRmsM > headingCheck.spatialRmsM + 1e-9)
+                add("Robust heading has worse check-point RMS than ordinary heading")
+            if (beforeCheck != null) {
+                // Weighted RMS alone can conceal a deteriorating individual check.
+                for ((label, report) in listOf("Translation" to translationCheck,
+                    "Heading" to headingCheck, "Robust heading" to robustCheck)) {
+                    if (report != null && report.maxSpatialM > beforeCheck.maxSpatialM + 1e-9)
+                        add("$label worsens maximum check-point error")
+                }
+            }
         }
         return Result(fit.size,check.size,source,target,minimumHeadingRadiusM,translation,heading,headingIssue,
             Assessment(beforeFit,beforeCheck,translationCheck,headingCheck,warnings),
-            RegistrationQuality.calculate(fit,check,translation,heading,minimumHeadingRadiusM,criteria))
+            quality)
     }
+
+    /** Kish equivalent equal-weight count: describes weight concentration only, not
+     * statistical independence or actual observation count. Normalizing avoids overflow.
+     */
+    private fun equivalentEqualWeightCount(points:List<ControlPoint>):Double {
+        val maxWeight=points.maxOf { it.weight }
+        var sum=0.0
+        var squares=0.0
+        for (point in points) {
+            val w=point.weight/maxWeight
+            sum+=w
+            squares+=w*w
+        }
+        return sum*sum/squares
+    }
+}
+
+/** Disjoint identifiers are necessary, but not sufficient, for independent check observations. */
+internal fun requireIndependentControlIds(fit:List<ControlPoint>,check:List<ControlPoint>) {
+    val ids=HashSet<String>()
+    require(fit.all { ids.add(it.id) }) { "Duplicate fit control identifiers" }
+    require(check.all { ids.add(it.id) }) { "Check control identifiers must be unique and distinct from fit controls" }
 }
