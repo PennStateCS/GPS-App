@@ -311,6 +311,55 @@ public final class io/github/pennstatecs/geokit/convert/GeoidLookup$Companion {
 	public final fun of (Lio/github/pennstatecs/geokit/geoid/Geoid18Grid;)Lio/github/pennstatecs/geokit/convert/GeoidLookup;
 }
 
+public final class io/github/pennstatecs/geokit/convert/HeightComparison {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/convert/HeightComparison;
+	public final fun compare (Lio/github/pennstatecs/geokit/convert/HeightComparison$Height;Lio/github/pennstatecs/geokit/convert/HeightComparison$Height;)Lio/github/pennstatecs/geokit/convert/HeightComparison$Result;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightComparison$Height {
+	public fun <init> (Lio/github/pennstatecs/geokit/convert/HeightComparison$Kind;Ljava/lang/Double;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;ZZ)V
+	public final fun getBeta ()Z
+	public final fun getEpochYear ()Ljava/lang/Double;
+	public final fun getFrame ()Ljava/lang/String;
+	public final fun getKind ()Lio/github/pennstatecs/geokit/convert/HeightComparison$Kind;
+	public final fun getLoading ()Z
+	public final fun getModel ()Ljava/lang/String;
+	public final fun getReference ()Ljava/lang/String;
+	public final fun getValueM ()Ljava/lang/Double;
+	public final fun getVersion ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightComparison$Kind : java/lang/Enum {
+	public static final field ELLIPSOIDAL Lio/github/pennstatecs/geokit/convert/HeightComparison$Kind;
+	public static final field ORTHOMETRIC Lio/github/pennstatecs/geokit/convert/HeightComparison$Kind;
+	public static final field RECEIVER Lio/github/pennstatecs/geokit/convert/HeightComparison$Kind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/convert/HeightComparison$Kind;
+	public static fun values ()[Lio/github/pennstatecs/geokit/convert/HeightComparison$Kind;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightComparison$Reason : java/lang/Enum {
+	public static final field BETA Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field COMPATIBLE Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field EPOCH_MISMATCH Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field FRAME_MISMATCH Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field GEOID_MISMATCH Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field HEIGHT_UNAVAILABLE Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field INVALID_DIFFERENCE Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field LOADING Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field RECEIVER_MODEL Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static final field REFERENCE_MISMATCH Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+}
+
+public final class io/github/pennstatecs/geokit/convert/HeightComparison$Result {
+	public fun <init> (Ljava/lang/Double;Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;)V
+	public final fun getDeltaM ()Ljava/lang/Double;
+	public final fun getReason ()Lio/github/pennstatecs/geokit/convert/HeightComparison$Reason;
+}
+
 public final class io/github/pennstatecs/geokit/convert/HeightDetail {
 	public fun <init> (Ljava/lang/Double;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Ljava/lang/Double;Lio/github/pennstatecs/geokit/geoid/GeoidModelId;)V
 	public final fun component1 ()Ljava/lang/Double;
@@ -1148,7 +1197,17 @@ public final class io/github/pennstatecs/geokit/ellipsoid/Geodesic {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ellipsoid/Geodesic;
 	public final fun distanceM (DDDD)D
 	public final fun initialBearingDeg (DDDD)D
+	public final fun inverseMeasurement (DDDD)Lio/github/pennstatecs/geokit/ellipsoid/Geodesic$InverseMeasurement;
 	public final fun northEastDeltaM (DDDD)Lio/github/pennstatecs/geokit/ellipsoid/Geodesic$NorthEast;
+}
+
+public final class io/github/pennstatecs/geokit/ellipsoid/Geodesic$InverseMeasurement {
+	public fun <init> (DLjava/lang/Double;Ljava/lang/Double;DD)V
+	public final fun getDistanceM ()D
+	public final fun getEastM ()D
+	public final fun getForwardAzimuth ()Ljava/lang/Double;
+	public final fun getNorthM ()D
+	public final fun getReverseAzimuth ()Ljava/lang/Double;
 }
 
 public final class io/github/pennstatecs/geokit/ellipsoid/Geodesic$NorthEast {
@@ -1671,6 +1730,11 @@ public final class io/github/pennstatecs/geokit/geoid/TimeDependentGeoid$Compani
 
 public final class io/github/pennstatecs/geokit/geoid/TimeDependentGeoidKt {
 	public static final fun geoid2022EpochDay (D)J
+}
+
+public final class io/github/pennstatecs/geokit/grid/FrameAwareProjectedGrid {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/grid/FrameAwareProjectedGrid;
+	public final fun generate (Lio/github/pennstatecs/geokit/grid/GridRequest;Lio/github/pennstatecs/geokit/crs/CrsDefinition;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;Lio/github/pennstatecs/geokit/datum/CoordinateEpoch;DLio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;)Lio/github/pennstatecs/geokit/grid/GridResult;
 }
 
 public final class io/github/pennstatecs/geokit/grid/GeoViewport {
