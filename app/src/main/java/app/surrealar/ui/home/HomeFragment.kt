@@ -366,6 +366,15 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         val pad = (12 * ctx.resources.displayMetrics.density).toInt()
         for (r in s.rows) {
             val row = android.widget.TableRow(ctx)
+            if(r.heading) {
+                row.addView(android.widget.TextView(ctx).apply {
+                    text=r.label
+                    setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall)
+                    setPadding(0,pad,0,4)
+                },android.widget.TableRow.LayoutParams().apply { span=2 })
+                table.addView(row)
+                continue
+            }
             row.addView(android.widget.TextView(ctx).apply {
                 text = r.label
                 setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
@@ -433,10 +442,12 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                     .combine(tiltMonitor.status) { (f, conn), tilt -> Triple(f, conn, tilt) }
                     .combine(receiverConnection.liveSource) { (f, conn, tilt), live -> Pair(Triple(f, conn, tilt), live) }
                     .combine(toolbarCorrectionHealth()) { (t, live), corrections ->
-                        val (f, conn, tilt) = t
-                        val recentErrors = viewModel.parseErrorWindow.update(
-                            android.os.SystemClock.elapsedRealtime(), f.diag.totalParseErrors)
-                        val status=buildFieldStatus(f.fix, f.source, f.receiver, f.diag, f.sky, conn, tilt, recentErrors, live, corrections)
+                        Triple(t,live,corrections)
+                    }.combine(settingsRepo.coordinateSystemSettings) { (t,live,corrections),settings ->
+                        val (f,conn,tilt)=t
+                        val recentErrors=viewModel.parseErrorWindow.update(
+                            android.os.SystemClock.elapsedRealtime(),f.diag.totalParseErrors)
+                        val status=buildFieldStatus(f.fix,f.source,f.receiver,f.diag,f.sky,conn,tilt,recentErrors,live,corrections,settings.unit)
                         status to HomeAttributedFix.select(f.fix,f.source,live)
                     }.combine(settingsRepo.gnssCaptureSettings) { (status,fix),capture ->
                         val now=android.os.SystemClock.elapsedRealtime()
@@ -445,6 +456,11 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
                         status.copy(chips=status.chips+listOfNotNull(
                             HomeFieldStatusMapper.Chip(HomeCaptureReadiness.describe(fix,capture)),
                             freshness?.let { HomeFieldStatusMapper.Chip(it) }))
+                    }.combine(fixSwitchboard.publishedFixHz) { status,rate ->
+                        val live=currentAttributedFix()
+                        if(live==null || rate==null || !rate.isFinite())status
+                        else status.copy(chips=status.chips+HomeFieldStatusMapper.Chip(
+                            String.format(java.util.Locale.US,"Published fixes %.1f/s",rate)))
                     }.distinctUntilChanged()   // diagnostics tick every second; rebuild the chips only on a real change
                         .collectLatest { status ->
                         val b = _binding ?: return@collectLatest
@@ -477,6 +493,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         recentParseErrors: Long,
         liveSource: app.surrealar.receiver.selection.LiveSourceState? = null,
         toolbarCorrection: HomeToolbarCorrection? = null,
+        unit:app.surrealar.settings.model.LinearUnit=app.surrealar.settings.model.LinearUnit.METERS,
     ): HomeFieldStatusMapper.FieldStatus = HomeFieldStatusInputs.build(
         snapshot = viewModel.snapshotOf(fix),
         fixProvider = fix?.provider,
@@ -490,7 +507,7 @@ class HomeFragment : Fragment(), OnMapReadyCallback {
         liveSource = liveSource,
         toolbarCorrection = toolbarCorrection,
         nativeFix = fix,
-    ).let { HomeFieldStatusMapper.map(it) }.also { status ->
+    ).let { HomeFieldStatusMapper.map(it.copy(accuracyUnit=unit)) }.also { status ->
         app.surrealar.gnss.debug.GnssDebugLog.every("home.fieldStatus", "toolbar") {
             "Home Field Status: '${status.headline}' ${status.additionalWarnings} / '${status.primaryDetail}' / " +
                 "'${status.receiverDetail}' chips=${status.chips.map { it.label }} | provider=${fix?.provider} " +

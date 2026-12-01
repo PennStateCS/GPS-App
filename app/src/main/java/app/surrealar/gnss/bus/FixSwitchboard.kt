@@ -80,6 +80,13 @@ class FixSwitchboard(
     private val _currentFix = MutableStateFlow<Fix?>(null)
     val currentFix: StateFlow<Fix?> = _currentFix.asStateFlow()
 
+    private val publicationRate=FixPublicationRate()
+    private val _publishedFixHz=MutableStateFlow<Double?>(null)
+    /** Successfully normalized/published observations per second, after source conflation. */
+    val publishedFixHz:StateFlow<Double?> = _publishedFixHz.asStateFlow()
+
+    private fun resetPublicationRate(){publicationRate.reset();_publishedFixHz.value=null}
+
     /** Emits once for every raw NMEA sentence from the active external adapter. */
     private val _rawNmea = MutableSharedFlow<Unit>(
         extraBufferCapacity = 64,
@@ -144,6 +151,7 @@ class FixSwitchboard(
      */
     private fun onTransformFailed(adapter: SourceAdapter, fix: Fix, e: Throwable) {
         consecutiveTransformFailures++
+        resetPublicationRate()
         DiagnosticsLogger.every("GNSS", "switchboard.transform", 60_000L, 'E', throwable = e) {
             "GNSS fix transform failed: fix dropped, no live position published " +
                 "adapter=${adapter::class.simpleName} provider=${fix.provider} droppedInARow=$consecutiveTransformFailures"
@@ -251,6 +259,7 @@ class FixSwitchboard(
         val generation = synchronized(publishLock) {
             val g = ++bindGeneration
             lastFixReceivedAtMs = 0L
+            resetPublicationRate()
             _fixStale.value = false
             _currentFix.value = null
             _fixes.resetReplayCache()
@@ -318,6 +327,7 @@ class FixSwitchboard(
                             "hAcc=${fix.hAccM} gnssTime=${fix.timeUtc} gap=${if (lastFixReceivedAtMs == 0L) "-" else "${now - lastFixReceivedAtMs}ms"}"
                     }
                 }
+                publicationRate.record(now)?.let { _publishedFixHz.value=it }
                 lastFixReceivedAtMs = now
                 if (_fixStale.value) {
                     _fixStale.value = false
@@ -346,6 +356,7 @@ class FixSwitchboard(
                         if (generation == bindGeneration && lastFixReceivedAtMs == last && !_fixStale.value &&
                             monotonicNowMs() - last > fixStaleAfterMs) {
                             _fixStale.value = true
+                            resetPublicationRate()
                             _currentFix.value = null
                             _fixes.resetReplayCache()
                         }
