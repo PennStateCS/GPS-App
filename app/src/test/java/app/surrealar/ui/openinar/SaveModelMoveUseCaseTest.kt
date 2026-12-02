@@ -146,4 +146,26 @@ class SaveModelMoveUseCaseTest {
         assertEquals(0.3, SaveModelMoveUseCase.total(0.1, 0.2f)!!, 0.0)
         assertNull(SaveModelMoveUseCase.total(null, 0.0004f))
     }
+    @Test fun guardedSaveRejectsReplayEvenWhenClockDoesNotAdvance() = runTest {
+        val before=point(east=1.0).copy(updatedAt=42L)
+        val repo=FakeCoordinateRepository(listOf(before))
+        val save=SaveModelMoveUseCase(repo)
+        val move=ModelMove(eastM=.5f)
+        val saved=save.saveIfUnchanged(before,move,0f,42L)
+        assertEquals(43L,saved.updatedAt)
+        assertEquals(1.5,saved.modelMoveEastM!!,0.0)
+        assertTrue(runCatching { save.saveIfUnchanged(before,move,0f,42L) }.isFailure)
+        assertEquals(saved,repo.store.single())
+    }
+
+    @Test fun guardedSaveRejectsConcurrentSurveyOrPlacementChanges() = runTest {
+        val before=point(east=1.0)
+        for(changed in listOf(before.copy(latitude=42.0),before.copy(modelYawDeg=5.0))) {
+            val repo=FakeCoordinateRepository(listOf(changed))
+            assertTrue(runCatching {
+                SaveModelMoveUseCase(repo).saveIfUnchanged(before,ModelMove(eastM=1f),0f,9L)
+            }.isFailure)
+            assertEquals(changed,repo.store.single())
+        }
+    }
 }

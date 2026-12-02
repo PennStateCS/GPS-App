@@ -26,6 +26,19 @@ class SaveModelMoveUseCase @Inject constructor(private val repository: Coordinat
     suspend operator fun invoke(coordinateId: String, move: ModelMove, fallbackYawDeg: Float, nowMs: Long = System.currentTimeMillis()): Coordinate =
         repository.updateById(coordinateId) { c -> applyMove(c, move, fallbackYawDeg, nowMs) } ?: error("Point not found")
 
+    /** Guarded write for a journaled adjustment. The comparison and mutation are in the same
+     * Room transaction; an obsolete or already applied request cannot add the correction again.
+     * This is a compare-and-set guard, not a durable operation receipt.
+     */
+    internal suspend fun saveIfUnchanged(expected: Coordinate, move: ModelMove,
+        fallbackYawDeg: Float, nowMs: Long): Coordinate =
+        repository.updateById(expected.id) { current ->
+            check(current == expected) { "Stored point changed; placement save refused" }
+            check(current.updatedAt < Long.MAX_VALUE) { "Coordinate revision exhausted" }
+            require(listOf(move.eastM,move.northM,move.upM,move.yawDeg).all { it.isFinite() })
+            applyMove(current,move,fallbackYawDeg,maxOf(nowMs,current.updatedAt+1))
+        } ?: error("Point not found")
+
     internal companion object {
         /** [c] with [move] added to its model offsets; latitude, longitude and altitude are copied unchanged. */
         fun applyMove(c: Coordinate, move: ModelMove, fallbackYawDeg: Float, nowMs: Long): Coordinate = c.copy(
