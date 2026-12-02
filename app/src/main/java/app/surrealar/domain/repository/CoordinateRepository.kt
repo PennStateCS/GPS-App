@@ -31,6 +31,12 @@ interface CoordinateRepository {
      * [transform] or the write fails, the stored coordinate is unchanged.
      */
     suspend fun updateById(id: String, transform: (Coordinate) -> Coordinate): Coordinate?
+    /** Durable commit evidence; null means no receipt, not a failed database read. */
+    data class PlacementReceipt(val operationId:String,val coordinateId:String,val committedRevision:Long)
+    suspend fun placementReceipt(operationId:String):PlacementReceipt? =
+        error("Placement receipts unsupported")
+    suspend fun commitPlacement(operationId:String,id:String,transform:(Coordinate)->Coordinate):PlacementReceipt =
+        error("Placement receipts unsupported")
     suspend fun deleteById(id: String)
     suspend fun deleteAll()
     /** Deletes every coordinate and inserts [coordinates] atomically (all or nothing). */

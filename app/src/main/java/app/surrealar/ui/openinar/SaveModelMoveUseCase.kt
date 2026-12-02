@@ -39,6 +39,18 @@ class SaveModelMoveUseCase @Inject constructor(private val repository: Coordinat
             applyMove(current,move,fallbackYawDeg,maxOf(nowMs,current.updatedAt+1))
         } ?: error("Point not found")
 
+    internal suspend fun receipt(operationId:String) = repository.placementReceipt(operationId)
+
+    /** The receipt and the guarded placement update are committed together. */
+    internal suspend fun saveJournaled(operationId:String,expected:Coordinate,move:ModelMove,
+        fallbackYawDeg:Float,nowMs:Long):CoordinateRepository.PlacementReceipt =
+        repository.commitPlacement(operationId,expected.id) { current ->
+            check(current==expected) { "Stored point changed; placement save refused" }
+            check(current.updatedAt<Long.MAX_VALUE)
+            require(listOf(move.eastM,move.northM,move.upM,move.yawDeg).all { it.isFinite() })
+            applyMove(current,move,fallbackYawDeg,maxOf(nowMs,current.updatedAt+1))
+        }
+
     internal companion object {
         /** [c] with [move] added to its model offsets; latitude, longitude and altitude are copied unchanged. */
         fun applyMove(c: Coordinate, move: ModelMove, fallbackYawDeg: Float, nowMs: Long): Coordinate = c.copy(

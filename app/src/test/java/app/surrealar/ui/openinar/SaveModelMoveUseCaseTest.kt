@@ -168,4 +168,25 @@ class SaveModelMoveUseCaseTest {
             assertEquals(changed,repo.store.single())
         }
     }
+    @Test fun journaledSaveReturnsOriginalReceiptAfterSubsequentEdit() = runTest {
+        val before=point(east=1.0).copy(updatedAt=42L)
+        val repo=FakeCoordinateRepository(listOf(before))
+        val save=SaveModelMoveUseCase(repo)
+        val id=java.util.UUID.randomUUID().toString()
+        val first=save.saveJournaled(id,before,ModelMove(eastM=.5f),0f,42L)
+        repo.updateById("p1") { it.copy(modelMoveEastM=3.0,updatedAt=44L) }
+        assertEquals(first,save.saveJournaled(id,before,ModelMove(eastM=.5f),0f,42L))
+        assertEquals(first,save.receipt(id))
+        assertEquals(3.0,repo.store.single().modelMoveEastM!!,0.0)
+    }
+
+    @Test fun failedJournaledSaveDoesNotPublishReceipt() = runTest {
+        val before=point()
+        val repo=FakeCoordinateRepository(listOf(before)).apply { failUpdate=IllegalStateException("disk full") }
+        val save=SaveModelMoveUseCase(repo)
+        val id=java.util.UUID.randomUUID().toString()
+        assertTrue(runCatching { save.saveJournaled(id,before,ModelMove(eastM=1f),0f,9L) }.isFailure)
+        assertNull(save.receipt(id))
+        assertEquals(before,repo.store.single())
+    }
 }
