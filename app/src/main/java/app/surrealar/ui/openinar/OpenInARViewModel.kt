@@ -192,11 +192,13 @@ class OpenInARViewModel @Inject constructor(
         val operation=java.util.UUID.randomUUID().toString()
         viewModelScope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             val result=kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                var prepared=false
                 try {
                     // Refuse to overwrite unresolved operations. A successful reconciliation
                     // of an earlier operation is not authorization to replay its adjustment.
                     RegistrationDraftStore.prepareSave(journal.context,journal.anchor,journal.modelId,
                         journal.hash,journal.pairs,journal.placement,operation)
+                    prepared=true
                     val receipt=saveModelMoveUseCase.saveJournaled(operation,
                         journal.anchor.toDomain(),request.move,fallbackYawDeg,
                         maxOf(System.currentTimeMillis(),request.startedAtMs))
@@ -215,8 +217,14 @@ class OpenInARViewModel @Inject constructor(
                         DiagnosticsLogger.e(DIAG_MOVE,"Placement save outcome unknown; reconcile draft",readError)
                         return@withContext Result.failure(PlacementSaveOutcomeUnknown(readError))
                     }
-                    if(receipt!=null && receipt.coordinateId==id) Result.success(receipt.committedRevision)
-                    else Result.failure(e)
+                    if(receipt!=null && receipt.coordinateId!=id)
+                        return@withContext Result.failure(PlacementSaveOutcomeUnknown(e))
+                    if(prepared) runCatching {
+                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id) { op ->
+                            check(op==operation); receipt!=null
+                        }
+                    }.onFailure { DiagnosticsLogger.e(DIAG_MOVE,"Placement journal cleanup deferred",it) }
+                    if(receipt!=null) Result.success(receipt.committedRevision) else Result.failure(e)
                 } finally { RegistrationDraftStore.releaseSave(id) }
             }
             if(kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive==true) onResult(result)

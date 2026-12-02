@@ -197,11 +197,15 @@ internal object RegistrationArchive {
         }
     }
 
-    fun restore(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String,revision:String,
-        altitudeMode:String,points:List<CoordinateEntity>,checkpoint:()->Unit = {}):SurveyReferenceController {
+    fun validateIdentity(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String) {
         require(record.getInt("version")==VERSION) { "Unsupported archive version" }
         require(record.getString("modelId")==modelId && record.getString("modelSha256")==hash) { "Model revision changed" }
         require(sameProvenance(record.getJSONObject("anchor"),provenance(anchor))) { "Anchor provenance changed" }
+    }
+
+    fun restore(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String,revision:String,
+        altitudeMode:String,points:List<CoordinateEntity>,checkpoint:()->Unit = {}):SurveyReferenceController {
+        validateIdentity(record,anchor,modelId,hash)
         val pointById=HashMap<String,CoordinateEntity>(points.size)
         points.forEach { checkpoint();pointById.putIfAbsent(it.id,it) }
         val c=SurveyReferenceController(anchor,revision,altitudeMode)

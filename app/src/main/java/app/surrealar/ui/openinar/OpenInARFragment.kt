@@ -3748,8 +3748,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             record.getJSONObject("sessionPlacement"),restoreBase,restoreAnchor.updatedAt,priorScale) else null
                         val referenceSnapshot=lastDbItems.map{it.coordinate.copy()}
                         val restoreAltitudeMode=altitudeMode
-                        val restored=withContext(Dispatchers.Default){RegistrationArchive.restore(record,
-                            restoreAnchor,modelId,hash,revision,restoreAltitudeMode,referenceSnapshot){operationJob?.ensureActive()}}
+                        val restored=withContext(Dispatchers.Default) {
+                            RegistrationArchive.validateIdentity(record,restoreAnchor,modelId,hash)
+                            if(draft && recovered!=null && record.getJSONArray("pairs").length()==0) null
+                            else RegistrationArchive.restore(record,restoreAnchor,modelId,hash,revision,
+                                restoreAltitudeMode,referenceSnapshot){operationJob?.ensureActive()}
+                        }
                         val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
                         val latestAfter=moveItem(id)
                         if(latestAfter==null || surveyReferences !== priorController ||
@@ -3762,7 +3766,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             hash!=filamentRenderer?.indexedModelFingerprint(id,path) || !hasLiveStoredAnchor(id)) {
                             showMoveMessage("Model or references changed while restoring; try again");return@launch
                         }
-                        if (draft) {
+                        if (draft && restored!=null) {
                             val resolution = filamentRenderer?.correspondenceResolution(id, path,
                                 restored.modelRevision, restored.frameId, recovered?.let { restoreBase+it.move } ?: effectivePlacement(latestAfter),
                                 arModelScale, restored.origin, restored.origin)
@@ -3775,7 +3779,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             applySessionMove(id,recovered.move)
                             recordRegistrationEdit(id,RegistrationHistory.EditEvent.RECOVER)
                         }
-                        checkpointRegistrationDraft(id, restored)
+                        restored?.let { checkpointRegistrationDraft(id,it) }
                         app.surrealar.util.ArSessionDiagnostics.registrationArchiveRestored=true
                         showMoveMessage(if(recovered!=null) "Draft placement and controls restored; calculate registration again" else "Control pairs restored; calculate registration again")
                     }catch(e:kotlinx.coroutines.CancellationException){throw e}

@@ -156,11 +156,13 @@ internal object RegistrationDraftStore {
             require(java.util.UUID.fromString(operationId).toString()==operationId)
             synchronized(lock) { pending.remove(anchor.id) }?.let(::writeOrThrow)
             val target=file(context,anchor.id)
-            if(exists(target)) require(!read(context,anchor.id).has("pendingSave")) {
-                "Previous placement save must be reconciled"
-            }
+            val previous=if(exists(target)) read(context,anchor.id) else null
+            require(previous?.has("pendingSave")!=true) { "Previous placement save must be reconciled" }
             val record=RegistrationArchive.draft(anchor,modelId,hash,pairs)
-                .put("sessionPlacement",RegistrationPlacementDraft.encode(
+            if(pairs.isEmpty() && previous!=null &&
+                runCatching { RegistrationArchive.validateIdentity(previous,anchor,modelId,hash) }.isSuccess)
+                record.put("pairs",previous.getJSONArray("pairs"))
+            record.put("sessionPlacement",RegistrationPlacementDraft.encode(
                     placement.base,anchor.updatedAt,placement.globalScale,placement.state))
                 .put("pendingSave",operationId)
             writeRecord(target,record)
