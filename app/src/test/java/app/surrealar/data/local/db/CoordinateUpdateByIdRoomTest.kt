@@ -95,4 +95,35 @@ class CoordinateUpdateByIdRoomTest {
     fun updateById_missingRow_returnsNull() = runBlocking {
         assertNull(repo.updateById("nope") { it.copy(name = "x") })
     }
+    @Test
+    fun receiptMakesReplayIdempotentAcrossLaterUpdates() = runBlocking {
+        repo.insert(point)
+        val dao = db.coordinateDao()
+        val operation = java.util.UUID.randomUUID().toString()
+        val receipt = dao.commitPlacementSave(operation,"p") {
+            it.copy(modelMoveEastM = 1.5,updatedAt = it.updatedAt+1)
+        }
+        repo.updateById("p") { it.copy(modelMoveEastM=2.5,updatedAt=it.updatedAt+1) }
+        val replay = dao.commitPlacementSave(operation,"p") { error("Must not execute replay") }
+        assertEquals(receipt,replay)
+        assertEquals(receipt,dao.placementSaveReceipt(operation))
+        assertEquals(2.5,repo.getById("p")!!.modelMoveEastM!!,0.0)
+        assertTrue(runCatching { dao.commitPlacementSave(operation,"other") { it } }.isFailure)
+    }
+
+    @Test
+    fun receiptFailureRollsBackCoordinateUpdate() = runBlocking {
+        repo.insert(point)
+        val dao = db.coordinateDao()
+        val before = dao.getById("p")
+        val operation = java.util.UUID.randomUUID().toString()
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TEMP TRIGGER fail_receipt BEFORE INSERT ON placement_save_receipts BEGIN SELECT RAISE(ABORT, 'boom'); END"
+        )
+        assertTrue(runCatching {
+            dao.commitPlacementSave(operation,"p") { it.copy(modelMoveEastM=9.0,updatedAt=it.updatedAt+1) }
+        }.isFailure)
+        assertEquals(before,dao.getById("p"))
+        assertNull(dao.placementSaveReceipt(operation))
+    }
 }

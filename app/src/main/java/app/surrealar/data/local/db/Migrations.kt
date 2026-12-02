@@ -207,3 +207,10 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
         db.execSQL("ALTER TABLE coordinates ADD COLUMN measurementSummaryJson TEXT")
     }
 }
+
+/** Placement save receipts are independent of coordinate imports and replacements. */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS placement_save_receipts (operationId TEXT NOT NULL, coordinateId TEXT NOT NULL, committedRevision INTEGER NOT NULL, PRIMARY KEY(operationId))")
+    }
+}
