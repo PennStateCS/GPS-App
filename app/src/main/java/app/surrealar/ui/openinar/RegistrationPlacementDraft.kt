@@ -9,12 +9,13 @@ import org.json.JSONObject
 internal object RegistrationPlacementDraft {
     data class State(val move: ModelMove, val history: PrecisionMoveEditor.History)
 
-    private fun moveValues(m: ModelMove) = listOf(m.eastM, m.northM, m.upM, m.yawDeg)
+    private fun canonical(v:Float)=if(v==0f) 0f else v
+    private fun moveValues(m: ModelMove) = listOf(m.eastM, m.northM, m.upM, m.yawDeg).map(::canonical)
     private fun placementValues(p: ModelPlacement) = listOf(
         p.scale, p.yawDeg, p.pitchDeg, p.rollDeg, p.verticalOffsetM,
         p.originOffsetXM, p.originOffsetYM, p.originOffsetZM,
         p.moveEastM, p.moveNorthM, p.moveUpM
-    )
+    ).map(::canonical)
 
     private fun encodeValues(values: List<Float>): JSONArray = JSONArray().apply {
         values.forEach { require(it.isFinite()); put(it.toDouble()) }
@@ -28,7 +29,7 @@ internal object RegistrationPlacementDraft {
             val result = value.toFloat()
             require(value.isFinite() && result.isFinite())
             require(result.toDouble() == value) { "Placement value is not an exact Float" }
-            result
+            canonical(result)
         }
     }
 
@@ -61,7 +62,7 @@ internal object RegistrationPlacementDraft {
 
     /** Refuse stale or malformed placement state before installing any move or history. */
     fun decode(record: JSONObject, base: ModelPlacement, updatedAt: Long, globalScale: Float): State {
-        require(record.get("version") == 1)
+        require((record.get("version") as? Number)?.toDouble() == 1.0)
         require(record.get("updatedAt") == updatedAt.toString()) { "Stored placement revision changed" }
         require(record.get("origin") == base.placementOrigin.name)
         require(decodeValues(record.getJSONArray("base"), 11) == placementValues(base)) {

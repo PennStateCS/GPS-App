@@ -1467,6 +1467,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     override fun onDestroyView() {
         closeRegistrationPreview()
+        moveTargetId?.let { id ->
+            precisionMove.finishGesture(moveSession.sessionMove(id))
+            surveyReferences?.let { if(currentControlSession(id,it)) checkpointRegistrationDraft(id,it) }
+        }
         surveyReferences = null
         super.onDestroyView()
         // Session-only moves end with the AR screen (saved moves are on the points).
@@ -3685,7 +3689,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
     }
 
-    private fun checkpointRegistrationDraft(id: String, controller: SurveyReferenceController) {
+    private fun checkpointRegistrationDraft(id: String, controller: SurveyReferenceController,
+        includePlacement:Boolean=moveTargetId==id) {
         if(moveSession.hasPendingSave(id)) return
         val appContext = context?.applicationContext ?: return
         val item = moveItem(id) ?: return
@@ -3694,7 +3699,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val hash = filamentRenderer?.indexedModelFingerprint(id, path) ?: return
         RegistrationDraftStore.checkpoint(appContext, item.coordinate.copy(), modelId, hash,
             RegistrationArchive.snapshotPairs(controller),
-            if (!moveSession.hasPendingSave(id) && moveTargetId==id) {
+            if (includePlacement && !moveSession.hasPendingSave(id)) {
                 RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
                     RegistrationPlacementDraft.State(moveSession.sessionMove(id),precisionMove.snapshotHistory()))
             } else null)
@@ -3717,6 +3722,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 val priorPairs = priorController?.manager?.snapshot()
                 val priorMove=moveSession.sessionMove(id)
                 val priorHistory=precisionMove.snapshotHistory()
+                if(precisionMove.gestureInProgress){showMoveMessage("Finish the current gesture first");return@setPositiveButton}
                 val priorScale=arModelScale
                 if(moveSession.hasPendingSave(id)){showMoveMessage("Wait for the placement save to finish");return@setPositiveButton}
                 registrationRestoreInFlight=true
@@ -3749,7 +3755,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         if(latestAfter==null || surveyReferences !== priorController ||
                             priorController?.manager?.snapshot() != priorPairs || moveTargetId!=id || moveSession.isConfirming ||
                             moveSession.hasPendingSave(id) || moveSession.sessionMove(id)!=priorMove ||
-                            precisionMove.snapshotHistory()!=priorHistory || arModelScale!=priorScale || latestAfter.placement!=restoreBase ||
+                            precisionMove.gestureInProgress || precisionMove.snapshotHistory()!=priorHistory || arModelScale!=priorScale || latestAfter.placement!=restoreBase ||
                             registrationRevision(id)!=revision || latestAfter.modelId!=modelId ||
                             latestAfter.coordinate!=restoreAnchor || lastDbItems.map{it.coordinate}!=referenceSnapshot ||
                             altitudeMode!=restoreAltitudeMode || currentFileHash!=hash ||
@@ -4768,10 +4774,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         closeRegistrationPreview()
         clearRegistrationOverlayCache()
         val move = moveSession.sessionMove(id)
+        val validController=surveyReferences?.takeIf { currentControlSession(id,it) }
         if (restore) moveSession.cancel() else moveSession.end()
         dismissMoveConfirm()
         val after = moveSession.sessionMove(id)
-        if(restore) surveyReferences?.let { checkpointRegistrationDraft(id,it) }
+        if(restore) precisionMove.start() else precisionMove.finishGesture(after)
+        validController?.let { checkpointRegistrationDraft(id,it,includePlacement=true) }
         leaveMoveMode()
         if (restore) moveItem(id)?.let { filamentRenderer?.updatePlacement(id, effectivePlacement(it)) }
         DiagnosticsLogger.i(DIAG, "AR model move ended coordinateId=$id reason=$reason moved=${!move.isZero} " +
@@ -4889,7 +4897,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     /** Sets [id]'s session move and re-renders it (main thread). */
     private fun applySessionMove(id: String, move: ModelMove) {
         moveSession.setSessionMove(id, move)
-        if(id==moveTargetId && !moveSession.hasPendingSave(id)) surveyReferences?.let { controller ->
+        if(id==moveTargetId && !precisionMove.gestureInProgress && !moveSession.hasPendingSave(id)) surveyReferences?.let { controller ->
             if(currentControlSession(id,controller)) checkpointRegistrationDraft(id,controller)
         }
         moveItem(id)?.let { filamentRenderer?.updatePlacement(id, effectivePlacement(it)) }

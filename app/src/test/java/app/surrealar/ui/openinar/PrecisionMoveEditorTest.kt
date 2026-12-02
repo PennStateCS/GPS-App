@@ -81,4 +81,13 @@ class PrecisionMoveEditorTest {
         editor.finishGesture(ModelMove(upM = 9f))
         assertEquals(snapshot, editor.snapshotHistory())
     }
+    @Test fun gestureFlagTracksOnlyActiveGesture() {
+        val editor=PrecisionMoveEditor()
+        assertFalse(editor.gestureInProgress)
+        editor.beginGesture(ModelMove())
+        assertTrue(editor.gestureInProgress)
+        editor.finishGesture(ModelMove(eastM=1f))
+        assertFalse(editor.gestureInProgress)
+        assertTrue(editor.canUndo)
+    }
 }

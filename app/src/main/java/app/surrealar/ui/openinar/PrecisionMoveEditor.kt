@@ -44,6 +44,7 @@ internal class PrecisionMoveEditor {
     private val undo=ArrayDeque<ModelMove>()
     private val redo=ArrayDeque<ModelMove>()
     private var gestureStart:ModelMove?=null
+    val gestureInProgress get()=gestureStart!=null
     val canUndo get()=undo.isNotEmpty()
     val canRedo get()=redo.isNotEmpty()
     fun start(){undo.clear();redo.clear();gestureStart=null;pivot=null;lockEast=false;lockNorth=false;lockUp=false;lockYaw=false;gesturesEnabled=true}

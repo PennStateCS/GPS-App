@@ -37,4 +37,10 @@ class RegistrationPlacementDraftTest {
         reject(encoded().put("redo", JSONArray().apply { repeat(65) { put(JSONArray(listOf(0,0,0,0))) } }))
         reject(encoded().put("version", 2))
     }
+    @Test fun signedZeroDoesNotInvalidateStoredBaseAfterJsonRoundTrip() {
+        val signed=base.copy(moveNorthM=-0f)
+        val encoded=RegistrationPlacementDraft.encode(signed,42L,1f,state)
+        assertEquals(state,RegistrationPlacementDraft.decode(
+            org.json.JSONObject(encoded.toString()),signed,42L,1f))
+    }
 }

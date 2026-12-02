@@ -98,9 +98,14 @@ internal object RegistrationDraftStore {
     private fun writeRecord(target:AtomicFile,record:JSONObject) {
         val bytes=record.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size<=MAX_BYTES)
+        val parent=requireNotNull(target.baseFile.parentFile)
+        check(parent.isDirectory || parent.mkdirs()) { "Could not create registration draft directory" }
         val stream=target.startWrite()
         try { stream.write(bytes);target.finishWrite(stream) }
         catch(e:Exception) { target.failWrite(stream);throw e }
+        check(target.baseFile.length()==bytes.size.toLong() && target.readFully().contentEquals(bytes)) {
+            "Registration draft write could not be verified"
+        }
     }
 
     /** Works even when the renderer or control session has already been detached. */
