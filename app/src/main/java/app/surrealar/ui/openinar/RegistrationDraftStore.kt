@@ -30,6 +30,8 @@ internal object RegistrationDraftStore {
     private val lock=Any()
     private val pending=LinkedHashMap<String,Checkpoint>()
     private var draining=false
+    // Process-wide exclusion; a recreated fragment cannot overwrite an in-flight save draft.
+    private val saving=mutableSetOf<String>()
 
     private fun file(context: Context, id: String): AtomicFile {
         val key = MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
@@ -42,6 +44,7 @@ internal object RegistrationDraftStore {
         val next=Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),placement?.detached())
         val launchWorker=synchronized(lock) {
             // Replacing a pending value also replaces an older write with a deletion, or vice versa.
+            if(anchor.id in saving) return
             pending[anchor.id]=next
             if(draining)false else { draining=true;true }
         }
@@ -70,6 +73,7 @@ internal object RegistrationDraftStore {
 
     private fun writeOrThrow(next:Checkpoint) {
             val target=file(next.context,next.anchor.id)
+            if(exists(target) && read(next.context,next.anchor.id).has("pendingSave")) return
             if(next.pairs.isEmpty() && next.placement==null) {
                 target.delete()
                 check(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
@@ -115,6 +119,7 @@ internal object RegistrationDraftStore {
         if(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
             !File(target.baseFile.path+".new").exists()) return@withContext
         val record=read(context,id)
+        check(!record.has("pendingSave")) { "Save journal requires reconciliation" }
         if(record.has("sessionPlacement")) {
             record.remove("sessionPlacement")
             if(record.getJSONArray("pairs").length()==0) {
@@ -128,12 +133,75 @@ internal object RegistrationDraftStore {
         }
     }
 
+    /** Claim before launching asynchronous work, including across fragment recreation. */
+    fun claimSave(id:String):Boolean = synchronized(lock) { saving.add(id) }
+    fun releaseSave(id:String) { synchronized(lock) { saving.remove(id) } }
+    fun saveInProgress(id:String):Boolean = synchronized(lock) { id in saving }
+
+    private fun exists(target:AtomicFile):Boolean =
+        target.baseFile.exists() || File(target.baseFile.path+".bak").exists() ||
+            File(target.baseFile.path+".new").exists()
+
+    /**
+     * Journal the exact adjustment and operation ID in the same atomic file as the draft.
+     * No database write is permitted before this returns. An unresolved earlier operation
+     * must be reconciled, not silently replaced.
+     */
+    suspend fun prepareSave(context:Context,anchor:CoordinateEntity,modelId:String,hash:String,
+        pairs:List<RegistrationArchive.CapturedPair>,placement:PlacementCheckpoint,operationId:String) =
+        withContext(dispatcher) {
+            require(saveInProgress(anchor.id))
+            require(java.util.UUID.fromString(operationId).toString()==operationId)
+            synchronized(lock) { pending.remove(anchor.id) }?.let(::writeOrThrow)
+            val target=file(context,anchor.id)
+            if(exists(target)) require(!read(context,anchor.id).has("pendingSave")) {
+                "Previous placement save must be reconciled"
+            }
+            val record=RegistrationArchive.draft(anchor,modelId,hash,pairs)
+                .put("sessionPlacement",RegistrationPlacementDraft.encode(
+                    placement.base,anchor.updatedAt,placement.globalScale,placement.state))
+                .put("pendingSave",operationId)
+            writeRecord(target,record)
+        }
+
+    /** Receipt lookup must be authoritative. A database read failure must propagate, never
+     * masquerade as absence of a receipt. Reconciliation never applies an adjustment. */
+    suspend fun reconcileSave(context:Context,id:String,receiptLookup:suspend (String)->Boolean):JSONObject? {
+        check(claimSave(id)) { "Placement save in progress" }
+        try {
+            val record=withContext(dispatcher) {
+                synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
+                if(exists(file(context,id))) read(context,id) else null
+            } ?: return null
+            if(!record.has("pendingSave")) return record
+            val operation=record.get("pendingSave") as? String ?: error("Invalid operation ID")
+            require(java.util.UUID.fromString(operation).toString()==operation)
+            val committed=receiptLookup(operation)
+            return withContext(dispatcher) {
+                val target=file(context,id)
+                val latest=read(context,id)
+                check(latest.get("pendingSave")==operation) { "Save journal changed" }
+                latest.remove("pendingSave")
+                if(committed) latest.remove("sessionPlacement")
+                if(latest.getJSONArray("pairs").length()==0 && !latest.has("sessionPlacement")) {
+                    target.delete()
+                    check(!exists(target)) { "Could not clear committed journal" }
+                    null
+                } else {
+                    writeRecord(target,latest)
+                    latest
+                }
+            }
+        } finally { releaseSave(id) }
+    }
+
     suspend fun load(context: Context, id: String): JSONObject = withContext(dispatcher) {
         // If a checkpoint was enqueued while load was being dispatched, observe the
         // latest queued value for this anchor before reading disk. The worker can
         // neither race nor overwrite this write on the serialized dispatcher.
         synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
-        read(context,id)
+        check(!saveInProgress(id)) { "Placement save in progress" }
+        read(context,id).also { check(!it.has("pendingSave")) { "Save journal requires reconciliation" } }
     }
 
     private fun read(context:Context,id:String):JSONObject = file(context, id).openRead().use { stream ->
