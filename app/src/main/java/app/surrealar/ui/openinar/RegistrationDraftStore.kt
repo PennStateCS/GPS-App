@@ -22,6 +22,8 @@ internal object RegistrationDraftStore {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private data class Checkpoint(val context:Context,val anchor:CoordinateEntity,val modelId:String,
         val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint?)
+    internal data class SaveJournal(val context:Context,val anchor:CoordinateEntity,val modelId:String,
+        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint)
     internal data class PlacementCheckpoint(val base:ModelPlacement,val globalScale:Float,
         val state:RegistrationPlacementDraft.State) {
         fun detached() = copy(state=state.copy(history=PrecisionMoveEditor.History(
@@ -168,7 +170,12 @@ internal object RegistrationDraftStore {
      * masquerade as absence of a receipt. Reconciliation never applies an adjustment. */
     suspend fun reconcileSave(context:Context,id:String,receiptLookup:suspend (String)->Boolean):JSONObject? {
         check(claimSave(id)) { "Placement save in progress" }
-        try {
+        try { return reconcileClaimedSave(context,id,receiptLookup) }
+        finally { releaseSave(id) }
+    }
+
+    suspend fun reconcileClaimedSave(context:Context,id:String,receiptLookup:suspend (String)->Boolean):JSONObject? {
+            check(saveInProgress(id))
             val record=withContext(dispatcher) {
                 synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
                 if(exists(file(context,id))) read(context,id) else null
@@ -192,7 +199,6 @@ internal object RegistrationDraftStore {
                     latest
                 }
             }
-        } finally { releaseSave(id) }
     }
 
     suspend fun load(context: Context, id: String): JSONObject = withContext(dispatcher) {

@@ -3724,14 +3724,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 val priorHistory=precisionMove.snapshotHistory()
                 if(precisionMove.gestureInProgress){showMoveMessage("Finish the current gesture first");return@setPositiveButton}
                 val priorScale=arModelScale
-                if(moveSession.hasPendingSave(id)){showMoveMessage("Wait for the placement save to finish");return@setPositiveButton}
+                if(moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id)){showMoveMessage("Wait for the placement save to finish");return@setPositiveButton}
                 registrationRestoreInFlight=true
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
                         val operationJob=coroutineContext[Job]
                         val (record,hash)=withContext(Dispatchers.IO){
                             val record = when {
-                                draft -> RegistrationDraftStore.load(ctx.applicationContext, id)
+                                draft -> viewModel.reconcilePlacementDraft(ctx.applicationContext,id) ?: error("No recoverable draft")
                                 historyRecord != null -> historyRecord
                                 else -> RegistrationArchive.load(ctx.applicationContext, id)
                             }
@@ -3754,7 +3754,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         val latestAfter=moveItem(id)
                         if(latestAfter==null || surveyReferences !== priorController ||
                             priorController?.manager?.snapshot() != priorPairs || moveTargetId!=id || moveSession.isConfirming ||
-                            moveSession.hasPendingSave(id) || moveSession.sessionMove(id)!=priorMove ||
+                            moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id) || moveSession.sessionMove(id)!=priorMove ||
                             precisionMove.gestureInProgress || precisionMove.snapshotHistory()!=priorHistory || arModelScale!=priorScale || latestAfter.placement!=restoreBase ||
                             registrationRevision(id)!=revision || latestAfter.modelId!=modelId ||
                             latestAfter.coordinate!=restoreAnchor || lastDbItems.map{it.coordinate}!=referenceSnapshot ||
@@ -4733,6 +4733,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Enters Move mode for [coordId]'s model (from the pin sheet's "Move model"). */
     private fun startModelMove(coordId: String) {
+        if(RegistrationDraftStore.saveInProgress(coordId) || moveSession.hasPendingSave(coordId)){showMoveMessage("Placement save in progress");return}
         val item = moveItem(coordId) ?: run { showMoveMessage("This point's model isn't in AR right now"); return }
         if (moveTargetId != null) endModelMove(restore = false, reason = "switched")
         moveSession.start(coordId)
@@ -4858,21 +4859,38 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 val appContext = context?.applicationContext
                 val registrationSave=surveyReferences!=null
                 val item = moveItem(req.id)
+                val path=item?.modelFilePath
+                val modelId=item?.modelId
+                val hash=path?.let { filamentRenderer?.indexedModelFingerprint(req.id,it) }
+                precisionMove.finishGesture(req.move)
+                val journal=if(appContext!=null && item!=null && modelId!=null && hash!=null) {
+                    RegistrationDraftStore.SaveJournal(appContext,item.coordinate.copy(),modelId,hash,
+                        surveyReferences?.let(RegistrationArchive::snapshotPairs).orEmpty(),
+                        RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
+                            RegistrationPlacementDraft.State(req.move,precisionMove.snapshotHistory())))
+                } else null
                 leaveMoveMode()
                 // The move is now a pending save: the model stays where it is on screen.
                 item?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it)) }
                 // A twist is added to the point's own yaw; this is the yaw used when it has none.
                 val fallbackYaw = item?.placement?.yawDeg ?: 0f
                 val provenance = MoveSaveProvenance(lastArQualityGood, lastGeoHAccM, lastGeoYawAccDeg, lastPlacedByTimeout)
-                viewModel.saveModelMove(req, fallbackYaw, provenance, beforeSave = {
-                    RegistrationDraftStore.invalidateExistingPlacementBeforeSave(requireNotNull(appContext),req.id)
-                }) { result ->
+                if(journal==null) {
+                    moveSession.saveFailed(req.id,req.token)
+                    showMoveMessage("Cannot prepare placement journal; kept for this session")
+                    return
+                }
+                viewModel.saveJournaledMove(req,journal,fallbackYaw,provenance) { result ->
                     result.onSuccess { updatedAt ->
                         moveSession.saveSucceeded(req.id, req.token, updatedAt)
                         if(registrationSave) recordRegistrationEdit(req.id,RegistrationHistory.EditEvent.SAVE)
                         showMoveMessage("Model placement saved to the point")
                     }.onFailure { err ->
-                        // Not stored: back to a session move so nothing visibly changes.
+                        // Unknown outcome must not return a potentially committed adjustment to the session.
+                        if(err is OpenInARViewModel.PlacementSaveOutcomeUnknown) {
+                            showMoveMessage("Save outcome unknown; reopen AR and resume draft")
+                            return@saveJournaledMove
+                        }
                         moveSession.saveFailed(req.id, req.token)
                         moveItem(req.id)?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it)) }
                         if (req.id == moveTargetId) updateMovePanel()

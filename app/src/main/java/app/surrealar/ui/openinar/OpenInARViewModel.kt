@@ -3,6 +3,7 @@ package app.surrealar.ui.openinar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.surrealar.data.local.entity.CoordinateEntity
+import app.surrealar.data.repository.mapper.toDomain
 import app.surrealar.domain.repository.ArDisplaySettingsRepository
 import app.surrealar.domain.repository.ArVisibilitySettingsRepository
 import app.surrealar.domain.repository.GnssReceiverSettingsRepository
@@ -171,6 +172,58 @@ class OpenInARViewModel @Inject constructor(
             }
             if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) onResult(result)
         }
+
+    internal class PlacementSaveOutcomeUnknown(cause:Throwable):IllegalStateException("Save outcome unknown; reopen AR and resume draft",cause)
+
+    internal suspend fun reconcilePlacementDraft(context:android.content.Context,id:String):org.json.JSONObject? =
+        RegistrationDraftStore.reconcileSave(context,id) { op ->
+            saveModelMoveUseCase.receipt(op)?.let {
+                check(it.coordinateId==id) { "Receipt belongs to another point" };true
+            } ?: false
+        }
+
+    internal fun saveJournaledMove(request:MoveSessionController.SaveRequest,
+        journal:RegistrationDraftStore.SaveJournal,fallbackYawDeg:Float,
+        provenance:MoveSaveProvenance,onResult:(Result<Long>)->Unit) {
+        val id=request.id
+        if(!RegistrationDraftStore.claimSave(id)) {
+            onResult(Result.failure(IllegalStateException("Placement save already in progress")));return
+        }
+        val operation=java.util.UUID.randomUUID().toString()
+        viewModelScope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            val result=kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                try {
+                    // Refuse to overwrite unresolved operations. A successful reconciliation
+                    // of an earlier operation is not authorization to replay its adjustment.
+                    RegistrationDraftStore.prepareSave(journal.context,journal.anchor,journal.modelId,
+                        journal.hash,journal.pairs,journal.placement,operation)
+                    val receipt=saveModelMoveUseCase.saveJournaled(operation,
+                        journal.anchor.toDomain(),request.move,fallbackYawDeg,
+                        maxOf(System.currentTimeMillis(),request.startedAtMs))
+                    // Commit is authoritative even if cleanup fails; the journal remains recoverable.
+                    runCatching {
+                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id) { op ->
+                            check(op==operation);true
+                        }
+                    }.onFailure { DiagnosticsLogger.e(DIAG_MOVE,"Placement committed; journal cleanup deferred",it) }
+                    Result.success(receipt.committedRevision)
+                } catch(e:Exception) {
+                    // A failed transaction may be ambiguous at the caller boundary. Resolve
+                    // only from the durable receipt; leave the journal intact on read failure.
+                    val receipt=try { saveModelMoveUseCase.receipt(operation) }
+                    catch(readError:Exception) {
+                        DiagnosticsLogger.e(DIAG_MOVE,"Placement save outcome unknown; reconcile draft",readError)
+                        return@withContext Result.failure(PlacementSaveOutcomeUnknown(readError))
+                    }
+                    if(receipt!=null && receipt.coordinateId==id) Result.success(receipt.committedRevision)
+                    else Result.failure(e)
+                } finally { RegistrationDraftStore.releaseSave(id) }
+            }
+            if(kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive==true) onResult(result)
+        }
+        // UNDISPATCHED enters the non-cancellable body before the caller can recreate the view.
+        // The finally block owns the lease; do not release it from a stale completion callback.
+    }
 
     fun cycleDistanceFilter() {
         _distanceFilterIndex.update { (it + 1) % DISTANCE_FILTER_STEPS.size }
