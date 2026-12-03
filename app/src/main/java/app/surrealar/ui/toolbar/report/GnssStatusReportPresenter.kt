@@ -121,10 +121,16 @@ object GnssStatusReportPresenter {
     fun homeStatus(i: GnssReportInputs): HomeFieldStatusMapper.FieldStatus? {
         val inputs = i.frame?.inputs ?: return null
         val receiver = i.receiver ?: return null
+        // Attribute the fix the FRAME is displaying. The toolbar pipeline samples at 250 ms, so inputs.fix is an
+        // older Fix instance than the live liveSource flow (updates per fix); AttributedFix requires
+        // live.fix === fix, so the raw i.live would fail that identity almost every frame and the headline would
+        // flap "Waiting for position" ↔ "High accuracy". Substituting the frame's fix (kind/identity/transition
+        // unchanged) attributes the exact observation shown — the toolbar already validated it as live.
+        val live = i.live.copy(fix = inputs.fix)
         return HomeFieldStatusMapper.map(HomeFieldStatusInputs.build(
             snapshot = FixSnapshots.of(inputs.fix), fixProvider = inputs.fix?.provider, source = inputs.source,
             receiver = receiver, diag = i.diag, sky = inputs.sky, conn = i.selection, tilt = i.tilt,
-            recentParseErrors = i.recentParseErrors, liveSource = i.live,
+            recentParseErrors = i.recentParseErrors, liveSource = live,
             toolbarCorrection = app.surrealar.ui.home.HomeToolbarCorrection.of(i.frame),
             nativeFix=inputs.fix,
         ))

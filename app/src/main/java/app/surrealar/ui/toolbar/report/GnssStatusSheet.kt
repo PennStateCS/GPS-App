@@ -53,7 +53,7 @@ class GnssStatusSheet : AppCompatDialogFragment() {
     private var rows: LinearLayout? = null
     private var last: GnssStatusReport? = null
     private var builtShape: List<String>? = null
-    private var builtTwoColumns = false
+    private var builtColumns = 1
     private val rowViews = mutableMapOf<String, View>()
     private val headerViews = mutableMapOf<String, TextView>()
     private val expanded = mutableSetOf<String>()
@@ -106,7 +106,7 @@ class GnssStatusSheet : AppCompatDialogFragment() {
         val window = dialog?.window ?: return
         val dm = resources.displayMetrics
         val anchorY = (arguments?.getInt(ARG_ANCHOR_Y, 0) ?: 0).coerceAtLeast(0)
-        val widthDp = if (twoColumns()) WIDE_MAX_WIDTH_DP else ReceiverPickerSheet.MAX_WIDTH_DP
+        val widthDp = if (columnCount() > 1) WIDE_MAX_WIDTH_DP else ReceiverPickerSheet.MAX_WIDTH_DP
         val width = minOf((widthDp * dm.density).toInt(), dm.widthPixels)
         val margin = (8 * dm.density).toInt()
         val minH = (120 * dm.density).toInt()
@@ -175,7 +175,7 @@ class GnssStatusSheet : AppCompatDialogFragment() {
                 if (r.showingLatLon) "latitude and longitude" else "grid coordinates")
         }
         val shape = shapeOf(r)
-        if (shape == builtShape && twoColumns() == builtTwoColumns && container.childCount > 0) updateInPlace(r)
+        if (shape == builtShape && columnCount() == builtColumns && container.childCount > 0) updateInPlace(r)
         else rebuild(container, r)
     }
 
@@ -201,28 +201,40 @@ class GnssStatusSheet : AppCompatDialogFragment() {
         }
     }
 
-    private fun twoColumns(): Boolean = resources.configuration.screenWidthDp >= ReceiverPickerSheet.EXPANDED_FROM_DP
+    /**
+     * How many columns the report grid uses: 1 on phones, 2 or 3 on tablets (smallestWidth ≥ 600 dp), chosen by the
+     * width available so each column keeps ~[COLUMN_MIN_DP]. On this tablet size and larger the report fills three
+     * columns, so it fits without a tall single-column scroll; smaller tablets get two. Capped at [WIDE_MAX_WIDTH_DP]
+     * (the sheet's own maximum width).
+     */
+    private fun columnCount(): Int {
+        val cfg = resources.configuration
+        if (cfg.smallestScreenWidthDp < 600) return 1
+        return (cfg.screenWidthDp.coerceAtMost(WIDE_MAX_WIDTH_DP) / COLUMN_MIN_DP).coerceIn(1, 3)
+    }
 
     private fun rebuild(container: LinearLayout, r: GnssStatusReport, focusSection: String? = null) {
         val ctx = container.context
         val scroll = view as? androidx.core.widget.NestedScrollView
         val scrollY = scroll?.scrollY ?: 0
         builtShape = shapeOf(r)
-        builtTwoColumns = twoColumns()
+        val columns = columnCount()
+        builtColumns = columns
         rowViews.clear()
         headerViews.clear()
         container.removeAllViews()
-        if (!builtTwoColumns) buildSections(container, r.sections)
+        if (columns <= 1) buildSections(container, r.sections)
         else {
-            // Tablets: two balanced columns of whole sections (same split as Receiver details).
+            // Tablets: 2–3 balanced columns of whole sections (same greedy split as Receiver details), so the
+            // whole report fits without a tall single-column scroll.
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            val cols = List(2) {
+            val cols = List(columns) {
                 LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
                     .also { row.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) }
             }
             val split = app.surrealar.ui.settings.receiver.ReceiverDetailsColumns.split(r.sections.map { s ->
                 1 + if (!s.collapsible || s.id in expanded) s.rows.size else 0
-            })
+            }, columns)
             cols.forEachIndexed { c, col -> buildSections(col, r.sections.filterIndexed { i, _ -> split[i] == c }) }
             container.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
@@ -301,8 +313,11 @@ class GnssStatusSheet : AppCompatDialogFragment() {
         const val TAG = "GnssStatusSheet"
         private const val KEY_EXPANDED = "gnss_report_expanded"
         private const val ARG_ANCHOR_Y = "anchor_y"
-        /** Maximum sheet width with two columns (tablets). */
+        /** Maximum sheet width with two or three columns (tablets). */
         const val WIDE_MAX_WIDTH_DP = 1200
+
+        /** Target minimum width (dp) per report column; the column count divides the sheet width by this. */
+        private const val COLUMN_MIN_DP = 230
 
         /** @param anchorY the toolbar's bottom edge in screen pixels — the drawer's top is placed there. */
         fun newInstance(anchorY: Int): GnssStatusSheet = GnssStatusSheet().apply {

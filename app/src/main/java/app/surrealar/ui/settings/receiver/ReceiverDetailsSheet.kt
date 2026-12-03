@@ -314,11 +314,17 @@ internal object DetailsRowKeys {
 /** Pure column assignment for the two-column details layout (tablets). */
 internal object ReceiverDetailsColumns {
     /**
-     * Column (0 or 1) for each section, given its height in rows ([weights], header included). Sections stay whole
-     * and in order within each column; each goes to the column that is shorter so far (ties: the left one).
+     * Column index (0-based, into [columns] columns) for each section, given its height in rows ([weights], header
+     * included). Sections stay whole and in order within each column; each goes to the column that is shorter so far
+     * (ties: the left one). [columns] defaults to 2 (Receiver details); the GNSS status report passes up to 3.
      */
-    fun split(weights: List<Int>): List<Int> {
-        val h = intArrayOf(0, 0)
-        return weights.map { w -> (if (h[1] < h[0]) 1 else 0).also { h[it] += w } }
+    fun split(weights: List<Int>, columns: Int = 2): List<Int> {
+        val h = IntArray(columns.coerceAtLeast(1))
+        return weights.map { w ->
+            var c = 0
+            for (i in 1 until h.size) if (h[i] < h[c]) c = i
+            h[c] += w
+            c
+        }
     }
 }

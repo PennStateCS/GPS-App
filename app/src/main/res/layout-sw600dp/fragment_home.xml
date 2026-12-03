@@ -181,11 +181,13 @@
             </LinearLayout>
 
             <!-- Right Column: Insights Card. wrap_content so it sizes to all four cards and drives the row
-                 height (the left/map column no longer stretches, so match_parent here would collapse it). -->
+                 height (the left/map column no longer stretches, so match_parent here would collapse it).
+                 Weight 2 vs the map's 3 → right column is 40% of the row (the map 60%): wide enough that
+                 the Field Status values and chips stop wrapping so tightly on this tablet width. -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
+                android:layout_weight="2"
                 android:layout_marginStart="6dp"
                 android:orientation="vertical">
 

@@ -87,6 +87,19 @@ class GnssStatusReportPresenterTest {
         assertEquals("Aging above 10 s · stale above 15 s", value(aging, "corrections", "Limits"))
     }
 
+    @Test fun `headline stays stable when the live source holds a newer fix instance than the frame (no flicker)`() {
+        // Regression: the toolbar frame is sampled (older Fix instance) while liveSource streams the latest fix,
+        // so frame.inputs.fix and i.live.fix are different instances. AttributedFix requires live.fix === fix, so
+        // the report must attribute the fix the FRAME displays — otherwise the headline flaps
+        // "Waiting for position" ↔ "High accuracy" every fix. Both the report and the Home headline must read live.
+        val frameFix = ReceiverUiFixtures.fix()
+        val newerLiveFix = frameFix.copy()   // identical values, different instance (as the live flow would hold)
+        val inputs = GnssReportFixtures.inputs(GnssReportFixtures.frame(frameFix), GnssReportFixtures.live(newerLiveFix))
+        assertEquals("High accuracy", GnssStatusReportPresenter.build(inputs).headline)
+        assertEquals("High accuracy", GnssStatusReportPresenter.homeStatus(inputs)!!.headline)
+        assertEquals("External receiver", value(GnssStatusReportPresenter.build(inputs), "receiver", "Source"))
+    }
+
     @Test fun `switching - no fix from the previous receiver, selected receiver labelled as not live`() {
         val frame = GnssReportFixtures.frame(ReceiverUiFixtures.fix(),
             live = ToolbarLiveSource(LiveSourceKind.NONE, SourceTransition.Switching(ReceiverUiFixtures.TARGET)))
