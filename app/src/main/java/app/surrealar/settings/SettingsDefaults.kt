@@ -31,7 +31,8 @@ object SettingsDefaults {
 
     /**
      * Generic external TCP port fallback used when the port field is empty/unset. Reach profiles
-     * apply their own default ([ExternalReceiverProfile.defaultPort] = 9001) when selected.
+     * apply their own default ([ExternalReceiverProfile.defaultPort] = 9000, the Emlid NMEA
+     * position-streaming port) when selected.
      */
     const val externalTcpPort = 9000
 

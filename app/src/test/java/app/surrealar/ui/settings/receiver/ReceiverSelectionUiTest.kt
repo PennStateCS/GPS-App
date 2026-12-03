@@ -257,7 +257,7 @@ class ReceiverSelectionUiTest {
         val d = showManual()
         val port = d.view(R.id.edit_manual_port) as EditText
         val type = d.view(R.id.dropdown_manual_type) as AutoCompleteTextView
-        assertEquals("prefilled from the profile default", "9001", port.text.toString())
+        assertEquals("prefilled from the profile default (Emlid NMEA port)", "9000", port.text.toString())
         type.onItemClickListener.onItemClick(null, null, ManualReceiverInput.types.indexOf(ExternalReceiverProfile.GENERIC_NMEA_TCP), 0)
         assertEquals("a default port follows the type", "9000", port.text.toString())
         assertEquals("Generic NMEA: the app only reads NMEA from this port and sends no other requests.",
@@ -273,6 +273,9 @@ class ReceiverSelectionUiTest {
         (d.view(R.id.edit_manual_host) as EditText).setText("192.168.42.7")
         val type = d.view(R.id.dropdown_manual_type) as AutoCompleteTextView
         type.onItemClickListener.onItemClick(null, null, ManualReceiverInput.types.indexOf(ExternalReceiverProfile.GENERIC_NMEA_TCP), 0)
+        // workingExternal() saved a :9001 target; 9001 is no longer any profile's default, so it is kept as a custom
+        // port across the type switch. Enter the NMEA port the generic receiver is actually streaming on.
+        (d.view(R.id.edit_manual_port) as EditText).setText("9000")
         (d.dialog as AlertDialog).getButton(DialogInterface.BUTTON_NEUTRAL).performClick()
         idleMain()
         assertEquals(1, probe.tcpCalls)

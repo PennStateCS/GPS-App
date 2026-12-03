@@ -60,9 +60,11 @@ class SettingsDefaultsTest {
     }
 
     @Test
-    fun `RS4 and RS4 Pro profiles default to port 9001`() {
-        assertEquals(9001, ExternalReceiverProfile.REACH_RS4.defaultPort)
-        assertEquals(9001, ExternalReceiverProfile.REACH_RS4_PRO.defaultPort)
+    fun `every receiver profile defaults to the Emlid NMEA position-streaming port 9000`() {
+        // 9000 is Emlid's NMEA position-streaming output; 9001 is the base/corrections (RTCM) port.
+        assertEquals(9000, ExternalReceiverProfile.REACH_RS2_PLUS.defaultPort)
+        assertEquals(9000, ExternalReceiverProfile.REACH_RS4.defaultPort)
+        assertEquals(9000, ExternalReceiverProfile.REACH_RS4_PRO.defaultPort)
         assertEquals(9000, ExternalReceiverProfile.GENERIC_NMEA_TCP.defaultPort)
     }
 }
