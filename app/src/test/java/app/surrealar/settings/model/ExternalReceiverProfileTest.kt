@@ -27,39 +27,40 @@ class ExternalReceiverProfileTest {
     }
 
     @Test
-    fun rs4Profiles_defaultToPort9001_withSetupHint() {
-        assertEquals(9001, ExternalReceiverProfile.REACH_RS4.defaultPort)
-        assertEquals(9001, ExternalReceiverProfile.REACH_RS4_PRO.defaultPort)
+    fun allProfilesDefaultTo9000_theEmlidNmeaPositionStreamingPort() {
+        // 9000 is Emlid's NMEA position-streaming output; 9001 is the base/corrections (RTCM) port.
+        ExternalReceiverProfile.entries.forEach { assertEquals(9000, it.defaultPort) }
         assert(ExternalReceiverProfile.REACH_RS4.hint!!.contains("Position Streaming", ignoreCase = true))
         assert(ExternalReceiverProfile.REACH_RS4_PRO.hint!!.contains("NMEA", ignoreCase = true))
-    }
-
-    @Test
-    fun rs2AndGeneric_haveNoHint_andGenericUses9000() {
         assertNull(ExternalReceiverProfile.REACH_RS2_PLUS.hint)
         assertNull(ExternalReceiverProfile.GENERIC_NMEA_TCP.hint)
-        assertEquals(9000, ExternalReceiverProfile.GENERIC_NMEA_TCP.defaultPort)
-        assertEquals(9001, ExternalReceiverProfile.REACH_RS2_PLUS.defaultPort)
     }
 
     @Test
-    fun portForProfileChange_keepsCustomPort() {
-        // 2947 is not any profile's default → custom → preserved.
-        assertEquals(2947, ExternalReceiverProfile.portForProfileChange(2947, ExternalReceiverProfile.REACH_RS4))
+    fun portForProfileChange_preservesAUserTypedPortAcrossProfileSwitch() {
+        // Regression: a port the user typed must survive a profile switch, even one (9001) that
+        // used to be a profile default. Previously 9000/9001 were clobbered to the new default.
+        assertEquals(9001, ExternalReceiverProfile.portForProfileChange(
+            9001, ExternalReceiverProfile.REACH_RS2_PLUS, ExternalReceiverProfile.REACH_RS4))
+        assertEquals(2947, ExternalReceiverProfile.portForProfileChange(
+            2947, ExternalReceiverProfile.GENERIC_NMEA_TCP, ExternalReceiverProfile.REACH_RS4_PRO))
     }
 
     @Test
-    fun portForProfileChange_appliesNewDefaultWhenAtAProfileDefault() {
-        assertEquals(9001, ExternalReceiverProfile.portForProfileChange(9000, ExternalReceiverProfile.REACH_RS4))
-        assertEquals(9001, ExternalReceiverProfile.portForProfileChange(9001, ExternalReceiverProfile.REACH_RS4_PRO))
-        assertEquals(9000, ExternalReceiverProfile.portForProfileChange(9001, ExternalReceiverProfile.GENERIC_NMEA_TCP))
+    fun portForProfileChange_appliesNewDefaultWhenStillFollowingThePreviousDefault() {
+        // currentPort equals the previous profile's default → not customized → take the new default.
+        assertEquals(9000, ExternalReceiverProfile.portForProfileChange(
+            9000, ExternalReceiverProfile.REACH_RS2_PLUS, ExternalReceiverProfile.REACH_RS4))
     }
 
     @Test
     fun portForProfileChange_appliesNewDefaultForNullOrInvalid() {
-        assertEquals(9001, ExternalReceiverProfile.portForProfileChange(null, ExternalReceiverProfile.REACH_RS4))
-        assertEquals(9001, ExternalReceiverProfile.portForProfileChange(0, ExternalReceiverProfile.REACH_RS4))
-        assertEquals(9000, ExternalReceiverProfile.portForProfileChange(70000, ExternalReceiverProfile.GENERIC_NMEA_TCP))
+        assertEquals(9000, ExternalReceiverProfile.portForProfileChange(
+            null, ExternalReceiverProfile.GENERIC_NMEA_TCP, ExternalReceiverProfile.REACH_RS4))
+        assertEquals(9000, ExternalReceiverProfile.portForProfileChange(
+            0, ExternalReceiverProfile.REACH_RS2_PLUS, ExternalReceiverProfile.REACH_RS4))
+        assertEquals(9000, ExternalReceiverProfile.portForProfileChange(
+            70000, ExternalReceiverProfile.REACH_RS4, ExternalReceiverProfile.GENERIC_NMEA_TCP))
     }
 
     @Test

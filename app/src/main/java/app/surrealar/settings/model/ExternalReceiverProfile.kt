@@ -17,7 +17,9 @@ import io.github.pennstatecs.geokit.receiver.emlid.nmea.EmlidNmea
  * GNSS source.
  *
  * Persisted by [prefKey] (a stable string) in DataStore; never rename the keys. Default is
- * [REACH_RS2_PLUS] so existing installs keep their current "RS2+" labelling and 9001 port.
+ * [REACH_RS2_PLUS] so existing installs keep their current "RS2+" labelling. The default TCP port
+ * is 9000 — Emlid's position-streaming / NMEA output; 9001 is typically the base/corrections
+ * (RTCM) output, not NMEA.
  */
 enum class ExternalReceiverProfile(
     val prefKey: String,
@@ -66,7 +68,7 @@ enum class ExternalReceiverProfile(
         prefKey = "reach_rs2_plus",
         label = "Emlid Reach RS2+",
         shortLabel = "RS2+",
-        defaultPort = 9001,
+        defaultPort = 9000,
         hint = null,
         vendor = ReceiverVendor.EMLID,
         accuracyClass = AccuracyClass.SURVEY_MULTIBAND,
@@ -78,7 +80,7 @@ enum class ExternalReceiverProfile(
         prefKey = "reach_rs4",
         label = "Emlid Reach RS4",
         shortLabel = "RS4",
-        defaultPort = 9001,
+        defaultPort = 9000,
         hint = "Configure Emlid Flow → Position Streaming 1 as a TCP server with NMEA format.",
         vendor = ReceiverVendor.EMLID,
         accuracyClass = AccuracyClass.SURVEY_MULTIBAND,
@@ -90,7 +92,7 @@ enum class ExternalReceiverProfile(
         prefKey = "reach_rs4_pro",
         label = "Emlid Reach RS4 Pro",
         shortLabel = "RS4 Pro",
-        defaultPort = 9001,
+        defaultPort = 9000,
         hint = "Configure Emlid Flow → Position Streaming 1 as a TCP server with NMEA format.",
         vendor = ReceiverVendor.EMLID,
         accuracyClass = AccuracyClass.SURVEY_MULTIBAND,
@@ -120,15 +122,17 @@ enum class ExternalReceiverProfile(
             entries.fold(emptyMap()) { acc, p -> acc + p.extraParsers() }
 
         /**
-         * The port to use after the user switches to [newProfile]. Applies the new profile's
-         * [defaultPort] only when [currentPort] is missing/invalid or was still at *some* profile's
-         * default (i.e. not user-customized). A genuinely custom port is preserved — switching
-         * profiles never silently overwrites it.
+         * The port to use after the user switches from [previousProfile] to [newProfile]. Applies the
+         * new profile's [defaultPort] only when [currentPort] is missing/invalid or was still following
+         * the previous profile's default (i.e. not user-customized). A port the user typed is preserved
+         * even when it happens to equal some profile's default (e.g. 9000) — switching profiles never
+         * silently overwrites it.
          */
-        fun portForProfileChange(currentPort: Int?, newProfile: ExternalReceiverProfile): Int {
-            val isCustom = currentPort != null && currentPort in 1..65535 &&
-                entries.none { it.defaultPort == currentPort }
-            return if (isCustom) currentPort!! else newProfile.defaultPort
+        fun portForProfileChange(currentPort: Int?, previousProfile: ExternalReceiverProfile,
+            newProfile: ExternalReceiverProfile): Int {
+            val following = currentPort == null || currentPort !in 1..65535 ||
+                currentPort == previousProfile.defaultPort
+            return if (following) newProfile.defaultPort else currentPort
         }
     }
 }

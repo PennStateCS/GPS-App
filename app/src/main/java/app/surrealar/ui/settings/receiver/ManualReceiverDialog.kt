@@ -96,8 +96,10 @@ class ManualReceiverDialog : DialogFragment() {
         typeDropdown.setOnItemClickListener { _, _, position, _ ->
             val p = types.getOrNull(position) ?: return@setOnItemClickListener
             if (p == selected) return@setOnItemClickListener
+            val previous = selected
             selected = p
-            portEdit.setText(ExternalReceiverProfile.portForProfileChange(ManualReceiverInput.parsePort(portEdit.text?.toString()), p).toString())
+            portEdit.setText(ExternalReceiverProfile.portForProfileChange(
+                ManualReceiverInput.parsePort(portEdit.text?.toString()), previous, p).toString())
             updateHint()
             clearResult()
         }
