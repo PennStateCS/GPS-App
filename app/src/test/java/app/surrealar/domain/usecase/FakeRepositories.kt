@@ -36,6 +36,16 @@ class FakeCoordinateRepository(initial: List<Coordinate> = emptyList()) : Coordi
         insert(updated)
         return updated
     }
+    private val receipts=mutableMapOf<String,CoordinateRepository.PlacementReceipt>()
+    override suspend fun placementReceipt(operationId:String)=receipts[operationId]
+    override suspend fun commitPlacement(operationId:String,id:String,
+        transform:(Coordinate)->Coordinate):CoordinateRepository.PlacementReceipt {
+        receipts[operationId]?.let { require(it.coordinateId==id); return it }
+        val updated=requireNotNull(updateById(id,transform))
+        return CoordinateRepository.PlacementReceipt(operationId,id,updated.updatedAt).also {
+            receipts[operationId]=it
+        }
+    }
     override suspend fun deleteById(id: String) { store.removeAll { it.id == id } }
     override suspend fun deleteAll() { deleteAllCount++; store.clear() }
     var replaceAllCount = 0

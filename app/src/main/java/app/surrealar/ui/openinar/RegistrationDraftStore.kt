@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import android.util.Log
 import app.surrealar.data.local.entity.CoordinateEntity
 import io.github.pennstatecs.geokit.models.glb.BoundedJson
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,10 +21,19 @@ internal object RegistrationDraftStore {
     private val dispatcher = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private data class Checkpoint(val context:Context,val anchor:CoordinateEntity,val modelId:String,
-        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>)
+        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint?)
+    internal data class SaveJournal(val context:Context,val anchor:CoordinateEntity,val modelId:String,
+        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint)
+    internal data class PlacementCheckpoint(val base:ModelPlacement,val globalScale:Float,
+        val state:RegistrationPlacementDraft.State) {
+        fun detached() = copy(state=state.copy(history=PrecisionMoveEditor.History(
+            state.history.undo.toList(),state.history.redo.toList())))
+    }
     private val lock=Any()
     private val pending=LinkedHashMap<String,Checkpoint>()
     private var draining=false
+    // Process-wide exclusion; a recreated fragment cannot overwrite an in-flight save draft.
+    private val saving=mutableSetOf<String>()
 
     private fun file(context: Context, id: String): AtomicFile {
         val key = MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
@@ -32,10 +42,11 @@ internal object RegistrationDraftStore {
     }
 
     fun checkpoint(context: Context, anchor: CoordinateEntity, modelId: String, hash: String,
-        pairs: List<RegistrationArchive.CapturedPair>) {
-        val next=Checkpoint(context.applicationContext,anchor,modelId,hash,pairs.toList())
+        pairs: List<RegistrationArchive.CapturedPair>, placement:PlacementCheckpoint?=null) {
+        val next=Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),placement?.detached())
         val launchWorker=synchronized(lock) {
             // Replacing a pending value also replaces an older write with a deletion, or vice versa.
+            if(anchor.id in saving) return
             pending[anchor.id]=next
             if(draining)false else { draining=true;true }
         }
@@ -58,28 +69,150 @@ internal object RegistrationDraftStore {
     }
 
     private fun write(next:Checkpoint) {
-        try {
+        try { writeOrThrow(next) }
+        catch(e:Exception) { Log.w("RegistrationDraft","Could not checkpoint registration draft") }
+    }
+
+    private fun writeOrThrow(next:Checkpoint) {
             val target=file(next.context,next.anchor.id)
-            if(next.pairs.isEmpty())target.delete()
-            else {
-                val bytes=RegistrationArchive.draft(next.anchor,next.modelId,next.hash,next.pairs)
-                    .toString().toByteArray(Charsets.UTF_8)
-                require(bytes.size<=MAX_BYTES)
-                val stream=target.startWrite()
-                try { stream.write(bytes);target.finishWrite(stream) }
-                catch(e:Exception) { target.failWrite(stream);throw e }
+            if(exists(target) && read(next.context,next.anchor.id).has("pendingSave")) return
+            if(next.pairs.isEmpty() && next.placement==null) {
+                target.delete()
+                check(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
+                    !File(target.baseFile.path+".new").exists()) { "Could not clear registration draft" }
             }
-        } catch(e:Exception) {
-            Log.w("RegistrationDraft","Could not checkpoint registration draft")
+            else {
+                val record=RegistrationArchive.draft(next.anchor,next.modelId,next.hash,next.pairs)
+                next.placement?.let { p ->
+                    record.put("sessionPlacement",RegistrationPlacementDraft.encode(
+                        p.base,next.anchor.updatedAt,p.globalScale,p.state))
+                }
+                writeRecord(target,record)
+            }
+    }
+
+    /** Durable barrier before a database save: replace any recoverable move with pairs only.
+     * Failure propagates to the caller; the database save must not start in that case.
+     * Callers must block new placement checkpoints for this anchor until the save settles.
+     */
+    suspend fun invalidatePlacementBeforeSave(context:Context,anchor:CoordinateEntity,modelId:String,
+        hash:String,pairs:List<RegistrationArchive.CapturedPair>) = withContext(dispatcher) {
+        synchronized(lock) { pending.remove(anchor.id) }
+        writeOrThrow(Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),null))
+    }
+
+    private fun writeRecord(target:AtomicFile,record:JSONObject) {
+        val bytes=record.toString().toByteArray(Charsets.UTF_8)
+        require(bytes.size<=MAX_BYTES)
+        val parent=requireNotNull(target.baseFile.parentFile)
+        check(parent.isDirectory || parent.mkdirs()) { "Could not create registration draft directory" }
+        val stream=target.startWrite()
+        try { stream.write(bytes);target.finishWrite(stream) }
+        catch(e:Exception) { target.failWrite(stream);throw e }
+        check(target.baseFile.length()==bytes.size.toLong() && target.readFully().contentEquals(bytes)) {
+            "Registration draft write could not be verified"
         }
+    }
+
+    /** Works even when the renderer or control session has already been detached. */
+    suspend fun invalidateExistingPlacementBeforeSave(context:Context,id:String) = withContext(dispatcher) {
+        synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
+        val target=file(context,id)
+        if(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
+            !File(target.baseFile.path+".new").exists()) return@withContext
+        val record=read(context,id)
+        check(!record.has("pendingSave")) { "Save journal requires reconciliation" }
+        if(record.has("sessionPlacement")) {
+            record.remove("sessionPlacement")
+            if(record.getJSONArray("pairs").length()==0) {
+                target.delete()
+                check(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
+                    !File(target.baseFile.path+".new").exists())
+            } else {
+                writeRecord(target,record)
+                check(!read(context,id).has("sessionPlacement")) { "Placement draft invalidation failed" }
+            }
+        }
+    }
+
+    /** Claim before launching asynchronous work, including across fragment recreation. */
+    fun claimSave(id:String):Boolean = synchronized(lock) { saving.add(id) }
+    fun releaseSave(id:String) { synchronized(lock) { saving.remove(id) } }
+    fun saveInProgress(id:String):Boolean = synchronized(lock) { id in saving }
+
+    private fun exists(target:AtomicFile):Boolean =
+        target.baseFile.exists() || File(target.baseFile.path+".bak").exists() ||
+            File(target.baseFile.path+".new").exists()
+
+    /**
+     * Journal the exact adjustment and operation ID in the same atomic file as the draft.
+     * No database write is permitted before this returns. An unresolved earlier operation
+     * must be reconciled, not silently replaced.
+     */
+    suspend fun prepareSave(context:Context,anchor:CoordinateEntity,modelId:String,hash:String,
+        pairs:List<RegistrationArchive.CapturedPair>,placement:PlacementCheckpoint,operationId:String) =
+        withContext(dispatcher) {
+            require(saveInProgress(anchor.id))
+            require(java.util.UUID.fromString(operationId).toString()==operationId)
+            synchronized(lock) { pending.remove(anchor.id) }?.let(::writeOrThrow)
+            val target=file(context,anchor.id)
+            val previous=if(exists(target)) read(context,anchor.id) else null
+            require(previous?.has("pendingSave")!=true) { "Previous placement save must be reconciled" }
+            val record=RegistrationArchive.draft(anchor,modelId,hash,pairs)
+            if(pairs.isEmpty() && previous!=null &&
+                runCatching { RegistrationArchive.validateIdentity(previous,anchor,modelId,hash) }.isSuccess)
+                record.put("pairs",previous.getJSONArray("pairs"))
+            record.put("sessionPlacement",RegistrationPlacementDraft.encode(
+                    placement.base,anchor.updatedAt,placement.globalScale,placement.state))
+                .put("pendingSave",operationId)
+            writeRecord(target,record)
+        }
+
+    /** Receipt lookup must be authoritative. A database read failure must propagate, never
+     * masquerade as absence of a receipt. Reconciliation never applies an adjustment. */
+    suspend fun reconcileSave(context:Context,id:String,receiptLookup:suspend (String)->Boolean):JSONObject? {
+        check(claimSave(id)) { "Placement save in progress" }
+        try { return reconcileClaimedSave(context,id,receiptLookup) }
+        finally { releaseSave(id) }
+    }
+
+    suspend fun reconcileClaimedSave(context:Context,id:String,receiptLookup:suspend (String)->Boolean):JSONObject? {
+            check(saveInProgress(id))
+            val record=withContext(dispatcher) {
+                synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
+                if(exists(file(context,id))) read(context,id) else null
+            } ?: return null
+            if(!record.has("pendingSave")) return record
+            val operation=record.get("pendingSave") as? String ?: error("Invalid operation ID")
+            require(java.util.UUID.fromString(operation).toString()==operation)
+            val committed=receiptLookup(operation)
+            return withContext(dispatcher) {
+                val target=file(context,id)
+                val latest=read(context,id)
+                check(latest.get("pendingSave")==operation) { "Save journal changed" }
+                latest.remove("pendingSave")
+                if(committed) latest.remove("sessionPlacement")
+                if(latest.getJSONArray("pairs").length()==0 && !latest.has("sessionPlacement")) {
+                    target.delete()
+                    check(!exists(target)) { "Could not clear committed journal" }
+                    null
+                } else {
+                    writeRecord(target,latest)
+                    latest
+                }
+            }
     }
 
     suspend fun load(context: Context, id: String): JSONObject = withContext(dispatcher) {
         // If a checkpoint was enqueued while load was being dispatched, observe the
         // latest queued value for this anchor before reading disk. The worker can
         // neither race nor overwrite this write on the serialized dispatcher.
-        synchronized(lock) { pending.remove(id) }?.let(::write)
-        file(context, id).openRead().use { stream ->
+        synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
+        check(!saveInProgress(id)) { "Placement save in progress" }
+        read(context,id).also { check(!it.has("pendingSave")) { "Save journal requires reconciliation" } }
+    }
+
+    private fun read(context:Context,id:String):JSONObject = file(context, id).openRead().use { stream ->
             val content = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             while (true) {
@@ -94,5 +227,4 @@ internal object RegistrationDraftStore {
                 require(it.getString("kind") == "registration_draft")
             }
         }
-    }
 }

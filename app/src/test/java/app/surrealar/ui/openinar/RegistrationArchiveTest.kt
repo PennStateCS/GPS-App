@@ -162,4 +162,89 @@ class RegistrationArchiveTest {
         val modified=file.lastModified();file.writeText("abd");file.setLastModified(modified)
         assertNotEquals(first,RegistrationArchive.sha256(file))
     }
+    @Test fun privateDraftPersistsPlacementAndHistoryWithoutChangingArchiveSemantics() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="placement-draft",updatedAt=42L)
+        val base=ModelPlacement(moveEastM=3f)
+        val move=io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=.0123f)
+        val undo=mutableListOf(io.github.pennstatecs.geokit.ar.model.ModelMove())
+        val expected=RegistrationPlacementDraft.State(move,PrecisionMoveEditor.History(undo.toList(),emptyList()))
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList(),
+            RegistrationDraftStore.PlacementCheckpoint(base,1f,expected.copy(
+                history=PrecisionMoveEditor.History(undo,emptyList()))))
+        undo.clear()
+        val saved=RegistrationDraftStore.load(ctx,point.id)
+        assertEquals(0,saved.getJSONArray("pairs").length())
+        assertFalse(saved.has("placement"))
+        assertEquals(expected,RegistrationPlacementDraft.decode(
+            saved.getJSONObject("sessionPlacement"),base,42L,1f))
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList())
+        assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
+    }
+    @Test fun saveBarrierRemovesQueuedPlacementBeforeDatabaseWrite() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="save-barrier",updatedAt=42L)
+        val controller=SurveyReferenceController(point,"v1",AltitudePolicy.STORED)
+        val local=MeshPoint(0.0,0.0,0.0)
+        controller.pair(MeshSnapping.Selection(local,local,0,1.0,0.0,MeshSnapping.Snap.VERTEX),
+            reference,ControlPointCorrespondenceManager.Role.CHECK)
+        val pairs=RegistrationArchive.snapshotPairs(controller)
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,pairs,
+            RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state))
+        RegistrationDraftStore.invalidatePlacementBeforeSave(ctx,point,"model",hash,pairs)
+        val saved=RegistrationDraftStore.load(ctx,point.id)
+        assertFalse(saved.has("sessionPlacement"))
+        assertEquals(1,saved.getJSONArray("pairs").length())
+        RegistrationDraftStore.invalidatePlacementBeforeSave(ctx,point,"model",hash,emptyList())
+        assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
+    }
+    @Test fun interruptedJournalWithoutReceiptRetainsAdjustmentAndReleasesClaim() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="journal-failed",updatedAt=42L)
+        val operation=java.util.UUID.randomUUID().toString()
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        val placement=RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state)
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            assertFalse(RegistrationDraftStore.claimSave(point.id))
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),placement,operation)
+            assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        // A newer checkpoint cannot discard the unresolved operation.
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList())
+        val record=requireNotNull(RegistrationDraftStore.reconcileSave(ctx,point.id) {
+            assertEquals(operation,it); false
+        })
+        assertFalse(record.has("pendingSave"))
+        assertEquals(state,RegistrationPlacementDraft.decode(record.getJSONObject("sessionPlacement"),ModelPlacement(),42L,1f))
+        assertFalse(RegistrationDraftStore.saveInProgress(point.id))
+    }
+
+    @Test fun committedReceiptRemovesPlacementButPreservesControls() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="journal-committed",updatedAt=42L)
+        val controller=SurveyReferenceController(point,"v1",AltitudePolicy.STORED)
+        val local=MeshPoint(0.0,0.0,0.0)
+        controller.pair(MeshSnapping.Selection(local,local,0,1.0,0.0,MeshSnapping.Snap.VERTEX),
+            reference,ControlPointCorrespondenceManager.Role.CHECK)
+        val pairs=RegistrationArchive.snapshotPairs(controller)
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(upM=2f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        val op=java.util.UUID.randomUUID().toString()
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,pairs,
+                RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state),op)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        assertTrue(runCatching { RegistrationDraftStore.reconcileSave(ctx,point.id) { error("Database unavailable") } }.isFailure)
+        assertFalse(RegistrationDraftStore.saveInProgress(point.id))
+        assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
+        val record=requireNotNull(RegistrationDraftStore.reconcileSave(ctx,point.id) { assertEquals(op,it);true })
+        assertFalse(record.has("pendingSave"))
+        assertFalse(record.has("sessionPlacement"))
+        assertEquals(1,record.getJSONArray("pairs").length())
+    }
 }

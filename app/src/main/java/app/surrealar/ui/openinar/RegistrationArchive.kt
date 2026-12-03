@@ -197,15 +197,20 @@ internal object RegistrationArchive {
         }
     }
 
-    fun restore(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String,revision:String,
-        altitudeMode:String,points:List<CoordinateEntity>,checkpoint:()->Unit = {}):SurveyReferenceController {
+    fun validateIdentity(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String) {
         require(record.getInt("version")==VERSION) { "Unsupported archive version" }
         require(record.getString("modelId")==modelId && record.getString("modelSha256")==hash) { "Model revision changed" }
         require(sameProvenance(record.getJSONObject("anchor"),provenance(anchor))) { "Anchor provenance changed" }
+    }
+
+    fun restore(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String,revision:String,
+        altitudeMode:String,points:List<CoordinateEntity>,checkpoint:()->Unit = {}):SurveyReferenceController {
+        validateIdentity(record,anchor,modelId,hash)
         val pointById=HashMap<String,CoordinateEntity>(points.size)
         points.forEach { checkpoint();pointById.putIfAbsent(it.id,it) }
         val c=SurveyReferenceController(anchor,revision,altitudeMode)
-        val pairs=record.getJSONArray("pairs");require(pairs.length() in 1..10000)
+        val pairs=record.getJSONArray("pairs");require(pairs.length() in 1..10000 ||
+            (pairs.length()==0 && record.optString("kind")=="registration_draft" && record.has("sessionPlacement")))
         for(i in 0 until pairs.length()) {
             checkpoint()
             val row=pairs.getJSONObject(i);val saved=row.getJSONObject("reference")

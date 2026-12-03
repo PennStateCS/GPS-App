@@ -2,6 +2,7 @@ package app.surrealar.data.local.dao
 
 import androidx.room.*
 import app.surrealar.data.local.entity.CoordinateEntity
+import app.surrealar.data.local.entity.PlacementSaveReceipt
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -50,6 +51,34 @@ interface CoordinateDao {
         require(updated.id == id) { "updateById must not change the id" }
         update(updated)
         return updated
+    }
+
+    @Query("SELECT * FROM placement_save_receipts WHERE operationId = :operationId LIMIT 1")
+    suspend fun placementSaveReceipt(operationId: String): PlacementSaveReceipt?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPlacementSaveReceipt(receipt: PlacementSaveReceipt)
+
+    /**
+     * Commit a coordinate update and its operation receipt atomically. A retry returns the original
+     * receipt without updating the coordinate, even if later saves changed it. The caller owns
+     * unique operation IDs and must never reuse an ID for a different adjustment.
+     */
+    @Transaction
+    suspend fun commitPlacementSave(operationId: String, id: String,
+        transform: (CoordinateEntity) -> CoordinateEntity): PlacementSaveReceipt {
+        require(java.util.UUID.fromString(operationId).toString() == operationId)
+        placementSaveReceipt(operationId)?.let {
+            require(it.coordinateId == id) { "Operation belongs to another coordinate" }
+            return it
+        }
+        val row = requireNotNull(getById(id)) { "Point not found" }
+        val updated = transform(row)
+        require(updated.id == id && updated.updatedAt > row.updatedAt)
+        update(updated)
+        val receipt = PlacementSaveReceipt(operationId,id,updated.updatedAt)
+        insertPlacementSaveReceipt(receipt)
+        return receipt
     }
 
     // --- Reactive Flow ---

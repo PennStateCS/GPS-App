@@ -50,6 +50,21 @@ internal object RegistrationHistory {
         if (record.optString("status") == STATUS_PENDING) activeApplications.add(token)
         return token
     }
+    enum class EditEvent(val label:String) {
+        UNDO("Undo placement"), REDO("Redo placement"), RECOVER("Recover draft"),
+        SAVE("Save placement")
+    }
+
+    /** An observed edit, not a calibration solution and never a restore source. */
+    fun appendEdit(ctx:Context,id:String,event:EditEvent,at:Long):String =
+        append(ctx,id,JSONObject().put("kind","registration_edit_event")
+            .put("eventAtMs",at).put("selectedSolution",event.label)
+            .put("status",if(event==EditEvent.SAVE)"database_save_confirmed" else "session_edit")
+            .put("event",event.name))
+
+    fun canRestoreControls(record:JSONObject):Boolean =
+        record.optString("kind")!="registration_edit_event" && record.optJSONArray("pairs")!=null
+
     private fun write(d:File,token:String,record:JSONObject) {
         require(token.matches(Regex("[0-9a-f-]{36}")))
         val bytes=record.toString().toByteArray(Charsets.UTF_8)

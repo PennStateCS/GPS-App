@@ -10,6 +10,7 @@ import app.surrealar.data.local.dao.CoordinateDao
 import app.surrealar.data.local.dao.ModelDao
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.ModelEntity
+import app.surrealar.data.local.entity.PlacementSaveReceipt
 
 /**
  * The single Room database — source of truth for saved **coordinates** and imported **model
@@ -24,7 +25,7 @@ import app.surrealar.data.local.entity.ModelEntity
  *   with the `ALLOW_DESTRUCTIVE_MIGRATION` Gradle property (off by default, also in debug).
  */
 @Database(
-    entities = [CoordinateEntity::class, ModelEntity::class],
+    entities = [CoordinateEntity::class, ModelEntity::class, PlacementSaveReceipt::class],
     // Schema history (see exported JSON in app/schemas):
     // v3->v4 and v6->v7: version bumps with no schema change (no-op migration bridges).
     // v5: models table gained thumbnail columns.
@@ -40,7 +41,8 @@ import app.surrealar.data.local.entity.ModelEntity
     //      orthometricHeightSource, orthometricModel (all nullable; NULL = unknown/legacy).
     // v15: coordinates gained measurementSummaryJson (per-capture measurement-origin counts,
     //      bounded JSON via MeasurementSummaryCodec; nullable, NULL = unknown/legacy).
-    version = 15,
+    // v16: durable receipts for atomic AR placement saves.
+    version = 16,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -58,7 +60,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    // Full, contiguous migration chain v2 -> v15. Every step has an explicit
+                    // Full, contiguous migration chain v2 -> v16. Every step has an explicit
                     // migration (3->4 and 6->7 are documented no-op bridges), so release builds
                     // upgrade existing installs without ever losing saved coordinates/models.
                     .addMigrations(
@@ -74,7 +76,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_11_12,
                         MIGRATION_12_13,
                         MIGRATION_13_14,
-                        MIGRATION_14_15
+                        MIGRATION_14_15,
+                        MIGRATION_15_16
                     )
                     // Destructive fallback is OPT-IN only (Gradle property
                     // ALLOW_DESTRUCTIVE_MIGRATION, default false). Field testers run debug builds,

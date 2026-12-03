@@ -44,6 +44,7 @@ internal class PrecisionMoveEditor {
     private val undo=ArrayDeque<ModelMove>()
     private val redo=ArrayDeque<ModelMove>()
     private var gestureStart:ModelMove?=null
+    val gestureInProgress get()=gestureStart!=null
     val canUndo get()=undo.isNotEmpty()
     val canRedo get()=redo.isNotEmpty()
     fun start(){undo.clear();redo.clear();gestureStart=null;pivot=null;lockEast=false;lockNorth=false;lockUp=false;lockYaw=false;gesturesEnabled=true}
@@ -58,7 +59,30 @@ internal class PrecisionMoveEditor {
         val allowed=constrained(base,desired)?:return null
         return allowed.takeIf{it==desired}
     }
-    private fun push(stack:ArrayDeque<ModelMove>,move:ModelMove){if(stack.size>=64)stack.removeFirst();stack.addLast(move)}
+    /** A detached, bounded snapshot of completed edits. An in-flight gesture is not a committed edit. */
+    data class History(val undo: List<ModelMove>, val redo: List<ModelMove>)
+
+    fun snapshotHistory(): History = History(undo.toList(), redo.toList())
+
+    /** Validate both stacks before changing either; recovery must never install partial history. */
+    fun restoreHistory(history: History) {
+        val previous = history.undo.toList()
+        val next = history.redo.toList()
+        require(previous.size <= HISTORY_LIMIT && next.size <= HISTORY_LIMIT)
+        require((previous + next).all { move ->
+            move.eastM.isFinite() && move.northM.isFinite() &&
+                move.upM.isFinite() && move.yawDeg.isFinite()
+        })
+        undo.clear()
+        undo.addAll(previous)
+        redo.clear()
+        redo.addAll(next)
+        gestureStart = null
+    }
+
+    private companion object { const val HISTORY_LIMIT = 64 }
+
+    private fun push(stack:ArrayDeque<ModelMove>,move:ModelMove){if(stack.size>=HISTORY_LIMIT)stack.removeFirst();stack.addLast(move)}
     fun record(before:ModelMove,after:ModelMove){if(before!=after){push(undo,before);redo.clear()}}
     fun beginGesture(before:ModelMove){gestureStart=before}
     fun finishGesture(after:ModelMove){gestureStart?.let{record(it,after)};gestureStart=null}

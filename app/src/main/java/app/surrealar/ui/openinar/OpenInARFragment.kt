@@ -1467,6 +1467,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     override fun onDestroyView() {
         closeRegistrationPreview()
+        moveTargetId?.let { id ->
+            precisionMove.finishGesture(moveSession.sessionMove(id))
+            surveyReferences?.let { if(currentControlSession(id,it)) checkpointRegistrationDraft(id,it) }
+        }
         surveyReferences = null
         super.onDestroyView()
         // Session-only moves end with the AR screen (saved moves are on the points).
@@ -3344,11 +3348,17 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
         p.btnMoveUndo.setOnClickListener {
             val id=moveTargetId ?: return@setOnClickListener
-            if (!moveSession.isConfirming) precisionMove.undo(moveSession.sessionMove(id))?.let { applySessionMove(id,it) }
+            if (!moveSession.isConfirming) precisionMove.undo(moveSession.sessionMove(id))?.let {
+                applySessionMove(id,it)
+                if(surveyReferences!=null) recordRegistrationEdit(id,RegistrationHistory.EditEvent.UNDO)
+            }
         }
         p.btnMoveRedo.setOnClickListener {
             val id=moveTargetId ?: return@setOnClickListener
-            if (!moveSession.isConfirming) precisionMove.redo(moveSession.sessionMove(id))?.let { applySessionMove(id,it) }
+            if (!moveSession.isConfirming) precisionMove.redo(moveSession.sessionMove(id))?.let {
+                applySessionMove(id,it)
+                if(surveyReferences!=null) recordRegistrationEdit(id,RegistrationHistory.EditEvent.REDO)
+            }
         }
         p.btnMoveNumeric.setOnClickListener { showNumericMove() }
         p.btnMoveReset.setOnClickListener { resetModelMove() }
@@ -3679,14 +3689,20 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         }
     }
 
-    private fun checkpointRegistrationDraft(id: String, controller: SurveyReferenceController) {
+    private fun checkpointRegistrationDraft(id: String, controller: SurveyReferenceController,
+        includePlacement:Boolean=moveTargetId==id) {
+        if(moveSession.hasPendingSave(id)) return
         val appContext = context?.applicationContext ?: return
         val item = moveItem(id) ?: return
         val modelId = item.modelId ?: return
         val path = item.modelFilePath ?: return
         val hash = filamentRenderer?.indexedModelFingerprint(id, path) ?: return
         RegistrationDraftStore.checkpoint(appContext, item.coordinate.copy(), modelId, hash,
-            RegistrationArchive.snapshotPairs(controller))
+            RegistrationArchive.snapshotPairs(controller),
+            if (includePlacement && !moveSession.hasPendingSave(id)) {
+                RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
+                    RegistrationPlacementDraft.State(moveSession.sessionMove(id),precisionMove.snapshotHistory()))
+            } else null)
     }
 
     private fun restoreRegistrationArchive(historyRecord: org.json.JSONObject? = null, draft: Boolean = false) {
@@ -3698,19 +3714,24 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val revision=registrationRevision(id) ?: return
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle(if (draft) "Resume registration draft?" else "Restore saved calibration?")
-            .setMessage("Replaces current control pairs only. The stored solution will not be applied; recalculate against the current model placement.")
+            .setMessage(if(draft) "Replaces control pairs and, if available, unsaved placement and edit history. Nothing is saved to the point. Recalculate registration after restoring." else "Replaces current control pairs only. The stored solution will not be applied; recalculate against the current model placement.")
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton("Restore") { _,_ ->
                 if(registrationRestoreInFlight){showMoveMessage("Calibration restore is already running");return@setPositiveButton}
                 val priorController = surveyReferences
                 val priorPairs = priorController?.manager?.snapshot()
+                val priorMove=moveSession.sessionMove(id)
+                val priorHistory=precisionMove.snapshotHistory()
+                if(precisionMove.gestureInProgress){showMoveMessage("Finish the current gesture first");return@setPositiveButton}
+                val priorScale=arModelScale
+                if(moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id)){showMoveMessage("Wait for the placement save to finish");return@setPositiveButton}
                 registrationRestoreInFlight=true
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
                         val operationJob=coroutineContext[Job]
                         val (record,hash)=withContext(Dispatchers.IO){
                             val record = when {
-                                draft -> RegistrationDraftStore.load(ctx.applicationContext, id)
+                                draft -> viewModel.reconcilePlacementDraft(ctx.applicationContext,id) ?: error("No recoverable draft")
                                 historyRecord != null -> historyRecord
                                 else -> RegistrationArchive.load(ctx.applicationContext, id)
                             }
@@ -3722,31 +3743,45 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             registrationRevision(id)!=revision || latest.modelId!=modelId ||
                             !hasLiveStoredAnchor(id)) {showMoveMessage("Current tracked model changed");return@launch}
                         val restoreAnchor=latest.coordinate.copy()
+                        val restoreBase=latest.placement
+                        val recovered=if(draft && record.has("sessionPlacement")) RegistrationPlacementDraft.decode(
+                            record.getJSONObject("sessionPlacement"),restoreBase,restoreAnchor.updatedAt,priorScale) else null
                         val referenceSnapshot=lastDbItems.map{it.coordinate.copy()}
                         val restoreAltitudeMode=altitudeMode
-                        val restored=withContext(Dispatchers.Default){RegistrationArchive.restore(record,
-                            restoreAnchor,modelId,hash,revision,restoreAltitudeMode,referenceSnapshot){operationJob?.ensureActive()}}
+                        val restored=withContext(Dispatchers.Default) {
+                            RegistrationArchive.validateIdentity(record,restoreAnchor,modelId,hash)
+                            if(draft && recovered!=null && record.getJSONArray("pairs").length()==0) null
+                            else RegistrationArchive.restore(record,restoreAnchor,modelId,hash,revision,
+                                restoreAltitudeMode,referenceSnapshot){operationJob?.ensureActive()}
+                        }
                         val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
                         val latestAfter=moveItem(id)
                         if(latestAfter==null || surveyReferences !== priorController ||
                             priorController?.manager?.snapshot() != priorPairs || moveTargetId!=id || moveSession.isConfirming ||
+                            moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id) || moveSession.sessionMove(id)!=priorMove ||
+                            precisionMove.gestureInProgress || precisionMove.snapshotHistory()!=priorHistory || arModelScale!=priorScale || latestAfter.placement!=restoreBase ||
                             registrationRevision(id)!=revision || latestAfter.modelId!=modelId ||
                             latestAfter.coordinate!=restoreAnchor || lastDbItems.map{it.coordinate}!=referenceSnapshot ||
                             altitudeMode!=restoreAltitudeMode || currentFileHash!=hash ||
                             hash!=filamentRenderer?.indexedModelFingerprint(id,path) || !hasLiveStoredAnchor(id)) {
                             showMoveMessage("Model or references changed while restoring; try again");return@launch
                         }
-                        if (draft) {
+                        if (draft && restored!=null) {
                             val resolution = filamentRenderer?.correspondenceResolution(id, path,
-                                restored.modelRevision, restored.frameId, effectivePlacement(latestAfter),
+                                restored.modelRevision, restored.frameId, recovered?.let { restoreBase+it.move } ?: effectivePlacement(latestAfter),
                                 arModelScale, restored.origin, restored.origin)
                                 ?: run { showMoveMessage("Current model geometry unavailable; try again"); return@launch }
                             restored.manager.requireDistinctResolved(resolution::resolve)
                         }
                         surveyReferences=restored
-                        checkpointRegistrationDraft(id, restored)
+                        if(recovered!=null) {
+                            precisionMove.restoreHistory(recovered.history)
+                            applySessionMove(id,recovered.move)
+                            recordRegistrationEdit(id,RegistrationHistory.EditEvent.RECOVER)
+                        }
+                        restored?.let { checkpointRegistrationDraft(id,it) }
                         app.surrealar.util.ArSessionDiagnostics.registrationArchiveRestored=true
-                        showMoveMessage("Control pairs restored; calculate registration again")
+                        showMoveMessage(if(recovered!=null) "Draft placement and controls restored; calculate registration again" else "Control pairs restored; calculate registration again")
                     }catch(e:kotlinx.coroutines.CancellationException){throw e}
                     catch(_:Exception){
                         app.surrealar.util.ArSessionDiagnostics.registrationRestoreRejected=true
@@ -3754,6 +3789,21 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     } finally { registrationRestoreInFlight=false }
                 }
             }.show()
+    }
+
+    private fun recordRegistrationEdit(id:String,event:RegistrationHistory.EditEvent) {
+        val ctx=context?.applicationContext ?: return
+        val at=System.currentTimeMillis()
+        appScope.launch(Dispatchers.IO) {
+            try { RegistrationHistory.appendEdit(ctx,id,event,at) }
+            catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:Exception) {
+                // History is bounded. Do not pretend an already applied edit was rolled back.
+                withContext(Dispatchers.Main) {
+                    if(_binding!=null) showMoveMessage("Placement changed, but history event could not be recorded")
+                }
+            }
+        }
     }
 
     private fun showRegistrationHistory() {
@@ -3779,6 +3829,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         if(moveTargetId!=id || _binding==null)return@launch
                         val detail = if(record==null) {
                             "This record is unreadable or was removed. You can delete it to free a history slot."
+                        } else if(record.optString("kind")=="registration_edit_event") {
+                            "Historical placement event: "+e.status+"\nNot a calibration solution or evidence of field accuracy. No controls can be restored from this event."
                         } else {
                             val status = RegistrationHistory.displayStatus(e.token, record)
                             val difference = record.optDouble("verificationMaxDifferenceM").takeIf { it.isFinite() }
@@ -3802,8 +3854,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                                         }
                                     }}.show()
                             }
-                            .setPositiveButton(if(record==null) "Close" else "Restore controls"){_,_->
-                                record?.let { restoreRegistrationArchive(it) }
+                            .setPositiveButton(if(record!=null && RegistrationHistory.canRestoreControls(record)) "Restore controls" else "Close"){_,_->
+                                record?.takeIf(RegistrationHistory::canRestoreControls)?.let { restoreRegistrationArchive(it) }
                             }.show()
                     }
                 }.show()
@@ -4685,6 +4737,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Enters Move mode for [coordId]'s model (from the pin sheet's "Move model"). */
     private fun startModelMove(coordId: String) {
+        if(RegistrationDraftStore.saveInProgress(coordId) || moveSession.hasPendingSave(coordId)){showMoveMessage("Placement save in progress");return}
         val item = moveItem(coordId) ?: run { showMoveMessage("This point's model isn't in AR right now"); return }
         if (moveTargetId != null) endModelMove(restore = false, reason = "switched")
         moveSession.start(coordId)
@@ -4726,9 +4779,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         closeRegistrationPreview()
         clearRegistrationOverlayCache()
         val move = moveSession.sessionMove(id)
+        val validController=surveyReferences?.takeIf { currentControlSession(id,it) }
         if (restore) moveSession.cancel() else moveSession.end()
         dismissMoveConfirm()
         val after = moveSession.sessionMove(id)
+        if(restore) precisionMove.start() else precisionMove.finishGesture(after)
+        validController?.let { checkpointRegistrationDraft(id,it,includePlacement=true) }
         leaveMoveMode()
         if (restore) moveItem(id)?.let { filamentRenderer?.updatePlacement(id, effectivePlacement(it)) }
         DiagnosticsLogger.i(DIAG, "AR model move ended coordinateId=$id reason=$reason moved=${!move.isZero} " +
@@ -4803,20 +4859,42 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 })
             }
             is MoveSessionController.End.Save -> {
-                leaveMoveMode()
                 val req = end.request
+                val appContext = context?.applicationContext
+                val registrationSave=surveyReferences!=null
                 val item = moveItem(req.id)
+                val path=item?.modelFilePath
+                val modelId=item?.modelId
+                val hash=path?.let { filamentRenderer?.indexedModelFingerprint(req.id,it) }
+                precisionMove.finishGesture(req.move)
+                val journal=if(appContext!=null && item!=null && modelId!=null && hash!=null) {
+                    RegistrationDraftStore.SaveJournal(appContext,item.coordinate.copy(),modelId,hash,
+                        surveyReferences?.let(RegistrationArchive::snapshotPairs).orEmpty(),
+                        RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
+                            RegistrationPlacementDraft.State(req.move,precisionMove.snapshotHistory())))
+                } else null
+                leaveMoveMode()
                 // The move is now a pending save: the model stays where it is on screen.
                 item?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it)) }
                 // A twist is added to the point's own yaw; this is the yaw used when it has none.
                 val fallbackYaw = item?.placement?.yawDeg ?: 0f
                 val provenance = MoveSaveProvenance(lastArQualityGood, lastGeoHAccM, lastGeoYawAccDeg, lastPlacedByTimeout)
-                viewModel.saveModelMove(req, fallbackYaw, provenance) { result ->
+                if(journal==null) {
+                    moveSession.saveFailed(req.id,req.token)
+                    showMoveMessage("Cannot prepare placement journal; kept for this session")
+                    return
+                }
+                viewModel.saveJournaledMove(req,journal,fallbackYaw,provenance) { result ->
                     result.onSuccess { updatedAt ->
                         moveSession.saveSucceeded(req.id, req.token, updatedAt)
+                        if(registrationSave) recordRegistrationEdit(req.id,RegistrationHistory.EditEvent.SAVE)
                         showMoveMessage("Model placement saved to the point")
                     }.onFailure { err ->
-                        // Not stored: back to a session move so nothing visibly changes.
+                        // Unknown outcome must not return a potentially committed adjustment to the session.
+                        if(err is OpenInARViewModel.PlacementSaveOutcomeUnknown) {
+                            showMoveMessage("Save outcome unknown; reopen AR and resume draft")
+                            return@saveJournaledMove
+                        }
                         moveSession.saveFailed(req.id, req.token)
                         moveItem(req.id)?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it)) }
                         if (req.id == moveTargetId) updateMovePanel()
@@ -4841,6 +4919,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     /** Sets [id]'s session move and re-renders it (main thread). */
     private fun applySessionMove(id: String, move: ModelMove) {
         moveSession.setSessionMove(id, move)
+        if(id==moveTargetId && !precisionMove.gestureInProgress && !moveSession.hasPendingSave(id)) surveyReferences?.let { controller ->
+            if(currentControlSession(id,controller)) checkpointRegistrationDraft(id,controller)
+        }
         moveItem(id)?.let { filamentRenderer?.updatePlacement(id, effectivePlacement(it)) }
         if (id == moveTargetId) updateMovePanel()
     }
@@ -4936,7 +5017,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dragStartHit = null; twisting = false
-                moveTargetId?.let{precisionMove.finishGesture(moveSession.sessionMove(it))}
+                moveTargetId?.let { id ->
+                    precisionMove.finishGesture(moveSession.sessionMove(id))
+                    surveyReferences?.let { if(currentControlSession(id,it)) checkpointRegistrationDraft(id,it) }
+                }
                 updateMovePanel()
                 if (ev.actionMasked == MotionEvent.ACTION_UP) v.performClick()
             }
