@@ -1,5 +1,6 @@
 package app.surrealar.data.local.dao
 
+import app.surrealar.domain.model.PlacementOperationId
 import androidx.room.*
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.PlacementSaveReceipt
@@ -106,7 +107,8 @@ interface CoordinateDao {
         check(registrationGeneration() == expectedGeneration) { "Database changed during receipt inspection" }
         var removed = 0
         for (operation in historicalReceiptIds(expectedGeneration, 1000)) {
-            if (operation !in protectedOperations)
+            if (operation !in protectedOperations && PlacementOperationId.generationOf(operation) != null &&
+                PlacementOperationId.generationOf(operation) != expectedGeneration)
                 removed += deleteHistoricalReceipt(operation,expectedGeneration)
         }
         return removed
@@ -127,7 +129,7 @@ interface CoordinateDao {
         check(registrationGeneration() == expectedGeneration) {
             "Coordinate database generation changed"
         }
-        require(java.util.UUID.fromString(operationId).toString() == operationId)
+        PlacementOperationId.requireBound(operationId,expectedGeneration)
         placementSaveReceipt(operationId)?.let {
             require(it.coordinateId == id) { "Operation belongs to another coordinate" }
             require(it.databaseGeneration == expectedGeneration) { "Operation belongs to another or unknown generation" }

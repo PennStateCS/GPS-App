@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import app.surrealar.domain.model.PlacementOperationId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.surrealar.data.local.entity.CoordinateEntity
@@ -157,7 +158,7 @@ class OpenInARViewModel @Inject constructor(
         if(!RegistrationDraftStore.claimSave(id)) {
             onResult(Result.failure(IllegalStateException("Placement save already in progress")));return
         }
-        val operation=java.util.UUID.randomUUID().toString()
+        val operation=PlacementOperationId.create(journal.generation)
         viewModelScope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             val result=kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 var prepared=false

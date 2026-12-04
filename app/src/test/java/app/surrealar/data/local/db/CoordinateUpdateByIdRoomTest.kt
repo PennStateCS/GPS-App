@@ -1,5 +1,6 @@
 package app.surrealar.data.local.db
 
+import app.surrealar.domain.model.PlacementOperationId
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.surrealar.data.repository.impl.CoordinateRepositoryImpl
@@ -47,7 +48,7 @@ class CoordinateUpdateByIdRoomTest {
     fun saveMove_changesOnlyTheModelOffsets() = runBlocking {
         repo.insert(point)
         val before = repo.getById("p")!!   // as stored (the mapper fills createdAt/updatedAt)
-        val operation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(repo.registrationGeneration())
         val receipt = SaveModelMoveUseCase(repo).saveJournaled(operation, before,
             ModelMove(eastM = 1f, northM = -0.25f, yawDeg = 15f), fallbackYawDeg = 0f, nowMs = 5_000L, generation = repo.registrationGeneration())
         assertEquals(receipt, repo.placementReceipt(operation))
@@ -67,7 +68,7 @@ class CoordinateUpdateByIdRoomTest {
     fun fractionalYaw_survivesRoomRoundTrip() = runBlocking {
         repo.insert(point.copy(modelYawDeg = 179.998))
         val before = requireNotNull(repo.getById("p"))
-        val receipt = SaveModelMoveUseCase(repo).saveJournaled(java.util.UUID.randomUUID().toString(),
+        val receipt = SaveModelMoveUseCase(repo).saveJournaled(PlacementOperationId.create(repo.registrationGeneration()),
             before, ModelMove(yawDeg = 0.004f), fallbackYawDeg = 0f, nowMs = before.updatedAt, generation = repo.registrationGeneration())
         val reopened = repo.getById("p")!!
         assertEquals(-179.998, reopened.modelYawDeg!!, 1e-9)
@@ -83,7 +84,7 @@ class CoordinateUpdateByIdRoomTest {
         val save = SaveModelMoveUseCase(repo)
         val before = requireNotNull(repo.getById("p"))
         val generation = repo.registrationGeneration()
-        val operations = (1..20).map { java.util.UUID.randomUUID().toString() }
+        val operations = (1..20).map { PlacementOperationId.create(repo.registrationGeneration()) }
         val results = operations.map { operation ->
             async(Dispatchers.IO) { runCatching {
                 save.saveJournaled(operation, before, ModelMove(eastM = 0.1f), 0f, before.updatedAt, generation)
@@ -93,7 +94,7 @@ class CoordinateUpdateByIdRoomTest {
         assertEquals(0.1, repo.getById("p")!!.modelMoveEastM!!, 1e-9)
         assertEquals(1, operations.map { repo.placementReceipt(it) }.count { it != null })
         val next = requireNotNull(repo.getById("p"))
-        save.saveJournaled(java.util.UUID.randomUUID().toString(), next, ModelMove(eastM = 0.1f), 0f, next.updatedAt, generation)
+        save.saveJournaled(PlacementOperationId.create(repo.registrationGeneration()), next, ModelMove(eastM = 0.1f), 0f, next.updatedAt, generation)
         assertEquals(0.2, repo.getById("p")!!.modelMoveEastM!!, 1e-9)
     }
 
@@ -104,7 +105,7 @@ class CoordinateUpdateByIdRoomTest {
         db.openHelper.writableDatabase.execSQL(
             "CREATE TEMP TRIGGER fail_update BEFORE UPDATE ON coordinates BEGIN SELECT RAISE(ABORT, 'boom'); END"
         )
-        val operation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(repo.registrationGeneration())
         val r = runCatching { SaveModelMoveUseCase(repo).saveJournaled(operation, requireNotNull(before),
             ModelMove(eastM = 1f), fallbackYawDeg = 0f, nowMs = 5_000L, generation = repo.registrationGeneration()) }
         assertNull(repo.placementReceipt(operation))
@@ -120,7 +121,7 @@ class CoordinateUpdateByIdRoomTest {
     fun receiptMakesReplayIdempotentAcrossLaterUpdates() = runBlocking {
         repo.insert(point)
         val dao = db.coordinateDao()
-        val operation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(repo.registrationGeneration())
         val receipt = dao.commitPlacementSave(operation,"p",dao.registrationGeneration()) {
             it.copy(modelMoveEastM = 1.5,updatedAt = it.updatedAt+1)
         }
@@ -137,7 +138,7 @@ class CoordinateUpdateByIdRoomTest {
         repo.insert(point)
         val dao = db.coordinateDao()
         val before = dao.getById("p")
-        val operation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(repo.registrationGeneration())
         db.openHelper.writableDatabase.execSQL(
             "CREATE TEMP TRIGGER fail_receipt BEFORE INSERT ON placement_save_receipts BEGIN SELECT RAISE(ABORT, 'boom'); END"
         )
@@ -157,7 +158,7 @@ class CoordinateUpdateByIdRoomTest {
         val merged = repo.registrationGeneration()
         assertTrue(original != merged)
         assertTrue(runCatching {
-            repo.commitPlacementInGeneration(java.util.UUID.randomUUID().toString(),"p",original) {
+            repo.commitPlacementInGeneration(PlacementOperationId.create(original),"p",original) {
                 it.copy(updatedAt = it.updatedAt + 1)
             }
         }.isFailure)
@@ -184,8 +185,8 @@ class CoordinateUpdateByIdRoomTest {
         repo.insert(point)
         val dao = db.coordinateDao()
         val old = dao.registrationGeneration()
-        val retired = java.util.UUID.randomUUID().toString()
-        val protected = java.util.UUID.randomUUID().toString()
+        val retired = PlacementOperationId.create(old)
+        val protected = PlacementOperationId.create(old)
         val legacy = java.util.UUID.randomUUID().toString()
         for (op in listOf(retired,protected)) dao.commitPlacementSave(op,"p",old) {
             it.copy(updatedAt=it.updatedAt+1)
@@ -193,7 +194,7 @@ class CoordinateUpdateByIdRoomTest {
         dao.insertPlacementSaveReceipt(app.surrealar.data.local.entity.PlacementSaveReceipt(legacy,"p",1L))
         dao.mergeBackup(listOf(requireNotNull(dao.getById("p"))))
         val current = dao.registrationGeneration()
-        val currentOp = java.util.UUID.randomUUID().toString()
+        val currentOp = PlacementOperationId.create(repo.registrationGeneration())
         dao.commitPlacementSave(currentOp,"p",current) { it.copy(updatedAt=it.updatedAt+1) }
         assertEquals(1,dao.retireHistoricalReceipts(current,setOf(protected)))
         assertNull(dao.placementSaveReceipt(retired))
@@ -201,6 +202,7 @@ class CoordinateUpdateByIdRoomTest {
         assertTrue(dao.placementSaveReceipt(legacy)!=null)
         assertTrue(dao.placementSaveReceipt(currentOp)!=null)
         assertTrue(runCatching { dao.commitPlacementSave(retired,"p",old) { error("Must not replay") } }.isFailure)
+        assertTrue(runCatching { dao.commitPlacementSave(retired,"p",current) { error("Must not rebind") } }.isFailure)
         assertTrue(runCatching { dao.retireHistoricalReceipts(old,emptySet()) }.isFailure)
     }
 

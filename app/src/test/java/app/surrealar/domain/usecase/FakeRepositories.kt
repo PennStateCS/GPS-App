@@ -1,5 +1,6 @@
 package app.surrealar.domain.usecase
 
+import app.surrealar.domain.model.PlacementOperationId
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.repository.CoordinateRepository
@@ -51,6 +52,7 @@ class FakeCoordinateRepository(initial: List<Coordinate> = emptyList()) : Coordi
     override suspend fun commitPlacementInGeneration(operationId: String, id: String, generation: String,
         transform: (Coordinate) -> Coordinate): CoordinateRepository.PlacementReceipt {
         check(this.generation == generation)
+        PlacementOperationId.requireBound(operationId,generation)
         return commitPlacement(operationId,id,transform)
     }
     override suspend fun mergeBackup(coordinates: List<Coordinate>) {

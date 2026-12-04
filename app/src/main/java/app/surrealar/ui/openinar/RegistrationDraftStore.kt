@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import app.surrealar.domain.model.PlacementOperationId
 import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
@@ -133,13 +134,13 @@ internal object RegistrationDraftStore {
                     val parent=record.canonicalFile.parentFile
                     check(record.isFile && (parent==dir.canonicalFile || parent==evidenceDir.canonicalFile))
                     val pattern=if(parent==dir.canonicalFile) "[0-9a-f]{64}[.]json([.](bak|new))?"
-                        else "[0-9a-f-]{36}[.]json([.](bak|new))?"
+                        else "[0-9a-f-]{36}(_[0-9a-f-]{36})?[.]json([.](bak|new))?"
                     check(record.name.matches(Regex(pattern)))
                     check(record.length() in 1..MAX_BYTES.toLong())
                     val parsed = record.inputStream().use(::readRecord)
                     if (parsed.has("pendingSave")) {
                         val op = parsed.get("pendingSave") as? String ?: error("Invalid operation")
-                        check(java.util.UUID.fromString(op).toString() == op)
+                        check(PlacementOperationId.isReadable(op))
                         operations.add(op)
                     }
                 }
@@ -162,7 +163,8 @@ internal object RegistrationDraftStore {
         pairs:List<RegistrationArchive.CapturedPair>,placement:PlacementCheckpoint,operationId:String,generation:String?=null) =
         withContext(dispatcher) {
             require(saveInProgress(anchor.id))
-            require(java.util.UUID.fromString(operationId).toString()==operationId)
+            if(generation==null) require(PlacementOperationId.isReadable(operationId))
+            else PlacementOperationId.requireBound(operationId,generation)
             // The journal contains the incoming placement. A redundant ordinary
             // checkpoint must not consume or block reserved journal capacity.
             synchronized(lock) { pending.remove(anchor.id) }
@@ -198,7 +200,7 @@ internal object RegistrationDraftStore {
                 requireGeneration(record,generationCheck())
             if(!record.has("pendingSave")) return record
             val operation=record.get("pendingSave") as? String ?: error("Invalid operation ID")
-            require(java.util.UUID.fromString(operation).toString()==operation)
+            require(PlacementOperationId.isReadable(operation))
             val committed=receiptLookup(operation)
             if (generationCheck != null) requireGeneration(record,generationCheck())
             return withContext(dispatcher) {
@@ -249,7 +251,7 @@ internal object RegistrationDraftStore {
         val id=record.getJSONObject("anchor").getString("id")
         require(target.name==RegistrationStorageInventory.ownerKey(id)+".json")
         val op=record.get("pendingSave") as? String ?: return null
-        require(java.util.UUID.fromString(op).toString()==op)
+        require(PlacementOperationId.isReadable(op))
         val digest=MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it.toInt() and 255) }
         return ObsoleteJournal(id,op,generation,digest)

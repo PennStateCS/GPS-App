@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import app.surrealar.domain.model.PlacementOperationId
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.usecase.FakeCoordinateRepository
 import io.github.pennstatecs.geokit.ar.model.ModelMove
@@ -22,7 +23,7 @@ class SaveModelMoveUseCaseTest {
     private suspend fun SaveModelMoveUseCase.saveNew(repo: FakeCoordinateRepository, id: String,
         move: ModelMove, fallbackYawDeg: Float, nowMs: Long = System.currentTimeMillis()): Coordinate {
         val expected = requireNotNull(repo.getById(id))
-        val operation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(repo.registrationGeneration())
         val committed = saveJournaled(operation, expected, move, fallbackYawDeg, nowMs, repo.registrationGeneration())
         assertEquals(committed, receipt(operation))
         return requireNotNull(repo.getById(id)).also { assertEquals(it.updatedAt, committed.committedRevision) }
@@ -149,7 +150,7 @@ class SaveModelMoveUseCaseTest {
 
     @Test fun `a missing point fails without writing`() = runTest {
         val repo = FakeCoordinateRepository()
-        val operation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(repo.registrationGeneration())
         val save = SaveModelMoveUseCase(repo)
         assertTrue(runCatching { save.saveJournaled(operation, point().copy(id = "nope"), ModelMove(eastM = 1f), 0f, 9L, repo.registrationGeneration()) }.isFailure)
         assertNull(save.receipt(operation))
@@ -165,13 +166,13 @@ class SaveModelMoveUseCaseTest {
         val repo=FakeCoordinateRepository(listOf(before))
         val save=SaveModelMoveUseCase(repo)
         val move=ModelMove(eastM=.5f)
-        val operation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(repo.registrationGeneration())
         val receipt = save.saveJournaled(operation,before,move,0f,42L,repo.registrationGeneration())
         val saved = repo.store.single()
         assertEquals(43L, receipt.committedRevision)
         assertEquals(43L,saved.updatedAt)
         assertEquals(1.5,saved.modelMoveEastM!!,0.0)
-        assertTrue(runCatching { save.saveJournaled(java.util.UUID.randomUUID().toString(),before,move,0f,42L,repo.registrationGeneration()) }.isFailure)
+        assertTrue(runCatching { save.saveJournaled(PlacementOperationId.create(repo.registrationGeneration()),before,move,0f,42L,repo.registrationGeneration()) }.isFailure)
         assertEquals(saved,repo.store.single())
     }
 
@@ -180,7 +181,7 @@ class SaveModelMoveUseCaseTest {
         for(changed in listOf(before.copy(latitude=42.0),before.copy(modelYawDeg=5.0))) {
             val repo=FakeCoordinateRepository(listOf(changed))
             assertTrue(runCatching {
-                SaveModelMoveUseCase(repo).saveJournaled(java.util.UUID.randomUUID().toString(),before,ModelMove(eastM=1f),0f,9L,repo.registrationGeneration())
+                SaveModelMoveUseCase(repo).saveJournaled(PlacementOperationId.create(repo.registrationGeneration()),before,ModelMove(eastM=1f),0f,9L,repo.registrationGeneration())
             }.isFailure)
             assertEquals(changed,repo.store.single())
         }
@@ -189,7 +190,7 @@ class SaveModelMoveUseCaseTest {
         val before=point(east=1.0).copy(updatedAt=42L)
         val repo=FakeCoordinateRepository(listOf(before))
         val save=SaveModelMoveUseCase(repo)
-        val id=java.util.UUID.randomUUID().toString()
+        val id=PlacementOperationId.create(repo.registrationGeneration())
         val first=save.saveJournaled(id,before,ModelMove(eastM=.5f),0f,42L,repo.registrationGeneration())
         repo.updateById("p1") { it.copy(modelMoveEastM=3.0,updatedAt=44L) }
         assertEquals(first,save.saveJournaled(id,before,ModelMove(eastM=.5f),0f,42L,repo.registrationGeneration()))
@@ -201,7 +202,7 @@ class SaveModelMoveUseCaseTest {
         val before=point()
         val repo=FakeCoordinateRepository(listOf(before)).apply { failUpdate=IllegalStateException("disk full") }
         val save=SaveModelMoveUseCase(repo)
-        val id=java.util.UUID.randomUUID().toString()
+        val id=PlacementOperationId.create(repo.registrationGeneration())
         assertTrue(runCatching { save.saveJournaled(id,before,ModelMove(eastM=1f),0f,9L,repo.registrationGeneration()) }.isFailure)
         assertNull(save.receipt(id))
         assertEquals(before,repo.store.single())
@@ -212,7 +213,7 @@ class SaveModelMoveUseCaseTest {
         val save = SaveModelMoveUseCase(repo)
         val generation = save.registrationGeneration()
         repo.mergeBackup(listOf(before))
-        val operation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(generation)
         assertTrue(runCatching {
             save.saveJournaled(operation,before,ModelMove(eastM=1f),0f,42L,generation)
         }.isFailure)

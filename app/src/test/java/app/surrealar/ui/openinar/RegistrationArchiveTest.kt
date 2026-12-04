@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import app.surrealar.domain.model.PlacementOperationId
 import io.github.pennstatecs.geokit.models.spatial.MeshSnapping
 
 import android.app.Application
@@ -299,8 +300,8 @@ class RegistrationArchiveTest {
         val point = anchor.copy(id="generation-mismatch",updatedAt=42L)
         val state = RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
             PrecisionMoveEditor.History(emptyList(),emptyList()))
-        val operation = java.util.UUID.randomUUID().toString()
         val generation = java.util.UUID.randomUUID().toString()
+        val operation = PlacementOperationId.create(generation)
         assertTrue(RegistrationDraftStore.claimSave(point.id))
         try {
             RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),
@@ -365,7 +366,7 @@ class RegistrationArchiveTest {
         val point=anchor.copy(id="obsolete-journal-test",updatedAt=42L)
         val old=java.util.UUID.randomUUID().toString()
         val current=java.util.UUID.randomUUID().toString()
-        val op=java.util.UUID.randomUUID().toString()
+        val op=PlacementOperationId.create(old)
         val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
             PrecisionMoveEditor.History(emptyList(),emptyList()))
         assertTrue(RegistrationDraftStore.claimSave(point.id))
@@ -426,7 +427,7 @@ class RegistrationArchiveTest {
         val point=anchor.copy(id="obsolete-failure",updatedAt=42L)
         val old=java.util.UUID.randomUUID().toString()
         val current=java.util.UUID.randomUUID().toString()
-        val op=java.util.UUID.randomUUID().toString()
+        val op=PlacementOperationId.create(old)
         val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
             PrecisionMoveEditor.History(emptyList(),emptyList()))
         assertTrue(RegistrationDraftStore.claimSave(point.id))
