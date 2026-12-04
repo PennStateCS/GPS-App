@@ -84,6 +84,55 @@ public final class io/github/pennstatecs/geokit/ar/calibration/ComparableTransfo
 	public final fun of (Lio/github/pennstatecs/geokit/ar/calibration/SimilarityTransform3D;)Lio/github/pennstatecs/geokit/ar/calibration/ComparableTransform;
 }
 
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance;
+	public final fun rank (Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;)Ljava/util/List;
+	public static synthetic fun rank$default (Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;ILjava/lang/Object;)Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Candidate {
+	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)V
+	public final fun getApproximateSource ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
+	public final fun getId ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason : java/lang/Enum {
+	public static final field IMPROVES_CONDITIONING Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+	public static final field INDEPENDENT_CHECK Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+	public static final field MAKES_SOLVABLE Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+	public static final field RAISES_LOWEST_REDUNDANCY Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+	public static final field REDUCES_FOOTPRINT_AMPLIFICATION Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+	public static final field REDUNDANT_NEAR_EXISTING Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+	public static final field REMOVES_CRITICAL_CONTROL Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Reason;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$SuggestedRole : java/lang/Enum {
+	public static final field CHECK Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$SuggestedRole;
+	public static final field FIT Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$SuggestedRole;
+	public static final field NONE Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$SuggestedRole;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$SuggestedRole;
+	public static fun values ()[Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$SuggestedRole;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$Suggestion {
+	public final fun getConditioningAfter ()Ljava/lang/Double;
+	public final fun getConditioningBefore ()Ljava/lang/Double;
+	public final fun getCriticalAfter ()I
+	public final fun getCriticalBefore ()I
+	public final fun getFootprintAmplificationAfter ()Ljava/lang/Double;
+	public final fun getFootprintAmplificationBefore ()Ljava/lang/Double;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLowestRedundancyAfter ()Ljava/lang/Double;
+	public final fun getLowestRedundancyBefore ()Ljava/lang/Double;
+	public final fun getNearestExistingM ()D
+	public final fun getReasons ()Ljava/util/List;
+	public final fun getRole ()Lio/github/pennstatecs/geokit/ar/calibration/ControlCandidateAssistance$SuggestedRole;
+}
+
 public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometry {
 	public final fun getCount ()I
 	public final fun getMajorSpreadM ()D

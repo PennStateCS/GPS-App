@@ -72,4 +72,12 @@ class CalibrationConsumerTest {
         assertEquals(2.0,d.headingDifferenceDeg!!,1e-12)
         assertEquals(2.0,d.rotationAngleDeg,1e-12)
     }
+
+    @Test fun publishedCandidateAssistanceIsAdvisory() {
+        val line=(0..2).map{ControlPoint("l$it",CalibrationPoint(it*10.0,0.0,0.0),CalibrationPoint(it*10.0,0.0,0.0))}
+        val ranked=ControlCandidateAssistance.rank(ControlGeometryAssessment.Model.RIGID,line,emptyList(),
+            listOf(ControlCandidateAssistance.Candidate("off",CalibrationPoint(10.0,8.0,0.0))))
+        assertEquals(ControlCandidateAssistance.SuggestedRole.FIT,ranked.single().role)
+        assertTrue(ControlCandidateAssistance.Reason.MAKES_SOLVABLE in ranked.single().reasons)
+    }
 }
