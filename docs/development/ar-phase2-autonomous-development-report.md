@@ -56,7 +56,7 @@ storage work. The source and `docs/validation/ar-phase2-finalization-official-va
 | Provenance auditing | 8 | Completed and verified | `RegistrationProvenanceImpact` in the revision audit | PR #49 CI | `5093555` |
 | Candidate assistance | 9 | Completed and verified | GeoKit ranking + app suggestions dialog | GeoKit local; app via PR #49 CI | `60fec5c`, `d1ef86b` |
 | Model footprint in diagnostics and suggestions | 4/9 | Completed and verified | Bounding-box corners from `ModelCoordinateResolution` | GeoKit local (ar 250, consumer 34); PR #49 CI | `c0087b6` |
-| Performance review | 10 | Completed and verified | `ControlGeometryAssessment` split for JIT compilation; faster neighbour search | Local GeoKit, ABI, consumer; timings below | this update |
+| Performance review | 10 | Completed and verified | `ControlGeometryAssessment` split for JIT compilation; faster neighbour search | Local GeoKit, ABI, consumer; timings below; PR #49 CI | `adf8e05` |
 
 ## Engineering decisions
 
@@ -212,6 +212,7 @@ the environment's network policy), so app compilation and tests rely on PR CI.
 | PR #49 CI run [47281681828](https://github.com/PennStateCS/GPS-App/actions/runs/47281681828) on `1c05a67` (adds candidate assistance) | Pass: same jobs |
 | PR #49 CI run [47284155101](https://github.com/PennStateCS/GPS-App/actions/runs/47284155101) on `c0087b6` (adds model footprint) | Pass: same jobs |
 | PR #49 CI run [47285524166](https://github.com/PennStateCS/GPS-App/actions/runs/47285524166) on `5093555` (adds provenance impact) | Pass: same jobs |
+| PR #49 CI run [47289014155](https://github.com/PennStateCS/GPS-App/actions/runs/47289014155) on `35b5cdd` (adds performance changes) | Pass: same jobs |
 
 Release compilation, Room migration instrumentation and connected tests were not run in session 2.
 
