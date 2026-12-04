@@ -3133,6 +3133,19 @@ public final class io/github/pennstatecs/geokit/stakeout/StakeoutStatus : java/l
 	public static fun values ()[Lio/github/pennstatecs/geokit/stakeout/StakeoutStatus;
 }
 
+public final class io/github/pennstatecs/geokit/stats/BlockBootstrap {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/stats/BlockBootstrap;
+	public final fun defaultBlockLength (I)I
+	public final fun replicate ([DIIJLkotlin/jvm/functions/Function1;)[D
+	public final fun resample ([DILio/github/pennstatecs/geokit/stats/DeterministicRandom;)[D
+}
+
+public final class io/github/pennstatecs/geokit/stats/CorrelatedTrend {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/stats/CorrelatedTrend;
+	public final fun fit ([D[DDILjava/lang/Integer;J)Lio/github/pennstatecs/geokit/stats/TrendEstimate;
+	public static synthetic fun fit$default (Lio/github/pennstatecs/geokit/stats/CorrelatedTrend;[D[DDILjava/lang/Integer;JILjava/lang/Object;)Lio/github/pennstatecs/geokit/stats/TrendEstimate;
+}
+
 public final class io/github/pennstatecs/geokit/stats/DeterministicRandom {
 	public fun <init> (J)V
 	public final fun nextDouble ()D
@@ -3302,6 +3315,30 @@ public final class io/github/pennstatecs/geokit/stats/RunningStats {
 	public final fun push (D)V
 	public final fun stddev ()D
 	public final fun variance ()D
+}
+
+public final class io/github/pennstatecs/geokit/stats/SerialCorrelation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/stats/SerialCorrelation;
+	public final fun autocorrelation ([DI)[D
+	public final fun effectiveSampleSize ([D)Ljava/lang/Double;
+	public final fun integratedAutocorrelationTime ([D)Ljava/lang/Double;
+	public final fun meanStandardError ([D)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/stats/TrendEstimate {
+	public final fun getBootstrapBlockLength ()I
+	public final fun getBootstrapLower ()D
+	public final fun getBootstrapStandardError ()D
+	public final fun getBootstrapUpper ()D
+	public final fun getConfidence ()D
+	public final fun getCount ()I
+	public final fun getIntercept ()D
+	public final fun getNaiveStandardError ()D
+	public final fun getNeweyWestLag ()I
+	public final fun getNeweyWestStandardError ()D
+	public final fun getResidualEffectiveSize ()Ljava/lang/Double;
+	public final fun getResidualLag1 ()Ljava/lang/Double;
+	public final fun getSlope ()D
 }
 
 public final class io/github/pennstatecs/geokit/stats/WeightedCartesianStatistics {
