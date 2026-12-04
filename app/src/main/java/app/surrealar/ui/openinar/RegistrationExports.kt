@@ -14,7 +14,7 @@ internal object RegistrationExports {
     fun prune(cacheDir: File, nowMs: Long = System.currentTimeMillis()) {
         directory(cacheDir).listFiles()?.forEach { file ->
             if (file.isFile && file.name.startsWith("registration-") &&
-                (file.extension == "json" || file.extension == "csv") &&
+                (file.extension == "json" || file.extension == "csv" || file.extension == "txt") &&
                 file.lastModified() < nowMs - retentionMs
             ) {
                 file.delete()

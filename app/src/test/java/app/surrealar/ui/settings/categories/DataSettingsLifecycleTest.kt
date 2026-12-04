@@ -24,6 +24,7 @@ import app.surrealar.domain.usecase.ImportCoordinateBackupUseCase.PartialReplace
 import app.surrealar.settings.model.CoordinateSystemSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.flowOf
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -82,7 +83,17 @@ class DataSettingsLifecycleTest {
 
     private val host = ControllerHost()
 
-    private fun controller(on: ControllerHost = host, saveScope: kotlinx.coroutines.CoroutineScope = mainScope()) =
+    private val saveScope = mainScope()
+
+    @After fun finishSaveWorkWhileTheApplicationIsAlive() {
+        // A file may have been flushed before the completion Snackbar was posted. Its fade-in
+        // must run in this sandbox, before Robolectric tears down the ActivityThread.
+        val job = saveScope.coroutineContext[kotlinx.coroutines.Job]!!
+        assertTrue("save work finished", pumpUntil { job.children.none() })
+        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+    }
+
+    private fun controller(on: ControllerHost = host) =
         DataSettingsController(on.fragment, repository, settings,
         Mockito.mock(CoordinateSystemService::class.java), Mockito.mock(ExportCoordinateBackupUseCase::class.java),
         Mockito.mock(ImportCoordinateBackupUseCase::class.java), saveScope,
@@ -126,18 +137,13 @@ class DataSettingsLifecycleTest {
     @Test fun `a result delivered to a recreated fragment's controller is handled without a built view`() {
         // After recreation the Activity Result registry delivers to the NEW fragment's launcher, i.e. a
         // new controller that may not have built the Data view yet.
-        val saveScope = mainScope()
-        val fresh = controller(ControllerHost(), saveScope)
+        val fresh = controller(ControllerHost())
         val out = File(tmp.root, "points.csv")
 
         fresh.onExportPointsCsvResult(Uri.fromFile(out))
 
         assertTrue(pumpUntil { out.exists() && out.length() > 0 })
-        // Wait for the export to finish too: its "exported" message is posted to the main thread after the
-        // file is written, and used to land after this test ended (Robolectric teardown -> NPE, flaky).
-        val job = saveScope.coroutineContext[kotlinx.coroutines.Job]!!
-        assertTrue("export finished", pumpUntil { job.children.none { it.isActive } })
-        idle()
+
     }
 
     @Test fun `an import keeps running across a category switch, shows its progress again and can be cancelled`() {

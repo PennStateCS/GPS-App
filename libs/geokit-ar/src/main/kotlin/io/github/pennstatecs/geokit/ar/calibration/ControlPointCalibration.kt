@@ -60,6 +60,14 @@ public class ResidualReport internal constructor(
 /** Fit and its in-sample residuals. Use evaluate with independent check points to assess generalization. */
 public class CalibrationFit internal constructor(public val transform: HeadingTransform, public val fitResiduals: ResidualReport)
 
+/**
+ * A vertical-only fit: [fit] has zero heading and zero horizontal translation, and its residuals are full 3D.
+ * [conditionalUpSigmaM] is the a-posteriori standard error of the vertical offset, √(Σwᵢrᵢ² / ((n − 1)·Σwᵢ)) over the
+ * vertical residuals with relative weights; null with fewer than two controls. It is conditional on the relative
+ * weights and exact source heights, describes vertical residual scatter only, and is not a field accuracy.
+ */
+public class VerticalFit internal constructor(public val fit: CalibrationFit, public val conditionalUpSigmaM: Double?)
+
 /** Weighted rigid horizontal alignment with independent vertical translation. No scale, tilt or datum fitting. */
 public object ControlPointCalibration {
     /** Translation-only solution, with heading fixed at zero. */
@@ -76,6 +84,20 @@ public object ControlPointCalibration {
     public fun fitHeading(points: List<ControlPoint>, minBaselineM: Double = 0.01): CalibrationFit {
         require(minBaselineM.isFinite() && minBaselineM > 0.0)
         return fit(points,true,minBaselineM)
+    }
+
+    /** Weighted vertical offset only: east, north and heading are left unchanged. See [VerticalFit]. */
+    public fun fitVertical(points: List<ControlPoint>): VerticalFit {
+        fun vertical(p: CalibrationPoint) = CalibrationPoint(0.0, 0.0, p.upM)
+        val translation = fit(points.map { ControlPoint(it.id, vertical(it.source), vertical(it.target), it.weight) }, false)
+            .transform
+        val fit = CalibrationFit(translation, evaluate(translation, points))
+        val sigma = if (points.size < 2) null else {
+            val w = weights(points)
+            val norm = fit.fitResiduals.residuals.indices.fold(0.0) { h, i -> hypot(h, sqrt(w[i]) * fit.fitResiduals.residuals[i].delta.upM) }
+            (norm / sqrt(w.sum()) / sqrt((points.size - 1).toDouble())).takeIf { it.isFinite() }
+        }
+        return VerticalFit(fit, sigma)
     }
 
     /** Evaluate a fixed transform on fit points or independent check points. No refitting or outlier removal.

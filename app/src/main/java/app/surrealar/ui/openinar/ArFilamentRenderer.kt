@@ -401,7 +401,8 @@ class ArFilamentRenderer {
             cached.pickMatrix == null || cached.placement != expectedPlacement ||
             cached.renderedScale != expectedScale || !cached.renderedStoredAnchor) return null
         val correction = cached.correctionMatrix ?: return null
-        return ModelCoordinateResolution(modelRevision, surveyFrame, correction, anchor, survey)
+        return ModelCoordinateResolution(modelRevision, surveyFrame, correction, anchor, survey,
+            cached.pickIndex?.mesh?.bounds())
     }
 
     /** The asset's bounding box corners through [world], as an axis-aligned world box. */

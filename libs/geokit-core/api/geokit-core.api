@@ -2482,6 +2482,7 @@ public final class io/github/pennstatecs/geokit/heading/HeadingMath {
 	public final fun isUpright (DZ)Z
 	public final fun needsDeclinationUpdate (Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;DDJDJ)Z
 	public static synthetic fun needsDeclinationUpdate$default (Lio/github/pennstatecs/geokit/heading/HeadingMath;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Long;DDJDJILjava/lang/Object;)Z
+	public final fun normalize180 (D)D
 	public final fun normalize360 (D)D
 	public final fun remapAxes (IZ)Lkotlin/Pair;
 	public final fun trueHeading (DD)D

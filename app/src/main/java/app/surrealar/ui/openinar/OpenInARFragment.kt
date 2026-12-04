@@ -3119,11 +3119,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val (fx, fy) = ti.focalLength.let { it[0].toDouble() to it[1].toDouble() }
         val (w, h) = ti.imageDimensions.let { it[0] to it[1] }
         if (fx <= 0 || fy <= 0 || w <= 0 || h <= 0) return@runCatching null
-        var camH = Math.toDegrees(2 * kotlin.math.atan(w / (2 * fx)))
-        var camV = Math.toDegrees(2 * kotlin.math.atan(h / (2 * fy)))
+        var camH = io.github.pennstatecs.geokit.ar.projection.CameraOptics.fieldOfViewDeg(w.toDouble(), fx)
+        var camV = io.github.pennstatecs.geokit.ar.projection.CameraOptics.fieldOfViewDeg(h.toDouble(), fy)
         camera.getProjectionMatrix(opticsProj, 0, NEAR_CLIP, FAR_CLIP)
-        val scrH = Math.toDegrees(2 * kotlin.math.atan(1.0 / opticsProj[0]))
-        val scrV = Math.toDegrees(2 * kotlin.math.atan(1.0 / opticsProj[5]))
+        val (scrH, scrV) = io.github.pennstatecs.geokit.ar.projection.CameraOptics.projectionFieldOfViewDeg(opticsProj)
         // The camera texture is always landscape; swap when the screen is portrait.
         if (scrV > scrH && camH > camV) { val t = camH; camH = camV; camV = t }
         ArDebugReport.Optics(w, h, camH, camV, scrH, scrV)
@@ -3634,7 +3633,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Calibration archive")
             .setMessage("Full exports contain precise surveyed coordinates and point identifiers. Share only with trusted recipients. Saving replaces the last archive for this anchor.")
-            .setItems(arrayOf("Save calibration locally","Share JSON","Share residual CSV")) { _,which ->
+            .setItems(arrayOf("Save calibration locally","Share JSON","Share residual CSV","Share verification report")) { _,which ->
                 archiveRegistration(id,which)
             }.setNegativeButton(android.R.string.cancel,null).show()
     }
@@ -3683,11 +3682,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     if(action==0){RegistrationArchive.save(ctx,id,record);null}
                     else {
                         RegistrationExports.prune(ctx.cacheDir)
-                        RegistrationExports.create(ctx.cacheDir, if (action == 1) ".json" else ".csv")
+                        RegistrationExports.create(ctx.cacheDir, when (action) { 1 -> ".json"; 2 -> ".csv"; else -> ".txt" })
                             .also { export ->
                                 unsharedExport = export
-                                export.writeText(if (action == 1) record.toString(2)
-                                    else RegistrationArchive.csv(record) { operationJob?.ensureActive() })
+                                export.writeText(when (action) {
+                                    1 -> record.toString(2)
+                                    2 -> RegistrationArchive.csv(record) { operationJob?.ensureActive() }
+                                    else -> RegistrationVerificationReport.text(record) { operationJob?.ensureActive() }
+                                })
                             }
                     }
                 }
@@ -3703,7 +3705,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     }
                     val uri=androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName+".fileprovider",file)
                     val send=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
-                        type=if(action==1)"application/json" else "text/csv"
+                        type=when(action){1->"application/json";2->"text/csv";else->"text/plain"}
                         putExtra(android.content.Intent.EXTRA_STREAM,uri)
                         clipData=android.content.ClipData.newRawUri("Registration export",uri)
                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -3956,9 +3958,21 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             "Historical event: $status\nRenderer agreement (m): ${difference ?: "unknown"}" + outcome +
                                 "\nThis is not proof of current placement or field accuracy. Restore control pairs only; recalculate before applying."
                         }
+                        val others=entries.filter { it.token!=e.token && it.status!=RegistrationHistory.STATUS_UNREADABLE }
                         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
                             .setTitle(e.solution)
                             .setMessage(detail)
+                            .apply {
+                                if(record!=null && RegistrationRecordComparison.isSolutionRecord(record))
+                                    setNegativeButton(if(others.isNotEmpty()) "Report / compare…" else "Report"){_,_->
+                                        if(others.isEmpty()) showRegistrationVerificationReport(record)
+                                        else com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                                            .setItems(arrayOf("Verification report","Compare with another record…")){_,which->
+                                                if(which==0) showRegistrationVerificationReport(record)
+                                                else compareRegistrationHistory(id,record,others)
+                                            }.setNegativeButton(android.R.string.cancel,null).show()
+                                    }
+                            }
                             .setNeutralButton("Delete"){_,_->
                                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
                                     .setTitle("Delete this history entry?").setNegativeButton("Cancel",null)
@@ -3977,6 +3991,79 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     }
                 }.show()
         }
+    }
+
+    /** Read-only view of [RegistrationVerificationReport] for an archived record. Never restores or applies. */
+    private fun showRegistrationVerificationReport(record:org.json.JSONObject) {
+        val ctx=context ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val job=coroutineContext[Job]
+            val text=try { withContext(Dispatchers.Default){RegistrationVerificationReport.text(record){job?.ensureActive()}} }
+                catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                catch(_:Exception){showMoveMessage("Verification report unavailable for this record");return@launch}
+            if(_binding==null)return@launch
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle("Verification report").setMessage(text)
+                .setNeutralButton("Share"){_,_->
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Share verification report?")
+                        .setMessage("The report contains precise surveyed coordinates and point identifiers. Share only with trusted recipients.")
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton("Share"){_,_->shareRegistrationReport(text)}.show()
+                }
+                .setPositiveButton("Close",null).show()
+        }
+    }
+
+    /** Shares report text through the share sheet. The report contains precise surveyed coordinates. */
+    private fun shareRegistrationReport(text:String) {
+        val ctx=context?.applicationContext ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            var unshared:File?=null
+            try {
+                val file=withContext(Dispatchers.IO){
+                    RegistrationExports.prune(ctx.cacheDir)
+                    RegistrationExports.create(ctx.cacheDir,".txt").also { unshared=it;it.writeText(text) }
+                }
+                if(_binding==null)return@launch
+                val uri=androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName+".fileprovider",file)
+                val send=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
+                    type="text/plain"
+                    putExtra(android.content.Intent.EXTRA_STREAM,uri)
+                    clipData=android.content.ClipData.newRawUri("Registration verification report",uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(android.content.Intent.createChooser(send,"Share verification report"))
+                unshared=null
+            } catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){showMoveMessage("Verification report export failed")}
+            finally { unshared?.let { f -> withContext(NonCancellable+Dispatchers.IO){f.delete()} } }
+        }
+    }
+
+    /** Read-only: loads a second history record and shows [RegistrationRecordComparison]. Never restores or applies. */
+    private fun compareRegistrationHistory(id:String,selected:org.json.JSONObject,others:List<RegistrationHistory.Entry>) {
+        val ctx=context ?: return
+        val labels=others.map { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.timestamp))+
+            " — "+it.solution+" — "+it.status }.toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Compare with")
+            .setItems(labels){_,index->
+                val other=others[index]
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val job=coroutineContext[Job]
+                    val text=try {
+                        val record=withContext(Dispatchers.IO){RegistrationHistory.load(ctx.applicationContext,id,other.token)}
+                        withContext(Dispatchers.Default){
+                            RegistrationRecordComparison.format(
+                                RegistrationRecordComparison.compare(selected,record){job?.ensureActive()})
+                        }
+                    }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                    catch(_:Exception){"The compared record is unreadable or does not match the calibration archive format."}
+                    if(moveTargetId!=id || _binding==null)return@launch
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                        .setTitle("Registration comparison").setMessage(text)
+                        .setPositiveButton("Close",null).show()
+                }
+            }.show()
     }
 
     private var registrationCriteria = RegistrationQuality.Criteria()
@@ -4216,11 +4303,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setTitle("Registration calculation").setMessage(message)
             .setNeutralButton("Details") { _,_ ->
                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Registration details")
-                    .setItems(arrayOf("Point residuals","Uncertainty and quality","Diagnostic report")) { _,index ->
+                    .setItems(arrayOf("Point residuals","Uncertainty and quality","Diagnostic report","Suggest control points")) { _,index ->
                         when(index) {
                             0 -> showRegistrationResiduals(controller,result,vertical)
                             1 -> showRegistrationQuality(controller,result)
-                            else -> showRegistrationDiagnosticReport(result,vertical)
+                            2 -> showRegistrationDiagnosticReport(result,vertical)
+                            else -> showRegistrationCandidates(id,controller,result.heading?.transform)
                         }
                     }.show()
             }
@@ -4228,6 +4316,38 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setPositiveButton("Preview solution") { _,_ ->
                 selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs,vertical)
             }.show()
+    }
+
+    /** Advisory, read-only: ranks unpaired eligible survey points; never pairs or changes placement. */
+    private fun showRegistrationCandidates(id:String,controller:SurveyReferenceController,correction:HeadingTransform?) {
+        val snap=try { snapshotRegistration(id,controller) } catch(e:IllegalArgumentException) {
+            showMoveMessage(e.message ?: "Invalid controls");return
+        } ?: run { showMoveMessage("Current tracked placement unavailable");return }
+        // The anchor positions the model; it is not a surveyed model feature, so it is never suggested.
+        val anchorId=moveItem(id)?.coordinate?.id
+        val references=lastDbItems.map { it.coordinate.copy() }.filter { it.id!=anchorId }
+        val issues=references.associate { it.id to controller.issue(it) }
+        val targets=references.filter { issues[it.id]==null }.associate { point ->
+            point.id to controller.origin.toEnu(point.latitude,point.longitude,point.altitude)
+                .let { io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint(it[0],it[1],it[2]) }
+        }
+        val names=references.associate { it.id to it.name }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val text=try {
+                withContext(Dispatchers.Default) {
+                    RegistrationCandidateSuggestions.format(RegistrationCandidateSuggestions.rank(snap.inputs.fit,
+                        snap.inputs.check,references,{ issues[it.id] },{ targets.getValue(it.id) },correction,
+                        snap.inputs.footprint),names)
+                }
+            } catch(e:IllegalArgumentException) {
+                showMoveMessage(e.message ?: "Suggestions unavailable");return@launch
+            }
+            if(!registrationStillMatches(id,controller,snap)) { showMoveMessage("Controls changed; try again");return@launch }
+            val ctx=context ?: return@launch
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle("Control point suggestions").setMessage(text)
+                .setPositiveButton("Close",null).show()
+        }
     }
 
     private fun showRegistrationDiagnosticReport(result:RegistrationAssessment.Result,
@@ -5292,26 +5412,18 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     private fun correspondenceRay(x:Float,y:Float,snap:ArRenderSnapshot):io.github.pennstatecs.geokit.models.spatial.MeshRay? {
         if(!snap.cameraTracking || !snap.earthTracking)return null
-        val vp = FloatArray(16).also { Matrix.multiplyMM(it, 0, snap.projMatrix, 0, snap.viewMatrix, 0) }
-        val v = snap.viewMatrix
-        // Camera position from the view matrix: c = -Rᵀ·t.
-        val camX = -(v[0] * v[12] + v[1] * v[13] + v[2] * v[14])
-        val camY = -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14])
-        val camZ = -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14])
-        // Unproject the tap through the same frame matrices used by the existing selection.
-        val inv = FloatArray(16)
-        return if (surfaceWidth > 0 && surfaceHeight > 0 && Matrix.invertM(inv, 0, vp, 0)) {
-            val nx = 2f * x / surfaceWidth - 1f
-            val ny = 1f - 2f * y / surfaceHeight
-            val far = FloatArray(4)
-            Matrix.multiplyMV(far, 0, inv, 0, floatArrayOf(nx,ny,1f,1f), 0)
-            try {
-                val origin = io.github.pennstatecs.geokit.models.mesh.MeshPoint(camX.toDouble(),camY.toDouble(),camZ.toDouble())
-                val end = io.github.pennstatecs.geokit.models.mesh.MeshPoint((far[0]/far[3]).toDouble(),(far[1]/far[3]).toDouble(),(far[2]/far[3]).toDouble())
-                io.github.pennstatecs.geokit.models.spatial.MeshRay(origin,end-origin)
-            } catch (e: IllegalArgumentException) { null }
-        } else null
+        return tapRay(x, y, snap)
+    }
 
+    /** The world ray under a tap, through the frame's camera matrices ([screenRay]); null when unavailable. */
+    private fun tapRay(x: Float, y: Float, snap: ArRenderSnapshot): io.github.pennstatecs.geokit.models.spatial.MeshRay? {
+        val ray = io.github.pennstatecs.geokit.ar.projection.screenRay(snap.viewMatrix, snap.projMatrix, x, y,
+            surfaceWidth, surfaceHeight) ?: return null
+        val o = ray.origin(); val d = ray.direction()
+        return try {
+            io.github.pennstatecs.geokit.models.spatial.MeshRay(io.github.pennstatecs.geokit.models.mesh.MeshPoint(o[0], o[1], o[2]),
+                io.github.pennstatecs.geokit.models.mesh.MeshPoint(d[0], d[1], d[2]))
+        } catch (e: IllegalArgumentException) { null }
     }
 
     private fun modelAtScreen(x: Float, y: Float): CoordWithModel? {
@@ -5319,25 +5431,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val latest = arRenderSnapshot ?: return null
         if (!snap.cameraTracking || !snap.earthTracking || !latest.cameraTracking || !latest.earthTracking) return null
         val renderer = filamentRenderer ?: return null
-        val vp = FloatArray(16).also { Matrix.multiplyMM(it, 0, snap.projMatrix, 0, snap.viewMatrix, 0) }
-        val v = snap.viewMatrix
-        // Camera position from the view matrix: c = -Rᵀ·t.
-        val camX = -(v[0] * v[12] + v[1] * v[13] + v[2] * v[14])
-        val camY = -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14])
-        val camZ = -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14])
-        // Unproject the tap through the same frame matrices used by the existing selection.
-        val inv = FloatArray(16)
-        val ray = if (surfaceWidth > 0 && surfaceHeight > 0 && Matrix.invertM(inv, 0, vp, 0)) {
-            val nx = 2f * x / surfaceWidth - 1f
-            val ny = 1f - 2f * y / surfaceHeight
-            val far = FloatArray(4)
-            Matrix.multiplyMV(far, 0, inv, 0, floatArrayOf(nx,ny,1f,1f), 0)
-            try {
-                val origin = io.github.pennstatecs.geokit.models.mesh.MeshPoint(camX.toDouble(),camY.toDouble(),camZ.toDouble())
-                val end = io.github.pennstatecs.geokit.models.mesh.MeshPoint((far[0]/far[3]).toDouble(),(far[1]/far[3]).toDouble(),(far[2]/far[3]).toDouble())
-                io.github.pennstatecs.geokit.models.spatial.MeshRay(origin,end-origin)
-            } catch (e: IllegalArgumentException) { null }
-        } else null
+        val vp = io.github.pennstatecs.geokit.ar.frame.ArFrames.multiplyMM(snap.projMatrix, snap.viewMatrix)
+        val (camX, camY, camZ) = io.github.pennstatecs.geokit.ar.frame.ArFrames.cameraPosition(snap.viewMatrix).let { Triple(it[0], it[1], it[2]) }
+        val ray = tapRay(x, y, snap)
         var exact: Pair<String, Double>? = null
         // Approximate candidates (no pick index): world distance at which the tap ray enters their world AABB.
         var nearestEntry: Pair<String, Double>? = null
@@ -5345,16 +5441,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         var best: Pair<String, Float>? = null
         for (key in snap.visibleKeys) {
             val b = renderer.worldBounds(key) ?: continue
-            var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
-            var behind = false
-            for (i in 0 until 8) {
-                val corner = floatArrayOf(if (i and 1 == 0) b[0] else b[3], if (i and 2 == 0) b[1] else b[4], if (i and 4 == 0) b[2] else b[5], 1f)
-                val sp = projectToScreen(corner, vp, surfaceWidth, surfaceHeight)
-                if (sp == null) { behind = true; continue }
-                minX = minOf(minX, sp.sx); maxX = maxOf(maxX, sp.sx); minY = minOf(minY, sp.sy); maxY = maxOf(maxY, sp.sy)
-            }
+            val box = io.github.pennstatecs.geokit.ar.projection.projectBoxToScreen(b, vp, surfaceWidth, surfaceHeight) ?: continue
             // A corner behind the camera means the user is at or inside the model: count it as hit.
-            val inside = behind || (x in (minX - slack)..(maxX + slack) && y in (minY - slack)..(maxY + slack))
+            val inside = box.behindCamera || box.contains(x, y, slack)
             if (!inside) continue
             val precise = ray?.let { renderer.pickDistance(key, it) }
             if (precise != null) {
