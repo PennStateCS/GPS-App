@@ -113,11 +113,13 @@ class DataHealthChecker @Inject constructor(
         check(coordinateDao.getById(selected.anchorId) == null) { "Anchor exists again" }
         when (selected.kind) {
             app.surrealar.ui.openinar.RegistrationOrphanReview.Kind.DRAFT ->
-                app.surrealar.ui.openinar.RegistrationDraftStore.discardOrphan(context,selected) {
-                    coordinateDao.getById(selected.anchorId) == null
+                app.surrealar.ui.openinar.RegistrationDraftStore.discardOrphan(context,selected) { action ->
+                    coordinateDao.whileAnchorAbsent(selected.anchorId,action)
                 }
             app.surrealar.ui.openinar.RegistrationOrphanReview.Kind.ARCHIVE ->
-                app.surrealar.ui.openinar.RegistrationArchive.discardOrphan(context,selected)
+                coordinateDao.whileAnchorAbsent(selected.anchorId) {
+                    app.surrealar.ui.openinar.RegistrationArchive.discardOrphan(context,selected)
+                }
         }
     }
 

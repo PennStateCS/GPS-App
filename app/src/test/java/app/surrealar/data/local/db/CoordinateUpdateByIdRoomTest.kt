@@ -204,4 +204,41 @@ class CoordinateUpdateByIdRoomTest {
         assertTrue(runCatching { dao.retireHistoricalReceipts(old,emptySet()) }.isFailure)
     }
 
+    @Test fun orphanMaintenanceDoesNotRunForRestoredAnchor() = runBlocking {
+        val dao=db.coordinateDao()
+        var invoked=false
+        assertTrue(dao.whileAnchorAbsent("p") { invoked=true;true })
+        assertTrue(invoked)
+        repo.mergeBackup(listOf(point))
+        invoked=false
+        assertTrue(runCatching { dao.whileAnchorAbsent("p") { invoked=true;true } }.isFailure)
+        assertTrue(!invoked)
+    }
+
+    @Test fun orphanMaintenanceSerializesConcurrentBackupImport() = runBlocking {
+        val dao=db.coordinateDao()
+        val entered=java.util.concurrent.CountDownLatch(1)
+        val release=java.util.concurrent.CountDownLatch(1)
+        val maintenance=async(Dispatchers.IO) {
+            dao.whileAnchorAbsent("p") {
+                entered.countDown()
+                check(release.await(5,java.util.concurrent.TimeUnit.SECONDS))
+                true
+            }
+        }
+        try {
+            assertTrue(kotlinx.coroutines.withContext(Dispatchers.IO) {
+                entered.await(5,java.util.concurrent.TimeUnit.SECONDS)
+            })
+            val importing=async(Dispatchers.IO) { repo.mergeBackup(listOf(point)) }
+            try {
+                kotlinx.coroutines.delay(100)
+                assertTrue(!importing.isCompleted)
+            } finally { release.countDown() }
+            assertTrue(maintenance.await())
+            importing.await()
+            assertTrue(repo.getById("p")!=null)
+        } finally { release.countDown() }
+    }
+
 }

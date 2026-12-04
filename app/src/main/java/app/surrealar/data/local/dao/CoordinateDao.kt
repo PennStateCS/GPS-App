@@ -61,6 +61,15 @@ interface CoordinateDao {
         writeRegistrationGeneration(app.surrealar.data.local.entity.RegistrationGeneration(1, java.util.UUID.randomUUID().toString()))
     }
 
+    /** Serialize the final absence check and a bounded private-file action against all
+     * Room writers, including backup imports. Action must not call Room or suspend.
+     * No database rows are modified by this maintenance transaction. */
+    @Transaction
+    suspend fun whileAnchorAbsent(id: String, action: () -> Boolean): Boolean {
+        check(getById(id) == null) { "Anchor exists again; review storage" }
+        return action()
+    }
+
     @Query("DELETE FROM coordinates WHERE id = :id")
     suspend fun deleteById(id: String)
 
