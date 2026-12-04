@@ -3956,9 +3956,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             "Historical event: $status\nRenderer agreement (m): ${difference ?: "unknown"}" + outcome +
                                 "\nThis is not proof of current placement or field accuracy. Restore control pairs only; recalculate before applying."
                         }
+                        val others=entries.filter { it.token!=e.token && it.status!=RegistrationHistory.STATUS_UNREADABLE }
                         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
                             .setTitle(e.solution)
                             .setMessage(detail)
+                            .apply {
+                                if(record!=null && RegistrationRecordComparison.isSolutionRecord(record) && others.isNotEmpty())
+                                    setNegativeButton("Compare…"){_,_->compareRegistrationHistory(id,record,others)}
+                            }
                             .setNeutralButton("Delete"){_,_->
                                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
                                     .setTitle("Delete this history entry?").setNegativeButton("Cancel",null)
@@ -3977,6 +3982,32 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     }
                 }.show()
         }
+    }
+
+    /** Read-only: loads a second history record and shows [RegistrationRecordComparison]. Never restores or applies. */
+    private fun compareRegistrationHistory(id:String,selected:org.json.JSONObject,others:List<RegistrationHistory.Entry>) {
+        val ctx=context ?: return
+        val labels=others.map { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.timestamp))+
+            " — "+it.solution+" — "+it.status }.toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Compare with")
+            .setItems(labels){_,index->
+                val other=others[index]
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val job=coroutineContext[Job]
+                    val text=try {
+                        val record=withContext(Dispatchers.IO){RegistrationHistory.load(ctx.applicationContext,id,other.token)}
+                        withContext(Dispatchers.Default){
+                            RegistrationRecordComparison.format(
+                                RegistrationRecordComparison.compare(selected,record){job?.ensureActive()})
+                        }
+                    }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                    catch(_:Exception){"The compared record is unreadable or does not match the calibration archive format."}
+                    if(moveTargetId!=id || _binding==null)return@launch
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                        .setTitle("Registration comparison").setMessage(text)
+                        .setPositiveButton("Close",null).show()
+                }
+            }.show()
     }
 
     private var registrationCriteria = RegistrationQuality.Criteria()

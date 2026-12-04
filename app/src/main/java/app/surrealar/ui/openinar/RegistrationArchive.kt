@@ -185,7 +185,7 @@ internal object RegistrationArchive {
     /** Validate every reference before publishing a new session. Recompute targets, never trust archived ENU. */
     // Compare values, not JSONObject serialization order. Require the exact recorded schema and
     // types; a numeric string must not masquerade as a survey coordinate or epoch.
-    private fun sameProvenance(saved:JSONObject,expected:JSONObject):Boolean {
+    internal fun sameProvenance(saved:JSONObject,expected:JSONObject):Boolean {
         if(saved.keys().asSequence().toSet()!=expected.keys().asSequence().toSet()) return false
         return expected.keys().asSequence().all { key ->
             val a=saved.get(key);val b=expected.get(key)
