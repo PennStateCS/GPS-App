@@ -1264,6 +1264,32 @@ public final class io/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex 
 	public final fun nearestPoints (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;ID)Ljava/util/List;
 }
 
+public final class io/github/pennstatecs/geokit/models/spatial/MeshTile {
+	public final fun getCell ()Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public final fun getKey ()Lio/github/pennstatecs/geokit/models/spatial/TileKey;
+	public final fun getMesh ()Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun sourceTriangles ()[I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshTiling {
+	public static final field Companion Lio/github/pennstatecs/geokit/models/spatial/MeshTiling$Companion;
+	public final fun getGridOriginX ()D
+	public final fun getGridOriginY ()D
+	public final fun getMode ()Lio/github/pennstatecs/geokit/models/spatial/TilingMode;
+	public final fun getTileSizeM ()D
+	public final fun getTiles ()Ljava/util/List;
+	public final fun keyFor (DD)Lio/github/pennstatecs/geokit/models/spatial/TileKey;
+	public final fun neighbourhood (Lio/github/pennstatecs/geokit/models/spatial/TileKey;I)Ljava/util/List;
+	public static synthetic fun neighbourhood$default (Lio/github/pennstatecs/geokit/models/spatial/MeshTiling;Lio/github/pennstatecs/geokit/models/spatial/TileKey;IILjava/lang/Object;)Ljava/util/List;
+	public final fun tile (Lio/github/pennstatecs/geokit/models/spatial/TileKey;)Lio/github/pennstatecs/geokit/models/spatial/MeshTile;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshTiling$Companion {
+	public final fun build (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DLio/github/pennstatecs/geokit/models/spatial/TilingMode;DDI)Lio/github/pennstatecs/geokit/models/spatial/MeshTiling;
+	public static synthetic fun build$default (Lio/github/pennstatecs/geokit/models/spatial/MeshTiling$Companion;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DLio/github/pennstatecs/geokit/models/spatial/TilingMode;DDIILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/spatial/MeshTiling;
+}
+
 public final class io/github/pennstatecs/geokit/models/spatial/NearestMeshPoint {
 	public final fun getDistance ()D
 	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
@@ -1306,6 +1332,27 @@ public final class io/github/pennstatecs/geokit/models/spatial/StitchedSection {
 	public final fun getCollapsedSegments ()I
 	public final fun getDuplicateSegments ()I
 	public final fun getPaths ()Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/TileKey {
+	public fun <init> (II)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun copy (II)Lio/github/pennstatecs/geokit/models/spatial/TileKey;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/models/spatial/TileKey;IIILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/spatial/TileKey;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getI ()I
+	public final fun getJ ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/TilingMode : java/lang/Enum {
+	public static final field BY_CENTROID Lio/github/pennstatecs/geokit/models/spatial/TilingMode;
+	public static final field CLIP Lio/github/pennstatecs/geokit/models/spatial/TilingMode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/spatial/TilingMode;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/spatial/TilingMode;
 }
 
 public final class io/github/pennstatecs/geokit/models/spatial/TriangleClipping {
