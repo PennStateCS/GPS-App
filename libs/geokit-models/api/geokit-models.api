@@ -1437,6 +1437,50 @@ public final class io/github/pennstatecs/geokit/models/spatial/TriangleHit {
 	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 }
 
+public final class io/github/pennstatecs/geokit/models/terrain/Corridor {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/terrain/Corridor;
+	public final fun section (Lio/github/pennstatecs/geokit/survey/Alignment3D;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/terrain/SectionTemplate;DDI)Lio/github/pennstatecs/geokit/models/terrain/CorridorSection;
+	public static synthetic fun section$default (Lio/github/pennstatecs/geokit/models/terrain/Corridor;Lio/github/pennstatecs/geokit/survey/Alignment3D;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/terrain/SectionTemplate;DDIILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/terrain/CorridorSection;
+	public final fun sections (Lio/github/pennstatecs/geokit/survey/Alignment3D;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/terrain/SectionTemplate;DD)Ljava/util/List;
+	public static synthetic fun sections$default (Lio/github/pennstatecs/geokit/models/terrain/Corridor;Lio/github/pennstatecs/geokit/survey/Alignment3D;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/terrain/SectionTemplate;DDILjava/lang/Object;)Ljava/util/List;
+	public final fun volumes (Ljava/util/List;)Lio/github/pennstatecs/geokit/models/terrain/CorridorVolumes;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/CorridorSection {
+	public final fun getCentreEastM ()D
+	public final fun getCentreNorthM ()D
+	public final fun getCurvature ()D
+	public final fun getCutAreaM2 ()Ljava/lang/Double;
+	public final fun getCutCentroidOffsetM ()Ljava/lang/Double;
+	public final fun getDesign ()Lio/github/pennstatecs/geokit/models/terrain/SectionLine;
+	public final fun getFillAreaM2 ()Ljava/lang/Double;
+	public final fun getFillCentroidOffsetM ()Ljava/lang/Double;
+	public final fun getGradeElevationM ()D
+	public final fun getGround ()Lio/github/pennstatecs/geokit/models/terrain/SectionLine;
+	public final fun getIssues ()Ljava/util/Set;
+	public final fun getStationM ()D
+	public final fun isComplete ()Z
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue : java/lang/Enum {
+	public static final field GROUND_AMBIGUOUS Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
+	public static final field GROUND_GAP Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
+	public static final field NO_DAYLIGHT_LEFT Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
+	public static final field NO_DAYLIGHT_RIGHT Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/CorridorVolumes {
+	public final fun getCurvatureCorrectedCutM3 ()D
+	public final fun getCurvatureCorrectedFillM3 ()D
+	public final fun getCutM3 ()D
+	public final fun getFillM3 ()D
+	public final fun getIntervals ()I
+	public final fun getSkippedIntervals ()I
+}
+
 public final class io/github/pennstatecs/geokit/models/terrain/Earthwork {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/terrain/Earthwork;
 	public final fun againstElevation (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/terrain/PlaneEarthwork;
@@ -1463,6 +1507,27 @@ public final class io/github/pennstatecs/geokit/models/terrain/ProfileSample {
 	public final fun getNorthM ()D
 	public final fun getStationM ()D
 	public final fun getSurface ()Lio/github/pennstatecs/geokit/models/terrain/SurfaceSample;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/SectionLine {
+	public final fun elevationAt (D)Ljava/lang/Double;
+	public final fun elevationsM ()[D
+	public final fun getSize ()I
+	public final fun offsetsM ()[D
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/SectionTemplate {
+	public static final field Companion Lio/github/pennstatecs/geokit/models/terrain/SectionTemplate$Companion;
+	public fun <init> ([D[DDDD)V
+	public final fun getCutSlopeRun ()D
+	public final fun getFillSlopeRun ()D
+	public final fun getMaxDaylightWidthM ()D
+	public final fun offsetsM ()[D
+	public final fun risesM ()[D
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/SectionTemplate$Companion {
+	public final fun crowned (DDDDD)Lio/github/pennstatecs/geokit/models/terrain/SectionTemplate;
 }
 
 public final class io/github/pennstatecs/geokit/models/terrain/SurfaceEarthwork {
