@@ -183,3 +183,167 @@ No survey data, private or public, is committed on this branch. All fixtures are
 3. Adopt `Rotation3` and `RigidTransform3` behind existing APIs (for example, `ArFrames`), one call site at a time,
    with equivalence tests.
 4. Add the later workstreams as separate reviewable changes.
+
+---
+
+# Iteration 2
+
+Started from `ce4dae9` (the end of Iteration 1) on the same branch. Everything above this line is the Iteration 1
+record and is left as it was. The Phase 2 branches (PR #48 at `898598f`, PR #49 at `d10f441`) and `main` (`174a92d`)
+were not modified. None of the new APIs is used by the app.
+
+## Capability table
+
+| Workstream | Capability | Future phase | Status | Verification | Commit |
+|---|---|---|---|---|---|
+| 1. Covariance validation | `CovarianceValidation.assess/requireValid`: eigenvalue test relative to the largest eigenvalue (10⁻¹²), statuses PD, PSD, indefinite, not symmetric, non-finite, wrong dimension, undetermined; rounding-level negatives flagged | 2/3 (calibration uncertainty) | Done | `CovarianceValidationTest`, `TransformUncertaintyHardeningTest` | `bbb7d41` |
+| 1. Uncertainty propagation | `TransformUncertainty` validates inputs, works on scaled covariance, rejects materially negative propagated variance, clamps rounding-level negatives; Jacobian checked by finite differences | 2/3 | Done | as above | `bbb7d41` |
+| 2. Rotation stability | Scaled normalisation, canonical quaternion sign (w > 0, then first nonzero of x, y, z), stable `between()` with deterministic axis for opposite vectors, Euler extraction from the remaining rotation (gimbal-lock reconstruction now 4·10⁻¹⁵, was ~10⁻⁷) | 3 | Done | `Rotation3NumericsTest` | `d75c1eb` |
+| 3. Surface comparison safety | Mesh taken from the spatial index (a mismatched mesh can no longer be passed); search distances validated | 3 | Done | `SurfaceComparisonSafetyTest` | `6afd018` |
+| 4. Robust estimation | `RobustTermination` (converged, exact fit, iteration limit, insufficient observations, rank deficient), weights consistent with the final solve, scale floor relative to the observations, `effectiveObservations`, `downweighted` | 2/3 | Done | `RobustTerminationTest` | `d5be7e5` |
+| 5. Boundary hardening | Overflow-safe quantile, MAD and RMS; two-pass centroid; positive-scale checks in `ProjectionDistortion`; finite-input checks in `GridGroundScale` | All | Done | `BoundaryHardeningTest` | `d46665d` |
+| 6. Model georeferencing | `ModelGeoreferencing` (ProjectedGrid, LocalTangentPlane, LocalEngineering), `ModelFrame`/`ModelAxes`/`ModelLengthUnit`, `VerticalReference`, provenance, frame and epoch; exact inverse; geodetic conversion only where justified | 3 | Done | `ModelGeoreferencingTest` | `f6309f9`, rename in `697857a` |
+| 7. Circular-arc alignments | `HorizontalAlignment` with `Line`/`Arc` elements, continuity report, station/offset with ambiguity (alternative stations) | 3/4 | Done | `HorizontalAlignmentTest` | `79c7e9a` |
+| 8. Vertical profiles | `VerticalProfile`: PVIs, symmetric parabolic curves, K values, turning points, deviation, extremes | 3/4 | Done | `VerticalProfileTest` | `6e18e7b` |
+| 9. Mesh topology | `MeshTopologyAnalysis`: boundary/manifold/non-manifold edges, winding consistency, degenerate and duplicate faces, components, orientability, signed volume, optional welding; primitive arrays (1M triangles in 0.3 s) | 3 | Done | `MeshTopologyTest`, benchmark | `6ef881e`, `98a9e9e` |
+| 10. Signed surface distance | `PseudoNormalSignedDistance` (Bærentzen and Aanæs 2005), face/edge/vertex feature, sign only when topology supports it, reason otherwise | 3 | Done | `PseudoNormalSignedDistanceTest` (L-prism, 3 000 points), torus benchmark (40 000 points) | `887dbb0`, `98a9e9e` |
+| 11. Mesh-to-mesh comparison | `MeshSampling` (systematic area weighting, pinned SplitMix64), `MeshComparison` (both directions, coverage, tolerance fraction, percentiles, Chamfer, RMS, Hausdorff lower bound, cancellation) | 3 | Done | `MeshComparisonTest` | `fba49b0` |
+| 12. Temporal drift | `DriftDiagnostics`: declared resets, gaps, jumps, BIC change points, per-run rates and jitter, rolling window | 3 | Done | `DriftDiagnosticsTest` (simulated trajectories) | `1e5bb59` |
+| 13. Projection references | NGS SPCS2022 point scale, combined factor and convergence at all 953 example points; provenance-annotated NCAT CSV | All | Done (no new external access) | `NgsDistortionReferenceTest`, `ProjectionReferenceDatasetTest` | `e7c89e3` |
+| 14. Surveying mathematics | `Intersections` (bearing–bearing, bearing–distance, distance–distance, polar), `PlanarPolygons` (centroid, containment, simplicity, convex hull), `ConstructionChecks` (parallelism, perpendicularity, plumb, horizontality, levelness) | 3/4 | Done; traverse closure and Bowditch/transit already existed | `IntersectionsTest`, `PlanarPolygonsTest`, `ConstructionChecksTest` | `7365c29` |
+| 15. Reference catalog | `geokit-reference-catalog.md` | All | Done | Document | `ff1343e` |
+| 16. Benchmarks | `Iteration2Benchmark` (gated by `GEOKIT_SYNTHETIC_BENCH`) | All | Done (desktop JVM only) | Cross-checked results | `98a9e9e` |
+| 17. LandXML | `BoundedXml` (DOCTYPE rejected, limits, iterative) and `LandXml` subset | 3/4 | Foundation | `BoundedXmlTest`, `LandXmlTest` | `697857a` |
+| 18. GeoJSON | `GeoJson` reader on `BoundedJson` | 3/4 | Foundation | `GeoJsonTest` | `697857a` |
+| 19. IFC georeferencing | `IfcGeoreferencing` (IfcMapConversion + IfcProjectedCRS → ProjectedGrid) | 4 | Foundation; spec text not consulted | `IfcGeoreferencingTest` | `697857a` |
+| 20. Documentation | `geokit-architecture.md` (diagrams), conventions additions, format status | All | Done | Document | `ff1343e`, `b8ae101` |
+
+## Defects found and corrected in Iteration 2
+
+| Defect | Found by | Correction | Commit |
+|---|---|---|---|
+| Euler extraction near gimbal lock reconstructed the rotation to only ~10⁻⁷ | `Rotation3NumericsTest` | Third angle derived from the remaining rotation; now 4·10⁻¹⁵ | `d75c1eb` |
+| IRLS never reported convergence when all residuals were at rounding level | `RobustTerminationTest` | Scale floor relative to observation magnitude | `d5be7e5` |
+| IRLS exact-fit path reset weights to 1, inconsistent with the solve it reported | Review while testing | Floor the scale instead | `d5be7e5` |
+| `SurfaceComparison` accepted a mesh different from the one indexed | Review | Mesh taken from the index | `6afd018` |
+| Drift change-point test reported a change point on an exact straight line (prefix-sum SSE cancellation above the floor) | `DriftDiagnosticsTest` | Prefix sums locate the split; acceptance uses two-pass SSE | `1e5bb59` |
+| `perpendicularity` and `horizontality` lost ~10⁻¹² relative accuracy by computing 90° − angle | `ConstructionChecksTest` | Complement computed directly as atan2(|a·b|, |a×b|) | `7365c29` |
+| `BoundedXml` compared closing tags by raw name and start tags by local name, failing any prefixed element | `BoundedXmlTest` | Compare raw names | `697857a` |
+| Topology analysis exhausted a 512 MB heap at 1M triangles | `Iteration2Benchmark` | Primitive-array rebuild | `98a9e9e` |
+| Signed-distance queries copied the whole face array per call | `Iteration2Benchmark` | Faces cached once | `98a9e9e` |
+| New `analysis.MeshTopology` and `georef.LengthUnit` shadowed existing `mesh.MeshTopology` and `convert.LengthUnit` | Review | Renamed `MeshTopologyAnalysis`, `ModelLengthUnit` before release | `fba49b0`, `697857a` |
+
+Test expectations that were wrong were corrected without loosening the code's tolerances. These were: a coplanar
+distance expected to be exactly 0, a √2 expected where √5 was right, a curve direction in the LandXML fixture (the
+reader's length check caught it), a mesh volume bound replaced by the analytic O(Δ²) facet deficit, a 1 cm vertical
+offset that is 1 cm·cos(slope) perpendicular, and a near-tangent tolerance now set from the problem's condition number.
+
+## API compatibility (relative to Iteration 1; nothing here has been released)
+
+- `SurfaceComparison.distance(index, point, maxDistance)` and `compare(index, points, maxDistance, tolerance)`: the
+  separate mesh parameter was removed. `MeshSpatialIndex.mesh` is now public.
+- `RobustFit` gains `termination`, `weightChange`, `effectiveObservations` and `downweighted`; `converged` is now
+  derived from `termination`. `RobustLeastSquares.fit` gains `weightTolerance`.
+- `Rotation3` equality is exact component equality of the canonical quaternion. Use `isClose` for numerical
+  comparison. Canonical sign rules changed for w = 0.
+- `ProjectionDistortion` requires positive scale factors; `GridGroundScale` rejects non-finite inputs.
+- `TransformUncertainty` now throws for covariance matrices that are not positive semidefinite.
+- New public types are listed in the capability table. ABI dumps were updated with each commit, and `checkKotlinAbi` passes.
+
+## Methods and tolerances
+
+| Item | Value | Basis |
+|---|---|---|
+| Covariance PSD test | eigenvalues ≥ −10⁻¹² · max|λ| | Rounding of a symmetric eigen-solve |
+| Propagated variance | error below −10⁻¹² · magnitude; clamp above | Same |
+| Degenerate triangle | |e₁×e₂|² ≤ 10⁻²⁴ |e₁|²|e₂|² | Relative to the triangle |
+| Barycentric edge/vertex | weight ≤ 10⁻⁹ | Relative to unit weights |
+| Tangential sign | |d·N| ≤ 10⁻¹² |d||N| | Relative |
+| Intersections | 10⁻¹² × problem length scale | Relative; near tangency is ill-conditioned and documented |
+| Orientation predicate | 4 ulp of the cross-product terms | Not exact arithmetic |
+| Drift change point | n·ln(SSE₀/SSE₁) > penalty·7·ln n | BIC under independence (stated as indicative) |
+| NGS distortion | k, CF 6·10⁻¹⁰ (one recorded zone 2.1·10⁻⁹); γ 0.0051″ | NGS rounding plus 10⁻¹⁰ method error |
+
+## Verification (local; no CI run exists for this branch)
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-04 | Per-workstream `:geokit-core:test` / `:geokit-models:test --tests …` after each change | Passing before each commit |
+| 2026-12-04 | `./gradlew -p libs test checkKotlinAbi publishAllPublicationsToLocalTestRepository` | BUILD SUCCESSFUL |
+| 2026-12-04 | `./gradlew -p libs test --rerun` (every test re-executed) | core 666 (1 skipped), ar 215, gnss 564 (4 skipped), models 293 (6 skipped), emlid 268 (1 skipped), jvm-smoke 2; 0 failures, 0 errors |
+| 2026-12-04 | `./gradlew -p libs/consumer-check test` | 30 tests passed |
+| 2026-12-04 | `GEOKIT_SYNTHETIC_BENCH=1 … --tests '*Iteration2Benchmark*'` | Passed with cross-checks (figures below) |
+
+Iteration 2 added 66 geokit-core tests and 24 geokit-models tests. The Android app was not built (no Android SDK here,
+and no app code changed). Nothing was run on a device.
+
+## Benchmarks (desktop JVM 21.0.13.1, 4 CPUs, 512 MB heap; one run after warm-up)
+
+| Operation | Size | Time |
+|---|---|---|
+| Topology analysis | torus, 100 352 / 1 002 528 triangles | 55 ms / 287 ms (before the fix: 309 ms at 100k; out of memory at 1M) |
+| Pseudo-normal construction | same | 217 ms / 766 ms |
+| Nearest point, near the surface | same | 5.2 µs / 8.8 µs per query |
+| Nearest point, points spread through the bounding box (up to ~2 m away) | same | 93 µs / 306 µs per query |
+| Signed distance, same spread points | same | 114 µs / 317 µs per query (337 µs at 100k before the copy fix) |
+| Mesh comparison | 100 352 × 2 triangles, 100 000 samples per direction | 1.0 s |
+| Drift diagnostics | 100 000 poses, 10 s window | 1.4 s (rolling window is O(n·w)) |
+| LandXML read | 100 000 CgPoints (5.9 M chars) | 271 ms |
+| GeoJSON read | 100 000 point features (11.7 M chars) | 261 ms |
+
+Far-from-surface queries are slow because the existing BVH search has to keep every leaf within the current best
+distance, and points in a torus's hole are almost equidistant from a whole ring of triangles. Callers should pass the
+smallest search radius that suits the task. Android figures are still unmeasured.
+
+## References used
+
+Bærentzen and Aanæs, IEEE TVCG 11(3), 2005 (pseudo-normals); Osada et al., ACM TOG 21(4), 2002 (uniform triangle
+sampling); Steele, Lea and Flood, OOPSLA 2014 (SplitMix64); AASHTO equal-tangent parabola; RFC 7946 (GeoJSON); the NGS
+SPCS2022 example coordinates already in the repository (sha256 in the file header). Formulas were cited from memory
+and implemented. No external source, NGS or other, was re-accessed in Iteration 2: geodesy.noaa.gov and iogp.org were
+blocked by the session's network policy. See [geokit-reference-catalog.md](geokit-reference-catalog.md).
+
+## Limitations
+
+- Spirals (clothoids), `CircCurve` profiles and unsymmetric parabolas are not supported. LandXML lists them as
+  unsupported rather than approximating them.
+- `MeshComparison`'s Hausdorff value is a sampled lower bound. No error bound is computed from the sample density.
+- Drift change points assume independent errors; real tracking errors are correlated.
+- The IFC mapping's assumptions (MapUnit default, units of Eastings/Northings/OrthogonalHeight, meaning of Scale) are
+  unverified against the specification text.
+- `PlanarPolygons.isSimple` is O(n²). The orientation predicate uses a rounding band, not exact arithmetic.
+- Welding (`weldToleranceM`) uses a boxed hash grid and has not been benchmarked at 1M vertices.
+- The point-scale difference at NGS zone 492020 (2·10⁻⁹) is unexplained.
+
+## Mathematical concerns for review
+
+- Pseudo-normal signs are exact in exact arithmetic for closed manifold meshes. Near-tangential configurations return
+  `TANGENTIAL` rather than a sign; the 10⁻¹² threshold is not derived from a formal error bound.
+- The distance–distance tangency classification uses one relative tolerance for both external and internal tangency.
+  Near-tangent results are ill-conditioned (condition number ≈ R/h).
+- The IRLS scale floor (10⁻¹² of the observation magnitude) treats a fit as exact when residuals are at rounding level.
+  This can mask genuine sub-nanometre inconsistencies, which is irrelevant at survey scales.
+
+## Integration dependencies
+
+1. Phase 2 (PR #48, #49) must be verified and merged first. Then rebase this branch and remove overlap.
+2. Phase 2 calibration covariance must be mapped onto the `TransformUncertainty` perturbation convention
+   (R_true = Exp(δθ)·R in the target frame, t + δt, s(1 + δs)).
+3. Phase 3 model placement should adopt `ModelGeoreferencing` as its single descriptor and fill it from IFC/LandXML or
+   operator entry, never by inference.
+4. Drift thresholds need Phase 3 field logs; the defaults are placeholders.
+
+## Prioritised backlog
+
+| Priority | Item | Notes |
+|---|---|---|
+| 1 | Re-run NCAT checks at more locations (feet-based zones, other states) once geodesy.noaa.gov is reachable; investigate zone 492020 | Authoritative breadth |
+| 2 | Clothoid spirals in `HorizontalAlignment` and LandXML | Needed for highway alignments |
+| 3 | Best-first (priority-queue) nearest-point search in `MeshSpatialIndex` | Far-query cost |
+| 4 | Sample-density error bound for the Hausdorff estimate (covering radius) | Turns the lower bound into a bracket |
+| 5 | Confirm the IFC4/IFC4.3 map conversion semantics against the specification; add `IfcMapConversionScaled` | Removes stated assumptions |
+| 6 | LandXML `Surface` (TIN) reading into `TriangleMesh` | Terrain comparison |
+| 7 | Correlated-error-aware drift change detection (for example block bootstrap) | Calibrated false-alarm rate |
+| 8 | Exact orientation predicate (adaptive precision) for polygon simplicity and hull | Robustness at extreme coordinates |
+| 9 | Android benchmark runs of the Iteration 2 workloads | Device figures |
+| 10 | Adoption in the app behind equivalence tests, after Phase 2 | Integration |
