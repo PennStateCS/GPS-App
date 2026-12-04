@@ -29,8 +29,8 @@ public final class io/github/pennstatecs/geokit/models/analysis/ModelResidual {
 public final class io/github/pennstatecs/geokit/models/analysis/SurfaceComparison {
 	public static final field EDGE_TOLERANCE D
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/SurfaceComparison;
-	public final fun compare (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/util/List;DD)Lio/github/pennstatecs/geokit/models/analysis/SurfaceComparisonSummary;
-	public final fun distance (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/analysis/SurfaceDistance;
+	public final fun compare (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/util/List;DD)Lio/github/pennstatecs/geokit/models/analysis/SurfaceComparisonSummary;
+	public final fun distance (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/analysis/SurfaceDistance;
 }
 
 public final class io/github/pennstatecs/geokit/models/analysis/SurfaceComparisonSummary {
@@ -999,6 +999,7 @@ public final class io/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex 
 	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;I)V
 	public final fun allHits (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;DI)Ljava/util/List;
 	public final fun firstHit (Lio/github/pennstatecs/geokit/models/spatial/MeshRay;D)Lio/github/pennstatecs/geokit/models/spatial/MeshHit;
+	public final fun getMesh ()Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
 	public final fun nearestPoint (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/spatial/NearestMeshPoint;
 }
 

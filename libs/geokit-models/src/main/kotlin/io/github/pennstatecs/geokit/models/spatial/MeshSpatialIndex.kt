@@ -8,7 +8,10 @@ import kotlin.math.*
  * triangle indices. Exact-distance ties prefer the lowest index, as in MeshQueries.
  * No rendering or app placement is involved. Memory is O(triangle count).
  */
-public class MeshSpatialIndex(private val mesh:TriangleMesh,leafSize:Int) {
+public class MeshSpatialIndex(mesh:TriangleMesh,leafSize:Int) {
+    /** The mesh this index was built from. Immutable, so the index can never go stale; queries that need triangle
+     * geometry should take it from here rather than accept a separately supplied mesh. */
+    public val mesh:TriangleMesh=mesh
     init { require(leafSize in 1..256) }
     private val order=IntArray(mesh.triangleCount){it}
     private class Node(val box:MeshBox,val start:Int,val end:Int,val left:Node?,val right:Node?)

@@ -1,7 +1,6 @@
 package io.github.pennstatecs.geokit.models.analysis
 
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
-import io.github.pennstatecs.geokit.models.mesh.TriangleMesh
 import io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex
 import io.github.pennstatecs.geokit.stats.RobustStatistics
 import kotlin.math.abs
@@ -58,10 +57,14 @@ public object SurfaceComparison {
     /** Barycentric margin within which the closest point is treated as lying on an edge or vertex. */
     public const val EDGE_TOLERANCE: Double = 1e-9
 
-    /** Distance from [point] to the surface indexed by [index] (built over [mesh]); null beyond [maxDistance]. */
-    public fun distance(mesh: TriangleMesh, index: MeshSpatialIndex, point: MeshPoint, maxDistance: Double): SurfaceDistance? {
+    /**
+     * Distance from [point] to the surface of [index]'s own mesh; null beyond [maxDistance] or for an empty mesh.
+     * The mesh is taken from the index, so triangle indices always refer to the mesh the index was built from.
+     */
+    public fun distance(index: MeshSpatialIndex, point: MeshPoint, maxDistance: Double): SurfaceDistance? {
+        require(maxDistance.isFinite() && maxDistance >= 0.0) { "Search distance must be finite and non-negative" }
         val near = index.nearestPoint(point, maxDistance) ?: return null
-        val tri = mesh.triangle(near.triangleIndex)
+        val tri = index.mesh.triangle(near.triangleIndex)
         val normal = tri.normal()
         val bary = tri.barycentric(near.point)
         val interior = bary != null && minOf(bary.a, bary.b, bary.c) > EDGE_TOLERANCE
@@ -74,12 +77,13 @@ public object SurfaceComparison {
     }
 
     /** Compares every point with the reference surface. [tolerance] only sets [SurfaceComparisonSummary.withinTolerance]. */
-    public fun compare(mesh: TriangleMesh, index: MeshSpatialIndex, points: List<MeshPoint>, maxDistance: Double,
+    public fun compare(index: MeshSpatialIndex, points: List<MeshPoint>, maxDistance: Double,
                        tolerance: Double): SurfaceComparisonSummary {
         require(tolerance.isFinite() && tolerance >= 0.0) { "Tolerance must be finite and non-negative" }
+        require(maxDistance.isFinite() && maxDistance >= 0.0) { "Search distance must be finite and non-negative" }
         val found = ArrayList<SurfaceDistance>(points.size)
         var unmatched = 0
-        for (p in points) distance(mesh, index, p, maxDistance)?.let { found.add(it) } ?: unmatched++
+        for (p in points) distance(index, p, maxDistance)?.let { found.add(it) } ?: unmatched++
         return SurfaceComparisonSummary(found, unmatched, tolerance)
     }
 }

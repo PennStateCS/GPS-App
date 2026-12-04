@@ -56,7 +56,7 @@ class SyntheticSpatialBenchmark {
             }
             val pts = List(1000) { randomPoint() }
             val c0 = System.nanoTime()
-            SurfaceComparison.compare(mesh, index, pts, 10.0, 0.05)
+            SurfaceComparison.compare(index, pts, 10.0, 0.05)
             val compareMs = (System.nanoTime() - c0) / 1e6
             // Correctness spot check against brute force.
             repeat(if (mesh.triangleCount > 200_000) 3 else 20) {
