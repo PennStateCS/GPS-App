@@ -11,6 +11,12 @@ import kotlin.math.sqrt
  * quaternion method (Horn 1987): the rotation is the eigenvector of the largest eigenvalue of a 4×4 symmetric matrix
  * built from the centred cross-covariance, so a reflection is never returned. Centroids use two passes, so survey-scale
  * coordinates do not lose precision.
+ *
+ * Horn's eigenproblem squares the conditioning: when one rotation axis is weakly observed (nearly collinear points) its
+ * eigenvector carries roundoff of order eps/gap (2.9·10⁻⁶ rad was measured for a 30 m line with one point 0.1 mm off it).
+ * The rotation is therefore polished by up to three Gauss–Newton steps on the residuals (b − R a ≈ ω × R a, solved by QR),
+ * each kept only if it does not increase the weighted objective — the same refinement as geokit-ar's RigidCalibration,
+ * which `RigidSolverEquivalenceTest` checks this against.
  */
 public object AbsoluteOrientation {
     /**
@@ -43,10 +49,36 @@ public object AbsoluteOrientation {
         )
         val e = symmetricEigen(nm, 4)
         if (!e.converged) return null
+        // A tie between the two largest eigenvalues means two rotations fit equally well (a symmetric source mirrored).
+        val spread = e.values.maxOf { abs(it) }
+        if (!(e.values[3] - e.values[2] > 1e-12 * spread)) return null
         val q = e.vectors[3]   // eigenvector of the largest eigenvalue (rows are eigenvectors, ascending)
         val norm = sqrt(q.sumOf { it * it }); if (!(norm > 0.0)) return null
-        val r = Rotation3.fromQuaternion(q[0] / norm, q[1] / norm, q[2] / norm, q[3] / norm)
+        val r0 = Rotation3.fromQuaternion(q[0] / norm, q[1] / norm, q[2] / norm, q[3] / norm)
+        val r = refine(r0, source.map { it - ca }, target.map { it - cb }, w)
         return RigidTransform3(r, cb - r.apply(ca))
+    }
+
+    private fun refine(r0: Rotation3, a: List<Vector3>, b: List<Vector3>, w: DoubleArray): Rotation3 {
+        fun objective(r: Rotation3) = a.indices.sumOf { i -> val d = b[i] - r.apply(a[i]); w[i] * (d dot d) }
+        var r = r0; var best = objective(r)
+        repeat(3) {
+            if (best == 0.0) return r
+            val rows = ArrayList<DoubleArray>(3 * a.size); val obs = ArrayList<Double>(3 * a.size); val wts = ArrayList<Double>(3 * a.size)
+            for (i in a.indices) {
+                val q = r.apply(a[i]); val d = b[i] - q
+                rows += doubleArrayOf(0.0, q.z, -q.y); rows += doubleArrayOf(-q.z, 0.0, q.x); rows += doubleArrayOf(q.y, -q.x, 0.0)
+                obs += d.x; obs += d.y; obs += d.z; repeat(3) { wts += w[i] }
+            }
+            val omega = try {
+                io.github.pennstatecs.geokit.stats.WeightedLeastSquares.solve(rows.toTypedArray(), obs.toDoubleArray(), wts.toDoubleArray()).parameters()
+            } catch (_: IllegalArgumentException) { return r }
+            val next = Rotation3.fromRotationVector(Vector3(omega[0], omega[1], omega[2])) * r
+            val value = objective(next)
+            if (!(value <= best)) return r
+            r = next; best = value
+        }
+        return r
     }
 
     private fun centroid(p: List<Vector3>, w: DoubleArray, sw: Double): Vector3 {

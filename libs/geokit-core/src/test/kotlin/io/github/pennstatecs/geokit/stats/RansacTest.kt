@@ -154,4 +154,14 @@ class RansacTest {
         assertTrue(res.model!!.rotation.angleTo(truth.rotation) < 2e-4)
         assertTrue(res.iterations < 200)
     }
+
+    @Test fun absoluteOrientationIsAccurateForNearlyCollinearPoints() {
+        // Exact data on a 30 m line with one point 0.1 mm off it. Horn's eigenvector alone was 2.9e-6 rad off here;
+        // the Gauss–Newton polish brings it to roundoff (observed 8e-12 in rotation-matrix entries).
+        val rot = Rotation3.fromAxisAngle(Vector3(0.3, -0.2, 0.9).unit(), 0.8)
+        val src = listOf(Vector3(0.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0), Vector3(20.0, 1e-4, 0.0), Vector3(30.0, 0.0, 0.0))
+        val t = AbsoluteOrientation.rigid(src, src.map { rot.apply(it) + Vector3(100.0, 200.0, 5.0) })!!
+        val e = t.rotation.matrixRowMajor(); val r = rot.matrixRowMajor()
+        assertTrue(e.indices.maxOf { abs(e[it] - r[it]) } < 1e-9)
+    }
 }
