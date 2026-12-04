@@ -197,6 +197,10 @@ internal object RegistrationArchive {
         }
     }
 
+    /** Read-only provenance comparison for inventory; does not reconstruct a registration. */
+    internal fun matchesProvenance(saved:JSONObject,current:CoordinateEntity):Boolean =
+        sameProvenance(saved,provenance(current))
+
     fun validateIdentity(record:JSONObject,anchor:CoordinateEntity,modelId:String,hash:String) {
         require(record.getInt("version")==VERSION) { "Unsupported archive version" }
         require(record.getString("modelId")==modelId && record.getString("modelSha256")==hash) { "Model revision changed" }

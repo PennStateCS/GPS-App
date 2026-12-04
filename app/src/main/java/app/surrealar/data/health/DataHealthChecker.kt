@@ -76,13 +76,16 @@ class DataHealthChecker @Inject constructor(
     /** Read-only advisory inventory; absent ownership is not permission to delete audit evidence. */
     suspend fun registrationStorage(context: android.content.Context): String = withContext(Dispatchers.IO) {
         val points = coordinateDao.getAllCoordinatesList()
-        val modelIds = modelDao.getAllModelsList().mapTo(HashSet()) { it.id }
+        val models = modelDao.getAllModelsList()
+        val modelIds = models.mapTo(HashSet()) { it.id }
         val owners = points.associate { point ->
             app.surrealar.ui.openinar.RegistrationStorageInventory.ownerKey(point.id) to
                 (CoordinateModelLink.resolveModelId(point.modelId,point.icon)?.let { it in modelIds } == true)
         }
         app.surrealar.ui.openinar.RegistrationStorageInventory.scan(context.noBackupFilesDir,owners)
-            .format(coordinateDao.countPlacementSaveReceipts())
+            .format(coordinateDao.countPlacementSaveReceipts()) + "\n\n" +
+            app.surrealar.ui.openinar.RegistrationRevisionAudit.scan(context.noBackupFilesDir,points,models,
+                coordinateDao.readRegistrationGeneration()).format()
     }
 
     /** Explicit maintenance; no current, legacy, or journal-referenced receipt is removed. */
