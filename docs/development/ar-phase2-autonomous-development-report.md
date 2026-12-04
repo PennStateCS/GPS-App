@@ -34,7 +34,7 @@ Based on source and tests as of session 2, not only on earlier reports.
 | History record comparison (read-only) | Implemented, CI pending | `RegistrationRecordComparison`, history dialog "Compare…" | 7 Robolectric tests via PR #49 CI |
 | Rigid/similarity registration modes in the app | Not implemented (deliberately) | — | See [Advanced placement](#advanced-placement-integration) |
 | Scale correction with operator acknowledgement | Not implemented | — | Depends on advanced placement |
-| Candidate control assistance | See task table | — | — |
+| Candidate control assistance (advisory) | Implemented; GeoKit verified, app CI pending | `ControlCandidateAssistance`, `RegistrationCandidateSuggestions`, Details → "Suggest control points" | 9 GeoKit tests, 4 app unit tests |
 | Physical AR tracking, field repeatability, interrupted saves on device | Blocked by hardware | Production paths exist | Tablet, ARCore, GNSS receiver |
 
 The unchecked 2B3–2B5 boxes in `ar-phase2-precision-registration.md` predate the merged recovery, history and
@@ -54,7 +54,7 @@ storage work. The source and `docs/validation/ar-phase2-finalization-official-va
 | Transform comparison (GeoKit) | 7 | Completed and verified | `TransformComparison` | Local GeoKit, consumer | `ba5ac0a` |
 | History comparison (app) | 7 | Implemented, verification pending | `RegistrationRecordComparison` | PR #49 CI | `b9149d8` |
 | Provenance auditing | 8 | Not started in session 2 | — | — | — |
-| Candidate assistance | 9 | In progress | — | — | — |
+| Candidate assistance | 9 | Implemented, verification pending (app) | GeoKit ranking + app suggestions dialog | GeoKit local; app via PR #49 CI | `60fec5c`, `d1ef86b` |
 | Performance review | 10 | Deferred | No measured hotspot | — | — |
 
 ## Engineering decisions
@@ -97,6 +97,32 @@ displacement of the same model point between two registrations is therefore comp
 for controls whose reference id and model-local point agree. Records are not compared numerically when the following
 differ: model id or SHA-256, anchor provenance (exact value comparison already used by restore), frame description or
 epoch policy. Scale, pitch/roll, origin preset, criteria and app-version differences are reported as notes.
+
+### Candidate assistance
+
+Each candidate is an existing survey point with an approximate model-frame position: its anchor-ENU coordinate,
+mapped back through the calculated heading correction when there is one. Each candidate is assessed as an extra fit
+control with `ControlGeometryAssessment`. The ranking is lexicographic so that it stays explainable:
+
+1. makes the model solvable;
+2. removes critical controls;
+3. conditioning gain;
+4. lowest-redundancy gain;
+5. footprint-amplification gain.
+
+Gains 3–5 count only when they fix a current weakness under the criteria, and gains under 1 % are ignored. Without
+that rule every candidate looked useful, because any extra point raises redundancy. Candidates that fix nothing are
+suggested as checks, farthest from existing controls first, or omitted when clustered. A clustered candidate is
+suggested as a fit only if it makes the model solvable or brings every formerly critical control up to the minimum
+local redundancy. A test showed that a 1 mm neighbour otherwise appears to "remove" criticality.
+
+The app ranks for the heading model and only considers points that:
+
+- pass the pairing provenance checks;
+- lie within 1 km of the anchor (at most 200 points);
+- are not the anchor itself.
+
+The suggestions dialog states that proximity is not a correspondence. Nothing is paired.
 
 ### Advanced placement integration
 
@@ -152,11 +178,10 @@ Release compilation, Room migration instrumentation and connected tests were not
 ## Remaining work
 
 1. Confirm PR #49 CI. Fix any compile or lint issue in the app changes.
-2. Pass the model footprint (bounding-box corners in the resolved source frame) to the geometry assessment so that
-   extrapolation and one-sided findings reach operators.
-3. Candidate assistance (advisory ranking of existing survey points by geometry gain; never auto-pair).
-4. Provenance audit (Priority 8): classify which changes invalidate a solution and which only require recomputation,
+2. Pass the model footprint (bounding-box corners in the resolved source frame) to the geometry assessment and the
+   candidate ranking, so that extrapolation and one-sided findings reach operators.
+3. Provenance audit (Priority 8): classify which changes invalidate a solution and which only require recomputation,
    such as model bytes, antenna height, frame and epoch. Extend `RegistrationRevisionAudit` rather than adding a
    parallel system.
-5. Advanced placement (Priority 5), following the four steps above. Physical-device validation is required.
-6. Field validation from the official validation report's checklist (tablet, ARCore, GNSS).
+4. Advanced placement (Priority 5), following the four steps above. Physical-device validation is required.
+5. Field validation from the official validation report's checklist (tablet, ARCore, GNSS).
