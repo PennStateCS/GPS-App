@@ -1141,6 +1141,23 @@ public final class io/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/gltf/GltfUris$Resolution$Outside;
 }
 
+public final class io/github/pennstatecs/geokit/models/lod/LodMath {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/lod/LodMath;
+	public final fun distanceToBounds (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;Lio/github/pennstatecs/geokit/models/mesh/MeshBox;)D
+	public final fun geometricErrorBoundM (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DD)Ljava/lang/Double;
+	public final fun screenSpaceErrorPx (DDLio/github/pennstatecs/geokit/models/lod/LodView;)D
+	public final fun select ([DDLio/github/pennstatecs/geokit/models/lod/LodView;DLjava/lang/Integer;D)I
+	public static synthetic fun select$default (Lio/github/pennstatecs/geokit/models/lod/LodMath;[DDLio/github/pennstatecs/geokit/models/lod/LodView;DLjava/lang/Integer;DILjava/lang/Object;)I
+	public final fun switchDistanceM (DDLio/github/pennstatecs/geokit/models/lod/LodView;)D
+}
+
+public final class io/github/pennstatecs/geokit/models/lod/LodView {
+	public fun <init> (DD)V
+	public final fun getPixelsPerRadian ()D
+	public final fun getVerticalFovDeg ()D
+	public final fun getViewportHeightPx ()D
+}
+
 public final class io/github/pennstatecs/geokit/models/mesh/Barycentric {
 	public fun <init> (DDD)V
 	public final fun component1 ()D
@@ -1295,6 +1312,24 @@ public final class io/github/pennstatecs/geokit/models/optimize/MeshPrecisionRep
 public final class io/github/pennstatecs/geokit/models/spatial/MeshHit {
 	public final fun getHit ()Lio/github/pennstatecs/geokit/models/spatial/TriangleHit;
 	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshPartition {
+	public final fun getBounds ()Lio/github/pennstatecs/geokit/models/mesh/MeshBox;
+	public final fun getId ()I
+	public final fun getTriangleCount ()I
+	public final fun triangles ()[I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshPartitioning {
+	public static final field Companion Lio/github/pennstatecs/geokit/models/spatial/MeshPartitioning$Companion;
+	public final fun getOverlapVolumeFraction ()D
+	public final fun getPartitions ()Ljava/util/List;
+	public final fun partitionOf (I)I
+}
+
+public final class io/github/pennstatecs/geokit/models/spatial/MeshPartitioning$Companion {
+	public final fun medianSplit (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;I)Lio/github/pennstatecs/geokit/models/spatial/MeshPartitioning;
 }
 
 public final class io/github/pennstatecs/geokit/models/spatial/MeshPlane {
