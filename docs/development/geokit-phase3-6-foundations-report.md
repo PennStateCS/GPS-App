@@ -85,18 +85,25 @@ The branch keeps its name (`feature/geokit-phase3-6-foundations`); the phase num
 
 ### B. Georeferencing validation and placement plan
 
-`GeoreferenceValidation.validate(georef, modelExtent, workingFrameId, toleranceM, elevationScaling)` returns
-`GeoreferenceIssue`s (severity INFO/WARNING/ERROR and a code) and a `PlacementPlan`, never throwing for data problems:
+`GeoreferenceValidation.validate(georef, modelExtent, workingFrame, toleranceM, elevationScaling)` returns
+`GeoreferenceIssue`s (severity INFO/WARNING/ERROR and a code) and a `PlacementPlan`, never throwing for data problems.
+It is fail-safe: any ERROR makes `plan` a `PlacementPlan.Blocked` (with `executablePlan` and `placementPipeline()`
+null); the unconditional calculation is kept as `diagnosticPlan` for display.
 
-- Checks: provenance authority; vertical reference (orthometric heights need a geoid, which is reported and not
-  applied; site datums noted); missing epoch; frame mismatch with the caller's frame (ERROR: no datum transformation is
-  applied or invented); CRS identity against `SpcsZones` and the origin against the zone's area of use; projection
+- Checks: provenance authority; vertical reference (orthometric or site heights on a projected grid are an ERROR,
+  because no geoid is applied; on a site grid, INFO); frame and epoch against the caller's `FrameEpoch` through
+  `FrameCompatibility` (different or unrecognised frames: ERROR; aliases: INFO; an epoch difference is bounded at
+  0.1 m/yr of site motion, WARNING within tolerance, ERROR beyond it; a missing epoch is an ERROR in a global or
+  unrecognised frame and a WARNING in a plate-fixed one; a WGS 84 ensemble is an ERROR below 2 m tolerance; no
+  working frame: WARNING); no datum transformation or velocity is applied or invented; CRS identity against `SpcsZones` and the origin against the zone's area of use; projection
   conformality at the origin; grid-length models with s ≠ 1; ground-length models whose s differs from the combined
   factor at the origin by more than 10 ppm.
 - Plans: `TangentPlane` (target already ENU about a geodetic origin: one exact rigid map), `LocalApproximation` (one
   affine model→ENU map reproduces the sampled model within tolerance, from C), `PerPointProjection` (nonlinear map
   needed: per-vertex inverse projection or tiling), `ControlRegistrationRequired` (site grid with no geodetic relation),
-  `Unavailable` (with reason).
+  `Unavailable` (with reason), `Blocked` (errors present).
+- `GeoreferenceValidationResult.placementPipeline` builds the staged pipeline of an executable plan into ENU,
+  including the grid → ENU map; `ModelPlacementPipeline.of` stays in the target (grid) frame.
 - `LocalApproximation` distinguishes the local affine map from a similarity: a grid-length model placed in ENU is scaled
   by 1/c in plan and not vertically (affine), while a ground-length model comes out rigid. For renderers that accept
   only similarities it gives the nearest similarity and its extra error over the sampled model points.
