@@ -1,6 +1,7 @@
 # Advanced model placement in the Android app — design
 
-Status: **design only**. Nothing here is implemented in the app. The GeoKit APIs it relies on exist and are unit
+Roadmap phases 2 (precision placement and survey registration) and 3 (authoritative georeferenced model
+integration). Status: **design only**. Nothing here is implemented in the app. The GeoKit APIs it relies on exist and are unit
 tested on the JVM; the app changes described below need on-device verification (ARCore tracking, Filament
 rendering, a real GNSS receiver) before any of them can be called working. This document makes no accuracy claim.
 
@@ -29,7 +30,9 @@ or not checked, when:
 |---|---|---|
 | One explicit chain from model coordinates to the working frame, with every stage named | `ModelPlacementPipeline`, `PlacementStage`, `PlacementStageRole` | core |
 | Pivot-aware user adjustments (rotate or scale about a picked point) | `PivotAdjustment` | core |
-| Is the georeferencing usable, and how should the model be placed? | `GeoreferenceValidation.validate` → issues + `PlacementPlan` | core |
+| Is the georeferencing usable, and how should the model be placed? | `GeoreferenceValidation.validate` → issues + `PlacementPlan` (fail-safe: `Blocked` on any ERROR) | core |
+| Are the model's frame and epoch the session's? | `FrameCompatibility` (inside `validate`) | core |
+| The validated placement as a staged chain into ENU | `GeoreferenceValidationResult.placementPipeline` | core |
 | How far a single transform is from the exact per-point map over the model's extent | `ExtentDistortion`, `GridLocalApproximation` | core |
 | Registration uncertainty in the core transform convention, propagated to model points | `CalibrationUncertaintyBridge`, `CoreRigidUncertainty`, `FootprintUncertainty` | ar |
 | Outlier-resistant registration from many control pairs | `RobustGeometricFit.rigid`, `AbsoluteOrientation` | core |
@@ -40,28 +43,37 @@ or not checked, when:
 ```
 model file ──► format detection ──► reader ──► ModelGeoreferencing (declared or entered)
                                                    │
-                       GeoreferenceValidation.validate(georef, modelBox, workingFrameId, tolerance)
+          GeoreferenceValidation.validate(georef, modelBox, workingFrame = FrameEpoch(frame, epoch), tolerance)
                                                    │
-             ┌─────────────────┬──────────────────┬─┴───────────────────┬──────────────────────┐
-        TangentPlane   LocalApproximation   PerPointProjection   ControlRegistrationRequired   Unavailable
-        (exact)        (one affine)         (per vertex)         (pick control)                (explain, stop)
-             └─────────────────┴──────────────────┘
-                                │
-              ModelPlacementPipeline.of(georef, workingOrigin, embedded, adjustment, registrationCorrection, …)
-                                │
+                                         any ERROR? ── yes ──► Blocked (show errors; diagnosticPlan for display only)
+                                                   │ no
+             ┌─────────────────┬──────────────────┬┴────────────────────┐
+        TangentPlane   LocalApproximation   PerPointProjection   ControlRegistrationRequired
+        (exact)        (one affine)         (per vertex)         (pick control)
+             └─────────────────┘
+                     │  executablePlan
+              result.placementPipeline(workingOrigin, embedded, adjustment, registrationCorrection)
+                     │
                   composite Affine3 ──► Filament transform (EUS via ArFrames)
 ```
 
 1. **Detection.** `FormatDetection.detect` decides the reader from content. An extension mismatch is shown as a
    warning, not acted on.
 2. **Validation before rendering.** The app calls `GeoreferenceValidation.validate` with the model's bounding box
-   and the working frame identifier of the GNSS session (for example `NAD83(2011)` or `WGS84(G2139)`). Errors such
-   as `FRAME_MISMATCH` or `NO_PROJECTION` block placement and are shown in plain language. Warnings
-   (`EPOCH_MISSING`, `NOT_AUTHORITATIVE`, `EXTENT_EXCEEDS_LOCAL_APPROXIMATION`) are shown and logged with the
-   placement.
+   and the GNSS session's frame and epoch as a `FrameEpoch` (for example `FrameEpoch("NAD83(2011)", 2010.0)`). Any
+   ERROR makes `plan` a `PlacementPlan.Blocked`: `executablePlan` and `placementPipeline()` return null, so the app
+   cannot place the model by accident. Errors include `FRAME_MISMATCH` (different or unrecognised frames),
+   `EPOCH_MISMATCH` (epochs whose possible site motion, at 0.1 m/yr, exceeds the tolerance), `EPOCH_MISSING` in a
+   global or unrecognised frame, `FRAME_ENSEMBLE` (WGS 84 without a realisation), `NO_PROJECTION`, and orthometric or
+   site heights on a projected grid. They are shown in plain language; `diagnosticPlan` may be shown to explain what
+   would have happened, never used to place. Warnings (`EPOCH_DIFFERS`, `EPOCH_MISSING` in a plate-fixed frame,
+   `NOT_AUTHORITATIVE`, `EXTENT_EXCEEDS_LOCAL_APPROXIMATION`, `WORKING_FRAME_UNSPECIFIED`) are shown and logged with
+   the placement.
 3. **Plan selection.**
-   - `TangentPlane` and `LocalApproximation`: build the `ModelPlacementPipeline` and hand its composite to the
-     renderer as one matrix. When `PlacementPlan.LocalApproximation.isSimilarity` is false (grid-length models,
+   - `TangentPlane` and `LocalApproximation`: take `result.placementPipeline(...)`, which includes the grid → ENU map
+     (convergence and combined factor), and hand its composite to the renderer as one matrix.
+     `ModelPlacementPipeline.of` is not used for this: it stays in the georeferencing's target (grid) frame and does
+     no validation. When `PlacementPlan.LocalApproximation.isSimilarity` is false (grid-length models,
      anisotropic scaling), the renderer must accept a general affine transform; a rotation-plus-uniform-scale node
      would drop the non-uniform part. The plan's `similarityExtraErrorM` says what forcing a similarity would cost.
    - `PerPointProjection`: the model is too large for one transform at the chosen tolerance. The app either tiles it
@@ -99,10 +111,13 @@ model file ──► format detection ──► reader ──► ModelGeoreferen
 
 ## 6. Risks and open questions
 
-- **Vertical datum.** `GeoreferenceValidation` refuses orthometric heights without a geoid (`PlacementPlan.Unavailable`).
+- **Vertical datum.** `GeoreferenceValidation` treats orthometric or site heights on a projected grid as an ERROR
+  (`PlacementPlan.Blocked`), because no geoid is applied.
   The app must supply a geoid model and say which one, or the model cannot be placed vertically.
-- **Frame and epoch.** A frame mismatch is an error by design. Any transformation between frames must be explicit
-  and is out of scope here.
+- **Frame and epoch.** A frame mismatch is an error by design. Epochs are compared but not propagated: no velocity
+  model is applied. Any transformation between frames must be explicit and is out of scope here.
+- **Similarity uncertainty.** The uncertainty bridge covers rigid registration only; a scale-estimating
+  (`SimilarityCalibration`) registration has no core-convention covariance yet.
 - **Large rotation uncertainty.** The uncertainty bridge is first order. It was checked by Monte Carlo at rotation
   σ ≈ 10⁻⁴ rad; poorly conditioned control would need a second-order treatment.
 - **Tracking drift.** Placement accuracy is bounded by ARCore tracking, which none of this measures. `CorrelatedTrend`

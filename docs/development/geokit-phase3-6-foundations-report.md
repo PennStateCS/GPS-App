@@ -19,33 +19,45 @@ updated as each workstream lands. Status values: **Complete** (implemented, test
 
 ## 2. Workstream status
 
-| Workstream | Capability | Future phase | Status | Verification | Commit |
+Roadmap phases (renumbered; earlier drafts of these documents used 3 = placement, 4 = design data, 5 = large models,
+6 = QC and interoperability):
+
+1. Model interaction stabilization.
+2. Precision placement and survey registration.
+3. Authoritative georeferenced model integration.
+4. Advanced registration and tracking.
+5. Professional surveying and construction tools.
+6. Large-scale and multiple-model AR.
+
+The branch keeps its name (`feature/geokit-phase3-6-foundations`); the phase numbers below are the roadmap's.
+
+| Workstream | Capability | Roadmap phase | Status | Verification | Commit |
 |---|---|---|---|---|---|
-| A | `Affine3`, `Box3`, `PivotAdjustment`, `ModelPlacementPipeline`, `ModelGeoreferencing.localAffine` | 3 (placement) | Complete | `Affine3Test` (13), `ModelPlacementPipelineTest` (8), solver-equivalence test in `CalibrationUncertaintyBridgeTest` | df3371b, 4d1de13 |
+| A | `Affine3`, `Box3`, `PivotAdjustment`, `ModelPlacementPipeline`, `ModelGeoreferencing.localAffine` | 1, 3 | Complete | `Affine3Test` (13), `ModelPlacementPipelineTest` (8), solver-equivalence test in `CalibrationUncertaintyBridgeTest` | df3371b, 4d1de13 |
 | B | `GeoreferenceValidation` → issues + `PlacementPlan` | 3 | Complete | `GeoreferenceValidationTest` (10) | bb1c29a |
 | C | `GridLocalApproximation`, `ExtentDistortion` | 3 | Complete | `ExtentDistortionTest` (8) | bb1c29a |
-| D | `CalibrationUncertaintyBridge`, `CoreRigidUncertainty`, `FootprintUncertainty` | 3 | Complete | `CalibrationUncertaintyBridgeTest` (9) | 4d1de13 |
-| I | `LandXmlSurface`, `TinValidation`, `LandXmlDocument.surfaces` | 4 (design data) | Complete | `LandXmlSurfaceTest` (7) | 3a29457 |
-| E | `Fresnel`, `HorizontalElement.Spiral`, LandXML clothoid reading | 4 | Complete | `FresnelTest` (4), `SpiralTest` (5), `LandXmlSpiralTest` (2) | 30bba5e |
-| F | `Alignment3D`, `LandXmlAlignment.toAlignment3D` | 4 | Complete | `Alignment3DTest` (6), `LandXmlAlignment3DTest` (1) | 25b96d0 |
-| H | `TerrainElevation`, `TerrainValidation`, `SurfaceEarthworks` | 4 | Complete | `SurfaceEarthworkTest` (5), `TerrainAmbiguityTest` (3) | ae0d569 |
-| M | `MeshSpatialIndex.nearestPoints` (best-first k-nearest) | 5 (large models) | Complete | `MeshSpatialIndexBestFirstTest` (2) + gated benchmark | cf230ac |
-| N | `MeshTiling`, `MeshTile`, `TileKey` | 5 | Complete | `MeshTilingTest` (4) | 2cca8eb |
+| D | `CalibrationUncertaintyBridge`, `CoreRigidUncertainty`, `FootprintUncertainty` | 2, 4 | Complete | `CalibrationUncertaintyBridgeTest` (9) | 4d1de13 |
+| I | `LandXmlSurface`, `TinValidation`, `LandXmlDocument.surfaces` | 5 | Complete | `LandXmlSurfaceTest` (7) | 3a29457 |
+| E | `Fresnel`, `HorizontalElement.Spiral`, LandXML clothoid reading | 5 | Complete | `FresnelTest` (4), `SpiralTest` (5), `LandXmlSpiralTest` (2) | 30bba5e |
+| F | `Alignment3D`, `LandXmlAlignment.toAlignment3D` | 5 | Complete | `Alignment3DTest` (6), `LandXmlAlignment3DTest` (1) | 25b96d0 |
+| H | `TerrainElevation`, `TerrainValidation`, `SurfaceEarthworks` | 5 | Complete | `SurfaceEarthworkTest` (5), `TerrainAmbiguityTest` (3) | ae0d569 |
+| M | `MeshSpatialIndex.nearestPoints` (best-first k-nearest) | 6 | Complete | `MeshSpatialIndexBestFirstTest` (2) + gated benchmark | cf230ac |
+| N | `MeshTiling`, `MeshTile`, `TileKey` | 6 | Complete | `MeshTilingTest` (4) | 2cca8eb |
 | Q | `HausdorffBoundsEstimator`, `HausdorffBounds` | 5, 6 | Complete | `HausdorffBoundsTest` (4) | 1e1e296 |
-| K | IFC georeferencing checked against the specification text | 3 | **Blocked** | Specification hosts unreachable (DNS failure); nothing verified, nothing changed | — |
-| J | `GeoJsonWriter`, `GeoJsonWriteOptions`, builders, bbox and foreign members | 6 (interoperability) | Complete | `GeoJsonWriterTest` (7) | 74b6d1c |
-| S | `DeterministicRandom`, `Ransac`, `RobustGeometricFit`, `AbsoluteOrientation` | 3, 6 | Complete | `RansacTest` (10) | 773654b |
-| R | `SerialCorrelation`, `BlockBootstrap`, `CorrelatedTrend` | 3, 6 | Complete | `SerialCorrelationTest` (6) | 3ac0831 |
-| G | `Corridor`, `SectionTemplate`, `CorridorSection`, `CorridorVolumes` | 4 | Complete | `CorridorTest` (6) | 2b62b01 |
-| W | Fuzzing of GeoJSON (with writer) and LandXML; adversarial inputs | 6 | Complete (no defects found) | `TextFormatFuzzTest` (3) | 69a9835 |
+| K | IFC georeferencing checked against the specification text | 3 | **Blocked** | Specification hosts unreachable (DNS failure; on the final retry, proxy HTTP 403); nothing verified, nothing changed | — |
+| J | `GeoJsonWriter`, `GeoJsonWriteOptions`, builders, bbox and foreign members | 5 | Complete | `GeoJsonWriterTest` (7) | 74b6d1c |
+| S | `DeterministicRandom`, `Ransac`, `RobustGeometricFit`, `AbsoluteOrientation` | 2, 4 | Complete | `RansacTest` (10) | 773654b |
+| R | `SerialCorrelation`, `BlockBootstrap`, `CorrelatedTrend` | 4 | Complete | `SerialCorrelationTest` (6) | 3ac0831 |
+| G | `Corridor`, `SectionTemplate`, `CorridorSection`, `CorridorVolumes` | 5 | Complete | `CorridorTest` (6) | 2b62b01 |
+| W | Fuzzing of GeoJSON (with writer) and LandXML; adversarial inputs | 3, 5 | Complete (no defects found) | `TextFormatFuzzTest` (3) | 69a9835 |
 | U | `RobustPredicates` (orient2d, orient3d, incircle, segment intersection) | 5, 6 | Complete | `RobustPredicatesTest` (4) | 4e99754 |
-| V | Zone 492020 point-scale explanation; foot-unit SPCS83 reference vectors | 6 | Complete | `NgsPointScaleSeriesTest` (1), `SpcsFeetReferenceTest` (2) | c8e4a20 |
-| L | `FormatDetection`, `DetectedFormat` | 6 | Complete | `FormatDetectionTest` (4) | 1d83e59 |
-| O | `MeshPartitioning.medianSplit` | 5 | Complete | `MeshPartitioningTest` (2) | 3f6643e |
-| P | `LodMath`, `LodView` | 5 | Complete | `LodMathTest` (4) | 3f6643e |
+| V | Zone 492020 point-scale explanation; foot-unit SPCS83 reference vectors | 2 | Complete | `NgsPointScaleSeriesTest` (1), `SpcsFeetReferenceTest` (2) | c8e4a20 |
+| L | `FormatDetection`, `DetectedFormat` | 1, 3 | Complete | `FormatDetectionTest` (4) | 1d83e59 |
+| O | `MeshPartitioning.medianSplit` | 6 | Complete | `MeshPartitioningTest` (2) | 3f6643e |
+| P | `LodMath`, `LodView` | 6 | Complete | `LodMathTest` (4) | 3f6643e |
 | T | Numerical regression suite (independent references and labelled snapshots) | all | Complete | `NumericalRegressionTest` (5) | ba8b97c |
-| X | Advanced placement in the app — design | 3 | Complete (design only) | Review; no code | docs commit |
-| Y | Phase 3 integration sequence — design | 3 | Complete (design only) | Review; no code | docs commit |
+| X | Advanced placement in the app — design | 2, 3 | Complete (design only) | Review; no code | docs commit |
+| Y | Integration sequence (roadmap phases 1–6) — design | 3 | Complete (design only) | Review; no code | docs commit |
 | Z | Documentation consolidation, capability matrix | all | Complete | Review | docs commit |
 
 ## 3. Methods
@@ -475,3 +487,11 @@ Each step stays behind a flag until its device check is written up.
 - PLY and LAS readers, behind the same bounded-input contract.
 - Second-order uncertainty propagation for poorly conditioned registrations.
 - A device verification plan and write-ups for each integration step.
+
+## 12. Final verification and corrections
+
+The merge-preparation review found and corrected defects in the branch's own code: georeferencing validation that was
+not fail-safe, an inaccurate core rigid solver, a covariance-bridge rejection, underflowing predicates, unbounded
+tiling and plan-grid work, GeoJSON rounding, RANSAC refit cycles, and corridors past the curve radius. Each has a
+regression test. The findings, numerical verification, test counts and the merge determination are in
+[`../validation/geokit-phase3-6-foundations-validation.md`](../validation/geokit-phase3-6-foundations-validation.md).
