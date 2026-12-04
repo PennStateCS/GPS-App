@@ -166,3 +166,17 @@ class LandXmlSpiralTest {
         assertEquals(listOf("Spiral(spiType=bloss)"), a.unsupported)
     }
 }
+
+class LandXmlAlignment3DTest {
+    @Test fun combinesHorizontalAndProfile() {
+        val x = """<LandXML><Units><Metric linearUnit="meter"/></Units><Alignments><Alignment name="A" staStart="0"><CoordGeom>
+            <Line><Start>0 0</Start><End>0 100</End></Line></CoordGeom>
+            <Profile><ProfAlign><PVI>0 10</PVI><ParaCurve length="40">50 12</ParaCurve><PVI>100 11</PVI></ProfAlign></Profile>
+            </Alignment></Alignments></LandXML>"""
+        val a = LandXml.read(x).alignments.single().toAlignment3D()!!
+        assertEquals(10.0, a.pointAt(0.0).elevationM, 1e-12)
+        assertEquals(0.0, a.pointAt(100.0).northM, 1e-12); assertEquals(100.0, a.pointAt(100.0).eastM, 1e-12)
+        val noProfile = LandXml.read(x.replace(Regex("<Profile>.*</Profile>", RegexOption.DOT_MATCHES_ALL), "")).alignments.single()
+        assertEquals(null, noProfile.toAlignment3D())
+    }
+}

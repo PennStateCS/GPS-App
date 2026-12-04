@@ -262,6 +262,7 @@ public final class io/github/pennstatecs/geokit/models/exchange/LandXmlAlignment
 	public final fun getProfile ()Lio/github/pennstatecs/geokit/survey/VerticalProfile;
 	public final fun getUnsupported ()Ljava/util/List;
 	public final fun isComplete ()Z
+	public final fun toAlignment3D ()Lio/github/pennstatecs/geokit/survey/Alignment3D;
 }
 
 public final class io/github/pennstatecs/geokit/models/exchange/LandXmlDocument {

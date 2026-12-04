@@ -28,6 +28,15 @@ public class LandXmlAlignment internal constructor(
 ) {
     public val unsupported: List<String> = java.util.Collections.unmodifiableList(ArrayList(unsupported))
     public val isComplete: Boolean get() = unsupported.isEmpty() && horizontal != null
+
+    /**
+     * Horizontal and profile combined, or null when either is missing or the profile lies outside the horizontal
+     * stations. Built only from what was read: check [isComplete] first if skipped elements matter.
+     */
+    public fun toAlignment3D(): io.github.pennstatecs.geokit.survey.Alignment3D? {
+        val h = horizontal ?: return null; val p = profile ?: return null
+        return runCatching { io.github.pennstatecs.geokit.survey.Alignment3D(h, p) }.getOrNull()
+    }
 }
 
 /**

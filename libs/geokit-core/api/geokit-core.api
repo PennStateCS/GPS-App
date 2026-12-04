@@ -3276,6 +3276,44 @@ public final class io/github/pennstatecs/geokit/survey/AdjustedTraverseLeg {
 	public final fun getObserved ()Lio/github/pennstatecs/geokit/survey/TraverseLeg;
 }
 
+public final class io/github/pennstatecs/geokit/survey/Alignment3D {
+	public fun <init> (Lio/github/pennstatecs/geokit/survey/HorizontalAlignment;Lio/github/pennstatecs/geokit/survey/VerticalProfile;)V
+	public final fun breakStationsM ()Ljava/util/List;
+	public final fun getEndStationM ()D
+	public final fun getHorizontal ()Lio/github/pennstatecs/geokit/survey/HorizontalAlignment;
+	public final fun getProfile ()Lio/github/pennstatecs/geokit/survey/VerticalProfile;
+	public final fun getStartStationM ()D
+	public final fun length3dM (DD)D
+	public static synthetic fun length3dM$default (Lio/github/pennstatecs/geokit/survey/Alignment3D;DDILjava/lang/Object;)D
+	public final fun locate (DDDD)Lio/github/pennstatecs/geokit/survey/Alignment3DLocation;
+	public static synthetic fun locate$default (Lio/github/pennstatecs/geokit/survey/Alignment3D;DDDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/Alignment3DLocation;
+	public final fun pointAt (DDD)Lio/github/pennstatecs/geokit/survey/Alignment3DPoint;
+	public static synthetic fun pointAt$default (Lio/github/pennstatecs/geokit/survey/Alignment3D;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/Alignment3DPoint;
+	public final fun sample (DLjava/lang/Double;)Ljava/util/List;
+	public static synthetic fun sample$default (Lio/github/pennstatecs/geokit/survey/Alignment3D;DLjava/lang/Double;ILjava/lang/Object;)Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/survey/Alignment3DLocation {
+	public final fun getAlternativeStationsM ()Ljava/util/List;
+	public final fun getBeyondEnd ()Z
+	public final fun getBeyondStart ()Z
+	public final fun getDesignElevationM ()Ljava/lang/Double;
+	public final fun getOffsetM ()D
+	public final fun getStationM ()D
+	public final fun getVerticalDifferenceM ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/survey/Alignment3DPoint {
+	public final fun getBearingDeg ()D
+	public final fun getCurvature ()D
+	public final fun getEastM ()D
+	public final fun getElevationM ()D
+	public final fun getGrade ()D
+	public final fun getNorthM ()D
+	public final fun getStationM ()D
+	public final fun tangent ()[D
+}
+
 public final class io/github/pennstatecs/geokit/survey/AlignmentDiscontinuity {
 	public final fun getDeflectionDeg ()D
 	public final fun getGapM ()D
