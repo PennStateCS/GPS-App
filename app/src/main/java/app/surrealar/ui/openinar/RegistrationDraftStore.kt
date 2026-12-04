@@ -191,22 +191,41 @@ internal object RegistrationDraftStore {
             require(saveInProgress(anchor.id))
             if(generation==null) require(PlacementOperationId.isReadable(operationId))
             else PlacementOperationId.requireBound(operationId,generation)
-            // The journal contains the incoming placement. A redundant ordinary
-            // checkpoint must not consume or block reserved journal capacity.
-            synchronized(lock) { pending.remove(anchor.id) }
-            val target=file(context,anchor.id)
-            val previous=if(exists(target)) read(context,anchor.id) else null
-            require(previous?.has("pendingSave")!=true) { "Previous placement save must be reconciled" }
-            val record=RegistrationArchive.draft(anchor,modelId,hash,pairs)
-            generation?.let { record.put("databaseGeneration",it) }
-            if(pairs.isEmpty() && previous!=null && previous.optString("databaseGeneration", "") == (generation ?: "") &&
-                runCatching { RegistrationArchive.validateIdentity(previous,anchor,modelId,hash) }.isSuccess)
-                record.put("pairs",previous.getJSONArray("pairs"))
-            record.put("sessionPlacement",RegistrationPlacementDraft.encode(
-                    placement.base,anchor.updatedAt,placement.globalScale,placement.state))
-                .put("pendingSave",operationId)
-            writeRecord(context,target,record,RegistrationStorageBudget.Write.PREPARE_JOURNAL)
-            reportCheckpoint(anchor.id,null)
+            // The journal will contain the incoming placement, so the redundant ordinary checkpoint is
+            // pulled out of the in-memory queue: it must not consume or block reserved journal capacity.
+            // But that checkpoint is only *permanently* superseded once the journal is durably written
+            // and verified. If preparation fails (storage admission, filesystem error, cancellation) the
+            // latest recoverable edits are restored to memory for retry, the existing durable evidence is
+            // left untouched, and the operator is told the edits are session-only.
+            val superseded=synchronized(lock) { pending.remove(anchor.id) }
+            try {
+                val target=file(context,anchor.id)
+                val previous=if(exists(target)) read(context,anchor.id) else null
+                require(previous?.has("pendingSave")!=true) { "Previous placement save must be reconciled" }
+                val record=RegistrationArchive.draft(anchor,modelId,hash,pairs)
+                generation?.let { record.put("databaseGeneration",it) }
+                if(pairs.isEmpty() && previous!=null && previous.optString("databaseGeneration", "") == (generation ?: "") &&
+                    runCatching { RegistrationArchive.validateIdentity(previous,anchor,modelId,hash) }.isSuccess)
+                    record.put("pairs",previous.getJSONArray("pairs"))
+                record.put("sessionPlacement",RegistrationPlacementDraft.encode(
+                        placement.base,anchor.updatedAt,placement.globalScale,placement.state))
+                    .put("pendingSave",operationId)
+                writeRecord(context,target,record,RegistrationStorageBudget.Write.PREPARE_JOURNAL)
+                reportCheckpoint(anchor.id,null)
+            } catch(e:Exception) {
+                // Restore the latest recoverable checkpoint without forcing an ordinary write into
+                // reserved journal capacity, and without clobbering a checkpoint that arrived in the
+                // meantime (none can while the save lease is held). A later drain still refuses to
+                // overwrite an unresolved journal (see writeOrThrow). Cancellation keeps the edits but
+                // is not reported as a storage/write failure.
+                if(superseded!=null) synchronized(lock) { pending.putIfAbsent(anchor.id,superseded) }
+                if(e !is kotlinx.coroutines.CancellationException)
+                    reportCheckpoint(anchor.id,when(e) {
+                        is RegistrationStorageBudget.AdmissionDenied -> CheckpointFailure.STORAGE_LIMIT
+                        else -> CheckpointFailure.WRITE_FAILED
+                    })
+                throw e
+            }
         }
 
     /** Receipt lookup must be authoritative. A database read failure must propagate, never
@@ -258,17 +277,7 @@ internal object RegistrationDraftStore {
         if (!target.isFile || target.canonicalFile != target.absoluteFile ||
             File(target.path+".bak").exists() || File(target.path+".new").exists() ||
             target.length() !in 1..MAX_BYTES.toLong()) return null
-        val bytes=target.inputStream().use { input ->
-            val out=java.io.ByteArrayOutputStream()
-            val buf=ByteArray(8192)
-            while(true) {
-                val n=input.read(buf)
-                if(n<0) break
-                require(out.size()+n<=MAX_BYTES)
-                out.write(buf,0,n)
-            }
-            out.toByteArray()
-        }
+        val bytes=readBounded(target)
         val record=readRecord(bytes.inputStream())
         if(record.getInt("version")!=RegistrationArchive.VERSION || !record.has("pendingSave")) return null
         val generation=if(record.has("databaseGeneration")) {
@@ -315,17 +324,21 @@ internal object RegistrationDraftStore {
                 val evidenceDir=File(context.noBackupFilesDir,"registration_abandoned")
                 check(evidenceDir.isDirectory || evidenceDir.mkdirs())
                 val evidence=AtomicFile(File(evidenceDir,selected.operationId+".json"))
-                val original=target.baseFile.readBytes()
+                val original=readBounded(target.baseFile)
                 require(original.size in 1..MAX_BYTES)
                 val digest=MessageDigest.getInstance("SHA-256").digest(original)
                     .joinToString("") { "%02x".format(it.toInt() and 255) }
                 check(digest==selected.digest)
-                // Preserve exact original journal rather than mutating the evidence payload.
+                // Preserve exact original journal rather than mutating the evidence payload. Resolving
+                // an obsolete journal must stay possible even when the configured logical budget is
+                // exhausted, so the single bounded evidence copy admits as a terminal recovery write;
+                // physical free space is still required. An identical verified evidence file is not
+                // rewritten, and a conflicting one aborts without touching the active journal.
                 if(exists(evidence)) {
                     check(evidence.readFully().contentEquals(original)) { "Conflicting evidence" }
                 } else {
                     RegistrationStorageBudget.write(context,evidence.baseFile,original.size.toLong(),
-                        RegistrationStorageBudget.Write.PREPARE_JOURNAL) {
+                        RegistrationStorageBudget.Write.RECOVERY_EVIDENCE) {
                         val stream=evidence.startWrite()
                         try { stream.write(original);evidence.finishWrite(stream) }
                         catch(e:Exception) { evidence.failWrite(stream);throw e }
@@ -389,6 +402,20 @@ internal object RegistrationDraftStore {
         synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
         check(!saveInProgress(id)) { "Placement save in progress" }
         read(context,id).also { check(!it.has("pendingSave")) { "Save journal requires reconciliation" } }
+    }
+
+    /** Read a file fully while never allocating past the record ceiling, even if the file grows
+     * after an earlier length() check. The bound is enforced during the read itself. */
+    private fun readBounded(file:File):ByteArray = file.inputStream().use { input ->
+        val out=java.io.ByteArrayOutputStream()
+        val buf=ByteArray(8192)
+        while(true) {
+            val n=input.read(buf)
+            if(n<0) break
+            require(out.size()+n<=MAX_BYTES) { "Registration record exceeds size limit" }
+            out.write(buf,0,n)
+        }
+        out.toByteArray()
     }
 
     private fun read(context:Context,id:String):JSONObject = file(context, id).openRead().use(::readRecord)

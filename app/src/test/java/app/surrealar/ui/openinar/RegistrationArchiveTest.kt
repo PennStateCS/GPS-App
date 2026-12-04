@@ -482,4 +482,168 @@ class RegistrationArchiveTest {
         } finally { RegistrationDraftStore.discard(ctx,point.id) }
     }
 
+    /** Fills the configured logical budget (counted stores) with a single large file, so the next
+     * ordinary/journal write is denied on budget while physical space stays ample. Returns the file. */
+    private fun fillLogicalBudget(ctx:android.app.Application,mib:Int):java.io.File {
+        val dir=java.io.File(ctx.noBackupFilesDir,"registration_archives").apply { mkdirs() }
+        val filler=java.io.File(dir,"budget-filler.bin")
+        java.io.RandomAccessFile(filler,"rw").use { it.setLength(mib.toLong()*1024*1024) }
+        return filler
+    }
+
+    @Test fun journalPreparationStorageFailureKeepsDurableDraftAndRetrySucceeds() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="o1-storage",updatedAt=42L)
+        val controller=SurveyReferenceController(point,"v1",AltitudePolicy.STORED)
+        val local=MeshPoint(0.0,0.0,0.0)
+        controller.pair(MeshSnapping.Selection(local,local,0,1.0,0.0,MeshSnapping.Snap.VERTEX),
+            reference,ControlPointCorrespondenceManager.Role.CHECK)
+        val pairs=RegistrationArchive.snapshotPairs(controller)
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        val placement=RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state)
+        // A durable ordinary checkpoint with control pairs: the recoverable evidence that must survive.
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,pairs)
+        assertEquals(1,RegistrationDraftStore.load(ctx,point.id).getJSONArray("pairs").length())
+        RegistrationStorageBudget.setLimitMiB(ctx.applicationContext,128)
+        val filler=fillLogicalBudget(ctx,130)
+        val op=java.util.UUID.randomUUID().toString()
+        try {
+            assertTrue(RegistrationDraftStore.claimSave(point.id))
+            try {
+                assertTrue(runCatching {
+                    RegistrationDraftStore.prepareSave(ctx,point,"model",hash,pairs,placement,op)
+                }.isFailure)
+            } finally { RegistrationDraftStore.releaseSave(point.id) }
+            // Operator is notified the edits are session-only, not durably journalled.
+            assertEquals(RegistrationDraftStore.CheckpointFailure.STORAGE_LIMIT,
+                RegistrationDraftStore.checkpointFailures.value[point.id])
+            // The earlier durable draft is intact and carries no unresolved transaction, so no unsafe
+            // database placement can follow; the pending control pairs were not lost.
+            filler.delete()
+            val recovered=RegistrationDraftStore.load(ctx,point.id)
+            assertFalse(recovered.has("pendingSave"))
+            assertEquals(1,recovered.getJSONArray("pairs").length())
+            // A subsequent retry, with budget restored, prepares and reconciles the journal cleanly.
+            assertTrue(RegistrationDraftStore.claimSave(point.id))
+            try {
+                RegistrationDraftStore.prepareSave(ctx,point,"model",hash,pairs,placement,op)
+            } finally { RegistrationDraftStore.releaseSave(point.id) }
+            val saved=requireNotNull(RegistrationDraftStore.reconcileSave(ctx,point.id) { assertEquals(op,it);true })
+            assertFalse(saved.has("pendingSave"))
+            assertFalse(point.id in RegistrationDraftStore.checkpointFailures.value)
+        } finally {
+            filler.delete()
+            RegistrationStorageBudget.setLimitMiB(ctx.applicationContext,256)
+            RegistrationDraftStore.discard(ctx,point.id)
+        }
+    }
+
+    @Test fun journalPreparationFilesystemFailureIsReportedAndWritesNoJournal() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="o1-filesystem",updatedAt=42L)
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        val placement=RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state)
+        val op=java.util.UUID.randomUUID().toString()
+        // Obstruct the draft path with a directory so journal preparation hits a filesystem error.
+        val keyFile=java.io.File(ctx.noBackupFilesDir,
+            "registration_drafts/"+RegistrationStorageInventory.ownerKey(point.id)+".json")
+        keyFile.parentFile!!.mkdirs()
+        assertTrue(keyFile.mkdir())
+        try {
+            assertTrue(RegistrationDraftStore.claimSave(point.id))
+            try {
+                assertTrue(runCatching {
+                    RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),placement,op)
+                }.isFailure)
+            } finally { RegistrationDraftStore.releaseSave(point.id) }
+            assertEquals(RegistrationDraftStore.CheckpointFailure.WRITE_FAILED,
+                RegistrationDraftStore.checkpointFailures.value[point.id])
+            // No journal was written (the obstruction is still an empty directory) and the lease is free.
+            assertEquals(0,(keyFile.listFiles()?.size ?: 0))
+            assertFalse(RegistrationDraftStore.saveInProgress(point.id))
+        } finally {
+            keyFile.delete()
+        }
+        // With the obstruction gone a retry prepares the journal (and clears the warning on success).
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),placement,op)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        RegistrationDraftStore.reconcileSave(ctx,point.id) { false }
+        RegistrationDraftStore.discard(ctx,point.id)
+        Unit
+    }
+
+    @Test fun obsoleteJournalResolvesEvenWhenLogicalBudgetIsExhausted() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="o2-full-budget",updatedAt=42L)
+        val old=java.util.UUID.randomUUID().toString()
+        val current=java.util.UUID.randomUUID().toString()
+        val op=PlacementOperationId.create(old)
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),
+                RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state),op,old)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        RegistrationStorageBudget.setLimitMiB(ctx.applicationContext,128)
+        val filler=fillLogicalBudget(ctx,130)
+        try {
+            val selected=RegistrationDraftStore.obsoleteJournals(ctx,current).single { it.anchorId==point.id }
+            // Resolution succeeds despite the logical budget being exhausted (physical space is ample).
+            assertTrue(RegistrationDraftStore.abandonObsolete(ctx,selected,{current}) { assertEquals(op,it);false })
+            val evidence=java.io.File(ctx.noBackupFilesDir,"registration_abandoned/$op.json")
+            assertTrue(evidence.isFile)
+            val remaining=RegistrationDraftStore.load(ctx,point.id)
+            assertFalse(remaining.has("pendingSave"))
+            assertFalse(remaining.has("sessionPlacement"))
+            // The abandoned operation stays protected from receipt retirement.
+            RegistrationDraftStore.withProtectedOperations(ctx) { assertTrue(op in it) }
+            evidence.delete()
+            Unit
+        } finally {
+            filler.delete()
+            RegistrationStorageBudget.setLimitMiB(ctx.applicationContext,256)
+            RegistrationDraftStore.discard(ctx,point.id)
+        }
+    }
+
+    @Test fun identicalAbandonedEvidenceIsReusedAndConflictingEvidenceAborts() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="o2-evidence",updatedAt=42L)
+        val old=java.util.UUID.randomUUID().toString()
+        val current=java.util.UUID.randomUUID().toString()
+        val op=PlacementOperationId.create(old)
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),
+                RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state),op,old)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        val journalFile=java.io.File(ctx.noBackupFilesDir,
+            "registration_drafts/"+RegistrationStorageInventory.ownerKey(point.id)+".json")
+        val evidence=java.io.File(ctx.noBackupFilesDir,"registration_abandoned/$op.json").apply { parentFile!!.mkdirs() }
+        try {
+            // A conflicting pre-existing evidence file aborts without touching the active journal.
+            val original=journalFile.readBytes()
+            evidence.writeText("not the original journal")
+            val selected=RegistrationDraftStore.obsoleteJournals(ctx,current).single { it.anchorId==point.id }
+            assertTrue(runCatching { RegistrationDraftStore.abandonObsolete(ctx,selected,{current}) { false } }.isFailure)
+            assertArrayEquals(original,journalFile.readBytes())
+            assertEquals("not the original journal",evidence.readText())
+            // An identical verified evidence file is reused rather than rewritten.
+            evidence.writeBytes(original)
+            assertTrue(RegistrationDraftStore.abandonObsolete(ctx,selected,{current}) { false })
+            assertArrayEquals(original,evidence.readBytes())
+            assertFalse(RegistrationDraftStore.load(ctx,point.id).has("pendingSave"))
+        } finally {
+            evidence.delete()
+            RegistrationDraftStore.discard(ctx,point.id)
+        }
+    }
+
 }
