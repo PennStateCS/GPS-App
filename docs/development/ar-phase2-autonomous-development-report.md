@@ -29,12 +29,12 @@ Based on source and tests as of session 2, not only on earlier reports.
 | Full 3D rigid solver (weighted Horn + Gauss–Newton polish), uncertainty, rotational observability | Implemented and verified | `RigidCalibration`, `RigidCalibrationDiagnostics` | 30-case weighted Kabsch fixture (`rigid.txt`): identity, axes, near/exact 180°, random quaternions, noisy, weighted, ECEF offset, planar, nearly collinear, collinear, coincident, reflected, ambiguous; Monte Carlo |
 | 3D similarity solver (positive scale, proper rotation, explicit scale range, planar handedness flag) | Implemented and verified | `SimilarityCalibration` | 10 SVD fixtures, 80 seeded rotations with holdouts |
 | Control geometry assessment per model | Implemented and verified (GeoKit) | `ControlGeometryAssessment` (session 2) | 13 tests incl. independent hat-matrix reference |
-| Geometry guidance in existing workflow | Implemented, CI pending | `RegistrationAssessment.Result.geometry`, `RegistrationGeometryGuidance`, diagnostic report, archive field | GeoKit local; app via PR #49 CI |
+| Geometry guidance in existing workflow | Implemented and verified (host/CI) | `RegistrationAssessment.Result.geometry`, `RegistrationGeometryGuidance`, diagnostic report, archive field | GeoKit local; app via PR #49 CI |
 | Transform comparison | Implemented and verified (GeoKit) | `TransformComparison`, `ComparableTransform` (session 2) | 7 tests |
-| History record comparison (read-only) | Implemented, CI pending | `RegistrationRecordComparison`, history dialog "Compare…" | 7 Robolectric tests via PR #49 CI |
+| History record comparison (read-only) | Implemented and verified (host/CI) | `RegistrationRecordComparison`, history dialog "Compare…" | 7 Robolectric tests via PR #49 CI |
 | Rigid/similarity registration modes in the app | Not implemented (deliberately) | — | See [Advanced placement](#advanced-placement-integration) |
 | Scale correction with operator acknowledgement | Not implemented | — | Depends on advanced placement |
-| Candidate control assistance (advisory) | Implemented; GeoKit verified, app CI pending | `ControlCandidateAssistance`, `RegistrationCandidateSuggestions`, Details → "Suggest control points" | 9 GeoKit tests, 4 app unit tests |
+| Candidate control assistance (advisory) | Implemented and verified (host/CI) | `ControlCandidateAssistance`, `RegistrationCandidateSuggestions`, Details → "Suggest control points" | 9 GeoKit tests, 4 app unit tests |
 | Physical AR tracking, field repeatability, interrupted saves on device | Blocked by hardware | Production paths exist | Tablet, ARCore, GNSS receiver |
 
 The unchecked 2B3–2B5 boxes in `ar-phase2-precision-registration.md` predate the merged recovery, history and
@@ -48,13 +48,13 @@ storage work. The source and `docs/validation/ar-phase2-finalization-official-va
 | Full 3D rigid registration | 2 | Completed and verified | Pre-existing `RigidCalibration` | Fixture suite rerun locally | baseline |
 | Similarity registration | 3 | Completed and verified | `SimilarityCalibration` | Local GeoKit + PR #48 CI | `2d5c8f9` |
 | Control geometry assessment | 4 | Completed and verified | `ControlGeometryAssessment` | Local GeoKit, ABI, consumer | `ac6f463` |
-| Geometry guidance in app (existing modes) | 4/6 | Implemented, verification pending | Report section + archive field | PR #49 CI | `89fba31` |
+| Geometry guidance in app (existing modes) | 4/6 | Completed and verified | Report section + archive field | PR #49 CI | `89fba31` |
 | Advanced modes in app | 5 | Deferred | Architecture review below | — | — |
 | Verification report expansion | 6 | In progress | Geometry diagnostics and version field archived; algorithm/provenance audit below | — | `89fba31` |
 | Transform comparison (GeoKit) | 7 | Completed and verified | `TransformComparison` | Local GeoKit, consumer | `ba5ac0a` |
-| History comparison (app) | 7 | Implemented, verification pending | `RegistrationRecordComparison` | PR #49 CI | `b9149d8` |
+| History comparison (app) | 7 | Completed and verified | `RegistrationRecordComparison` | PR #49 CI | `b9149d8` |
 | Provenance auditing | 8 | Not started in session 2 | — | — | — |
-| Candidate assistance | 9 | Implemented, verification pending (app) | GeoKit ranking + app suggestions dialog | GeoKit local; app via PR #49 CI | `60fec5c`, `d1ef86b` |
+| Candidate assistance | 9 | Completed and verified | GeoKit ranking + app suggestions dialog | GeoKit local; app via PR #49 CI | `60fec5c`, `d1ef86b` |
 | Performance review | 10 | Deferred | No measured hotspot | — | — |
 
 ## Engineering decisions
@@ -162,9 +162,10 @@ the environment's network policy), so app compilation and tests rely on PR CI.
 
 | Command | Result |
 |---|---|
-| `./gradlew -p libs test checkKotlinAbi publishAllPublicationsToLocalTestRepository` (head `89fba31`) | Pass. core 561 (1 skipped), ar 240, gnss 564 (4 skipped), models 266 (4 skipped), emlid 268 (1 skipped), jvm-smoke 2 |
-| `./gradlew -p libs/consumer-check test` | Pass, 33 tests |
-| PR #49 CI (Android unit/Robolectric, lint, debug assembly) | Pending at time of writing |
+| `./gradlew -p libs test checkKotlinAbi publishAllPublicationsToLocalTestRepository` (head `d1ef86b`) | Pass. core 561 (1 skipped), ar 249, gnss 564 (4 skipped), models 266 (4 skipped), emlid 268 (1 skipped), jvm-smoke 2 |
+| `./gradlew -p libs/consumer-check test` | Pass, 34 tests |
+| PR #49 CI run [47280331142](https://github.com/PennStateCS/GPS-App/actions/runs/47280331142) on `29ba081` | Pass: Android unit/Robolectric tests, lint, debug assembly; GeoKit JVM, ABI, consumer |
+| PR #49 CI run [47281681828](https://github.com/PennStateCS/GPS-App/actions/runs/47281681828) on `1c05a67` (adds candidate assistance) | Pass: same jobs |
 
 Release compilation, Room migration instrumentation and connected tests were not run in session 2.
 
@@ -177,11 +178,10 @@ Release compilation, Room migration instrumentation and connected tests were not
 
 ## Remaining work
 
-1. Confirm PR #49 CI. Fix any compile or lint issue in the app changes.
-2. Pass the model footprint (bounding-box corners in the resolved source frame) to the geometry assessment and the
+1. Pass the model footprint (bounding-box corners in the resolved source frame) to the geometry assessment and the
    candidate ranking, so that extrapolation and one-sided findings reach operators.
-3. Provenance audit (Priority 8): classify which changes invalidate a solution and which only require recomputation,
+2. Provenance audit (Priority 8): classify which changes invalidate a solution and which only require recomputation,
    such as model bytes, antenna height, frame and epoch. Extend `RegistrationRevisionAudit` rather than adding a
    parallel system.
-4. Advanced placement (Priority 5), following the four steps above. Physical-device validation is required.
-5. Field validation from the official validation report's checklist (tablet, ARCore, GNSS).
+3. Advanced placement (Priority 5), following the four steps above. Physical-device validation is required.
+4. Field validation from the official validation report's checklist (tablet, ARCore, GNSS).
