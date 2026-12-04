@@ -146,6 +146,9 @@ public object Ransac {
 
         if (best != null && refit != null) {
             var inl = inliers(best, count, residual, options.threshold)
+            // Equal-score re-fits are accepted, so two inlier sets can alternate; stop at the first repeat so the result
+            // does not depend on the parity of refitRounds.
+            val seen = HashSet<List<Int>>().apply { add(inl.toList()) }
             for (round in 0 until options.refitRounds) {
                 if (inl.size < sampleSize) break
                 val m = refit(inl) ?: break
@@ -153,7 +156,7 @@ public object Ransac {
                 // Accept unless strictly worse: the re-fit uses all inliers, so at equal score it is the better estimate.
                 if (s.betterThan(bestScore!!, options.scoring) || !bestScore.betterThan(s, options.scoring)) { best = m; bestScore = s } else break
                 val next = inliers(best!!, count, residual, options.threshold)
-                if (next.contentEquals(inl)) break
+                if (next.contentEquals(inl) || !seen.add(next.toList())) break
                 inl = next
             }
         }

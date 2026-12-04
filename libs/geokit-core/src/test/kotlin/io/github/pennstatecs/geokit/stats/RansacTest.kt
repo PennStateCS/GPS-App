@@ -164,4 +164,19 @@ class RansacTest {
         val e = t.rotation.matrixRowMajor(); val r = rot.matrixRowMajor()
         assertTrue(e.indices.maxOf { abs(e[it] - r[it]) } < 1e-9)
     }
+
+    @Test fun alternatingEqualScoreRefitsStopAtTheFirstRepeat() {
+        // Model 0 fits points {0, 1}, model 1 fits {2, 3}, with equal scores; each re-fit returns the other model.
+        val residual = { m: Int, i: Int -> if ((i < 2) == (m == 0)) 0.0 else 10.0 }
+        fun run(rounds: Int) = Ransac.run(4, 1, RansacOptions(threshold = 1.0, seed = 1, refitRounds = rounds),
+            fitMinimal = { 0 }, residual = residual, refit = { inl -> if (0 in inl) 1 else 0 })
+        val results = (8..13).map { run(it) }
+        // Independent of refitRounds, and the reported inliers and cost belong to the reported model.
+        assertTrue(results.map { it.model }.distinct().size == 1)
+        for (r in results) {
+            val m = r.model!!
+            assertArrayEquals((0 until 4).filter { residual(m, it) <= 1.0 }.toIntArray(), r.inliers())
+            assertEquals(2 * 1.0, r.cost, 0.0) // two outliers at t² = 1 each, inliers at 0
+        }
+    }
 }
