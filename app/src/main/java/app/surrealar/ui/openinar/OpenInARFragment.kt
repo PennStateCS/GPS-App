@@ -821,6 +821,29 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // Only warn for this AR screen's edits. Never retain a fragment in the storage worker.
+        // Identical failures are reported once until a successful checkpoint clears them.
+        viewLifecycleOwner.lifecycleScope.launch {
+            val shown=mutableMapOf<String,RegistrationDraftStore.CheckpointFailure>()
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RegistrationDraftStore.checkpointFailures.collect { failures ->
+                    shown.keys.retainAll(failures.keys)
+                    val relevant=failures.filterKeys { it==moveTargetId || it in moveGenerations }
+                    val changed=relevant.filter { (id,failure) -> shown[id]!=failure }
+                    if(changed.isNotEmpty()) {
+                        shown.putAll(changed)
+                        val message=when {
+                            changed.values.any { it==RegistrationDraftStore.CheckpointFailure.PENDING_JOURNAL } ->
+                                "Recovery draft blocked by an unresolved save. Reopen AR and review saved registration records."
+                            changed.values.any { it==RegistrationDraftStore.CheckpointFailure.STORAGE_LIMIT } ->
+                                "Recovery draft not updated: storage limit or low free space. Review saved records; edits are session-only."
+                            else -> "Recovery draft not updated. Latest edits may be lost when AR closes."
+                        }
+                        showMoveMessage(message)
+                    }
+                }
+            }
+        }
         testAnchorController = TestAnchorController(requireContext())
         // Guard Filament init: a native/engine init failure (e.g. missing GLES features on an odd
         // device) must not take down the whole AR screen. On failure the renderer stays null and

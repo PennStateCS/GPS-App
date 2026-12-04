@@ -37,9 +37,25 @@ internal object RegistrationDraftStore {
     private val saving=mutableSetOf<String>()
     private var maintenance = false
 
+    // Retain only bounded failure metadata, not coordinates, callbacks, or UI references.
+    // StateFlow survives view recreation; a later verified checkpoint clears the warning.
+    internal enum class CheckpointFailure { STORAGE_LIMIT, PENDING_JOURNAL, WRITE_FAILED }
+    private val _checkpointFailures=kotlinx.coroutines.flow.MutableStateFlow<Map<String,CheckpointFailure>>(emptyMap())
+    val checkpointFailures:kotlinx.coroutines.flow.StateFlow<Map<String,CheckpointFailure>> = _checkpointFailures
+    private fun reportCheckpoint(id:String,failure:CheckpointFailure?) {
+        synchronized(lock) {
+            val next=LinkedHashMap(_checkpointFailures.value)
+            if(failure==null) next.remove(id) else {
+                next.remove(id)
+                next[id]=failure
+                if(next.size>128) next.remove(next.keys.first())
+            }
+            _checkpointFailures.value=next.toMap()
+        }
+    }
+
     private fun file(context: Context, id: String): AtomicFile {
-        val key = MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
-            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        val key = RegistrationStorageInventory.ownerKey(id)
         return AtomicFile(File(context.noBackupFilesDir, "registration_drafts/$key.json"))
     }
 
@@ -72,12 +88,21 @@ internal object RegistrationDraftStore {
 
     private fun write(next:Checkpoint) {
         try { writeOrThrow(next) }
-        catch(e:Exception) { Log.w("RegistrationDraft","Could not checkpoint registration draft") }
+        catch(e:Exception) {
+            reportCheckpoint(next.anchor.id,when(e) {
+                is RegistrationStorageBudget.AdmissionDenied -> CheckpointFailure.STORAGE_LIMIT
+                else -> CheckpointFailure.WRITE_FAILED
+            })
+            Log.w("RegistrationDraft","Could not checkpoint registration draft")
+        }
     }
 
     private fun writeOrThrow(next:Checkpoint) {
             val target=file(next.context,next.anchor.id)
-            if(exists(target) && read(next.context,next.anchor.id).has("pendingSave")) return
+            if(exists(target) && read(next.context,next.anchor.id).has("pendingSave")) {
+                reportCheckpoint(next.anchor.id,CheckpointFailure.PENDING_JOURNAL)
+                return
+            }
             if(next.pairs.isEmpty() && next.placement==null) {
                 target.delete()
                 check(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
@@ -92,6 +117,7 @@ internal object RegistrationDraftStore {
                 }
                 writeRecord(next.context,target,record,RegistrationStorageBudget.Write.ORDINARY)
             }
+            reportCheckpoint(next.anchor.id,null)
     }
 
     private fun writeRecord(context:Context,target:AtomicFile,record:JSONObject,mode:RegistrationStorageBudget.Write) {
@@ -180,6 +206,7 @@ internal object RegistrationDraftStore {
                     placement.base,anchor.updatedAt,placement.globalScale,placement.state))
                 .put("pendingSave",operationId)
             writeRecord(context,target,record,RegistrationStorageBudget.Write.PREPARE_JOURNAL)
+            reportCheckpoint(anchor.id,null)
         }
 
     /** Receipt lookup must be authoritative. A database read failure must propagate, never
@@ -209,7 +236,7 @@ internal object RegistrationDraftStore {
                 check(latest.get("pendingSave")==operation) { "Save journal changed" }
                 latest.remove("pendingSave")
                 if(committed) latest.remove("sessionPlacement")
-                if(latest.getJSONArray("pairs").length()==0 && !latest.has("sessionPlacement")) {
+                val reconciled=if(latest.getJSONArray("pairs").length()==0 && !latest.has("sessionPlacement")) {
                     target.delete()
                     check(!exists(target)) { "Could not clear committed journal" }
                     null
@@ -217,6 +244,8 @@ internal object RegistrationDraftStore {
                     writeRecord(context,target,latest,RegistrationStorageBudget.Write.COMPLETE_EXISTING)
                     latest
                 }
+                reportCheckpoint(id,null)
+                reconciled
             }
     }
 
@@ -310,6 +339,7 @@ internal object RegistrationDraftStore {
                 record.put("abandonedReceiptFound",committed)
                 writeRecord(context,target,record,RegistrationStorageBudget.Write.COMPLETE_EXISTING)
                 synchronized(lock) { pending.remove(selected.anchorId) }
+                reportCheckpoint(selected.anchorId,null)
                 true
             }
         } finally { releaseSave(selected.anchorId) }
@@ -346,6 +376,7 @@ internal object RegistrationDraftStore {
                 check(!read(context,id).has("pendingSave")) { "Resolve the pending placement save first" }
                 target.delete()
                 check(!exists(target)) { "Could not delete registration draft" }
+                reportCheckpoint(id,null)
                 true
             }
         } finally { releaseSave(id) }

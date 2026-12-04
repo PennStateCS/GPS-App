@@ -94,8 +94,8 @@ interface CoordinateDao {
     @Query("SELECT COUNT(*) FROM placement_save_receipts")
     suspend fun countPlacementSaveReceipts(): Long
 
-    @Query("SELECT operationId FROM placement_save_receipts WHERE databaseGeneration IS NOT NULL AND databaseGeneration != :generation ORDER BY operationId LIMIT :limit")
-    suspend fun historicalReceiptIds(generation: String, limit: Int): List<String>
+    @Query("SELECT operationId FROM placement_save_receipts WHERE databaseGeneration IS NOT NULL AND databaseGeneration != :generation AND operationId > :after ORDER BY operationId LIMIT :limit")
+    suspend fun historicalReceiptIds(generation: String, after: String, limit: Int): List<String>
 
     @Query("DELETE FROM placement_save_receipts WHERE operationId = :operationId AND databaseGeneration IS NOT NULL AND databaseGeneration != :generation")
     suspend fun deleteHistoricalReceipt(operationId: String, generation: String): Int
@@ -106,10 +106,21 @@ interface CoordinateDao {
     suspend fun retireHistoricalReceipts(expectedGeneration: String, protectedOperations: Set<String>): Int {
         check(registrationGeneration() == expectedGeneration) { "Database changed during receipt inspection" }
         var removed = 0
-        for (operation in historicalReceiptIds(expectedGeneration, 1000)) {
-            if (operation !in protectedOperations && PlacementOperationId.generationOf(operation) != null &&
-                PlacementOperationId.generationOf(operation) != expectedGeneration)
-                removed += deleteHistoricalReceipt(operation,expectedGeneration)
+        var after=""
+        // Bound both inspected rows and deletion count; protected receipts cannot block a
+        // later eligible batch within the inspection window.
+        repeat(20) {
+            val batch=historicalReceiptIds(expectedGeneration,after,500)
+            if(batch.isEmpty()) return removed
+            for(operation in batch) {
+                val generation=PlacementOperationId.generationOf(operation)
+                if(operation !in protectedOperations && generation!=null &&
+                    generation!=expectedGeneration && placementSaveReceipt(operation)?.databaseGeneration==generation) {
+                    removed += deleteHistoricalReceipt(operation,expectedGeneration)
+                    if(removed>=1000) return removed
+                }
+            }
+            after=batch.last()
         }
         return removed
     }

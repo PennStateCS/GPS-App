@@ -17,6 +17,7 @@ internal object RegistrationStorageBudget {
     private val lock = Any()
     val optionsMiB = listOf(128,256,512,1024)
     enum class Write { ORDINARY, PREPARE_JOURNAL, COMPLETE_EXISTING }
+    internal class AdmissionDenied(message:String):IllegalStateException(message)
     data class Usage(val drafts:Long,val archives:Long,val history:Long,val limit:Long,val free:Long,val abandoned:Long=0L) {
         val total get() = drafts + archives + history + abandoned
         fun format():String = buildString {
@@ -42,8 +43,9 @@ internal object RegistrationStorageBudget {
     /** No symlink traversal or unbounded recursive walks. Unknown files count against the limit. */
     internal fun countBytes(root:File):List<Long> {
         var entries=0
+        val canonicalRoot=root.canonicalFile
         return folders.map { name ->
-            val dir=File(root,name)
+            val dir=File(canonicalRoot,name)
             if (!dir.exists()) 0L else {
                 val queue=java.util.ArrayDeque<Pair<File,Int>>()
                 queue.add(dir to 0)
@@ -72,12 +74,12 @@ internal object RegistrationStorageBudget {
     }
     internal fun requireAdmission(used:Long,free:Long,bytes:Long,mode:Write,limit:Long,existing:Boolean) {
         require(bytes in 1..(8*MIB) && used>=0 && free>=0 && limit>=RESERVE)
-        check(free >= bytes+MIN_FREE) { "Insufficient free space for registration write" }
+        if(free < bytes+MIN_FREE) throw AdmissionDenied("Insufficient free space for registration write")
         if(mode==Write.COMPLETE_EXISTING) {
             check(existing) { "Missing record to finalize" }
         } else {
             val cap=if(mode==Write.ORDINARY) limit-RESERVE else limit
-            check(used <= cap-bytes) { "Registration storage budget reached; review saved records" }
+            if(used > cap-bytes) throw AdmissionDenied("Registration storage budget reached; review saved records")
         }
     }
 

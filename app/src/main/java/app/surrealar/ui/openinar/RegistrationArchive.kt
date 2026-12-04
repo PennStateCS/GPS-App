@@ -231,7 +231,7 @@ internal object RegistrationArchive {
         return c
     }
     private fun file(context:Context,id:String):File {
-        val key=MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
+        val key=RegistrationStorageInventory.ownerKey(id)
         return File(File(context.noBackupFilesDir,"registration_archives").apply{mkdirs()},"$key.json")
     }
     @Synchronized fun save(context:Context,id:String,record:JSONObject) {

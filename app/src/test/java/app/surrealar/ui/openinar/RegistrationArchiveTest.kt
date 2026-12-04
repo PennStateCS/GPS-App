@@ -459,4 +459,27 @@ class RegistrationArchiveTest {
         }
     }
 
+    @Test fun checkpointWarningPersistsUntilPendingJournalIsResolved() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="checkpoint-warning",updatedAt=42L)
+        val generation=java.util.UUID.randomUUID().toString()
+        val op=PlacementOperationId.create(generation)
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        val placement=RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state)
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),placement,op,generation)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        try {
+            RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList(),placement,generation)
+            kotlinx.coroutines.withTimeout(5000) {
+                while(RegistrationDraftStore.checkpointFailures.value[point.id]!=RegistrationDraftStore.CheckpointFailure.PENDING_JOURNAL)
+                    kotlinx.coroutines.delay(10)
+            }
+            RegistrationDraftStore.reconcileSave(ctx,point.id,{generation}) { false }
+            assertFalse(point.id in RegistrationDraftStore.checkpointFailures.value)
+        } finally { RegistrationDraftStore.discard(ctx,point.id) }
+    }
+
 }

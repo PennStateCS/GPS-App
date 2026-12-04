@@ -5,7 +5,6 @@ import android.util.AtomicFile
 import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import org.json.JSONObject
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -35,8 +34,7 @@ internal object RegistrationHistory {
     const val MAX_RECORD_BYTES = 8L*1024*1024
     /** Bound for the strict parser; a record is ASCII JSON, so one char per byte is the safe cap. */
     const val MAX_RECORD_CHARS = (MAX_RECORD_BYTES).toInt()
-    private fun key(id:String)=MessageDigest.getInstance("SHA-256").digest(id.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it.toInt() and 255) }
+    private fun key(id:String)=RegistrationStorageInventory.ownerKey(id)
     private fun dir(ctx:Context,id:String)=File(File(ctx.noBackupFilesDir,"registration_history"),key(id))
     /** Small list-row metadata. Full archive payloads are loaded only after an operator selects a row. */
     data class Entry(val token:String,val timestamp:Long,val status:String,val solution:String,
