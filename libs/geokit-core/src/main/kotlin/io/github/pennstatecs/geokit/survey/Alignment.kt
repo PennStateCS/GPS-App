@@ -28,6 +28,10 @@ public class StationOffset internal constructor(
  * grid-to-ground scale factor separately when ground stations are required. Curves are represented by their
  * chorded vertices: this class does not model circular arcs or spirals, so stations along a chorded curve are chord
  * sums, slightly shorter than the arc length.
+ *
+ * This class returns a single nearest projection and does not report ambiguity (inside corners, self-crossings), and
+ * [stationOffset] and [pointAt] are inverses only away from such places. [HorizontalAlignment] supports arcs and reports
+ * equally close alternative stations; prefer it for new code.
  */
 public class PolylineAlignment(vertices: List<SurveyPoint2D>, public val startStationM: Double = 0.0) {
     private val e = DoubleArray(vertices.size) { vertices[it].eastM }

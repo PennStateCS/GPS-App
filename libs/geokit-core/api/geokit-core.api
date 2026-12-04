@@ -2967,10 +2967,109 @@ public final class io/github/pennstatecs/geokit/survey/AdjustedTraverseLeg {
 	public final fun getObserved ()Lio/github/pennstatecs/geokit/survey/TraverseLeg;
 }
 
+public final class io/github/pennstatecs/geokit/survey/AlignmentDiscontinuity {
+	public final fun getDeflectionDeg ()D
+	public final fun getGapM ()D
+	public final fun getIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/survey/AlignmentPoint {
+	public final fun getBearingDeg ()D
+	public final fun getCurvature ()D
+	public final fun getEastM ()D
+	public final fun getNorthM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/AlignmentStationOffset {
+	public final fun getAlternativeStationsM ()Ljava/util/List;
+	public final fun getBeyondEnd ()Z
+	public final fun getBeyondStart ()Z
+	public final fun getDistanceM ()D
+	public final fun getElementIndex ()I
+	public final fun getOffsetM ()D
+	public final fun getStationM ()D
+	public final fun isUnique ()Z
+}
+
 public final class io/github/pennstatecs/geokit/survey/DifferentialLeveling {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/DifferentialLeveling;
 	public final fun adjust (DDLjava/util/List;Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;)Lio/github/pennstatecs/geokit/survey/LevelAdjustment;
 	public final fun closure (DDLjava/util/List;)Lio/github/pennstatecs/geokit/survey/LevelClosure;
+}
+
+public final class io/github/pennstatecs/geokit/survey/ElementProjection {
+	public final fun getAlong ()D
+	public final fun getDegenerate ()Z
+	public final fun getDistance ()D
+	public final fun getInterior ()Z
+	public final fun getOffset ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/HorizontalAlignment {
+	public static final field Companion Lio/github/pennstatecs/geokit/survey/HorizontalAlignment$Companion;
+	public fun <init> (Ljava/util/List;DDD)V
+	public synthetic fun <init> (Ljava/util/List;DDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDeflectionToleranceDeg ()D
+	public final fun getDiscontinuities ()Ljava/util/List;
+	public final fun getElements ()Ljava/util/List;
+	public final fun getEndStationM ()D
+	public final fun getGapToleranceM ()D
+	public final fun getLengthM ()D
+	public final fun getStartStationM ()D
+	public final fun isContinuous ()Z
+	public final fun pointAt (DD)Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public static synthetic fun pointAt$default (Lio/github/pennstatecs/geokit/survey/HorizontalAlignment;DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public final fun stationOffset (DDD)Lio/github/pennstatecs/geokit/survey/AlignmentStationOffset;
+	public static synthetic fun stationOffset$default (Lio/github/pennstatecs/geokit/survey/HorizontalAlignment;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/AlignmentStationOffset;
+}
+
+public final class io/github/pennstatecs/geokit/survey/HorizontalAlignment$Companion {
+	public final fun fromVertices (Ljava/util/List;D)Lio/github/pennstatecs/geokit/survey/HorizontalAlignment;
+	public static synthetic fun fromVertices$default (Lio/github/pennstatecs/geokit/survey/HorizontalAlignment$Companion;Ljava/util/List;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/HorizontalAlignment;
+}
+
+public abstract class io/github/pennstatecs/geokit/survey/HorizontalElement {
+	public final fun getEnd ()Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public abstract fun getLengthM ()D
+	public final fun getStart ()Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public abstract fun getStartEastM ()D
+	public abstract fun getStartNorthM ()D
+	public abstract fun pointAt (DD)Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public static synthetic fun pointAt$default (Lio/github/pennstatecs/geokit/survey/HorizontalElement;DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public abstract fun project (DD)Lio/github/pennstatecs/geokit/survey/ElementProjection;
+}
+
+public final class io/github/pennstatecs/geokit/survey/HorizontalElement$Arc : io/github/pennstatecs/geokit/survey/HorizontalElement {
+	public static final field Companion Lio/github/pennstatecs/geokit/survey/HorizontalElement$Arc$Companion;
+	public fun <init> (DDDDDZ)V
+	public final fun getCentreEastM ()D
+	public final fun getCentreNorthM ()D
+	public final fun getClockwise ()Z
+	public fun getLengthM ()D
+	public final fun getRadiusM ()D
+	public fun getStartEastM ()D
+	public fun getStartNorthM ()D
+	public final fun getSweepRad ()D
+	public fun pointAt (DD)Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public fun project (DD)Lio/github/pennstatecs/geokit/survey/ElementProjection;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/survey/HorizontalElement$Arc$Companion {
+	public final fun fromStartEndCentre (DDDDDDZD)Lio/github/pennstatecs/geokit/survey/HorizontalElement$Arc;
+	public static synthetic fun fromStartEndCentre$default (Lio/github/pennstatecs/geokit/survey/HorizontalElement$Arc$Companion;DDDDDDZDILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/HorizontalElement$Arc;
+}
+
+public final class io/github/pennstatecs/geokit/survey/HorizontalElement$Line : io/github/pennstatecs/geokit/survey/HorizontalElement {
+	public fun <init> (DDDD)V
+	public final fun getEndEastM ()D
+	public final fun getEndNorthM ()D
+	public fun getLengthM ()D
+	public fun getStartEastM ()D
+	public fun getStartNorthM ()D
+	public fun pointAt (DD)Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public fun project (DD)Lio/github/pennstatecs/geokit/survey/ElementProjection;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/survey/LevelAdjustment {
@@ -3011,6 +3110,14 @@ public final class io/github/pennstatecs/geokit/survey/PolylineAlignment {
 	public final fun pointAt (DD)Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
 	public static synthetic fun pointAt$default (Lio/github/pennstatecs/geokit/survey/PolylineAlignment;DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
 	public final fun stationOffset (DD)Lio/github/pennstatecs/geokit/survey/StationOffset;
+}
+
+public final class io/github/pennstatecs/geokit/survey/Pvi {
+	public fun <init> (DDD)V
+	public synthetic fun <init> (DDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCurveLengthM ()D
+	public final fun getElevationM ()D
+	public final fun getStationM ()D
 }
 
 public final class io/github/pennstatecs/geokit/survey/SlopeReduction {
@@ -3091,6 +3198,39 @@ public final class io/github/pennstatecs/geokit/survey/TraverseSurvey {
 	public final fun adjustInteriorAngles ([D)[D
 	public final fun angularMisclosureDeg ([D)D
 	public final fun closure (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;Ljava/util/List;)Lio/github/pennstatecs/geokit/survey/TraverseClosure;
+}
+
+public final class io/github/pennstatecs/geokit/survey/VerticalCurve {
+	public final fun getBvcStationM ()D
+	public final fun getEvcStationM ()D
+	public final fun getGradeIn ()D
+	public final fun getGradeOut ()D
+	public final fun getKValue ()Ljava/lang/Double;
+	public final fun getKind ()Lio/github/pennstatecs/geokit/survey/VerticalCurveKind;
+	public final fun getPviIndex ()I
+	public final fun getTurningElevationM ()Ljava/lang/Double;
+	public final fun getTurningStationM ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/survey/VerticalCurveKind : java/lang/Enum {
+	public static final field CREST Lio/github/pennstatecs/geokit/survey/VerticalCurveKind;
+	public static final field NONE Lio/github/pennstatecs/geokit/survey/VerticalCurveKind;
+	public static final field SAG Lio/github/pennstatecs/geokit/survey/VerticalCurveKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/survey/VerticalCurveKind;
+	public static fun values ()[Lio/github/pennstatecs/geokit/survey/VerticalCurveKind;
+}
+
+public final class io/github/pennstatecs/geokit/survey/VerticalProfile {
+	public fun <init> (Ljava/util/List;)V
+	public final fun deviation (DD)D
+	public final fun elevationAt (D)D
+	public final fun extremes ()Lkotlin/Pair;
+	public final fun getCurves ()Ljava/util/List;
+	public final fun getEndStationM ()D
+	public final fun getPvis ()Ljava/util/List;
+	public final fun getStartStationM ()D
+	public final fun gradeAt (D)D
 }
 
 public final class io/github/pennstatecs/geokit/validation/LatLonValidation {
