@@ -158,7 +158,9 @@ internal object RegistrationDraftStore {
         withContext(dispatcher) {
             require(saveInProgress(anchor.id))
             require(java.util.UUID.fromString(operationId).toString()==operationId)
-            synchronized(lock) { pending.remove(anchor.id) }?.let(::writeOrThrow)
+            // The journal contains the incoming placement. A redundant ordinary
+            // checkpoint must not consume or block reserved journal capacity.
+            synchronized(lock) { pending.remove(anchor.id) }
             val target=file(context,anchor.id)
             val previous=if(exists(target)) read(context,anchor.id) else null
             require(previous?.has("pendingSave")!=true) { "Previous placement save must be reconciled" }

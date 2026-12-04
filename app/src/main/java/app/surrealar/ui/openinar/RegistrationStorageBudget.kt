@@ -69,18 +69,23 @@ internal object RegistrationStorageBudget {
         val sizes=countBytes(root)
         Usage(sizes[0],sizes[1],sizes[2],limitMiB(ctx)*MIB,root.usableSpace)
     }
+    internal fun requireAdmission(used:Long,free:Long,bytes:Long,mode:Write,limit:Long,existing:Boolean) {
+        require(bytes in 1..(8*MIB) && used>=0 && free>=0 && limit>=RESERVE)
+        check(free >= bytes+MIN_FREE) { "Insufficient free space for registration write" }
+        if(mode==Write.COMPLETE_EXISTING) {
+            check(existing) { "Missing record to finalize" }
+        } else {
+            val cap=if(mode==Write.ORDINARY) limit-RESERVE else limit
+            check(used <= cap-bytes) { "Registration storage budget reached; review saved records" }
+        }
+    }
+
     /** Count the complete new file, not just its delta: AtomicFile needs both versions. */
     fun <T> write(root:File, target:File, bytes:Long, mode:Write, limit:Long, action:()->T):T =
         synchronized(lock) {
-            require(bytes in 1..(8*MIB))
-            check(root.usableSpace >= bytes + MIN_FREE) { "Insufficient free space for registration write" }
-            if(mode==Write.COMPLETE_EXISTING) {
-                check(target.isFile || File(target.path+".bak").isFile) { "Missing record to finalize" }
-            } else {
-                val used=countBytes(root).fold(0L,Math::addExact)
-                val cap=if(mode==Write.ORDINARY) limit-RESERVE else limit
-                check(used <= cap-bytes) { "Registration storage budget reached; review saved records" }
-            }
+            val used=if(mode==Write.COMPLETE_EXISTING) 0L else countBytes(root).fold(0L) { a,b -> Math.addExact(a,b) }
+            requireAdmission(used,root.usableSpace,bytes,mode,limit,
+                target.isFile || File(target.path+".bak").isFile)
             action()
         }
     fun <T> write(ctx:Context,target:File,bytes:Long,mode:Write,action:()->T):T =

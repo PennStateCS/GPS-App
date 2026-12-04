@@ -329,4 +329,35 @@ class RegistrationArchiveTest {
         }.isFailure)
     }
 
+    @Test fun orphanReviewProtectsChangedOwnedAndPendingRecords() {
+        val root=tmp.newFolder("orphan-review").canonicalFile
+        val dir=java.io.File(root,"registration_drafts").apply { mkdirs() }
+        fun write(id:String,pending:Boolean=false):java.io.File =
+            java.io.File(dir,RegistrationStorageInventory.ownerKey(id)+".json").apply {
+                val r=RegistrationArchive.draft(anchor.copy(id=id),"model",hash,emptyList())
+                if(pending) r.put("pendingSave",java.util.UUID.randomUUID().toString())
+                writeText(r.toString())
+            }
+        val file=write("orphan")
+        write("owned")
+        write("pending",true)
+        val selected=RegistrationOrphanReview.list(root,setOf("owned")).single()
+        assertEquals("orphan",selected.anchorId)
+        file.appendText(" ")
+        assertTrue(runCatching { RegistrationOrphanReview.deleteUnchanged(root,selected) }.isFailure)
+        assertTrue(file.exists())
+        val fresh=RegistrationOrphanReview.list(root,setOf("owned")).single()
+        assertTrue(RegistrationOrphanReview.deleteUnchanged(root,fresh))
+        assertEquals(2,dir.listFiles()!!.size)
+    }
+
+    @Test fun orphanReviewProtectsAtomicSidecars() {
+        val root=tmp.newFolder("orphan-sidecar").canonicalFile
+        val dir=java.io.File(root,"registration_drafts").apply { mkdirs() }
+        val file=java.io.File(dir,RegistrationStorageInventory.ownerKey(anchor.id)+".json")
+        file.writeText(RegistrationArchive.draft(anchor,"model",hash,emptyList()).toString())
+        java.io.File(file.path+".bak").writeText("unverified")
+        assertTrue(RegistrationOrphanReview.list(root,emptySet()).isEmpty())
+    }
+
 }

@@ -62,7 +62,7 @@ class CoordinateRepositoryImpl @javax.inject.Inject constructor(
     }
 
     override suspend fun deleteAll() {
-        coordinateDao.deleteAll()
+        coordinateDao.replaceAll(emptyList())
     }
 
     override suspend fun replaceAll(coordinates: List<Coordinate>) {

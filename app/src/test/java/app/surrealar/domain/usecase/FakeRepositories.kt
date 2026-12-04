@@ -59,7 +59,7 @@ class FakeCoordinateRepository(initial: List<Coordinate> = emptyList()) : Coordi
         generation = java.util.UUID.randomUUID().toString()
     }
     override suspend fun deleteById(id: String) { store.removeAll { it.id == id } }
-    override suspend fun deleteAll() { deleteAllCount++; store.clear() }
+    override suspend fun deleteAll() { deleteAllCount++; store.clear(); generation=java.util.UUID.randomUUID().toString() }
     var replaceAllCount = 0
     /** When set, [replaceAll] throws before touching [store] (simulates a rolled-back transaction). */
     var failReplace: Exception? = null
