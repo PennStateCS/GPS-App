@@ -67,9 +67,9 @@ class ExtentDistortionTest {
         val small = ExtentDistortion.analyseSquare(at(40.8, 2.5, 300.0), 100.0)
         assertTrue(small.maxHorizontalErrorM < 1e-3)
         // Vertical curvature (1.6 mm at 141 m) already exceeds 1 mm in 3D: the plan says so rather than hiding it.
-        assertFalse(small.localApproximationSufficient(1e-3)); assertTrue(small.localApproximationSufficient(5e-3))
+        assertFalse(small.sampledMaxErrorWithin(1e-3)); assertTrue(small.sampledMaxErrorWithin(5e-3))
         val large = ExtentDistortion.analyseSquare(at(40.8, 2.5, 300.0), 10_000.0)
-        assertTrue(large.maxHorizontalErrorM > 0.1); assertFalse(large.localApproximationSufficient(0.05))
+        assertTrue(large.maxHorizontalErrorM > 0.1); assertFalse(large.sampledMaxErrorWithin(0.05))
     }
 
     @Test fun heightRangeIsReportedAsElevationFactorVariation() {
@@ -86,5 +86,20 @@ class ExtentDistortionTest {
         val r = ExtentDistortion.analyseSquare(a, 1_000.0)
         assertEquals(1.0, r.maxVerticalErrorM / r.curvatureDropEstimateM, 0.01)
         assertTrue(r.maxHorizontalErrorM < 0.01)
+    }
+
+    @Test fun sampledMaximumUnderestimatesTheDenseMaximumOnlySlightly() {
+        // Sampled vs dense: a 5 × 5 lattice (the placement plan's) against 41 × 41 over the same squares.
+        var worstRatio = 0.0
+        for (off in listOf(0.0, 1.5, 2.5)) for (hw in listOf(100.0, 1_000.0, 10_000.0)) {
+            val a = at(40.8, off, 300.0)
+            val sparse = ExtentDistortion.analyseSquare(a, hw, 5, listOf(-20.0, 20.0)).maxErrorM
+            val dense = ExtentDistortion.analyseSquare(a, hw, 41, listOf(-20.0, 20.0)).maxErrorM
+            assertTrue(dense >= sparse * (1 - 1e-12))
+            worstRatio = maxOf(worstRatio, dense / sparse)
+        }
+        println("dense/sparse max-error ratio: $worstRatio")
+        // The maximum lies at the corners of these squares, which both lattices contain.
+        assertTrue("ratio $worstRatio", worstRatio < 1.05)
     }
 }

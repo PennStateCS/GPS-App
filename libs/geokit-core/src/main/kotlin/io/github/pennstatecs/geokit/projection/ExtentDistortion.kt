@@ -112,13 +112,18 @@ public class ExtentDistortionReport internal constructor(
     public val elevationFactorRangePpm: Double,
     /** d²/2R at [maxRadiusM] with R the Gaussian mean radius: the expected tangent-plane (curvature) drop. */
     public val curvatureDropEstimateM: Double,
-    /** Largest 3D error of any one sample, metres. */
+    /** Largest 3D error of any one sample, metres (sampled maximum, not a bound over the region). */
     public val maxErrorM: Double,
     /** Grid point (E, N, h) of the largest 3D error. */
     public val worstPoint: Vector3,
 ) {
-    /** True when one affine placement reproduces every sample to within [toleranceM] (3D). */
-    public fun localApproximationSufficient(toleranceM: Double): Boolean {
+    /**
+     * True when one affine placement reproduces every SAMPLE to within [toleranceM] (3D). This is a sampled check, not a
+     * guaranteed bound over the region: the error between samples can be larger. The error field is smooth and close to
+     * quadratic in position, so on a lattice that includes the corners the underestimate is small
+     * (ExtentDistortionTest found no underestimate against a 41 × 41 lattice: the maximum was at a corner), but callers needing a guarantee should add margin.
+     */
+    public fun sampledMaxErrorWithin(toleranceM: Double): Boolean {
         require(toleranceM.isFinite() && toleranceM > 0) { "Tolerance must be positive" }
         return maxErrorM <= toleranceM
     }

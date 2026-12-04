@@ -363,7 +363,7 @@ public object GeoreferenceValidation {
             (samples.minOf { it.z } + samples.maxOf { it.z }) / 2))
         val approx = GridLocalApproximation(p, centre.x, centre.y, centre.z, ellipsoid, elevationScaling)
         val report = ExtentDistortion.analyse(approx, targets.map { Vector3(it.x, it.y, it.z) })
-        return if (report.localApproximationSufficient(toleranceM)) {
+        return if (report.sampledMaxErrorWithin(toleranceM)) {
             val affine = approx.localAffine() * g.localAffine(centre)
             val sim = nearestSimilarity(affine)
             val simErr = sim?.let { s -> samples.maxOf { (s.applyPoint(it) - affine.applyPoint(it)).norm } } ?: Double.NaN

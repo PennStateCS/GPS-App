@@ -2837,7 +2837,7 @@ public final class io/github/pennstatecs/geokit/projection/ExtentDistortionRepor
 	public final fun getRmsHorizontalErrorM ()D
 	public final fun getSampleCount ()I
 	public final fun getWorstPoint ()Lio/github/pennstatecs/geokit/geometry/Vector3;
-	public final fun localApproximationSufficient (D)Z
+	public final fun sampledMaxErrorWithin (D)Z
 	public fun toString ()Ljava/lang/String;
 }
 
