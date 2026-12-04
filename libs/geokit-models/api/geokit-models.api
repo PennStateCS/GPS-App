@@ -228,17 +228,39 @@ public final class io/github/pennstatecs/geokit/models/exchange/GeoJson {
 }
 
 public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonDocument {
+	public final fun bbox ()[D
 	public final fun getFeatures ()Ljava/util/List;
+	public final fun getForeignMembersJson ()Ljava/lang/String;
 	public final fun getWarnings ()Ljava/util/List;
 }
 
 public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonFeature {
+	public static final field Companion Lio/github/pennstatecs/geokit/models/exchange/GeoJsonFeature$Companion;
+	public final fun bbox ()[D
+	public final fun getForeignMembersJson ()Ljava/lang/String;
 	public final fun getGeometry ()Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;
 	public final fun getId ()Ljava/lang/String;
+	public final fun getIdIsNumber ()Z
 	public final fun getPropertiesJson ()Ljava/lang/String;
 }
 
+public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonFeature$Companion {
+	public final fun of (Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;Ljava/lang/String;Ljava/lang/String;Z)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonFeature;
+	public static synthetic fun of$default (Lio/github/pennstatecs/geokit/models/exchange/GeoJsonFeature$Companion;Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonFeature;
+}
+
 public abstract class io/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry {
+	public static final field Companion Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry$Companion;
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry$Companion {
+	public final fun collection (Ljava/util/List;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;
+	public final fun lineString (Ljava/util/List;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;
+	public final fun multiLineString (Ljava/util/List;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;
+	public final fun multiPoint (Ljava/util/List;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;
+	public final fun multiPolygon (Ljava/util/List;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;
+	public final fun point (Lio/github/pennstatecs/geokit/models/exchange/GeoJsonPosition;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;
+	public final fun polygon (Ljava/util/List;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry;
 }
 
 public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry$GeometryCollection : io/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry {
@@ -270,9 +292,33 @@ public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonGeometry$
 }
 
 public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonPosition {
+	public static final field Companion Lio/github/pennstatecs/geokit/models/exchange/GeoJsonPosition$Companion;
 	public final fun getHeightM ()Ljava/lang/Double;
 	public final fun getLatDeg ()D
 	public final fun getLonDeg ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonPosition$Companion {
+	public final fun of (DDLjava/lang/Double;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonPosition;
+	public static synthetic fun of$default (Lio/github/pennstatecs/geokit/models/exchange/GeoJsonPosition$Companion;DDLjava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/exchange/GeoJsonPosition;
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonWriteOptions {
+	public fun <init> ()V
+	public fun <init> (IIZZ)V
+	public synthetic fun <init> (IIZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCoordinateDecimals ()I
+	public final fun getEnforceRightHandRule ()Z
+	public final fun getHeightDecimals ()I
+	public final fun getWriteBbox ()Z
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/GeoJsonWriter {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/exchange/GeoJsonWriter;
+	public final fun write (Lio/github/pennstatecs/geokit/models/exchange/GeoJsonDocument;Lio/github/pennstatecs/geokit/models/exchange/GeoJsonWriteOptions;)Ljava/lang/String;
+	public final fun write (Ljava/util/List;Lio/github/pennstatecs/geokit/models/exchange/GeoJsonWriteOptions;Ljava/lang/String;)Ljava/lang/String;
+	public static synthetic fun write$default (Lio/github/pennstatecs/geokit/models/exchange/GeoJsonWriter;Lio/github/pennstatecs/geokit/models/exchange/GeoJsonDocument;Lio/github/pennstatecs/geokit/models/exchange/GeoJsonWriteOptions;ILjava/lang/Object;)Ljava/lang/String;
+	public static synthetic fun write$default (Lio/github/pennstatecs/geokit/models/exchange/GeoJsonWriter;Ljava/util/List;Lio/github/pennstatecs/geokit/models/exchange/GeoJsonWriteOptions;Ljava/lang/String;ILjava/lang/Object;)Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/models/exchange/LandXml {
