@@ -70,4 +70,16 @@ class HeadingMathTest {
         assertTrue(HeadingMath.needsDeclinationUpdate(40.95, -75.97, 0, 41.05, -75.97, 60_000))    // 11 km
         assertTrue(HeadingMath.needsDeclinationUpdate(40.95, -75.97, 0, 40.95, -75.97, 6 * 60_000)) // 6 min
     }
+
+    @Test fun normalize180WrapsToTheSignedHalfOpenRange() {
+        val cases = listOf(0.0 to 0.0, 180.0 to 180.0, -180.0 to 180.0, 540.0 to 180.0, -540.0 to 180.0,
+            359.0 to -1.0, -359.0 to 1.0, 181.0 to -179.0, -181.0 to 179.0, 720.25 to 0.25, -0.0 to 0.0)
+        for ((input, expected) in cases) assertEquals("$input", expected, HeadingMath.normalize180(input), 1e-12)
+        assertEquals(0.0, 1.0 / HeadingMath.normalize180(-0.0), Double.POSITIVE_INFINITY)  // +0, not −0
+        assertTrue(1.0 / HeadingMath.normalize180(-360.0) > 0)
+        assertTrue(HeadingMath.normalize180(Double.NaN).isNaN())
+        assertTrue(HeadingMath.normalize180(Double.POSITIVE_INFINITY).isNaN())
+        // No rounding step: a tiny correction to a large angle survives.
+        assertEquals(1e-9, HeadingMath.normalize180(3600.0 + 1e-9), 1e-12)
+    }
 }

@@ -43,6 +43,18 @@ public object HeadingMath {
         return if (r < 0) r + 360.0 else r
     }
 
+    /**
+     * [deg] wrapped to the signed range (−180, 180], with −0 returned as +0. Non-finite input returns NaN. The input is
+     * reduced with an exact floating-point remainder, so no rounding step is added.
+     */
+    public fun normalize180(deg: Double): Double {
+        if (!deg.isFinite()) return Double.NaN
+        var d = deg % 360.0
+        if (d > 180.0) d -= 360.0
+        if (d <= -180.0) d += 360.0
+        return if (d == 0.0) 0.0 else d
+    }
+
     /** Smallest unsigned angular separation in degrees [0, 180]; non-finite inputs return NaN. */
     public fun angularDistanceDeg(firstDeg: Double, secondDeg: Double): Double {
         if (!firstDeg.isFinite() || !secondDeg.isFinite()) return Double.NaN

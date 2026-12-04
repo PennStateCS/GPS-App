@@ -3119,11 +3119,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val (fx, fy) = ti.focalLength.let { it[0].toDouble() to it[1].toDouble() }
         val (w, h) = ti.imageDimensions.let { it[0] to it[1] }
         if (fx <= 0 || fy <= 0 || w <= 0 || h <= 0) return@runCatching null
-        var camH = Math.toDegrees(2 * kotlin.math.atan(w / (2 * fx)))
-        var camV = Math.toDegrees(2 * kotlin.math.atan(h / (2 * fy)))
+        var camH = io.github.pennstatecs.geokit.ar.projection.CameraOptics.fieldOfViewDeg(w.toDouble(), fx)
+        var camV = io.github.pennstatecs.geokit.ar.projection.CameraOptics.fieldOfViewDeg(h.toDouble(), fy)
         camera.getProjectionMatrix(opticsProj, 0, NEAR_CLIP, FAR_CLIP)
-        val scrH = Math.toDegrees(2 * kotlin.math.atan(1.0 / opticsProj[0]))
-        val scrV = Math.toDegrees(2 * kotlin.math.atan(1.0 / opticsProj[5]))
+        val (scrH, scrV) = io.github.pennstatecs.geokit.ar.projection.CameraOptics.projectionFieldOfViewDeg(opticsProj)
         // The camera texture is always landscape; swap when the screen is portrait.
         if (scrV > scrH && camH > camV) { val t = camH; camH = camV; camV = t }
         ArDebugReport.Optics(w, h, camH, camV, scrH, scrV)
@@ -5413,26 +5412,18 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     private fun correspondenceRay(x:Float,y:Float,snap:ArRenderSnapshot):io.github.pennstatecs.geokit.models.spatial.MeshRay? {
         if(!snap.cameraTracking || !snap.earthTracking)return null
-        val vp = FloatArray(16).also { Matrix.multiplyMM(it, 0, snap.projMatrix, 0, snap.viewMatrix, 0) }
-        val v = snap.viewMatrix
-        // Camera position from the view matrix: c = -Rᵀ·t.
-        val camX = -(v[0] * v[12] + v[1] * v[13] + v[2] * v[14])
-        val camY = -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14])
-        val camZ = -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14])
-        // Unproject the tap through the same frame matrices used by the existing selection.
-        val inv = FloatArray(16)
-        return if (surfaceWidth > 0 && surfaceHeight > 0 && Matrix.invertM(inv, 0, vp, 0)) {
-            val nx = 2f * x / surfaceWidth - 1f
-            val ny = 1f - 2f * y / surfaceHeight
-            val far = FloatArray(4)
-            Matrix.multiplyMV(far, 0, inv, 0, floatArrayOf(nx,ny,1f,1f), 0)
-            try {
-                val origin = io.github.pennstatecs.geokit.models.mesh.MeshPoint(camX.toDouble(),camY.toDouble(),camZ.toDouble())
-                val end = io.github.pennstatecs.geokit.models.mesh.MeshPoint((far[0]/far[3]).toDouble(),(far[1]/far[3]).toDouble(),(far[2]/far[3]).toDouble())
-                io.github.pennstatecs.geokit.models.spatial.MeshRay(origin,end-origin)
-            } catch (e: IllegalArgumentException) { null }
-        } else null
+        return tapRay(x, y, snap)
+    }
 
+    /** The world ray under a tap, through the frame's camera matrices ([screenRay]); null when unavailable. */
+    private fun tapRay(x: Float, y: Float, snap: ArRenderSnapshot): io.github.pennstatecs.geokit.models.spatial.MeshRay? {
+        val ray = io.github.pennstatecs.geokit.ar.projection.screenRay(snap.viewMatrix, snap.projMatrix, x, y,
+            surfaceWidth, surfaceHeight) ?: return null
+        val o = ray.origin(); val d = ray.direction()
+        return try {
+            io.github.pennstatecs.geokit.models.spatial.MeshRay(io.github.pennstatecs.geokit.models.mesh.MeshPoint(o[0], o[1], o[2]),
+                io.github.pennstatecs.geokit.models.mesh.MeshPoint(d[0], d[1], d[2]))
+        } catch (e: IllegalArgumentException) { null }
     }
 
     private fun modelAtScreen(x: Float, y: Float): CoordWithModel? {
@@ -5440,25 +5431,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val latest = arRenderSnapshot ?: return null
         if (!snap.cameraTracking || !snap.earthTracking || !latest.cameraTracking || !latest.earthTracking) return null
         val renderer = filamentRenderer ?: return null
-        val vp = FloatArray(16).also { Matrix.multiplyMM(it, 0, snap.projMatrix, 0, snap.viewMatrix, 0) }
-        val v = snap.viewMatrix
-        // Camera position from the view matrix: c = -Rᵀ·t.
-        val camX = -(v[0] * v[12] + v[1] * v[13] + v[2] * v[14])
-        val camY = -(v[4] * v[12] + v[5] * v[13] + v[6] * v[14])
-        val camZ = -(v[8] * v[12] + v[9] * v[13] + v[10] * v[14])
-        // Unproject the tap through the same frame matrices used by the existing selection.
-        val inv = FloatArray(16)
-        val ray = if (surfaceWidth > 0 && surfaceHeight > 0 && Matrix.invertM(inv, 0, vp, 0)) {
-            val nx = 2f * x / surfaceWidth - 1f
-            val ny = 1f - 2f * y / surfaceHeight
-            val far = FloatArray(4)
-            Matrix.multiplyMV(far, 0, inv, 0, floatArrayOf(nx,ny,1f,1f), 0)
-            try {
-                val origin = io.github.pennstatecs.geokit.models.mesh.MeshPoint(camX.toDouble(),camY.toDouble(),camZ.toDouble())
-                val end = io.github.pennstatecs.geokit.models.mesh.MeshPoint((far[0]/far[3]).toDouble(),(far[1]/far[3]).toDouble(),(far[2]/far[3]).toDouble())
-                io.github.pennstatecs.geokit.models.spatial.MeshRay(origin,end-origin)
-            } catch (e: IllegalArgumentException) { null }
-        } else null
+        val vp = io.github.pennstatecs.geokit.ar.frame.ArFrames.multiplyMM(snap.projMatrix, snap.viewMatrix)
+        val (camX, camY, camZ) = io.github.pennstatecs.geokit.ar.frame.ArFrames.cameraPosition(snap.viewMatrix).let { Triple(it[0], it[1], it[2]) }
+        val ray = tapRay(x, y, snap)
         var exact: Pair<String, Double>? = null
         // Approximate candidates (no pick index): world distance at which the tap ray enters their world AABB.
         var nearestEntry: Pair<String, Double>? = null
@@ -5466,16 +5441,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         var best: Pair<String, Float>? = null
         for (key in snap.visibleKeys) {
             val b = renderer.worldBounds(key) ?: continue
-            var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
-            var behind = false
-            for (i in 0 until 8) {
-                val corner = floatArrayOf(if (i and 1 == 0) b[0] else b[3], if (i and 2 == 0) b[1] else b[4], if (i and 4 == 0) b[2] else b[5], 1f)
-                val sp = projectToScreen(corner, vp, surfaceWidth, surfaceHeight)
-                if (sp == null) { behind = true; continue }
-                minX = minOf(minX, sp.sx); maxX = maxOf(maxX, sp.sx); minY = minOf(minY, sp.sy); maxY = maxOf(maxY, sp.sy)
-            }
+            val box = io.github.pennstatecs.geokit.ar.projection.projectBoxToScreen(b, vp, surfaceWidth, surfaceHeight) ?: continue
             // A corner behind the camera means the user is at or inside the model: count it as hit.
-            val inside = behind || (x in (minX - slack)..(maxX + slack) && y in (minY - slack)..(maxY + slack))
+            val inside = box.behindCamera || box.contains(x, y, slack)
             if (!inside) continue
             val precise = ray?.let { renderer.pickDistance(key, it) }
             if (precise != null) {

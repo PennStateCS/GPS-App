@@ -1,5 +1,7 @@
 package io.github.pennstatecs.geokit.ar.calibration
 
+import io.github.pennstatecs.geokit.heading.HeadingMath
+
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.sqrt
@@ -106,12 +108,9 @@ public object TransformComparison {
             norms[maxIndex], maxIndex)
     }
 
-    /** Signed angle difference wrapped to (−180, 180] degrees. */
+    /** Signed angle difference wrapped to (−180, 180] degrees ([HeadingMath.normalize180]). */
     public fun wrap(deg: Double): Double {
         require(deg.isFinite())
-        var x = deg % 360.0
-        if (x <= -180.0) x += 360.0
-        if (x > 180.0) x -= 360.0
-        return x
+        return HeadingMath.normalize180(deg)
     }
 }

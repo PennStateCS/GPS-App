@@ -152,6 +152,25 @@ finding types are shown verbatim.
 The report is available from "Share verification report" in the calibration archive menu and from "Report" in a
 calibration history entry. Both warn that it contains precise surveyed coordinates. No PDF generator was added.
 
+### GeoKit AR review: helpers moved out of the app
+
+A review of the app's AR code looked for reusable maths that should live in GeoKit, following `libs/ARCHITECTURE.md`
+(mechanism in GeoKit; wording, thresholds and policy in the app). Added to GeoKit and adopted by the app:
+
+| GeoKit addition | Replaces in the app |
+|---|---|
+| `ArFrames.invert` (4×4, double precision, null when singular) and `ArFrames.cameraPosition` | Two inline camera-position and `Matrix.invertM` blocks |
+| `screenRay(view, proj, x, y, w, h)` | Tap unprojection duplicated in `correspondenceRay` and `modelAtScreen` |
+| `projectBoxToScreen` with `ScreenBox.contains(x, y, slack)` | The 8-corner projection loop in `modelAtScreen` |
+| `CameraOptics.fieldOfViewDeg`, `projectionFieldOfViewDeg` | FOV formulas in the AR debug optics. The projection FOV is now exact for an off-axis principal point (it used 2·atan(1/p₀)) |
+| `ControlPointCalibration.fitVertical` (`VerticalFit` with conditional Up sigma) | The vertical-only solve in `RegistrationVerticalAlignment`, which keeps the acceptance checks and wording |
+| `HeadingMath.normalize180` (GeoKit Core) | `SaveModelMoveUseCase.normalizeDeg` and `TransformComparison.wrap` now delegate |
+
+Left in the app on purpose: the control-pair manager and model picking depend on GeoKit Models types (mesh points,
+rays, snapping), and GeoKit AR may not depend on GeoKit Models. Overlays, dialogs and report text are wording.
+`GeoAnchorGate`, `ArViewQuality` and the plane-fill constants are field-tuned policy. Depth occlusion reads ARCore
+frames. The renderer already delegates its bounds and placement maths to GeoKit.
+
 ### Provenance impact classification
 
 The revision audit (`RegistrationRevisionAudit`) already reported *whether* a saved draft or snapshot still matches

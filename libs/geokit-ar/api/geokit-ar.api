@@ -282,6 +282,7 @@ public final class io/github/pennstatecs/geokit/ar/calibration/ControlPointCalib
 	public final fun fitHeading (Ljava/util/List;D)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
 	public static synthetic fun fitHeading$default (Lio/github/pennstatecs/geokit/ar/calibration/ControlPointCalibration;Ljava/util/List;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
 	public final fun fitTranslation (Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
+	public final fun fitVertical (Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/VerticalFit;
 }
 
 public final class io/github/pennstatecs/geokit/ar/calibration/ControlResidual {
@@ -722,14 +723,21 @@ public final class io/github/pennstatecs/geokit/ar/calibration/TransformComparis
 	public final fun rotationAxis ()[D
 }
 
+public final class io/github/pennstatecs/geokit/ar/calibration/VerticalFit {
+	public final fun getConditionalUpSigmaM ()Ljava/lang/Double;
+	public final fun getFit ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationFit;
+}
+
 public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/frame/ArFrames;
 	public final fun anchorToEnu (DDD)[D
 	public final fun anchorToEnu (FFF)[F
+	public final fun cameraPosition ([F)[F
 	public final fun enuToAnchor (DDD)[D
 	public final fun enuToAnchor (FFF)[F
 	public final fun enuToWorldInto ([FDDD[F)[F
 	public final fun identity ()[F
+	public final fun invert ([F)[F
 	public final fun multiplyMM ([F[F)[F
 	public final fun multiplyMV ([F[F)[F
 	public final fun ndcToScreenX (FI)F
@@ -1061,6 +1069,23 @@ public final class io/github/pennstatecs/geokit/ar/model/Vec3 {
 	public final fun unaryMinus ()Lio/github/pennstatecs/geokit/ar/model/Vec3;
 }
 
+public final class io/github/pennstatecs/geokit/ar/projection/CameraOptics {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/projection/CameraOptics;
+	public final fun fieldOfViewDeg (DD)D
+	public final fun projectionFieldOfViewDeg ([F)Lkotlin/Pair;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenBox {
+	public final fun contains (FFF)Z
+	public static synthetic fun contains$default (Lio/github/pennstatecs/geokit/ar/projection/ScreenBox;FFFILjava/lang/Object;)Z
+	public final fun getBehindCamera ()Z
+	public final fun getHasArea ()Z
+	public final fun getMaxX ()F
+	public final fun getMaxY ()F
+	public final fun getMinX ()F
+	public final fun getMinY ()F
+}
+
 public final class io/github/pennstatecs/geokit/ar/projection/ScreenEdgeKt {
 	public static final fun screenEdgePoint (FFIIF)Lio/github/pennstatecs/geokit/ar/projection/ScreenEdgePoint;
 }
@@ -1097,5 +1122,15 @@ public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjection {
 
 public final class io/github/pennstatecs/geokit/ar/projection/ScreenProjectionKt {
 	public static final fun projectToScreen ([F[FII)Lio/github/pennstatecs/geokit/ar/projection/ScreenProjection;
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenRay {
+	public final fun direction ()[D
+	public final fun origin ()[D
+}
+
+public final class io/github/pennstatecs/geokit/ar/projection/ScreenRayKt {
+	public static final fun projectBoxToScreen ([F[FII)Lio/github/pennstatecs/geokit/ar/projection/ScreenBox;
+	public static final fun screenRay ([F[FFFII)Lio/github/pennstatecs/geokit/ar/projection/ScreenRay;
 }
 

@@ -66,10 +66,7 @@ class SaveModelMoveUseCase @Inject constructor(private val repository: Coordinat
         /** Degrees in (-180, 180], canonical positive zero, with no rounding step. */
         fun normalizeDeg(deg: Double): Double {
             require(deg.isFinite()) { "Yaw must be finite" }
-            var d = deg % 360.0
-            if (d > 180.0) d -= 360.0
-            if (d <= -180.0) d += 360.0
-            return if (d == 0.0) 0.0 else d
+            return io.github.pennstatecs.geokit.heading.HeadingMath.normalize180(deg)
         }
     }
 }
