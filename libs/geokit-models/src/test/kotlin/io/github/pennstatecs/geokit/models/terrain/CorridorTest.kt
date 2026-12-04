@@ -93,4 +93,22 @@ class CorridorTest {
         val s = Corridor.section(straight(98.0), both, road, 50.0)
         assertTrue(CorridorSectionIssue.GROUND_AMBIGUOUS in s.issues); assertNull(s.cutAreaM2)
     }
+
+    @Test fun swathReachingTheCentreOfCurvatureIsFlagged() {
+        // Swath half-width = 10 + 20 = 30 m. With κ positive left, the centre is at offset −R; 1 + κ·o ≤ 0 there.
+        val t = SectionTemplate(doubleArrayOf(0.0, 10.0), doubleArrayOf(0.0, 0.0), 2.0, 2.0, 20.0)
+        val big = gridTin(30, e0 - 150, n0 - 150, 400.0, 400.0, seed = 9) { _, _ -> 100.0 }
+        fun leftArc(r: Double) = Alignment3D(HorizontalAlignment(listOf(HorizontalElement.Arc(e0, n0, e0, n0 + r, Math.PI / 2 * r, clockwise = false))),
+            VerticalProfile(listOf(Pvi(0.0, 98.0), Pvi(Math.PI / 2 * r, 98.0))))
+        fun rightArc(r: Double) = Alignment3D(HorizontalAlignment(listOf(HorizontalElement.Arc(e0, n0, e0, n0 - r, Math.PI / 2 * r, clockwise = true))),
+            VerticalProfile(listOf(Pvi(0.0, 98.0), Pvi(Math.PI / 2 * r, 98.0))))
+        for (r in listOf(20.0, 30.0)) for (a in listOf(leftArc(r), rightArc(r))) {
+            val s = Corridor.section(a, big, t, Math.PI / 4 * r)
+            assertTrue("r = $r", CorridorSectionIssue.OFFSET_BEYOND_RADIUS in s.issues)
+            assertNull(s.cutAreaM2)
+            assertEquals(0, Corridor.volumes(listOf(Corridor.section(a, big, t, 0.0), s)).intervals)
+        }
+        // Just outside the swath: complete.
+        for (a in listOf(leftArc(30.5), rightArc(30.5))) assertTrue(Corridor.section(a, big, t, Math.PI / 8 * 30.5).isComplete)
+    }
 }

@@ -44,6 +44,12 @@ public enum class CorridorSectionIssue {
     GROUND_AMBIGUOUS,
     NO_DAYLIGHT_LEFT,
     NO_DAYLIGHT_RIGHT,
+    /**
+     * The section swath reaches or crosses the centre of curvature on the inside of the curve: 1 + κ·o ≤ 0 for some
+     * offset o in it (κ positive left, o positive right). Normal lines there meet or reverse, so the offset mapping is
+     * singular and areas and the Pappus factor have no meaning. The section is incomplete.
+     */
+    OFFSET_BEYOND_RADIUS,
 }
 
 /** A piecewise-linear line across a section: offsets (right positive, increasing) and elevations. */
@@ -115,8 +121,9 @@ public class CorridorVolumes internal constructor(
  *
  * Volumes use the average-end-area rule, which differs from the prismoidal formula by ΔS/3·(A₁ + A₂ − 2Aₘ) (Aₘ the
  * mid-section area): exact when area varies linearly, an overestimate for pyramid-like transitions. Sections closer
- * together reduce the difference. Normal sections on a sharp curve can overlap within the swath
- * when the half-width exceeds the radius; that case is not detected here.
+ * together reduce the difference. A swath that reaches the centre of curvature on the inside of a curve
+ * (half-width ≥ radius) is reported as [CorridorSectionIssue.OFFSET_BEYOND_RADIUS]; the check uses the curvature at the
+ * station, so on a spiral a swath close to the radius can still overlap a neighbouring section's.
  */
 public object Corridor {
     public fun section(
@@ -133,6 +140,8 @@ public object Corridor {
         val left = alignment.horizontal.pointAt(c.stationM, -half); val right = alignment.horizontal.pointAt(c.stationM, half)
         val cs = TerrainSections.crossSection(terrain, left.eastM, left.northM, right.eastM, right.northM, toleranceM, maxSegments)
         val issues = java.util.EnumSet.noneOf(CorridorSectionIssue::class.java)
+        // 1 + κ·o is linear in o, so its minimum over [−half, half] is at an end.
+        if (1 - abs(c.curvature) * half <= 0.0) issues += CorridorSectionIssue.OFFSET_BEYOND_RADIUS
         val ground = groundLine(cs, half, 2 * half, toleranceM.coerceAtLeast(1e-9), issues)
 
         val zg = c.elevationM

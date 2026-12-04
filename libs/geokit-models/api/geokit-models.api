@@ -1545,6 +1545,7 @@ public final class io/github/pennstatecs/geokit/models/terrain/CorridorSectionIs
 	public static final field GROUND_GAP Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
 	public static final field NO_DAYLIGHT_LEFT Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
 	public static final field NO_DAYLIGHT_RIGHT Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
+	public static final field OFFSET_BEYOND_RADIUS Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
 	public static fun values ()[Lio/github/pennstatecs/geokit/models/terrain/CorridorSectionIssue;
