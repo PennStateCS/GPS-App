@@ -9,8 +9,9 @@ updated as each workstream lands. Status values: **Complete** (implemented, test
 - Modules (frozen): `geokit-core` ← `geokit-ar`, `geokit-gnss`, `geokit-models`; `geokit-emlid` → `geokit-gnss`.
   Explicit API mode and committed ABI dumps; libraries do not log; invalid arguments throw `IllegalArgumentException`,
   unavailable data is returned as typed results.
-- Test counts at `ef1a458` (Iteration 2 report): core 666, ar 215, gnss 564, models 293, emlid 268, jvm-smoke 2,
-  consumer-check 30, 0 failures.
+- Test counts at `ef1a458` as given in the Iteration 2 report: core 666, ar 215, gnss 564, models 293, emlid 268,
+  jvm-smoke 2, consumer-check 30, 0 failures. The ar and consumer-check figures are stale: `ef1a458` already had 262
+  ar `@Test` methods, and consumer-check ran 34 tests unchanged on this branch (see section 5).
 - Reused capabilities: `RigidTransform3`/`SimilarityTransform3`/`Rotation3`/`NormalTransform` and
   `TransformUncertainty` (core); `ModelGeoreferencing` (units, axes, θ, horizontal scale, origin);
   `ProjectionDistortion` and `GridGroundScale`; `LocalEnu`; `SpcsZones`; `RigidCalibration`,
@@ -352,9 +353,24 @@ suite takes about 0.3 s). No defects were found.
 
 ## 5. Tests
 
-Totals at the end of the branch (full module runs, 0 failures): core 749 (1 skipped, the gated benchmark), models
-348, ar 224. At `ef1a458` they were core 666, models 293, ar 215. The added test classes and their counts are listed
-in section 2.
+Final verification on the last code commit: `./gradlew -p libs test --rerun checkKotlinAbi
+publishAllPublicationsToLocalTestRepository` and `./gradlew -p libs/consumer-check test` both succeeded. Totals, all
+with 0 failures (skipped tests are gated benchmarks and environment-dependent cases):
+
+| Module | Tests | Skipped |
+|---|---|---|
+| core | 749 | 1 |
+| models | 348 | 7 |
+| ar | 271 | 0 |
+| gnss | 564 | 4 |
+| receiver-emlid | 268 | 1 |
+| jvm-smoke | 2 | 0 |
+| consumer-check | 34 | 0 |
+
+Branch additions: core +83 over 666 and models +55 over 293, both from the Iteration 2 report. For ar, the
+Iteration 2 figure of 215 in section 1 is stale: `ef1a458` already had 262 `@Test` methods, and this branch adds 9.
+gnss, receiver-emlid, jvm-smoke and consumer-check are unchanged by this branch. The added test classes and their
+counts are listed in section 2.
 
 Tolerances that were changed during development were all in tests written on this branch, and each change is
 explained in the test:
