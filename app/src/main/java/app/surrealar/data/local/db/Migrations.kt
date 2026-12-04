@@ -214,3 +214,11 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
         db.execSQL("CREATE TABLE IF NOT EXISTS placement_save_receipts (operationId TEXT NOT NULL, coordinateId TEXT NOT NULL, committedRevision INTEGER NOT NULL, PRIMARY KEY(operationId))")
     }
 }
+
+/** Registration generations do not modify existing survey data or receipt evidence. */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS registration_generation (id INTEGER NOT NULL, token TEXT NOT NULL, PRIMARY KEY(id))")
+        db.execSQL("ALTER TABLE placement_save_receipts ADD COLUMN databaseGeneration TEXT")
+    }
+}

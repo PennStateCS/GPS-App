@@ -440,6 +440,44 @@ class DevelopmentFragment : BaseTwoPaneFragment() {
                 }
             }
             deviceInfoTableContainer.addView(healthBtn)
+            // These Developer Tools registration-maintenance actions share one implementation and one
+            // set of safety policies with the production operator interface (AR move mode → Manage
+            // saved registration records), via RegistrationMaintenanceUi. Historical-receipt retirement
+            // stays here as advanced maintenance only.
+            fun notify(msg: String) { if (view.isAttachedToWindow) Snackbar.make(view, msg, Snackbar.LENGTH_LONG).show() }
+            deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Registration storage budget"
+                setOnClickListener {
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.configureBudget(ctx, categoryScope, ::notify)
+                }
+            })
+            deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Resolve obsolete registration journals"
+                setOnClickListener { button ->
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.resolveObsoleteJournals(
+                        ctx, categoryScope, dataHealthChecker, busy = { button.isEnabled = !it }, notify = ::notify)
+                }
+            })
+            deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Review orphan registration records"
+                setOnClickListener { button ->
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.reviewOrphans(
+                        ctx, categoryScope, dataHealthChecker, busy = { button.isEnabled = !it }, notify = ::notify)
+                }
+            })
+            deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Retire historical registration receipts"
+                setOnClickListener {
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.retireReceipts(ctx, categoryScope, dataHealthChecker, ::notify)
+                }
+            })
+            deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Inspect Registration Storage"
+                setOnClickListener { button ->
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.inspectStorage(
+                        ctx, categoryScope, dataHealthChecker, busy = { button.isEnabled = !it }, notify = ::notify)
+                }
+            })
         }
 
         return view

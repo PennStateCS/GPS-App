@@ -106,6 +106,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     @Inject lateinit var readinessRepository: app.surrealar.ui.models.readiness.ModelReadinessRepository
     private val readinessLoggedModelIds = mutableSetOf<String>()
 
+    /** Shared registration recovery/storage maintenance logic; the same instance Developer Tools uses,
+     * so production and developer recovery flows enforce identical safety rules (O-3). */
+    @Inject lateinit var dataHealthChecker: app.surrealar.data.health.DataHealthChecker
+
     private val viewModel: OpenInARViewModel by viewModels()
 
     // Current GNSS fix from switchboard (surveying-grade GPS)
@@ -359,6 +363,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private var frameMoveAnchor: FloatArray? = null
     /** Session-only moves per coordinate id, on top of the saved placement; gone when AR closes (main thread). */
     private val sessionMoves get() = moveSession.sessionMoves
+    // A session-only adjustment must never be rebound to a later imported database generation.
+    private val moveGenerations = mutableMapOf<String, String>()
+    private var moveStartSequence = 0L
     /** The "save to point" confirmation while it shows (main thread). */
     private var moveConfirmDialog: androidx.appcompat.app.AlertDialog? = null
     private var moveTicker: kotlinx.coroutines.Job? = null
@@ -818,6 +825,32 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
      */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // Only warn for this AR screen's edits. Never retain a fragment in the storage worker.
+        // Identical failures are reported once until a successful checkpoint clears them.
+        viewLifecycleOwner.lifecycleScope.launch {
+            val shown=mutableMapOf<String,RegistrationDraftStore.CheckpointFailure>()
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RegistrationDraftStore.checkpointFailures.collect { failures ->
+                    shown.keys.retainAll(failures.keys)
+                    val relevant=failures.filterKeys { it==moveTargetId || it in moveGenerations }
+                    val changed=relevant.filter { (id,failure) -> shown[id]!=failure }
+                    if(changed.isNotEmpty()) {
+                        shown.putAll(changed)
+                        val message=when {
+                            changed.values.any { it==RegistrationDraftStore.CheckpointFailure.PENDING_JOURNAL } ->
+                                "Recovery draft blocked by an unresolved save. Reopen AR and review saved registration records."
+                            changed.values.any { it==RegistrationDraftStore.CheckpointFailure.STORAGE_LIMIT } ->
+                                "Recovery draft not updated: storage limit or low free space. Review saved records; edits are session-only."
+                            else -> "Recovery draft not updated. Latest edits may be lost when AR closes."
+                        }
+                        showMoveMessage(message)
+                    }
+                    // Keep the persistent in-panel warning (O-4) in step with the flow, not only the
+                    // 500 ms panel ticker, so it appears/clears promptly for the current anchor.
+                    updateMovePanel()
+                }
+            }
+        }
         testAnchorController = TestAnchorController(requireContext())
         // Guard Filament init: a native/engine init failure (e.g. missing GLES features on an odd
         // device) must not take down the whole AR screen. On failure the renderer stays null and
@@ -1478,6 +1511,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         moveTargetId = null
         moveFrame = null
         sessionMoves.clear()
+        moveGenerations.clear()
+        moveStartSequence++
         testCube = null; testCubeRequested = false
         DiagnosticsLogger.i(DIAG, "AR screen closed ar=${arId ?: "unknown"} " +
             "anchors=${geoAnchors.size} modelPoses=${arRenderSnapshot?.modelPoses?.size ?: 0} items=${geoItems.size}")
@@ -3375,7 +3410,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history","Resume registration draft","Verify saved placement")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history","Resume registration draft","Verify saved placement","Manage saved registration records")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3403,6 +3438,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     24 -> showRegistrationHistory()
                     25 -> restoreRegistrationArchive(draft = true)
                     26 -> showSavedPlacementVerification()
+                    27 -> showRegistrationStorageOptions(id)
                 }
                 updateMovePanel()
             }.show()
@@ -3697,12 +3733,85 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val modelId = item.modelId ?: return
         val path = item.modelFilePath ?: return
         val hash = filamentRenderer?.indexedModelFingerprint(id, path) ?: return
+        val generation = moveGenerations[id] ?: return
         RegistrationDraftStore.checkpoint(appContext, item.coordinate.copy(), modelId, hash,
             RegistrationArchive.snapshotPairs(controller),
             if (includePlacement && !moveSession.hasPendingSave(id)) {
                 RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
                     RegistrationPlacementDraft.State(moveSession.sessionMove(id),precisionMove.snapshotHistory()))
-            } else null)
+            } else null, generation)
+    }
+
+    /**
+     * Production registration recovery & storage interface (O-3), reached from Precision placement →
+     * "Manage saved registration records" and from the persistent checkpoint warning. It exposes the
+     * essential recovery tools to release operators (not only debug builds) through the same shared
+     * [RegistrationMaintenanceUi] / [DataHealthChecker] logic Developer Tools uses, so both enforce the
+     * same safety rules. Advanced maintenance (historical-receipt retirement) stays in Developer Tools.
+     */
+    private fun showRegistrationStorageOptions(id: String) {
+        val ctx = context ?: return
+        val scope = viewLifecycleOwner.lifecycleScope
+        // Only message the live move panel for this anchor; the helper holds no view reference.
+        val notify: (String) -> Unit = { msg -> if (_binding != null && moveTargetId == id) showMoveMessage(msg) }
+        data class RecordAction(val label: String, val run: () -> Unit)
+        val actions = listOf(
+            RecordAction(getString(R.string.reg_maint_item_usage)) {
+                RegistrationMaintenanceUi.inspectStorage(ctx, scope, dataHealthChecker, notify = notify) },
+            RecordAction(getString(R.string.reg_maint_item_obsolete)) {
+                RegistrationMaintenanceUi.resolveObsoleteJournals(ctx, scope, dataHealthChecker, notify = notify) },
+            RecordAction(getString(R.string.reg_maint_item_orphans)) {
+                RegistrationMaintenanceUi.reviewOrphans(ctx, scope, dataHealthChecker, notify = notify) },
+            RecordAction(getString(R.string.reg_maint_item_budget)) {
+                RegistrationMaintenanceUi.configureBudget(ctx, scope, notify) },
+            RecordAction(getString(R.string.reg_maint_item_help)) {
+                RegistrationMaintenanceUi.recoveryHelp(ctx) },
+            RecordAction(getString(R.string.reg_maint_item_discard_draft)) { confirmDiscardRegistrationRecord(id, draft = true) },
+            RecordAction(getString(R.string.reg_maint_item_delete_snapshot)) { confirmDiscardRegistrationRecord(id, draft = false) },
+        )
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Saved registration records")
+            .setItems(actions.map { it.label }.toTypedArray()) { _, choice ->
+                if (moveTargetId != id || _binding == null) return@setItems
+                actions[choice].run()
+            }.show()
+    }
+
+    /** Confirm and run the one destructive record action: discard the recovery draft, or delete the
+     * local calibration snapshot. An unresolved save is refused; surveyed coordinates are never touched.
+     * The selection and the in-flight guards are re-checked before the deletion runs. */
+    private fun confirmDiscardRegistrationRecord(id: String, draft: Boolean) {
+        val ctx = context ?: return
+        if (moveTargetId != id || _binding == null) return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle(if (draft) "Discard saved draft?" else "Delete saved calibration?")
+            .setMessage(if (draft)
+                "Removes the saved recovery copy only. Active edits are unchanged and may be checkpointed again. An unresolved save cannot be discarded."
+            else "Removes the local calibration snapshot only. History, exported files, and surveyed coordinates are unchanged.")
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton("Delete") { _, _ ->
+                if (moveTargetId != id || _binding == null) return@setPositiveButton
+                if (moveSession.isConfirming || precisionMove.gestureInProgress ||
+                    moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id) ||
+                    registrationRestoreInFlight || registrationArchiveInFlight) {
+                    showMoveMessage("Finish the current registration operation first")
+                    return@setPositiveButton
+                }
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val removed = withContext(Dispatchers.IO) {
+                            if (draft) RegistrationDraftStore.discard(ctx.applicationContext,id)
+                            else RegistrationArchive.discard(ctx.applicationContext,id)
+                        }
+                        if (_binding != null && moveTargetId == id)
+                            showMoveMessage(if (removed) "Saved record removed" else "No saved record")
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) {
+                        if (_binding != null && moveTargetId == id)
+                            showMoveMessage("Could not remove record; resolve any pending save first")
+                    }
+                }
+            }.show()
     }
 
     private fun restoreRegistrationArchive(historyRecord: org.json.JSONObject? = null, draft: Boolean = false) {
@@ -3744,6 +3853,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             !hasLiveStoredAnchor(id)) {showMoveMessage("Current tracked model changed");return@launch}
                         val restoreAnchor=latest.coordinate.copy()
                         val restoreBase=latest.placement
+                        val restoreGeneration = if (draft && record.has("sessionPlacement")) {
+                            val generation = moveGenerations[id] ?: error("Missing editing generation")
+                            check(viewModel.registrationGeneration() == generation) { "Database changed; reopen AR" }
+                            RegistrationDraftStore.requireGeneration(record,generation)
+                            generation
+                        } else null
                         val recovered=if(draft && record.has("sessionPlacement")) RegistrationPlacementDraft.decode(
                             record.getJSONObject("sessionPlacement"),restoreBase,restoreAnchor.updatedAt,priorScale) else null
                         val referenceSnapshot=lastDbItems.map{it.coordinate.copy()}
@@ -3755,8 +3870,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                                 restoreAltitudeMode,referenceSnapshot){operationJob?.ensureActive()}
                         }
                         val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
+                        val generationCurrent = restoreGeneration == null ||
+                            viewModel.registrationGeneration() == restoreGeneration
                         val latestAfter=moveItem(id)
-                        if(latestAfter==null || surveyReferences !== priorController ||
+                        if(!generationCurrent || latestAfter==null || surveyReferences !== priorController ||
                             priorController?.manager?.snapshot() != priorPairs || moveTargetId!=id || moveSession.isConfirming ||
                             moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id) || moveSession.sessionMove(id)!=priorMove ||
                             precisionMove.gestureInProgress || precisionMove.snapshotHistory()!=priorHistory || arModelScale!=priorScale || latestAfter.placement!=restoreBase ||
@@ -4737,9 +4854,39 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Enters Move mode for [coordId]'s model (from the pin sheet's "Move model"). */
     private fun startModelMove(coordId: String) {
+        val sequence = ++moveStartSequence
+        if (coordId == TEST_CUBE_ID) {
+            startModelMoveWithGeneration(coordId, null)
+            return
+        }
+        val initial = moveItem(coordId)?.coordinate?.copy() ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val generation = viewModel.registrationGeneration()
+                if (_binding == null || sequence != moveStartSequence) return@launch
+                if (moveItem(coordId)?.coordinate != initial) {
+                    showMoveMessage("Point changed; reopen Move model")
+                    return@launch
+                }
+                val previous = moveGenerations[coordId]
+                if (previous != null && previous != generation && !moveSession.sessionMove(coordId).isZero) {
+                    showMoveMessage("Database changed; reopen AR before editing this placement")
+                    return@launch
+                }
+                startModelMoveWithGeneration(coordId, generation)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                if (_binding != null && sequence == moveStartSequence)
+                    showMoveMessage("Could not verify coordinate database generation")
+            }
+        }
+    }
+
+    private fun startModelMoveWithGeneration(coordId: String, generation: String?) {
         if(RegistrationDraftStore.saveInProgress(coordId) || moveSession.hasPendingSave(coordId)){showMoveMessage("Placement save in progress");return}
         val item = moveItem(coordId) ?: run { showMoveMessage("This point's model isn't in AR right now"); return }
         if (moveTargetId != null) endModelMove(restore = false, reason = "switched")
+        if (generation != null) moveGenerations[coordId] = generation
         moveSession.start(coordId)
         filamentRenderer?.protectGeometry(coordId)
         registrationCriteria = try { RegistrationCriteriaStore.load(requireContext(),coordId) }
@@ -4867,11 +5014,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 val modelId=item?.modelId
                 val hash=path?.let { filamentRenderer?.indexedModelFingerprint(req.id,it) }
                 precisionMove.finishGesture(req.move)
-                val journal=if(appContext!=null && item!=null && modelId!=null && hash!=null) {
+                val generation = moveGenerations[req.id]
+                val journal=if(appContext!=null && item!=null && modelId!=null && hash!=null && generation!=null) {
                     RegistrationDraftStore.SaveJournal(appContext,item.coordinate.copy(),modelId,hash,
                         surveyReferences?.let(RegistrationArchive::snapshotPairs).orEmpty(),
                         RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
-                            RegistrationPlacementDraft.State(req.move,precisionMove.snapshotHistory())))
+                            RegistrationPlacementDraft.State(req.move,precisionMove.snapshotHistory())),generation)
                 } else null
                 leaveMoveMode()
                 // The move is now a pending save: the model stays where it is on screen.
@@ -4987,6 +5135,41 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         p.txtMoveHint.text = if(correspondenceMode!=null) "Tap model reference (${correspondenceMode?.name}); reopen options to change mode"
                              else if (moveFrame?.anchor == null) "Point the camera at the model to move it"
                              else getString(R.string.ar_move_hint)
+        updateCheckpointWarning(p, id)
+    }
+
+    /**
+     * Persistent recovery-checkpoint warning in the move panel (O-4). It is shown only while the
+     * *current* anchor has an unresolved recovery-draft failure in the shared [RegistrationDraftStore]
+     * StateFlow, and clears when a successful checkpoint or reconcile removes that entry — so it
+     * survives view recreation, reflects the right model when the target changes, and does not flood
+     * the operator (the flow is de-duplicated and bounded). It always describes the recovery draft,
+     * never a committed placement: a recovery draft and a saved placement are distinct states. Tapping
+     * it shows failure-specific guidance with direct access to the recovery/storage controls.
+     */
+    private fun updateCheckpointWarning(p: app.surrealar.databinding.ViewArMovePanelBinding, id: String) {
+        val warn = p.txtMoveCheckpointWarning
+        val failure = RegistrationDraftStore.checkpointFailures.value[id]
+        if (failure == null) {
+            warn.visibility = View.GONE
+            warn.isClickable = false
+            warn.setOnClickListener(null)
+            return
+        }
+        val (message, guidance) = CheckpointWarningText.of(failure)
+        warn.text = getString(message)
+        warn.visibility = View.VISIBLE
+        warn.isClickable = true
+        warn.setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.ar_checkpoint_warning_title)
+                .setMessage(guidance)
+                .setNegativeButton(android.R.string.ok, null)
+                .setPositiveButton(R.string.ar_checkpoint_manage_records) { _, _ ->
+                    if (moveTargetId == id) showRegistrationStorageOptions(id)
+                }.show()
+        }
     }
 
     /** Move mode gestures: one finger drags across the ground; two fingers twist to turn and slide to raise/lower. */
@@ -5320,6 +5503,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         // Session moves and Move mode only for points that still have a model.
         val modelIds = items.filter { it.modelFilePath != null }.mapTo(HashSet()) { it.coordinate.id }
         sessionMoves.keys.retainAll(modelIds)
+        moveGenerations.keys.retainAll(modelIds)
         moveTargetId?.let { if (it !in modelIds) endModelMove(restore = false, reason = "point removed") }
 
         // Free the cached GLBs of coordinates that were deleted or lost their model link.

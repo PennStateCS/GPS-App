@@ -5,7 +5,6 @@ import android.util.AtomicFile
 import io.github.pennstatecs.geokit.models.glb.BoundedJson
 import org.json.JSONObject
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -35,8 +34,7 @@ internal object RegistrationHistory {
     const val MAX_RECORD_BYTES = 8L*1024*1024
     /** Bound for the strict parser; a record is ASCII JSON, so one char per byte is the safe cap. */
     const val MAX_RECORD_CHARS = (MAX_RECORD_BYTES).toInt()
-    private fun key(id:String)=MessageDigest.getInstance("SHA-256").digest(id.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it.toInt() and 255) }
+    private fun key(id:String)=RegistrationStorageInventory.ownerKey(id)
     private fun dir(ctx:Context,id:String)=File(File(ctx.noBackupFilesDir,"registration_history"),key(id))
     /** Small list-row metadata. Full archive payloads are loaded only after an operator selects a row. */
     data class Entry(val token:String,val timestamp:Long,val status:String,val solution:String,
@@ -46,7 +44,7 @@ internal object RegistrationHistory {
         val d=dir(ctx,id).apply{mkdirs()}
         // No silent history eviction. User must explicitly remove entries.
         require((d.listFiles()?.count { it.extension=="json" } ?: 0) < MAX_RECORDS) { "History full" }
-        write(d,token,record)
+        write(ctx,d,token,record,RegistrationStorageBudget.Write.ORDINARY)
         if (record.optString("status") == STATUS_PENDING) activeApplications.add(token)
         return token
     }
@@ -65,12 +63,15 @@ internal object RegistrationHistory {
     fun canRestoreControls(record:JSONObject):Boolean =
         record.optString("kind")!="registration_edit_event" && record.optJSONArray("pairs")!=null
 
-    private fun write(d:File,token:String,record:JSONObject) {
+    private fun write(ctx:Context,d:File,token:String,record:JSONObject,mode:RegistrationStorageBudget.Write) {
         require(token.matches(Regex("[0-9a-f-]{36}")))
         val bytes=record.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size.toLong()<=MAX_RECORD_BYTES)
-        val atomic=AtomicFile(File(d,"$token.json"));val out=atomic.startWrite()
-        try {out.write(bytes);atomic.finishWrite(out)}catch(e:Exception){atomic.failWrite(out);throw e}
+        val target=File(d,"$token.json")
+        RegistrationStorageBudget.write(ctx,target,bytes.size.toLong(),mode) {
+            val atomic=AtomicFile(target);val out=atomic.startWrite()
+            try {out.write(bytes);atomic.finishWrite(out)}catch(e:Exception){atomic.failWrite(out);throw e}
+        }
     }
     /**
      * Every record for [id], newest first. A file that cannot be read is still reported, with
@@ -142,7 +143,7 @@ internal object RegistrationHistory {
         record.put("appliedAtMs",System.currentTimeMillis())
         record.put("verificationMaxDifferenceM",verificationMaxDifferenceM)
         record.put("verificationCount",verificationCount)
-        write(d,token,record)
+        write(ctx,d,token,record,RegistrationStorageBudget.Write.COMPLETE_EXISTING)
         activeApplications.remove(token)
     }
 
@@ -153,7 +154,7 @@ internal object RegistrationHistory {
         record.put("status",STATUS_REJECTED)
         record.put("rejectedAtMs",System.currentTimeMillis())
         record.put("rejectionReason",reason)
-        write(d,token,record)
+        write(ctx,d,token,record,RegistrationStorageBudget.Write.COMPLETE_EXISTING)
         activeApplications.remove(token)
     }
 }

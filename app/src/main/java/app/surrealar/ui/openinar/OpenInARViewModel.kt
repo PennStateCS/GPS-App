@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import app.surrealar.domain.model.PlacementOperationId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.surrealar.data.local.entity.CoordinateEntity
@@ -139,44 +140,12 @@ class OpenInARViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "📏 <50m")
 
-    /** Advance to the next distance-filter step (wraps around). */
-    /**
-     * Saves an AR move onto the point (see [SaveModelMoveUseCase]); [onResult] gets the stored point's
-     * updatedAt on success, or the error (main thread). The point is stamped no earlier than
-     * [MoveSessionController.SaveRequest.startedAtMs], which is how the AR screen tells when the
-     * database shows the save. The write is NonCancellable, so leaving AR right after Done still
-     * saves; [onResult] is skipped once this ViewModel is cleared. [provenance] goes to the
-     * diagnostics log (never the point's position).
-     */
-    fun saveModelMove(
-        request: MoveSessionController.SaveRequest,
-        fallbackYawDeg: Float,
-        provenance: MoveSaveProvenance,
-        beforeSave: suspend () -> Unit = {},
-        onResult: (Result<Long>) -> Unit,
-    ) =
-        viewModelScope.launch {
-            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                try {
-                    beforeSave()
-                    val nowMs = maxOf(System.currentTimeMillis(), request.startedAtMs)
-                    val saved = saveModelMoveUseCase(request.id, request.move, fallbackYawDeg, nowMs)
-                    val storedHorizM = kotlin.math.hypot(saved.modelMoveEastM ?: 0.0, saved.modelMoveNorthM ?: 0.0)
-                    DiagnosticsLogger.i(DIAG_MOVE, provenance.logLine(request.id, request.move, storedHorizM))
-                    Result.success(saved.updatedAt)
-                } catch (e: Exception) {
-                    DiagnosticsLogger.e(DIAG_MOVE, "AR model move save failed coordinateId=${request.id} " +
-                        "(stored point unchanged, move kept for this session)", e)
-                    Result.failure(e)
-                }
-            }
-            if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) onResult(result)
-        }
-
     internal class PlacementSaveOutcomeUnknown(cause:Throwable):IllegalStateException("Save outcome unknown; reopen AR and resume draft",cause)
 
+    internal suspend fun registrationGeneration(): String = saveModelMoveUseCase.registrationGeneration()
+
     internal suspend fun reconcilePlacementDraft(context:android.content.Context,id:String):org.json.JSONObject? =
-        RegistrationDraftStore.reconcileSave(context,id) { op ->
+        RegistrationDraftStore.reconcileSave(context,id,::registrationGeneration) { op ->
             saveModelMoveUseCase.receipt(op)?.let {
                 check(it.coordinateId==id) { "Receipt belongs to another point" };true
             } ?: false
@@ -189,30 +158,35 @@ class OpenInARViewModel @Inject constructor(
         if(!RegistrationDraftStore.claimSave(id)) {
             onResult(Result.failure(IllegalStateException("Placement save already in progress")));return
         }
-        val operation=java.util.UUID.randomUUID().toString()
+        val operation=PlacementOperationId.create(journal.generation)
         viewModelScope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             val result=kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 var prepared=false
                 try {
                     // Refuse to overwrite unresolved operations. A successful reconciliation
                     // of an earlier operation is not authorization to replay its adjustment.
+                    check(registrationGeneration() == journal.generation) { "Coordinate database generation changed; reopen AR" }
                     RegistrationDraftStore.prepareSave(journal.context,journal.anchor,journal.modelId,
-                        journal.hash,journal.pairs,journal.placement,operation)
+                        journal.hash,journal.pairs,journal.placement,operation,journal.generation)
                     prepared=true
                     val receipt=saveModelMoveUseCase.saveJournaled(operation,
                         journal.anchor.toDomain(),request.move,fallbackYawDeg,
-                        maxOf(System.currentTimeMillis(),request.startedAtMs))
+                        maxOf(System.currentTimeMillis(),request.startedAtMs),journal.generation)
                     // Commit is authoritative even if cleanup fails; the journal remains recoverable.
                     runCatching {
-                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id) { op ->
+                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id,::registrationGeneration) { op ->
                             check(op==operation);true
                         }
                     }.onFailure { DiagnosticsLogger.e(DIAG_MOVE,"Placement committed; journal cleanup deferred",it) }
+                    check(registrationGeneration() == journal.generation) { "Coordinate database generation changed during save" }
                     Result.success(receipt.committedRevision)
                 } catch(e:Exception) {
                     // A failed transaction may be ambiguous at the caller boundary. Resolve
                     // only from the durable receipt; leave the journal intact on read failure.
-                    val receipt=try { saveModelMoveUseCase.receipt(operation) }
+                    val receipt=try {
+                        check(registrationGeneration() == journal.generation) { "Coordinate database generation changed; reopen AR" }
+                        saveModelMoveUseCase.receipt(operation)
+                    }
                     catch(readError:Exception) {
                         DiagnosticsLogger.e(DIAG_MOVE,"Placement save outcome unknown; reconcile draft",readError)
                         return@withContext Result.failure(PlacementSaveOutcomeUnknown(readError))
@@ -220,7 +194,7 @@ class OpenInARViewModel @Inject constructor(
                     if(receipt!=null && receipt.coordinateId!=id)
                         return@withContext Result.failure(PlacementSaveOutcomeUnknown(e))
                     if(prepared) runCatching {
-                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id) { op ->
+                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id,::registrationGeneration) { op ->
                             check(op==operation); receipt!=null
                         }
                     }.onFailure { DiagnosticsLogger.e(DIAG_MOVE,"Placement journal cleanup deferred",it) }

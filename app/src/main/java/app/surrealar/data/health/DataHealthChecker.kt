@@ -73,6 +73,63 @@ class DataHealthChecker @Inject constructor(
         analyze(coordinateDao.getAllCoordinatesList(), modelDao.getAllModelsList())
     }
 
+    /** Read-only advisory inventory; absent ownership is not permission to delete audit evidence. */
+    suspend fun registrationStorage(context: android.content.Context): String = withContext(Dispatchers.IO) {
+        val points = coordinateDao.getAllCoordinatesList()
+        val models = modelDao.getAllModelsList()
+        val modelIds = models.mapTo(HashSet()) { it.id }
+        val owners = points.associate { point ->
+            app.surrealar.ui.openinar.RegistrationStorageInventory.ownerKey(point.id) to
+                (CoordinateModelLink.resolveModelId(point.modelId,point.icon)?.let { it in modelIds } == true)
+        }
+        app.surrealar.ui.openinar.RegistrationStorageInventory.scan(context.noBackupFilesDir,owners)
+            .format(coordinateDao.countPlacementSaveReceipts()) + "\n\n" +
+            app.surrealar.ui.openinar.RegistrationRevisionAudit.scan(context.noBackupFilesDir,points,models,
+                coordinateDao.readRegistrationGeneration()).format() + "\n\n" +
+            app.surrealar.ui.openinar.RegistrationStorageBudget.usage(context).format()
+    }
+
+    internal suspend fun obsoleteRegistrationJournals(context:android.content.Context) =
+        app.surrealar.ui.openinar.RegistrationDraftStore.obsoleteJournals(context,coordinateDao.registrationGeneration())
+
+    internal suspend fun abandonRegistrationJournal(context:android.content.Context,
+        selected:app.surrealar.ui.openinar.RegistrationDraftStore.ObsoleteJournal):Boolean =
+        app.surrealar.ui.openinar.RegistrationDraftStore.abandonObsolete(context,selected,
+            coordinateDao::registrationGeneration) { operation ->
+            coordinateDao.placementSaveReceipt(operation)?.let {
+                check(it.coordinateId==selected.anchorId) { "Receipt anchor mismatch" }
+                check(it.databaseGeneration==selected.generation) { "Receipt generation mismatch" }
+                true
+            } ?: false
+        }
+
+    internal suspend fun registrationOrphans(context: android.content.Context) = withContext(Dispatchers.IO) {
+        app.surrealar.ui.openinar.RegistrationOrphanReview.list(context.noBackupFilesDir,
+            coordinateDao.getAllCoordinatesList().mapTo(HashSet()) { it.id })
+    }
+
+    internal suspend fun discardRegistrationOrphan(context: android.content.Context,
+        selected: app.surrealar.ui.openinar.RegistrationOrphanReview.Candidate): Boolean = withContext(Dispatchers.IO) {
+        check(coordinateDao.getById(selected.anchorId) == null) { "Anchor exists again" }
+        when (selected.kind) {
+            app.surrealar.ui.openinar.RegistrationOrphanReview.Kind.DRAFT ->
+                app.surrealar.ui.openinar.RegistrationDraftStore.discardOrphan(context,selected) { action ->
+                    coordinateDao.whileAnchorAbsent(selected.anchorId,action)
+                }
+            app.surrealar.ui.openinar.RegistrationOrphanReview.Kind.ARCHIVE ->
+                coordinateDao.whileAnchorAbsent(selected.anchorId) {
+                    app.surrealar.ui.openinar.RegistrationArchive.discardOrphan(context,selected)
+                }
+        }
+    }
+
+    /** Explicit maintenance; no current, legacy, or journal-referenced receipt is removed. */
+    suspend fun retireRegistrationReceipts(context: android.content.Context): Int =
+        app.surrealar.ui.openinar.RegistrationDraftStore.withProtectedOperations(context) { protected ->
+            val generation = coordinateDao.registrationGeneration()
+            coordinateDao.retireHistoricalReceipts(generation,protected)
+        }
+
     /**
      * Pure, read-only analysis over already-loaded records. Extracted from [check] so it can be
      * unit-tested without DAOs. Touches the filesystem only to check model file/thumbnail existence.

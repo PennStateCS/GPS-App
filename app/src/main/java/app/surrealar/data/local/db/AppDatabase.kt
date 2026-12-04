@@ -25,7 +25,7 @@ import app.surrealar.data.local.entity.PlacementSaveReceipt
  *   with the `ALLOW_DESTRUCTIVE_MIGRATION` Gradle property (off by default, also in debug).
  */
 @Database(
-    entities = [CoordinateEntity::class, ModelEntity::class, PlacementSaveReceipt::class],
+    entities = [CoordinateEntity::class, ModelEntity::class, PlacementSaveReceipt::class, app.surrealar.data.local.entity.RegistrationGeneration::class],
     // Schema history (see exported JSON in app/schemas):
     // v3->v4 and v6->v7: version bumps with no schema change (no-op migration bridges).
     // v5: models table gained thumbnail columns.
@@ -42,7 +42,8 @@ import app.surrealar.data.local.entity.PlacementSaveReceipt
     // v15: coordinates gained measurementSummaryJson (per-capture measurement-origin counts,
     //      bounded JSON via MeasurementSummaryCodec; nullable, NULL = unknown/legacy).
     // v16: durable receipts for atomic AR placement saves.
-    version = 16,
+    // v17: persistent registration generation, invalidated by coordinate backup imports.
+    version = 17,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -60,7 +61,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    // Full, contiguous migration chain v2 -> v16. Every step has an explicit
+                    // Full, contiguous migration chain v2 -> v17. Every step has an explicit
                     // migration (3->4 and 6->7 are documented no-op bridges), so release builds
                     // upgrade existing installs without ever losing saved coordinates/models.
                     .addMigrations(
@@ -77,7 +78,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_12_13,
                         MIGRATION_13_14,
                         MIGRATION_14_15,
-                        MIGRATION_15_16
+                        MIGRATION_15_16,
+                        MIGRATION_16_17
                     )
                     // Destructive fallback is OPT-IN only (Gradle property
                     // ALLOW_DESTRUCTIVE_MIGRATION, default false). Field testers run debug builds,

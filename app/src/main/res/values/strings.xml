@@ -208,6 +208,56 @@
     <string name="ar_move_turn_left">Turn left</string>
     <string name="ar_move_turn_right">Turn right</string>
     <string name="ar_move_save">Save to point (otherwise this session only)</string>
+    <!-- Persistent recovery-checkpoint warning (O-4). These describe the recovery draft only, never a
+         committed placement; a committed placement is reported separately by the save flow. -->
+    <string name="ar_checkpoint_warning_title">Recovery checkpoint</string>
+    <string name="ar_checkpoint_warning_storage">⚠ Recovery draft not saved — registration storage is full. Latest edits are kept for this session only.</string>
+    <string name="ar_checkpoint_warning_pending">⚠ A placement save is unresolved. Reopen AR to review it; the recovery draft was not updated.</string>
+    <string name="ar_checkpoint_warning_write">⚠ Recovery draft not saved. Latest edits are kept for this session only.</string>
+    <string name="ar_checkpoint_guidance_storage">The recovery draft for the current point could not be written because registration storage is full or device free space is low.\n\nYour edits are safe for this session, but will be lost if AR closes. To make them durable, finish and Save the placement now, or free registration storage with Manage records (resolve obsolete journals, review orphan records, or raise the storage budget).</string>
+    <string name="ar_checkpoint_guidance_pending">A previous placement save for this point is unresolved, so the recovery draft cannot be updated.\n\nClose and reopen AR to let the app reconcile the save, or open Manage records to review saved registration records. Saved survey coordinates are unchanged.</string>
+    <string name="ar_checkpoint_guidance_write">The recovery draft for the current point could not be written.\n\nYour edits are safe for this session, but will be lost if AR closes. To make them durable, finish and Save the placement now. If this keeps happening, open Manage records to check registration storage.</string>
+    <string name="ar_checkpoint_manage_records">Manage records</string>
+
+    <!-- Registration maintenance / recovery (shared by AR move mode and Developer Tools; O-3). -->
+    <string name="reg_maint_storage_title">Registration storage</string>
+    <string name="reg_maint_storage_unavailable">Registration inventory unavailable</string>
+    <string name="reg_maint_budget_title">Registration storage limit</string>
+    <string name="reg_maint_budget_updated">Storage limit updated; existing records retained</string>
+    <string name="reg_maint_budget_error">Could not update storage limit</string>
+    <string name="reg_maint_budget_mib">%1$d MiB</string>
+    <string name="reg_maint_obsolete_none">No eligible obsolete journals</string>
+    <string name="reg_maint_obsolete_select">Obsolete journals — select one</string>
+    <string name="reg_maint_obsolete_unavailable">Journal review unavailable</string>
+    <string name="reg_maint_obsolete_confirm_title">Abandon obsolete adjustment?</string>
+    <string name="reg_maint_obsolete_confirm_message">%1$s\nOperation: %2$s\n\nThe original journal is preserved as private evidence. The obsolete adjustment cannot be restored or applied; saved survey coordinates are unchanged. Calibration controls remain available for validation.</string>
+    <string name="reg_maint_obsolete_abandon">Abandon</string>
+    <string name="reg_maint_obsolete_done">Obsolete adjustment abandoned; evidence preserved</string>
+    <string name="reg_maint_obsolete_blocked">Resolution blocked; journal retained</string>
+    <string name="reg_maint_orphan_none">No eligible orphan records found</string>
+    <string name="reg_maint_orphan_select">Orphan records — select one</string>
+    <string name="reg_maint_orphan_unavailable">Orphan review unavailable</string>
+    <string name="reg_maint_orphan_confirm_title">Delete selected orphan?</string>
+    <string name="reg_maint_orphan_confirm_message">%1$s\n\nThe original anchor is absent. The selected private record will be removed; history and exported files are retained.</string>
+    <string name="reg_maint_orphan_removed">Orphan removed</string>
+    <string name="reg_maint_orphan_ineligible">Record no longer eligible</string>
+    <string name="reg_maint_orphan_blocked">Deletion blocked; review again</string>
+    <string name="reg_maint_retire_title">Retire historical receipts?</string>
+    <string name="reg_maint_retire_message">Remove up to 1,000 eligible receipts from earlier database generations. Current, legacy and unresolved-journal receipts are retained. No surveyed points or calibration records are removed.</string>
+    <string name="reg_maint_retire_button">Retire</string>
+    <string name="reg_maint_retire_done">Retired %1$d historical receipts</string>
+    <string name="reg_maint_retire_blocked">Receipt retirement blocked; evidence retained</string>
+    <string name="reg_maint_close">Close</string>
+    <string name="reg_maint_delete">Delete</string>
+    <string name="reg_maint_help_title">Registration recovery help</string>
+    <string name="reg_maint_help_message">A recovery draft keeps your in-progress registration edits so they survive leaving AR. It is not a committed model placement.\n\n• Registration storage usage — see how much private recovery storage is in use and the device free space.\n• Storage budget — raise the logical limit if ordinary recovery drafts are being blocked (records are never auto-deleted).\n• Resolve obsolete journal — safely retire a leftover save journal from an earlier database generation; its original bytes are preserved as evidence first.\n• Review orphan records — remove private recovery records whose survey point no longer exists.\n\nResolving an obsolete journal is always possible, even when storage is full, because its evidence copy is a bounded recovery write. Saved survey coordinates are never changed by any of these actions.</string>
+    <string name="reg_maint_item_usage">Registration storage usage</string>
+    <string name="reg_maint_item_budget">Storage budget</string>
+    <string name="reg_maint_item_obsolete">Resolve obsolete journal</string>
+    <string name="reg_maint_item_orphans">Review orphan records</string>
+    <string name="reg_maint_item_help">Recovery help</string>
+    <string name="reg_maint_item_discard_draft">Discard recovery draft</string>
+    <string name="reg_maint_item_delete_snapshot">Delete local calibration snapshot</string>
     <string name="ar_move_reset">Reset</string>
     <string name="ar_move_numeric">Numeric</string>
     <string name="ar_move_undo">Undo</string>

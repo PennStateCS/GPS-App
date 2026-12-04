@@ -12,44 +12,27 @@ import kotlin.math.roundToLong
  * stored (modelMoveEastM / NorthM / UpM) and a yaw change sets modelYawDeg. The point's latitude,
  * longitude and altitude are never touched. Offsets back at zero are stored as null (not moved).
  *
- * The read-add-write runs in one database transaction ([CoordinateRepository.updateById]), so two
- * saves can't lose each other's offset, and a failed save leaves the stored point unchanged.
+ * The only persistence path is a guarded database transaction with a durable operation receipt
+ * ([CoordinateRepository.commitPlacementInGeneration]). A stale expected row is refused; replay of a committed
+ * operation returns its receipt without applying the move again.
  */
 class SaveModelMoveUseCase @Inject constructor(private val repository: CoordinateRepository) {
 
-    /**
-     * @param fallbackYawDeg the yaw the model renders with when the point has no yaw of its own (the
-     *   model's default), so a twist is saved relative to what the user saw. A point that already
-     *   has a yaw gets the twist added to the stored value, read inside the transaction.
-     * @return the saved coordinate.
-     */
-    suspend operator fun invoke(coordinateId: String, move: ModelMove, fallbackYawDeg: Float, nowMs: Long = System.currentTimeMillis()): Coordinate =
-        repository.updateById(coordinateId) { c -> applyMove(c, move, fallbackYawDeg, nowMs) } ?: error("Point not found")
-
-    /** Guarded write for a journaled adjustment. The comparison and mutation are in the same
-     * Room transaction; an obsolete or already applied request cannot add the correction again.
-     * This is a compare-and-set guard, not a durable operation receipt.
-     */
-    internal suspend fun saveIfUnchanged(expected: Coordinate, move: ModelMove,
-        fallbackYawDeg: Float, nowMs: Long): Coordinate =
-        repository.updateById(expected.id) { current ->
-            check(current == expected) { "Stored point changed; placement save refused" }
-            check(current.updatedAt < Long.MAX_VALUE) { "Coordinate revision exhausted" }
-            require(listOf(move.eastM,move.northM,move.upM,move.yawDeg).all { it.isFinite() })
-            applyMove(current,move,fallbackYawDeg,maxOf(nowMs,current.updatedAt+1))
-        } ?: error("Point not found")
+    internal suspend fun registrationGeneration(): String = repository.registrationGeneration()
 
     internal suspend fun receipt(operationId:String) = repository.placementReceipt(operationId)
 
     /** The receipt and the guarded placement update are committed together. */
     internal suspend fun saveJournaled(operationId:String,expected:Coordinate,move:ModelMove,
-        fallbackYawDeg:Float,nowMs:Long):CoordinateRepository.PlacementReceipt =
-        repository.commitPlacement(operationId,expected.id) { current ->
+        fallbackYawDeg:Float,nowMs:Long,generation:String):CoordinateRepository.PlacementReceipt {
+        val transform: (Coordinate) -> Coordinate = { current ->
             check(current==expected) { "Stored point changed; placement save refused" }
-            check(current.updatedAt<Long.MAX_VALUE)
+            check(current.updatedAt < Long.MAX_VALUE) { "Coordinate revision exhausted" }
             require(listOf(move.eastM,move.northM,move.upM,move.yawDeg).all { it.isFinite() })
             applyMove(current,move,fallbackYawDeg,maxOf(nowMs,current.updatedAt+1))
         }
+        return repository.commitPlacementInGeneration(operationId,expected.id,generation,transform)
+    }
 
     internal companion object {
         /** [c] with [move] added to its model offsets; latitude, longitude and altitude are copied unchanged. */

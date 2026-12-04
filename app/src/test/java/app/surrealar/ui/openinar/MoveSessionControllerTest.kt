@@ -1,5 +1,6 @@
 package app.surrealar.ui.openinar
 
+import app.surrealar.domain.model.PlacementOperationId
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.usecase.FakeCoordinateRepository
 import app.surrealar.ui.openinar.MoveSessionController.End
@@ -207,7 +208,9 @@ class MoveSessionControllerTest {
     }
 
     private suspend fun save(repo: FakeCoordinateRepository, req: MoveSessionController.SaveRequest): Long =
-        SaveModelMoveUseCase(repo)(req.id, req.move, fallbackYawDeg = 0f, nowMs = req.startedAtMs).updatedAt
+        SaveModelMoveUseCase(repo).saveJournaled(PlacementOperationId.create(repo.registrationGeneration()),
+            requireNotNull(repo.getById(req.id)), req.move, fallbackYawDeg = 0f,
+            nowMs = req.startedAtMs, generation = repo.registrationGeneration()).committedRevision
 
     @Test fun `save, Room emission, reopen and save again stores each move once`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point()))
