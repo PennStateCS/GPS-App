@@ -41,6 +41,10 @@ reimplement it:
 | A | `RigidTransform3`, `SimilarityTransform3`: apply point, vector, normal; inverse; compose; relative; rebase about local origins | Phase 3 foundations | Completed | Round trips; UTM-magnitude rebasing to 1e-8 m | see git log |
 | A | 4×4 homogeneous matrices, row- and column-major, with projective-row validation | Phase 3 foundations | Completed | Layout and translation positions checked | see git log |
 | A | `NormalTransform`: cofactor normal transform for general linear maps (non-uniform scale, reflection) | Model import (G) | Completed | Matches transformed triangle normals; singular → null | see git log |
+| C | `RobustStatistics`: median, type-7 quantile, MAD, normal-consistent MAD σ, robust z-scores | Phase 3 registration QA | Completed | Hand-computed values; σ recovered to 1 % from 200 000 normal samples; 4.5e6-offset data | see git log |
+| C | `RobustLoss.Huber` (k = 1.345) and `RobustLoss.Tukey` (c = 4.685) weight functions | Phase 3 registration QA | Completed | Closed-form weights | see git log |
+| C | `RobustLeastSquares.fit`: IRLS over the existing QR solver; Tukey started from Huber; zero-weight rows keep residuals | Phase 3 registration QA | Completed | Three gross outliers on a 30-point line flagged exactly; ≥10× closer to truth than least squares; exact fits terminate | see git log |
+| C | `ResidualDiagnostics`: leverage, internally standardized and leave-one-out residuals | Phase 3 registration QA | Completed | Leave-one-out matches explicit refits to 1e-10; Σh = p; leverage-1 cases reported as unavailable | see git log |
 
 ## Verification log
 
@@ -48,6 +52,7 @@ reimplement it:
 |---|---|---|
 | 2026-12-04 | `./gradlew -p libs :geokit-core:test --tests '*geometry*'` | 18 tests passed |
 | 2026-12-04 | `./gradlew -p libs :geokit-core:updateKotlinAbi :geokit-core:check` | Passed (includes the ABI check) |
+| 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream C | 582 tests, 0 failures, ABI check passed |
 
 ### Defect found during testing
 
@@ -71,12 +76,21 @@ test covers unnormalized input.
 - `rebased(sourceOrigin, targetOrigin)` re-expresses a transform about local origins so that large projected
   coordinates (10⁶ m) do not lose precision in the rotation term.
 
+## Robust statistics notes (Workstream C)
+
+- Robust weights are diagnostics. `RobustFit.downweighted()` lists observations that disagree with the majority; it
+  does not decide that they are blunders, and nothing removes the caller's data.
+- The robust scale is the normal-consistent MAD of √prior·r. With fewer than about 10 observations the MAD is itself
+  noisy; callers should show the counts alongside any downweighting.
+- Leave-one-out residuals use the closed form rᵢ / (1 − hᵢᵢ), which equals an explicit refit for linear least squares.
+  Registration solvers that are nonlinear (rotation) should continue to refit explicitly, as Phase 2 does.
+
 ## Backlog
 
 | Workstream | Item | Notes |
 |---|---|---|
 | B | Registration covariance propagation into transformed points | Needs the Phase 2 solver outputs; prepare the generic propagation only |
-| C | Robust statistics: median, MAD, Huber and Tukey weights, IRLS, standardized residuals, leave-one-out | `geokit-core/stats` has none today |
+| C | RANSAC | Not implemented. Registration uses 3–20 controls, so exhaustive leave-one-out and robust IRLS cover the same need deterministically. Revisit for point-cloud plane fitting (F) where samples are large |
 | D | Control-network geometry extensions | Wait for Phase 2 `ControlGeometryAssessment` to merge |
 | E | Grid convergence and point scale factor from the existing projections; grid ↔ ground | Numerical derivatives of `Utm` and `LambertConformalConic`; no invented datum transforms |
 | F | Point–line, point–segment and point–plane distances; station/offset along polylines; line and plane fitting; plumbness and flatness | |

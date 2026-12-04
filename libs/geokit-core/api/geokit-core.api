@@ -2475,6 +2475,69 @@ public final class io/github/pennstatecs/geokit/stats/LeastSquaresFit {
 	public final fun residuals ()[D
 }
 
+public final class io/github/pennstatecs/geokit/stats/ResidualDiagnostics {
+	public static final field Companion Lio/github/pennstatecs/geokit/stats/ResidualDiagnostics$Companion;
+	public final fun getSigma0 ()Ljava/lang/Double;
+	public final fun leaveOneOutResiduals ()[Ljava/lang/Double;
+	public final fun leverage ()[D
+	public final fun standardizedResiduals ()[D
+}
+
+public final class io/github/pennstatecs/geokit/stats/ResidualDiagnostics$Companion {
+	public final fun of ([[D[D[D)Lio/github/pennstatecs/geokit/stats/ResidualDiagnostics;
+}
+
+public final class io/github/pennstatecs/geokit/stats/RobustFit {
+	public final fun downweighted (D)Ljava/util/List;
+	public static synthetic fun downweighted$default (Lio/github/pennstatecs/geokit/stats/RobustFit;DILjava/lang/Object;)Ljava/util/List;
+	public final fun getConverged ()Z
+	public final fun getIterations ()I
+	public final fun getLoss ()Lio/github/pennstatecs/geokit/stats/RobustLoss;
+	public final fun getScale ()D
+	public final fun parameters ()[D
+	public final fun residuals ()[D
+	public final fun robustWeights ()[D
+}
+
+public final class io/github/pennstatecs/geokit/stats/RobustLeastSquares {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/stats/RobustLeastSquares;
+	public final fun fit ([[D[D[DLio/github/pennstatecs/geokit/stats/RobustLoss;ID)Lio/github/pennstatecs/geokit/stats/RobustFit;
+	public static synthetic fun fit$default (Lio/github/pennstatecs/geokit/stats/RobustLeastSquares;[[D[D[DLio/github/pennstatecs/geokit/stats/RobustLoss;IDILjava/lang/Object;)Lio/github/pennstatecs/geokit/stats/RobustFit;
+}
+
+public abstract class io/github/pennstatecs/geokit/stats/RobustLoss {
+	public abstract fun getTuning ()D
+	public abstract fun weight (D)D
+}
+
+public final class io/github/pennstatecs/geokit/stats/RobustLoss$Huber : io/github/pennstatecs/geokit/stats/RobustLoss {
+	public fun <init> ()V
+	public fun <init> (D)V
+	public synthetic fun <init> (DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getTuning ()D
+	public fun toString ()Ljava/lang/String;
+	public fun weight (D)D
+}
+
+public final class io/github/pennstatecs/geokit/stats/RobustLoss$Tukey : io/github/pennstatecs/geokit/stats/RobustLoss {
+	public fun <init> ()V
+	public fun <init> (D)V
+	public synthetic fun <init> (DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getTuning ()D
+	public fun toString ()Ljava/lang/String;
+	public fun weight (D)D
+}
+
+public final class io/github/pennstatecs/geokit/stats/RobustStatistics {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/stats/RobustStatistics;
+	public static final field MAD_NORMAL_CONSISTENCY D
+	public final fun mad ([D)D
+	public final fun madSigma ([D)D
+	public final fun median ([D)D
+	public final fun quantile ([DD)D
+	public final fun robustZScores ([D)[D
+}
+
 public final class io/github/pennstatecs/geokit/stats/RunningCartesianCovariance {
 	public fun <init> ()V
 	public final fun getCount ()J
