@@ -35,8 +35,6 @@ interface CoordinateRepository {
     data class PlacementReceipt(val operationId:String,val coordinateId:String,val committedRevision:Long)
     suspend fun placementReceipt(operationId:String):PlacementReceipt? =
         error("Placement receipts unsupported")
-    suspend fun commitPlacement(operationId:String,id:String,transform:(Coordinate)->Coordinate):PlacementReceipt =
-        error("Placement receipts unsupported")
     suspend fun registrationGeneration(): String = error("Registration generation unsupported")
     suspend fun commitPlacementInGeneration(operationId: String, id: String, generation: String,
         transform: (Coordinate) -> Coordinate): PlacementReceipt = error("Registration generation unsupported")

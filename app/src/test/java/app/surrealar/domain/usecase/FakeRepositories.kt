@@ -38,7 +38,7 @@ class FakeCoordinateRepository(initial: List<Coordinate> = emptyList()) : Coordi
     }
     private val receipts=mutableMapOf<String,CoordinateRepository.PlacementReceipt>()
     override suspend fun placementReceipt(operationId:String)=receipts[operationId]
-    override suspend fun commitPlacement(operationId:String,id:String,
+    private suspend fun commitPlacement(operationId:String,id:String,
         transform:(Coordinate)->Coordinate):CoordinateRepository.PlacementReceipt {
         receipts[operationId]?.let { require(it.coordinateId==id); return it }
         val updated=requireNotNull(updateById(id,transform))

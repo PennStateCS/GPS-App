@@ -94,9 +94,9 @@ interface CoordinateDao {
      */
     @Transaction
     suspend fun commitPlacementSave(operationId: String, id: String,
-        expectedGeneration: String? = null,
+        expectedGeneration: String,
         transform: (CoordinateEntity) -> CoordinateEntity): PlacementSaveReceipt {
-        if (expectedGeneration != null) check(registrationGeneration() == expectedGeneration) {
+        check(registrationGeneration() == expectedGeneration) {
             "Coordinate database generation changed"
         }
         require(java.util.UUID.fromString(operationId).toString() == operationId)

@@ -13,7 +13,7 @@ import kotlin.math.roundToLong
  * longitude and altitude are never touched. Offsets back at zero are stored as null (not moved).
  *
  * The only persistence path is a guarded database transaction with a durable operation receipt
- * ([CoordinateRepository.commitPlacement]). A stale expected row is refused; replay of a committed
+ * ([CoordinateRepository.commitPlacementInGeneration]). A stale expected row is refused; replay of a committed
  * operation returns its receipt without applying the move again.
  */
 class SaveModelMoveUseCase @Inject constructor(private val repository: CoordinateRepository) {
@@ -24,15 +24,14 @@ class SaveModelMoveUseCase @Inject constructor(private val repository: Coordinat
 
     /** The receipt and the guarded placement update are committed together. */
     internal suspend fun saveJournaled(operationId:String,expected:Coordinate,move:ModelMove,
-        fallbackYawDeg:Float,nowMs:Long,generation:String?=null):CoordinateRepository.PlacementReceipt {
+        fallbackYawDeg:Float,nowMs:Long,generation:String):CoordinateRepository.PlacementReceipt {
         val transform: (Coordinate) -> Coordinate = { current ->
             check(current==expected) { "Stored point changed; placement save refused" }
             check(current.updatedAt < Long.MAX_VALUE) { "Coordinate revision exhausted" }
             require(listOf(move.eastM,move.northM,move.upM,move.yawDeg).all { it.isFinite() })
             applyMove(current,move,fallbackYawDeg,maxOf(nowMs,current.updatedAt+1))
         }
-        return if (generation != null) repository.commitPlacementInGeneration(operationId,expected.id,generation,transform)
-        else repository.commitPlacement(operationId,expected.id,transform)
+        return repository.commitPlacementInGeneration(operationId,expected.id,generation,transform)
     }
 
     internal companion object {

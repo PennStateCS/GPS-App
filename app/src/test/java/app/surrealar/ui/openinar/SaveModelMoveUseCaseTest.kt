@@ -23,7 +23,7 @@ class SaveModelMoveUseCaseTest {
         move: ModelMove, fallbackYawDeg: Float, nowMs: Long = System.currentTimeMillis()): Coordinate {
         val expected = requireNotNull(repo.getById(id))
         val operation = java.util.UUID.randomUUID().toString()
-        val committed = saveJournaled(operation, expected, move, fallbackYawDeg, nowMs)
+        val committed = saveJournaled(operation, expected, move, fallbackYawDeg, nowMs, repo.registrationGeneration())
         assertEquals(committed, receipt(operation))
         return requireNotNull(repo.getById(id)).also { assertEquals(it.updatedAt, committed.committedRevision) }
     }
@@ -151,7 +151,7 @@ class SaveModelMoveUseCaseTest {
         val repo = FakeCoordinateRepository()
         val operation = java.util.UUID.randomUUID().toString()
         val save = SaveModelMoveUseCase(repo)
-        assertTrue(runCatching { save.saveJournaled(operation, point().copy(id = "nope"), ModelMove(eastM = 1f), 0f, 9L) }.isFailure)
+        assertTrue(runCatching { save.saveJournaled(operation, point().copy(id = "nope"), ModelMove(eastM = 1f), 0f, 9L, repo.registrationGeneration()) }.isFailure)
         assertNull(save.receipt(operation))
         assertTrue(repo.store.isEmpty())
     }
@@ -166,12 +166,12 @@ class SaveModelMoveUseCaseTest {
         val save=SaveModelMoveUseCase(repo)
         val move=ModelMove(eastM=.5f)
         val operation = java.util.UUID.randomUUID().toString()
-        val receipt = save.saveJournaled(operation,before,move,0f,42L)
+        val receipt = save.saveJournaled(operation,before,move,0f,42L,repo.registrationGeneration())
         val saved = repo.store.single()
         assertEquals(43L, receipt.committedRevision)
         assertEquals(43L,saved.updatedAt)
         assertEquals(1.5,saved.modelMoveEastM!!,0.0)
-        assertTrue(runCatching { save.saveJournaled(java.util.UUID.randomUUID().toString(),before,move,0f,42L) }.isFailure)
+        assertTrue(runCatching { save.saveJournaled(java.util.UUID.randomUUID().toString(),before,move,0f,42L,repo.registrationGeneration()) }.isFailure)
         assertEquals(saved,repo.store.single())
     }
 
@@ -180,7 +180,7 @@ class SaveModelMoveUseCaseTest {
         for(changed in listOf(before.copy(latitude=42.0),before.copy(modelYawDeg=5.0))) {
             val repo=FakeCoordinateRepository(listOf(changed))
             assertTrue(runCatching {
-                SaveModelMoveUseCase(repo).saveJournaled(java.util.UUID.randomUUID().toString(),before,ModelMove(eastM=1f),0f,9L)
+                SaveModelMoveUseCase(repo).saveJournaled(java.util.UUID.randomUUID().toString(),before,ModelMove(eastM=1f),0f,9L,repo.registrationGeneration())
             }.isFailure)
             assertEquals(changed,repo.store.single())
         }
@@ -190,9 +190,9 @@ class SaveModelMoveUseCaseTest {
         val repo=FakeCoordinateRepository(listOf(before))
         val save=SaveModelMoveUseCase(repo)
         val id=java.util.UUID.randomUUID().toString()
-        val first=save.saveJournaled(id,before,ModelMove(eastM=.5f),0f,42L)
+        val first=save.saveJournaled(id,before,ModelMove(eastM=.5f),0f,42L,repo.registrationGeneration())
         repo.updateById("p1") { it.copy(modelMoveEastM=3.0,updatedAt=44L) }
-        assertEquals(first,save.saveJournaled(id,before,ModelMove(eastM=.5f),0f,42L))
+        assertEquals(first,save.saveJournaled(id,before,ModelMove(eastM=.5f),0f,42L,repo.registrationGeneration()))
         assertEquals(first,save.receipt(id))
         assertEquals(3.0,repo.store.single().modelMoveEastM!!,0.0)
     }
@@ -202,7 +202,7 @@ class SaveModelMoveUseCaseTest {
         val repo=FakeCoordinateRepository(listOf(before)).apply { failUpdate=IllegalStateException("disk full") }
         val save=SaveModelMoveUseCase(repo)
         val id=java.util.UUID.randomUUID().toString()
-        assertTrue(runCatching { save.saveJournaled(id,before,ModelMove(eastM=1f),0f,9L) }.isFailure)
+        assertTrue(runCatching { save.saveJournaled(id,before,ModelMove(eastM=1f),0f,9L,repo.registrationGeneration()) }.isFailure)
         assertNull(save.receipt(id))
         assertEquals(before,repo.store.single())
     }
