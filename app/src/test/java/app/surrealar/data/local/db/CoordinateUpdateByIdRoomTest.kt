@@ -180,4 +180,28 @@ class CoordinateUpdateByIdRoomTest {
         assertEquals(before, repo.getById("p"))
     }
 
+    @Test fun retirementKeepsCurrentLegacyAndProtectedReceipts() = runBlocking {
+        repo.insert(point)
+        val dao = db.coordinateDao()
+        val old = dao.registrationGeneration()
+        val retired = java.util.UUID.randomUUID().toString()
+        val protected = java.util.UUID.randomUUID().toString()
+        val legacy = java.util.UUID.randomUUID().toString()
+        for (op in listOf(retired,protected)) dao.commitPlacementSave(op,"p",old) {
+            it.copy(updatedAt=it.updatedAt+1)
+        }
+        dao.insertPlacementSaveReceipt(app.surrealar.data.local.entity.PlacementSaveReceipt(legacy,"p",1L))
+        dao.mergeBackup(listOf(requireNotNull(dao.getById("p"))))
+        val current = dao.registrationGeneration()
+        val currentOp = java.util.UUID.randomUUID().toString()
+        dao.commitPlacementSave(currentOp,"p",current) { it.copy(updatedAt=it.updatedAt+1) }
+        assertEquals(1,dao.retireHistoricalReceipts(current,setOf(protected)))
+        assertNull(dao.placementSaveReceipt(retired))
+        assertTrue(dao.placementSaveReceipt(protected)!=null)
+        assertTrue(dao.placementSaveReceipt(legacy)!=null)
+        assertTrue(dao.placementSaveReceipt(currentOp)!=null)
+        assertTrue(runCatching { dao.commitPlacementSave(retired,"p",old) { error("Must not replay") } }.isFailure)
+        assertTrue(runCatching { dao.retireHistoricalReceipts(old,emptySet()) }.isFailure)
+    }
+
 }

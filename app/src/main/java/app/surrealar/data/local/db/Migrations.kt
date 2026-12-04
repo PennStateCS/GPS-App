@@ -219,5 +219,6 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
 val MIGRATION_16_17 = object : Migration(16, 17) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS registration_generation (id INTEGER NOT NULL, token TEXT NOT NULL, PRIMARY KEY(id))")
+        db.execSQL("ALTER TABLE placement_save_receipts ADD COLUMN databaseGeneration TEXT")
     }
 }

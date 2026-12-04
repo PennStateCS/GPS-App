@@ -85,6 +85,13 @@ class DataHealthChecker @Inject constructor(
             .format(coordinateDao.countPlacementSaveReceipts())
     }
 
+    /** Explicit maintenance; no current, legacy, or journal-referenced receipt is removed. */
+    suspend fun retireRegistrationReceipts(context: android.content.Context): Int =
+        app.surrealar.ui.openinar.RegistrationDraftStore.withProtectedOperations(context) { protected ->
+            val generation = coordinateDao.registrationGeneration()
+            coordinateDao.retireHistoricalReceipts(generation,protected)
+        }
+
     /**
      * Pure, read-only analysis over already-loaded records. Extracted from [check] so it can be
      * unit-tested without DAOs. Touches the filesystem only to check model file/thumbnail existence.

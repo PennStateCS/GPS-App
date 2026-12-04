@@ -34,6 +34,7 @@ internal object RegistrationDraftStore {
     private var draining=false
     // Process-wide exclusion; a recreated fragment cannot overwrite an in-flight save draft.
     private val saving=mutableSetOf<String>()
+    private var maintenance = false
 
     private fun file(context: Context, id: String): AtomicFile {
         val key = MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
@@ -106,9 +107,40 @@ internal object RegistrationDraftStore {
     }
 
     /** Claim before launching asynchronous work, including across fragment recreation. */
-    fun claimSave(id:String):Boolean = synchronized(lock) { saving.add(id) }
+    fun claimSave(id:String):Boolean = synchronized(lock) { !maintenance && saving.add(id) }
     fun releaseSave(id:String) { synchronized(lock) { saving.remove(id) } }
     fun saveInProgress(id:String):Boolean = synchronized(lock) { id in saving }
+
+    /** No save or reconciliation can begin while a receipt-maintenance scan is in flight.
+     * Checkpoints cannot introduce pending operation IDs. Inspect every physical sidecar as well
+     * as the primary file, without AtomicFile recovery mutating evidence. Any ambiguity aborts. */
+    suspend fun <T> withProtectedOperations(context: Context, action: suspend (Set<String>) -> T): T {
+        synchronized(lock) {
+            check(!maintenance && saving.isEmpty()) { "Registration save or maintenance is in progress" }
+            maintenance = true
+        }
+        try {
+            val protected = withContext(dispatcher) {
+                val dir = File(context.noBackupFilesDir,"registration_drafts")
+                val records = if (!dir.exists()) emptyList() else requireNotNull(dir.listFiles()).toList()
+                check(records.size <= 10000) { "Too many draft files for safe inspection" }
+                val operations = mutableSetOf<String>()
+                for (record in records) {
+                    check(record.isFile && record.canonicalFile.parentFile == dir.canonicalFile)
+                    check(record.name.matches(Regex("[0-9a-f]{64}[.]json([.](bak|new))?")))
+                    check(record.length() in 1..MAX_BYTES.toLong())
+                    val parsed = record.inputStream().use(::readRecord)
+                    if (parsed.has("pendingSave")) {
+                        val op = parsed.get("pendingSave") as? String ?: error("Invalid operation")
+                        check(java.util.UUID.fromString(op).toString() == op)
+                        operations.add(op)
+                    }
+                }
+                operations.toSet()
+            }
+            return action(protected)
+        } finally { synchronized(lock) { maintenance = false } }
+    }
 
     private fun exists(target:AtomicFile):Boolean =
         target.baseFile.exists() || File(target.baseFile.path+".bak").exists() ||
@@ -208,7 +240,9 @@ internal object RegistrationDraftStore {
         read(context,id).also { check(!it.has("pendingSave")) { "Save journal requires reconciliation" } }
     }
 
-    private fun read(context:Context,id:String):JSONObject = file(context, id).openRead().use { stream ->
+    private fun read(context:Context,id:String):JSONObject = file(context, id).openRead().use(::readRecord)
+
+    private fun readRecord(stream:java.io.InputStream):JSONObject {
             val content = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             while (true) {
@@ -219,7 +253,7 @@ internal object RegistrationDraftStore {
             }
             val bytes = content.toByteArray()
             require(bytes.size in 1..MAX_BYTES)
-            BoundedJson.parseObject(bytes.toString(Charsets.UTF_8), MAX_BYTES).also {
+            return BoundedJson.parseObject(bytes.toString(Charsets.UTF_8), MAX_BYTES).also {
                 require(it.getString("kind") == "registration_draft")
             }
         }

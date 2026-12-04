@@ -84,6 +84,25 @@ interface CoordinateDao {
     @Query("SELECT COUNT(*) FROM placement_save_receipts")
     suspend fun countPlacementSaveReceipts(): Long
 
+    @Query("SELECT operationId FROM placement_save_receipts WHERE databaseGeneration IS NOT NULL AND databaseGeneration != :generation ORDER BY operationId LIMIT :limit")
+    suspend fun historicalReceiptIds(generation: String, limit: Int): List<String>
+
+    @Query("DELETE FROM placement_save_receipts WHERE operationId = :operationId AND databaseGeneration IS NOT NULL AND databaseGeneration != :generation")
+    suspend fun deleteHistoricalReceipt(operationId: String, generation: String): Int
+
+    /** Called only under the draft-store maintenance lease, after a complete journal scan.
+     * Snapshot generation is rechecked in the same transaction as the bounded deletions. */
+    @Transaction
+    suspend fun retireHistoricalReceipts(expectedGeneration: String, protectedOperations: Set<String>): Int {
+        check(registrationGeneration() == expectedGeneration) { "Database changed during receipt inspection" }
+        var removed = 0
+        for (operation in historicalReceiptIds(expectedGeneration, 1000)) {
+            if (operation !in protectedOperations)
+                removed += deleteHistoricalReceipt(operation,expectedGeneration)
+        }
+        return removed
+    }
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPlacementSaveReceipt(receipt: PlacementSaveReceipt)
 
@@ -102,13 +121,14 @@ interface CoordinateDao {
         require(java.util.UUID.fromString(operationId).toString() == operationId)
         placementSaveReceipt(operationId)?.let {
             require(it.coordinateId == id) { "Operation belongs to another coordinate" }
+            require(it.databaseGeneration == expectedGeneration) { "Operation belongs to another or unknown generation" }
             return it
         }
         val row = requireNotNull(getById(id)) { "Point not found" }
         val updated = transform(row)
         require(updated.id == id && updated.updatedAt > row.updatedAt)
         update(updated)
-        val receipt = PlacementSaveReceipt(operationId,id,updated.updatedAt)
+        val receipt = PlacementSaveReceipt(operationId,id,updated.updatedAt,expectedGeneration)
         insertPlacementSaveReceipt(receipt)
         return receipt
     }

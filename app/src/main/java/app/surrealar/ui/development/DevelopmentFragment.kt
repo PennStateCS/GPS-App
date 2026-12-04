@@ -441,6 +441,26 @@ class DevelopmentFragment : BaseTwoPaneFragment() {
             }
             deviceInfoTableContainer.addView(healthBtn)
             deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Retire historical registration receipts"
+                setOnClickListener {
+                    MaterialAlertDialogBuilder(ctx)
+                        .setTitle("Retire historical receipts?")
+                        .setMessage("Remove up to 1,000 eligible receipts from earlier database generations. Current, legacy and unresolved-journal receipts are retained. No surveyed points or calibration records are removed.")
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton("Retire") { _, _ ->
+                            categoryScope.launch {
+                                try {
+                                    val removed = dataHealthChecker.retireRegistrationReceipts(ctx.applicationContext)
+                                    if (view.isAttachedToWindow) Snackbar.make(view,"Retired $removed historical receipts",Snackbar.LENGTH_LONG).show()
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (_: Exception) {
+                                    if (view.isAttachedToWindow) Snackbar.make(view,"Receipt retirement blocked; evidence retained",Snackbar.LENGTH_LONG).show()
+                                }
+                            }
+                        }.show()
+                }
+            })
+            deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Inspect Registration Storage"
                 setOnClickListener { button ->
                     button.isEnabled = false
