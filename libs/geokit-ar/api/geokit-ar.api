@@ -81,6 +81,132 @@ public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometry {
 	public final fun getSpreadRatio ()Ljava/lang/Double;
 }
 
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment;
+	public final fun assess (Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Assessment;
+	public static synthetic fun assess$default (Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Assessment;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Assessment {
+	public final fun getCheckCount ()I
+	public final fun getClassification ()Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification;
+	public final fun getEffectiveFitCount ()D
+	public final fun getFindings ()Ljava/util/List;
+	public final fun getFitCount ()I
+	public final fun getFootprintOutsideFraction ()Ljava/lang/Double;
+	public final fun getHorizontalRmsRadiusM ()D
+	public final fun getInfluence ()Ljava/util/List;
+	public final fun getLargestAzimuthGapDeg ()Ljava/lang/Double;
+	public final fun getMaxCheckAmplification ()Ljava/lang/Double;
+	public final fun getMaxFootprintAmplification ()Ljava/lang/Double;
+	public final fun getModel ()Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;
+	public final fun getRecommendations ()Ljava/util/List;
+	public final fun getRedundancy ()I
+	public final fun getRelativeConditioning ()Ljava/lang/Double;
+	public final fun getSolvable ()Z
+	public final fun getVerticalSpreadM ()D
+	public final fun has (Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;)Z
+	public final fun principalSpreadsM ()[D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification : java/lang/Enum {
+	public static final field ADEQUATE Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification;
+	public static final field POORLY_CONDITIONED Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification;
+	public static final field UNSOLVABLE Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification;
+	public static final field WEAK Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification;
+	public static fun values ()[Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$ControlInfluence {
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLeverage ()Ljava/lang/Double;
+	public final fun getLocalRedundancy ()Ljava/lang/Double;
+	public final fun getNearestNeighbourM ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria {
+	public fun <init> ()V
+	public fun <init> (DDDDD)V
+	public synthetic fun <init> (DDDDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun component4 ()D
+	public final fun component5 ()D
+	public final fun copy (DDDDD)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;DDDDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClusterFraction ()D
+	public final fun getMaxAzimuthGapDeg ()D
+	public final fun getMaxFootprintAmplification ()D
+	public final fun getMinLocalRedundancy ()D
+	public final fun getMinRelativeConditioning ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Finding {
+	public final fun getIds ()Ljava/util/List;
+	public final fun getType ()Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType : java/lang/Enum {
+	public static final field CHECKS_OUTSIDE_FIT_HULL Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field CLUSTERED_CONTROLS Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field CRITICAL_CONTROL Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field DUPLICATE_COORDINATES Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field FOOTPRINT_EXTRAPOLATION Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field FOOTPRINT_OUTSIDE_CONTROL Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field NO_CHECK_CONTROLS Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field NO_REDUNDANCY Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field ONE_SIDED_DISTRIBUTION Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field PLANAR_HANDEDNESS_UNRESOLVED Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field POOR_CONDITIONING Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field TOO_FEW_CONTROLS Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field UNIDENTIFIABLE Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static final field WEAKLY_CONTROLLED Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public final fun getClassification ()Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Classification;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+	public static fun values ()[Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$FindingType;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model : java/lang/Enum {
+	public static final field HEADING Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;
+	public static final field RIGID Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;
+	public static final field SIMILARITY Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;
+	public static final field TRANSLATION Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMinimumControls ()I
+	public final fun getParameterCount ()I
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;
+	public static fun values ()[Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Model;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Recommendation {
+	public final fun getIds ()Ljava/util/List;
+	public final fun getType ()Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType : java/lang/Enum {
+	public static final field ADD_CHECK_CONTROL Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static final field ADD_CONTROL_AWAY_FROM_CLUSTER Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static final field ADD_CONTROL_OFF_LINE Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static final field ADD_FIT_CONTROL Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static final field ADD_HEIGHT_VARIATION Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static final field ADD_REDUNDANT_CONTROL_NEAR Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static final field AVOID_SINGLE_EDGE Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static final field DISTRIBUTE_ACROSS_MODEL Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static final field INCREASE_HORIZONTAL_SEPARATION Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+	public static fun values ()[Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$RecommendationType;
+}
+
 public final class io/github/pennstatecs/geokit/ar/calibration/ControlPoint {
 	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;D)V
 	public synthetic fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;DILkotlin/jvm/internal/DefaultConstructorMarker;)V

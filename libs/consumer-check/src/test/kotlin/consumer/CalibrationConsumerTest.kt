@@ -55,4 +55,13 @@ class CalibrationConsumerTest {
         assertEquals(0.0, SimilarityCalibration.evaluate(fit.transform,
             listOf(pair("check",3.0,2.0,8.0))).maxSpatialM, 1e-11)
     }
+
+    @Test fun publishedGeometryAssessmentDistinguishesModels() {
+        val line=(0..3).map{ControlPoint("l$it",CalibrationPoint(it*10.0,0.0,0.0),CalibrationPoint(it*10.0,0.0,0.0))}
+        val heading=ControlGeometryAssessment.assess(ControlGeometryAssessment.Model.HEADING,line)
+        val rigid=ControlGeometryAssessment.assess(ControlGeometryAssessment.Model.RIGID,line)
+        assertTrue(heading.solvable)
+        assertTrue(!rigid.solvable)
+        assertTrue(rigid.recommendations.any{it.type==ControlGeometryAssessment.RecommendationType.ADD_CONTROL_OFF_LINE})
+    }
 }
