@@ -15,8 +15,11 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-/** A length unit with its exact size in metres. */
-public enum class LengthUnit(public val metres: Double) {
+/**
+ * A model or exchange-file length unit with its exact size in metres. Separate from
+ * [io.github.pennstatecs.geokit.convert.LengthUnit], which lists only the output units of coordinate conversion.
+ */
+public enum class ModelLengthUnit(public val metres: Double) {
     METRE(1.0),
     MILLIMETRE(0.001),
     CENTIMETRE(0.01),
@@ -64,7 +67,7 @@ public class ModelAxes(public val east: SignedAxis, public val north: SignedAxis
 }
 
 /** The model's own Cartesian frame: its length unit and how its axes relate to east, north and up. */
-public class ModelFrame(public val unit: LengthUnit, public val axes: ModelAxes) {
+public class ModelFrame(public val unit: ModelLengthUnit, public val axes: ModelAxes) {
     override fun toString(): String = "ModelFrame($unit, $axes)"
 }
 

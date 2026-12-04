@@ -19,7 +19,7 @@ import kotlin.random.Random
 class ModelGeoreferencingTest {
     private val prov = GeoreferenceProvenance(GeoreferenceAuthority.AUTHORITATIVE, "test fixture")
     private val nad83 = FrameEpoch("NAD83(2011)", 2010.0)
-    private val metresCad = ModelFrame(LengthUnit.METRE, ModelAxes.X_EAST_Y_NORTH_Z_UP)
+    private val metresCad = ModelFrame(ModelLengthUnit.METRE, ModelAxes.X_EAST_Y_NORTH_Z_UP)
     private val paNorth = Lcc2(40 + 10.0 / 60, -77.75, 40 + 53.0 / 60, 41 + 57.0 / 60, 600_000.0, 0.0)
 
     private fun projected(rot: Double = 0.0, scale: Double = 1.0, frame: ModelFrame = metresCad, v: VerticalReference = VerticalReference.Ellipsoidal(Ellipsoid.GRS80)) =
@@ -42,10 +42,10 @@ class ModelGeoreferencingTest {
     }
 
     @Test fun unitsAndAxisConventions() {
-        val feet = projected(frame = ModelFrame(LengthUnit.US_SURVEY_FOOT, ModelAxes.X_EAST_Y_NORTH_Z_UP))
+        val feet = projected(frame = ModelFrame(ModelLengthUnit.US_SURVEY_FOOT, ModelAxes.X_EAST_Y_NORTH_Z_UP))
         assertEquals(600_123.0 + 1200.0 / 3937.0 * 1000, feet.toTarget(Vector3(1000.0, 0.0, 0.0)).x, 1e-9)
         // glTF (+Y up, +Z north, −X east): model (−1, 2, 3) is 1 m east, 3 m north, 2 m up.
-        val gltf = projected(frame = ModelFrame(LengthUnit.METRE, ModelAxes.GLTF_Z_NORTH))
+        val gltf = projected(frame = ModelFrame(ModelLengthUnit.METRE, ModelAxes.GLTF_Z_NORTH))
         val t = gltf.toTarget(Vector3(-1.0, 2.0, 3.0))
         assertEquals(1.0, t.x - 600_123.0, 1e-9); assertEquals(3.0, t.y - 120_456.0, 1e-9); assertEquals(2.0, t.z - 350.0, 1e-12)
         assertEquals(0.0, (gltf.toModel(t) - Vector3(-1.0, 2.0, 3.0)).norm, 1e-9)
@@ -83,7 +83,7 @@ class ModelGeoreferencingTest {
 
     @Test fun localTangentPlaneMatchesLocalEnuAndEcefOrigin() {
         val origin = GeodeticPosition(40.8, -77.86, 350.0)
-        val ltp = ModelGeoreferencing.LocalTangentPlane(ModelFrame(LengthUnit.MILLIMETRE, ModelAxes.X_EAST_Y_NORTH_Z_UP), origin,
+        val ltp = ModelGeoreferencing.LocalTangentPlane(ModelFrame(ModelLengthUnit.MILLIMETRE, ModelAxes.X_EAST_Y_NORTH_Z_UP), origin,
             Ellipsoid.WGS84, FrameEpoch("WGS84(G2139)", 2024.5), 0.0, prov)
         val p = Vector3(12_000.0, -5_000.0, 1_500.0)   // millimetres
         val geo = (ltp.toGeodetic(p) as GeodeticResult.Value).position

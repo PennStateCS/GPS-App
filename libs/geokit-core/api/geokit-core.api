@@ -2062,24 +2062,51 @@ public final class io/github/pennstatecs/geokit/georef/GeoreferenceProvenance {
 	public final fun getSource ()Ljava/lang/String;
 }
 
+public final class io/github/pennstatecs/geokit/georef/IfcGeoreferenceMapping {
+	public final fun getGeoreferencing ()Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing$ProjectedGrid;
+	public final fun getNotes ()Ljava/util/List;
+	public final fun getScaleInterpretation ()Lio/github/pennstatecs/geokit/georef/IfcScaleInterpretation;
+}
+
+public final class io/github/pennstatecs/geokit/georef/IfcGeoreferencing {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/georef/IfcGeoreferencing;
+	public final fun toProjectedGrid (Lio/github/pennstatecs/geokit/georef/IfcMapConversion;Lio/github/pennstatecs/geokit/georef/IfcProjectedCrs;Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;Lio/github/pennstatecs/geokit/georef/FrameEpoch;Lio/github/pennstatecs/geokit/georef/VerticalReference;Lio/github/pennstatecs/geokit/projection/SpcsProjection;Lio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;)Lio/github/pennstatecs/geokit/georef/IfcGeoreferenceMapping;
+}
+
+public final class io/github/pennstatecs/geokit/georef/IfcMapConversion {
+	public fun <init> (DDDDDLjava/lang/Double;)V
+	public synthetic fun <init> (DDDDDLjava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEastings ()D
+	public final fun getNorthings ()D
+	public final fun getOrthogonalHeight ()D
+	public final fun getScale ()Ljava/lang/Double;
+	public final fun getXAxisAbscissa ()D
+	public final fun getXAxisOrdinate ()D
+}
+
+public final class io/github/pennstatecs/geokit/georef/IfcProjectedCrs {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getGeodeticDatum ()Ljava/lang/String;
+	public final fun getMapUnit ()Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getVerticalDatum ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/IfcScaleInterpretation : java/lang/Enum {
+	public static final field UNIT_CONVERSION Lio/github/pennstatecs/geokit/georef/IfcScaleInterpretation;
+	public static final field UNIT_CONVERSION_AND_GRID_SCALE Lio/github/pennstatecs/geokit/georef/IfcScaleInterpretation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/IfcScaleInterpretation;
+	public static fun values ()[Lio/github/pennstatecs/geokit/georef/IfcScaleInterpretation;
+}
+
 public final class io/github/pennstatecs/geokit/georef/LengthInterpretation : java/lang/Enum {
 	public static final field GRID Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
 	public static final field GROUND Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
 	public static fun values ()[Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
-}
-
-public final class io/github/pennstatecs/geokit/georef/LengthUnit : java/lang/Enum {
-	public static final field CENTIMETRE Lio/github/pennstatecs/geokit/georef/LengthUnit;
-	public static final field FOOT Lio/github/pennstatecs/geokit/georef/LengthUnit;
-	public static final field METRE Lio/github/pennstatecs/geokit/georef/LengthUnit;
-	public static final field MILLIMETRE Lio/github/pennstatecs/geokit/georef/LengthUnit;
-	public static final field US_SURVEY_FOOT Lio/github/pennstatecs/geokit/georef/LengthUnit;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun getMetres ()D
-	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/LengthUnit;
-	public static fun values ()[Lio/github/pennstatecs/geokit/georef/LengthUnit;
 }
 
 public final class io/github/pennstatecs/geokit/georef/ModelAxes {
@@ -2097,9 +2124,9 @@ public final class io/github/pennstatecs/geokit/georef/ModelAxes$Companion {
 }
 
 public final class io/github/pennstatecs/geokit/georef/ModelFrame {
-	public fun <init> (Lio/github/pennstatecs/geokit/georef/LengthUnit;Lio/github/pennstatecs/geokit/georef/ModelAxes;)V
+	public fun <init> (Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;Lio/github/pennstatecs/geokit/georef/ModelAxes;)V
 	public final fun getAxes ()Lio/github/pennstatecs/geokit/georef/ModelAxes;
-	public final fun getUnit ()Lio/github/pennstatecs/geokit/georef/LengthUnit;
+	public final fun getUnit ()Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -2157,6 +2184,18 @@ public final class io/github/pennstatecs/geokit/georef/ModelGeoreferencing$Proje
 
 public final class io/github/pennstatecs/geokit/georef/ModelGeoreferencing$ProjectedGrid$Companion {
 	public final fun groundModel (Lio/github/pennstatecs/geokit/georef/ModelFrame;Ljava/lang/String;Lio/github/pennstatecs/geokit/projection/SpcsProjection;Lio/github/pennstatecs/geokit/georef/FrameEpoch;Lio/github/pennstatecs/geokit/georef/TargetPosition;DLio/github/pennstatecs/geokit/projection/GridGroundScale;Lio/github/pennstatecs/geokit/georef/VerticalReference;Lio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;)Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing$ProjectedGrid;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelLengthUnit : java/lang/Enum {
+	public static final field CENTIMETRE Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
+	public static final field FOOT Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
+	public static final field METRE Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
+	public static final field MILLIMETRE Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
+	public static final field US_SURVEY_FOOT Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMetres ()D
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
+	public static fun values ()[Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
 }
 
 public final class io/github/pennstatecs/geokit/georef/SignedAxis : java/lang/Enum {
