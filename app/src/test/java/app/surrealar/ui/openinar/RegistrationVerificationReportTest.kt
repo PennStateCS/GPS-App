@@ -61,7 +61,7 @@ class RegistrationVerificationReportTest {
             "Anchor: anchor; 40.000000000, -76.000000000, h 300.000 m (ellipsoidal)",
             "frame ${FrameTokens.WGS84_AS_ITRF2014}", "epoch 2026.5", "reported accuracy H 0.02 m, V 0.03 m",
             "Coordinate frame: anchor ENU metres; ellipsoidal height",
-            "a \"North-east pin\" — fit, relative weight 1.00", "chk — check, relative weight 4.00",
+            "a \"North-east pin\" — fit, relative weight 1.00", "chk \"Anchor\" — check, relative weight 4.00",
             "3 fit / 1 independent check controls",
             "Translation + heading solution", "Calculated fit quality (controls used in the fit; not validation):",
             "Independent validation (checks withheld from the fit):", "chk [check]: residual E",
