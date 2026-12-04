@@ -3344,6 +3344,11 @@ public final class io/github/pennstatecs/geokit/survey/ElementProjection {
 	public final fun getOffset ()D
 }
 
+public final class io/github/pennstatecs/geokit/survey/Fresnel {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/Fresnel;
+	public final fun cs (D)Lkotlin/Pair;
+}
+
 public final class io/github/pennstatecs/geokit/survey/HorizontalAlignment {
 	public static final field Companion Lio/github/pennstatecs/geokit/survey/HorizontalAlignment$Companion;
 	public fun <init> (Ljava/util/List;DDD)V
@@ -3409,6 +3414,27 @@ public final class io/github/pennstatecs/geokit/survey/HorizontalElement$Line : 
 	public fun pointAt (DD)Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
 	public fun project (DD)Lio/github/pennstatecs/geokit/survey/ElementProjection;
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/survey/HorizontalElement$Spiral : io/github/pennstatecs/geokit/survey/HorizontalElement {
+	public static final field Companion Lio/github/pennstatecs/geokit/survey/HorizontalElement$Spiral$Companion;
+	public fun <init> (DDDDDD)V
+	public final fun curvatureAt (D)D
+	public final fun getDeflectionRad ()D
+	public final fun getEndCurvature ()D
+	public fun getLengthM ()D
+	public final fun getStartBearingDeg ()D
+	public final fun getStartCurvature ()D
+	public fun getStartEastM ()D
+	public fun getStartNorthM ()D
+	public fun pointAt (DD)Lio/github/pennstatecs/geokit/survey/AlignmentPoint;
+	public fun project (DD)Lio/github/pennstatecs/geokit/survey/ElementProjection;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/survey/HorizontalElement$Spiral$Companion {
+	public final fun entry (DDDDDZ)Lio/github/pennstatecs/geokit/survey/HorizontalElement$Spiral;
+	public final fun exit (DDDDDZ)Lio/github/pennstatecs/geokit/survey/HorizontalElement$Spiral;
 }
 
 public final class io/github/pennstatecs/geokit/survey/IntersectionPoint {

@@ -134,6 +134,157 @@ public sealed class HorizontalElement {
         }
     }
 
+    /**
+     * A clothoid (Euler spiral) segment: curvature changes linearly with length from [startCurvature] to [endCurvature]
+     * (signed, + left, 1/m) over [lengthM], starting at (startEast, startNorth) with grid bearing [startBearingDeg].
+     * Covers entry spirals (0 → ±1/R), exit spirals (±1/R → 0) and partial spirals between two radii, including a
+     * change of turning direction. The heading at distance s is θ(s) = θ₀ + κ₀s + (κ₁ − κ₀)s²/(2L).
+     *
+     * Position is z(s) = ∫₀ˢ exp(iθ(t)) dt in the complex (east + i·north) plane, evaluated by:
+     *
+     * - [Fresnel] integrals when the clothoid's own parameter is well conditioned (κ²/(4|a|) ≤ 10⁴ rad at both ends,
+     *   a = (κ₁ − κ₀)/(2L)): z = √(π/(2|a|))·[ΔC ± iΔS]·exp(−iab²), b = κ₀/(2a);
+     * - the closed-form circular arc plus its leading correction i·a·s³/3 when |a|·L² < 10⁻¹² (curvature effectively
+     *   constant; neglected terms below 10⁻¹²·L);
+     * - composite 16-point Gauss–Legendre otherwise (a slight curvature change on a tight curve, where the Fresnel phase
+     *   ab² would be large and lose digits), with panels turning at most 0.25 rad.
+     *
+     * Accuracy: position error below 10⁻⁹ m for elements up to 10 km and curvatures up to 1 m⁻¹ in every branch,
+     * verified against independent Romberg quadrature (SpiralTest).
+     */
+    public class Spiral(
+        override val startEastM: Double, override val startNorthM: Double,
+        public val startBearingDeg: Double, override val lengthM: Double,
+        public val startCurvature: Double, public val endCurvature: Double,
+    ) : HorizontalElement() {
+        private val theta0: Double
+        private val a: Double
+        init {
+            require(listOf(startEastM, startNorthM, startBearingDeg, lengthM, startCurvature, endCurvature).all(Double::isFinite)) { "Values must be finite" }
+            require(lengthM > 0.0) { "Length must be positive" }
+            require(abs(startCurvature) <= 1.0 && abs(endCurvature) <= 1.0) { "Curvature beyond 1 m⁻¹ (radius under 1 m) is outside the supported range" }
+            theta0 = Math.toRadians(90.0 - startBearingDeg)
+            a = (endCurvature - startCurvature) / (2 * lengthM)
+        }
+
+        /** Signed curvature at [along]. */
+        public fun curvatureAt(along: Double): Double = startCurvature + (endCurvature - startCurvature) * along / lengthM
+
+        /** Total change of heading over the element, radians (+ left). */
+        public val deflectionRad: Double get() = (startCurvature + endCurvature) / 2 * lengthM
+
+        /** Local (start frame, x along the start tangent, y to the left) position at [s]: z(s) rotated by −θ₀. */
+        internal fun local(s: Double): Pair<Double, Double> {
+            val k0 = startCurvature
+            if (abs(a) * lengthM * lengthM < 1e-12) {
+                val phi = k0 * s
+                val (re, im) = if (abs(phi) < 1e-4) (s * (1 - phi * phi / 6)) to (s * (phi / 2 - phi * phi * phi / 24))
+                    else (sin(phi) / k0) to ((1 - cos(phi)) / k0)
+                // Leading correction from a·t²: i·a·∫t²·e^{iκ₀t} ≈ i·a·s³/3.
+                return re to (im + a * s * s * s / 3)
+            }
+            val b = k0 / (2 * a)
+            val phase = maxOf(k0 * k0, endCurvature * endCurvature) / (4 * abs(a))
+            if (phase <= 1e4) {
+                val g = kotlin.math.sqrt(2 * abs(a) / PI)
+                val (c0, s0) = Fresnel.cs(g * b); val (c1, s1) = Fresnel.cs(g * (s + b))
+                val f = kotlin.math.sqrt(PI / (2 * abs(a)))
+                val re = f * (c1 - c0); val im = (if (a > 0) 1.0 else -1.0) * f * (s1 - s0)
+                val p = -a * b * b
+                return (re * cos(p) - im * sin(p)) to (re * sin(p) + im * cos(p))
+            }
+            return gaussLegendre(s)
+        }
+
+        private fun gaussLegendre(s: Double): Pair<Double, Double> {
+            val turning = (abs(startCurvature) + abs(curvatureAt(s))) / 2 * s + abs(a) * s * s
+            val panels = maxOf(1, kotlin.math.ceil(turning / 0.25).toInt())
+            val h = s / panels
+            var re = 0.0; var im = 0.0
+            for (p in 0 until panels) {
+                val mid = (p + 0.5) * h
+                for (k in GL_X.indices) {
+                    val t = mid + GL_X[k] * h / 2
+                    val th = startCurvature * t + a * t * t
+                    re += GL_W[k] * cos(th); im += GL_W[k] * sin(th)
+                }
+            }
+            return (re * h / 2) to (im * h / 2)
+        }
+
+        override fun pointAt(along: Double, offset: Double): AlignmentPoint {
+            require(along.isFinite() && offset.isFinite())
+            val (x, y) = local(along)
+            val c = cos(theta0); val sn = sin(theta0)
+            val th = theta0 + startCurvature * along + a * along * along
+            val ue = cos(th); val un = sin(th)
+            return AlignmentPoint(startEastM + c * x - sn * y + un * offset, startNorthM + sn * x + c * y - ue * offset, bearing(ue, un), curvatureAt(along))
+        }
+
+        override fun project(eastM: Double, northM: Double): ElementProjection {
+            // Coarse sampling, then Newton on g(s) = (X(s) − P)·T(s), g′(s) = 1 − κ(s)·(P − X(s))·N(s), N the left normal.
+            val n = maxOf(32, kotlin.math.ceil((abs(startCurvature) + abs(endCurvature)) * lengthM).toInt() * 4).coerceAtMost(4096)
+            var best = 0.0; var bestD = Double.MAX_VALUE
+            for (i in 0..n) {
+                val s = lengthM * i / n; val q = pointAt(s)
+                val d = hypot(eastM - q.eastM, northM - q.northM)
+                if (d < bestD) { bestD = d; best = s }
+            }
+            var s = best
+            repeat(30) {
+                val q = pointAt(s); val b = Math.toRadians(q.bearingDeg)
+                val te = sin(b); val tn = cos(b)
+                val de = eastM - q.eastM; val dn = northM - q.northM
+                val g = -(de * te + dn * tn)
+                val nl = -tn * de + te * dn // (P − X)·N with N = (−tn, te)
+                val gp = 1 - q.curvature * nl
+                if (gp <= 0.0) return@repeat
+                val next = (s - g / gp).coerceIn(0.0, lengthM)
+                if (abs(next - s) < 1e-12 * maxOf(1.0, lengthM)) { s = next; return@repeat }
+                s = next
+            }
+            val q = pointAt(s); val b = Math.toRadians(q.bearingDeg)
+            val te = sin(b); val tn = cos(b)
+            val de = eastM - q.eastM; val dn = northM - q.northM
+            val off = de * tn - dn * te
+            val interior = s > 0.0 && s < lengthM
+            return ElementProjection(s, off, hypot(de, dn), interior, false)
+        }
+
+        override fun toString(): String = "Spiral(L=$lengthM, κ $startCurvature → $endCurvature)"
+
+        public companion object {
+            /** Entry spiral from a tangent (κ = 0) to a curve of [radiusM] turning left or right. */
+            public fun entry(startE: Double, startN: Double, bearingDeg: Double, lengthM: Double, radiusM: Double, turnsLeft: Boolean): Spiral =
+                Spiral(startE, startN, bearingDeg, lengthM, 0.0, (if (turnsLeft) 1.0 else -1.0) / radiusM)
+            /** Exit spiral from a curve of [radiusM] to a tangent. */
+            public fun exit(startE: Double, startN: Double, bearingDeg: Double, lengthM: Double, radiusM: Double, turnsLeft: Boolean): Spiral =
+                Spiral(startE, startN, bearingDeg, lengthM, (if (turnsLeft) 1.0 else -1.0) / radiusM, 0.0)
+
+            private val GL: Pair<DoubleArray, DoubleArray> = gaussLegendreNodes(16)
+            private val GL_X: DoubleArray get() = GL.first
+            private val GL_W: DoubleArray get() = GL.second
+
+            /** Nodes and weights of n-point Gauss–Legendre on [−1, 1], by Newton iteration on Pₙ (converged to 1e-15). */
+            internal fun gaussLegendreNodes(n: Int): Pair<DoubleArray, DoubleArray> {
+                val x = DoubleArray(n); val w = DoubleArray(n)
+                for (i in 0 until (n + 1) / 2) {
+                    var z = cos(PI * (i + 0.75) / (n + 0.5)); var pp: Double
+                    while (true) {
+                        var p1 = 1.0; var p2 = 0.0
+                        for (j in 1..n) { val p3 = p2; p2 = p1; p1 = ((2 * j - 1) * z * p2 - (j - 1) * p3) / j }
+                        pp = n * (z * p1 - p2) / (z * z - 1)
+                        val z1 = z; z = z1 - p1 / pp
+                        if (abs(z - z1) < 1e-15) break
+                    }
+                    x[i] = -z; x[n - 1 - i] = z
+                    w[i] = 2 / ((1 - z * z) * pp * pp); w[n - 1 - i] = w[i]
+                }
+                return x to w
+            }
+        }
+    }
+
     internal companion object {
         fun bearing(ue: Double, un: Double): Double {
             val b = Math.toDegrees(atan2(ue, un))
@@ -171,7 +322,7 @@ public class AlignmentStationOffset internal constructor(
 
 /**
  * A horizontal alignment made of connected [HorizontalElement]s, suitable for LandXML-style line and curve sequences.
- * Spirals are not yet supported (see the forward development report for the transition-curve design).
+ * Elements may be lines, circular arcs and clothoid spirals ([HorizontalElement.Spiral]).
  *
  * Continuity is checked, not enforced: [discontinuities] lists joints whose position gap exceeds [gapToleranceM] or
  * whose bearing changes by more than [deflectionToleranceDeg]. Stationing continues across a gap by element length.

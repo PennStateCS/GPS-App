@@ -126,3 +126,43 @@ class LandXmlSurfaceTest {
         }
     }
 }
+
+class LandXmlSpiralTest {
+    /** Line, clothoid entry spiral (INF → 300, ccw), written from geometry computed independently of the reader. */
+    private fun doc(spiralAttrs: String, endShift: Double = 0.0, piShift: Double = 0.0): String {
+        val sp = io.github.pennstatecs.geokit.survey.HorizontalElement.Spiral.entry(1100.0, 5000.0, 90.0, 60.0, 300.0, turnsLeft = true)
+        val e = sp.end
+        // PI: intersection of the start tangent (north = 5000) with the end tangent.
+        val b = Math.toRadians(e.bearingDeg)
+        val tBack = (e.northM - 5000.0) / kotlin.math.cos(b)
+        val piE = e.eastM - tBack * kotlin.math.sin(b) + piShift
+        return """<LandXML><Units><Metric linearUnit="meter"/></Units><Alignments><Alignment name="A" staStart="0"><CoordGeom>
+            <Line><Start>5000 1000</Start><End>5000 1100</End></Line>
+            <Spiral $spiralAttrs><Start>5000 1100</Start><PI>5000 $piE</PI><End>${e.northM + endShift} ${e.eastM}</End></Spiral>
+            </CoordGeom></Alignment></Alignments></LandXML>"""
+    }
+
+    @Test fun readsAClothoidSpiralAndChecksItAgainstEndAndPi() {
+        val a = LandXml.read(doc("""length="60" radiusStart="INF" radiusEnd="300" rot="ccw" spiType="clothoid"""")).alignments.single()
+        assertTrue(a.unsupported.toString(), a.isComplete)
+        val h = a.horizontal!!
+        assertTrue(h.isContinuous)
+        val sp = h.elements[1] as io.github.pennstatecs.geokit.survey.HorizontalElement.Spiral
+        assertEquals(0.0, sp.startCurvature, 0.0); assertEquals(1 / 300.0, sp.endCurvature, 1e-15)
+        assertEquals(160.0, h.lengthM, 1e-9)
+        assertThrows(IllegalArgumentException::class.java) {
+            LandXml.read(doc("""length="60" radiusStart="INF" radiusEnd="300" rot="ccw"""", endShift = 0.05))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LandXml.read(doc("""length="60" radiusStart="INF" radiusEnd="300" rot="ccw"""", piShift = 0.5))
+        }
+        assertThrows(IllegalArgumentException::class.java) { // wrong direction: End no longer matches
+            LandXml.read(doc("""length="60" radiusStart="INF" radiusEnd="300" rot="cw""""))
+        }
+    }
+
+    @Test fun otherSpiralTypesAreListedAsUnsupported() {
+        val a = LandXml.read(doc("""length="60" radiusStart="INF" radiusEnd="300" rot="ccw" spiType="bloss"""")).alignments.single()
+        assertEquals(listOf("Spiral(spiType=bloss)"), a.unsupported)
+    }
+}
