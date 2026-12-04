@@ -32,10 +32,10 @@ internal object Solids {
 }
 
 class MeshTopologyTest {
-    private fun with(faces: IntArray, v: DoubleArray = Solids.cubeV) = MeshTopology.analyze(TriangleMesh(v, faces))
+    private fun with(faces: IntArray, v: DoubleArray = Solids.cubeV) = MeshTopologyAnalysis.analyze(TriangleMesh(v, faces))
 
     @Test fun closedCube() {
-        val r = MeshTopology.analyze(Solids.cube())
+        val r = MeshTopologyAnalysis.analyze(Solids.cube())
         assertTrue(r.isClosed); assertTrue(r.isConsistentlyWound); assertTrue(r.supportsInsideOutside)
         assertEquals(18, r.manifoldEdgeCount); assertEquals(0, r.boundaryEdgeCount); assertEquals(1, r.componentCount)
         assertEquals(1.0, r.signedVolume!!, 1e-15); assertEquals(true, r.orientable)
@@ -53,14 +53,14 @@ class MeshTopologyTest {
         assertEquals(1, dup.duplicateFaceCount); assertEquals(listOf(12), dup.duplicateFaces); assertFalse(dup.supportsInsideOutside)
         val degenerate = with(Solids.cubeF + intArrayOf(0, 1, 1))
         assertEquals(1, degenerate.degenerateFaceCount); assertTrue(degenerate.isClosed)
-        val collinear = MeshTopology.analyze(TriangleMesh(doubleArrayOf(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0), intArrayOf(0, 1, 2)))
+        val collinear = MeshTopologyAnalysis.analyze(TriangleMesh(doubleArrayOf(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0), intArrayOf(0, 1, 2)))
         assertEquals(1, collinear.degenerateFaceCount); assertEquals(0, collinear.componentCount); assertFalse(collinear.isClosed)
     }
 
     @Test fun componentsNonManifoldAndIsolated() {
         val two = TriangleMesh(Solids.cubeV + Solids.cubeV.mapIndexed { k, x -> if (k % 3 == 0) x + 5 else x },
             Solids.cubeF + Solids.cubeF.map { it + 8 })
-        val r2 = MeshTopology.analyze(two)
+        val r2 = MeshTopologyAnalysis.analyze(two)
         assertEquals(2, r2.componentCount); assertTrue(r2.isClosed); assertEquals(2.0, r2.signedVolume!!, 1e-14)
         val fin = with(Solids.cubeF + intArrayOf(0, 1, 8), Solids.cubeV + doubleArrayOf(0.5, -1.0, 0.0))
         assertEquals(1, fin.nonManifoldEdgeCount); assertNull(fin.orientable); assertFalse(fin.isClosed)
@@ -80,17 +80,17 @@ class MeshTopologyTest {
             for (i in tri1 + tri2) f.add(local.getValue(i))
         }
         val mesh = TriangleMesh(v.toDoubleArray(), f.toIntArray())
-        val byIndex = MeshTopology.analyze(mesh)
+        val byIndex = MeshTopologyAnalysis.analyze(mesh)
         assertFalse(byIndex.isClosed); assertEquals(24, byIndex.boundaryEdgeCount); assertEquals(6, byIndex.componentCount)
-        val welded = MeshTopology.analyze(mesh, weldToleranceM = 1e-6)
+        val welded = MeshTopologyAnalysis.analyze(mesh, weldToleranceM = 1e-6)
         assertTrue(welded.isClosed); assertTrue(welded.supportsInsideOutside); assertEquals(1.0, welded.signedVolume!!, 1e-8)
         // Exactly coincident copies are counted.
-        val exact = MeshTopology.analyze(TriangleMesh(Solids.cubeV + Solids.cubeV, Solids.cubeF))
+        val exact = MeshTopologyAnalysis.analyze(TriangleMesh(Solids.cubeV + Solids.cubeV, Solids.cubeF))
         assertEquals(8, exact.coincidentVertexCount)
     }
 
     @Test fun largeProjectedCoordinates() {
-        val r = MeshTopology.analyze(Solids.cube(10.0, 500_000.0, 4_500_000.0, 300.0))
+        val r = MeshTopologyAnalysis.analyze(Solids.cube(10.0, 500_000.0, 4_500_000.0, 300.0))
         assertTrue(r.supportsInsideOutside); assertEquals(1000.0, r.signedVolume!!, 1e-6)
     }
 }

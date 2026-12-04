@@ -7,10 +7,54 @@ public final class io/github/pennstatecs/geokit/models/analysis/ClosestFeature :
 	public static fun values ()[Lio/github/pennstatecs/geokit/models/analysis/ClosestFeature;
 }
 
-public final class io/github/pennstatecs/geokit/models/analysis/MeshTopology {
-	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/MeshTopology;
+public final class io/github/pennstatecs/geokit/models/analysis/DirectedSurfaceDistances {
+	public final fun distances ()[D
+	public final fun getCoverage ()D
+	public final fun getMatchedCount ()I
+	public final fun getMaxM ()Ljava/lang/Double;
+	public final fun getMeanM ()Ljava/lang/Double;
+	public final fun getRmsM ()Ljava/lang/Double;
+	public final fun getSampleCount ()I
+	public final fun getToleranceM ()D
+	public final fun getUnmatchedCount ()I
+	public final fun getWithinToleranceFraction ()D
+	public final fun percentile (D)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/MeshComparison {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/MeshComparison;
+	public final fun compare (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Lio/github/pennstatecs/geokit/models/analysis/MeshComparisonOptions;Lkotlin/jvm/functions/Function0;)Lio/github/pennstatecs/geokit/models/analysis/MeshComparisonResult;
+	public static synthetic fun compare$default (Lio/github/pennstatecs/geokit/models/analysis/MeshComparison;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Lio/github/pennstatecs/geokit/models/analysis/MeshComparisonOptions;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/analysis/MeshComparisonResult;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/MeshComparisonOptions {
+	public fun <init> (IJDD)V
+	public synthetic fun <init> (IJDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getMaxDistanceM ()D
+	public final fun getSamplesPerDirection ()I
+	public final fun getSeed ()J
+	public final fun getToleranceM ()D
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/MeshComparisonResult {
+	public final fun getApproximateHausdorffM ()Ljava/lang/Double;
+	public final fun getChamferM ()Ljava/lang/Double;
+	public final fun getHausdorffExceedsSearch ()Z
+	public final fun getOptions ()Lio/github/pennstatecs/geokit/models/analysis/MeshComparisonOptions;
+	public final fun getReferenceToTest ()Lio/github/pennstatecs/geokit/models/analysis/DirectedSurfaceDistances;
+	public final fun getRmsM ()Ljava/lang/Double;
+	public final fun getTestToReference ()Lio/github/pennstatecs/geokit/models/analysis/DirectedSurfaceDistances;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/MeshSampling {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/MeshSampling;
+	public final fun areaWeighted (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;IJ)Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/MeshTopologyAnalysis {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyAnalysis;
 	public final fun analyze (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyReport;
-	public static synthetic fun analyze$default (Lio/github/pennstatecs/geokit/models/analysis/MeshTopology;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyReport;
+	public static synthetic fun analyze$default (Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyAnalysis;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyReport;
 }
 
 public final class io/github/pennstatecs/geokit/models/analysis/MeshTopologyReport {
@@ -125,6 +169,11 @@ public final class io/github/pennstatecs/geokit/models/analysis/SurfaceDistance 
 	public final fun getDistance ()D
 	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 	public final fun getSignedDistance ()Ljava/lang/Double;
+	public final fun getTriangleIndex ()I
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/SurfaceSample {
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 	public final fun getTriangleIndex ()I
 }
 

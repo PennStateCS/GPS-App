@@ -45,11 +45,11 @@ public class SignedSurfaceDistance internal constructor(
  * [SignUnavailableReason.UNSUPPORTED_TOPOLOGY]. For open surfaces, [SurfaceComparison] gives a local face-normal offset
  * where the closest point is interior to a face.
  *
- * Immutable and thread-safe after construction. [weldToleranceM] has the same meaning as in [MeshTopology.analyze].
+ * Immutable and thread-safe after construction. [weldToleranceM] has the same meaning as in [MeshTopologyAnalysis.analyze].
  */
 public class PseudoNormalSignedDistance(public val index: MeshSpatialIndex, public val weldToleranceM: Double? = null) {
-    public val report: MeshTopologyReport = MeshTopology.analyze(index.mesh, weldToleranceM)
-    private val rep = MeshTopology.representatives(index.mesh, weldToleranceM)
+    public val report: MeshTopologyReport = MeshTopologyAnalysis.analyze(index.mesh, weldToleranceM)
+    private val rep = MeshTopologyAnalysis.representatives(index.mesh, weldToleranceM)
     private val faceN: Array<MeshPoint?>
     private val edgeN = HashMap<Long, MeshPoint>()
     private val vertexN = HashMap<Int, MeshPoint>()
@@ -65,7 +65,7 @@ public class PseudoNormalSignedDistance(public val index: MeshSpatialIndex, publ
                 val n = faceN[t] ?: continue
                 val ids = IntArray(3) { rep[f[3 * t + it]] }
                 for (k in 0..2) {
-                    val key = MeshTopology.edgeKey(ids[k], ids[(k + 1) % 3])
+                    val key = MeshTopologyAnalysis.edgeKey(ids[k], ids[(k + 1) % 3])
                     edgeN[key] = (edgeN[key] ?: MeshPoint(0.0, 0.0, 0.0)) + n
                     // Angle of this face at vertex k.
                     val p = mesh.vertex(ids[k]); val a = mesh.vertex(ids[(k + 1) % 3]) - p; val b = mesh.vertex(ids[(k + 2) % 3]) - p
@@ -94,7 +94,7 @@ public class PseudoNormalSignedDistance(public val index: MeshSpatialIndex, publ
         if (near.distance == 0.0) return result(null, SignUnavailableReason.ON_SURFACE)
         val normal: MeshPoint? = when (feature) {
             ClosestFeature.FACE -> faceN[t]
-            ClosestFeature.EDGE -> { val k = small.indexOf(true); edgeN[MeshTopology.edgeKey(ids[(k + 1) % 3], ids[(k + 2) % 3])] }
+            ClosestFeature.EDGE -> { val k = small.indexOf(true); edgeN[MeshTopologyAnalysis.edgeKey(ids[(k + 1) % 3], ids[(k + 2) % 3])] }
             ClosestFeature.VERTEX -> vertexN[ids[w.indices.maxBy { w[it] }]]
         }
         val d = point - near.point

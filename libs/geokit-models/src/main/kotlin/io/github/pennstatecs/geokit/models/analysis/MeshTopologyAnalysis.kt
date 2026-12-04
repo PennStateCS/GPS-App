@@ -57,7 +57,7 @@ public class MeshTopologyReport internal constructor(
     }
 }
 
-public object MeshTopology {
+public object MeshTopologyAnalysis {
     /** Analyse [mesh]. [weldToleranceM] null analyses by index; otherwise vertices within that distance are merged for analysis. */
     public fun analyze(mesh: TriangleMesh, weldToleranceM: Double? = null): MeshTopologyReport =
         Analysis(mesh, weldToleranceM).report
