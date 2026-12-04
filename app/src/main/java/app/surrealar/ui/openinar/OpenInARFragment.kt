@@ -4247,11 +4247,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setTitle("Registration calculation").setMessage(message)
             .setNeutralButton("Details") { _,_ ->
                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Registration details")
-                    .setItems(arrayOf("Point residuals","Uncertainty and quality","Diagnostic report")) { _,index ->
+                    .setItems(arrayOf("Point residuals","Uncertainty and quality","Diagnostic report","Suggest control points")) { _,index ->
                         when(index) {
                             0 -> showRegistrationResiduals(controller,result,vertical)
                             1 -> showRegistrationQuality(controller,result)
-                            else -> showRegistrationDiagnosticReport(result,vertical)
+                            2 -> showRegistrationDiagnosticReport(result,vertical)
+                            else -> showRegistrationCandidates(id,controller,result.heading?.transform)
                         }
                     }.show()
             }
@@ -4259,6 +4260,37 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             .setPositiveButton("Preview solution") { _,_ ->
                 selectRegistrationSolution(id,controller,result,placement,originalMove,originalScale,originalPairs,vertical)
             }.show()
+    }
+
+    /** Advisory, read-only: ranks unpaired eligible survey points; never pairs or changes placement. */
+    private fun showRegistrationCandidates(id:String,controller:SurveyReferenceController,correction:HeadingTransform?) {
+        val snap=try { snapshotRegistration(id,controller) } catch(e:IllegalArgumentException) {
+            showMoveMessage(e.message ?: "Invalid controls");return
+        } ?: run { showMoveMessage("Current tracked placement unavailable");return }
+        // The anchor positions the model; it is not a surveyed model feature, so it is never suggested.
+        val anchorId=moveItem(id)?.coordinate?.id
+        val references=lastDbItems.map { it.coordinate.copy() }.filter { it.id!=anchorId }
+        val issues=references.associate { it.id to controller.issue(it) }
+        val targets=references.filter { issues[it.id]==null }.associate { point ->
+            point.id to controller.origin.toEnu(point.latitude,point.longitude,point.altitude)
+                .let { io.github.pennstatecs.geokit.ar.calibration.CalibrationPoint(it[0],it[1],it[2]) }
+        }
+        val names=references.associate { it.id to it.name }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val text=try {
+                withContext(Dispatchers.Default) {
+                    RegistrationCandidateSuggestions.format(RegistrationCandidateSuggestions.rank(snap.inputs.fit,
+                        snap.inputs.check,references,{ issues[it.id] },{ targets.getValue(it.id) },correction),names)
+                }
+            } catch(e:IllegalArgumentException) {
+                showMoveMessage(e.message ?: "Suggestions unavailable");return@launch
+            }
+            if(!registrationStillMatches(id,controller,snap)) { showMoveMessage("Controls changed; try again");return@launch }
+            val ctx=context ?: return@launch
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle("Control point suggestions").setMessage(text)
+                .setPositiveButton("Close",null).show()
+        }
     }
 
     private fun showRegistrationDiagnosticReport(result:RegistrationAssessment.Result,

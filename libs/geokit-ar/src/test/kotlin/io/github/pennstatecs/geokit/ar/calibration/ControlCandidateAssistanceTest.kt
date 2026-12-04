@@ -101,4 +101,16 @@ class ControlCandidateAssistanceTest {
         assertEquals(SuggestedRole.FIT, s.role)
         assertTrue(Reason.REMOVES_CRITICAL_CONTROL in s.reasons)
     }
+
+    @Test fun `a millimetre neighbour does not count as fixing critical controls`() {
+        // Two heading controls are both critical. A third 1 mm from one of them makes their redundancy nonzero but
+        // negligible, so it is reported as redundant; a well-separated third control is worth fitting.
+        val fit = controls(p(0.0, 0.0), p(10.0, 0.0))
+        val ranked = ControlCandidateAssistance.rank(Model.HEADING, fit, check,
+            listOf(Candidate("mm", p(10.0, 0.001)), Candidate("wide", p(30.0, 25.0))))
+        assertEquals(SuggestedRole.FIT, ranked.single { it.id == "wide" }.role)
+        val mm = ranked.single { it.id == "mm" }
+        assertEquals(SuggestedRole.NONE, mm.role)
+        assertEquals(listOf(Reason.REDUNDANT_NEAR_EXISTING), mm.reasons)
+    }
 }

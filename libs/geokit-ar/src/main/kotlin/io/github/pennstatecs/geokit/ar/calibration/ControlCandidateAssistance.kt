@@ -22,7 +22,7 @@ import kotlin.math.ln
  * then candidate id for determinism. Gains below 1 % are ignored. A candidate that fixes no current weakness is
  * suggested as an independent check (farthest from existing controls first) unless it is clustered with an existing
  * control, in which case it is reported as redundant. A clustered candidate is suggested as a fit control only when it
- * makes the model solvable or removes a critical control.
+ * makes the model solvable, or when every formerly critical control reaches the minimum local redundancy.
  */
 public object ControlCandidateAssistance {
     /** An existing surveyed point. [approximateSource] is its expected model-frame position; it is not a pairing. */
@@ -112,9 +112,14 @@ public object ControlCandidateAssistance {
 
             val redundant = existing.isNotEmpty() && (nearest == 0.0 ||
                 (extent > 0.0 && nearest < criteria.clusterFraction * extent))
-            // A control next to an existing one is only worth fitting when it fixes identifiability or a critical
-            // control (adding a neighbour to a critical control is the redundancy remedy itself).
-            if (redundant && solvableGain == 0.0 && criticalGain <= 0.0) reasons.clear()
+            // A control next to an existing one is only worth fitting when it fixes identifiability, or when every
+            // formerly critical control becomes adequately controlled (adding a neighbour to a critical control is the
+            // redundancy remedy itself; a negligible baseline only makes the redundancy nonzero, not useful).
+            val criticalIds = before?.findings?.firstOrNull {
+                it.type == ControlGeometryAssessment.FindingType.CRITICAL_CONTROL }?.ids.orEmpty()
+            val criticalResolvedWell = criticalIds.isNotEmpty() && criticalIds.all { id ->
+                (after.influence.firstOrNull { it.id == id }?.localRedundancy ?: 0.0) >= criteria.minLocalRedundancy }
+            if (redundant && solvableGain == 0.0 && !criticalResolvedWell) reasons.clear()
             val role = when {
                 reasons.isNotEmpty() -> SuggestedRole.FIT
                 redundant -> { reasons += Reason.REDUNDANT_NEAR_EXISTING; SuggestedRole.NONE }
