@@ -359,6 +359,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private var frameMoveAnchor: FloatArray? = null
     /** Session-only moves per coordinate id, on top of the saved placement; gone when AR closes (main thread). */
     private val sessionMoves get() = moveSession.sessionMoves
+    // A session-only adjustment must never be rebound to a later imported database generation.
+    private val moveGenerations = mutableMapOf<String, String>()
+    private var moveStartSequence = 0L
     /** The "save to point" confirmation while it shows (main thread). */
     private var moveConfirmDialog: androidx.appcompat.app.AlertDialog? = null
     private var moveTicker: kotlinx.coroutines.Job? = null
@@ -1478,6 +1481,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         moveTargetId = null
         moveFrame = null
         sessionMoves.clear()
+        moveGenerations.clear()
+        moveStartSequence++
         testCube = null; testCubeRequested = false
         DiagnosticsLogger.i(DIAG, "AR screen closed ar=${arId ?: "unknown"} " +
             "anchors=${geoAnchors.size} modelPoses=${arRenderSnapshot?.modelPoses?.size ?: 0} items=${geoItems.size}")
@@ -3698,12 +3703,13 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val modelId = item.modelId ?: return
         val path = item.modelFilePath ?: return
         val hash = filamentRenderer?.indexedModelFingerprint(id, path) ?: return
+        val generation = moveGenerations[id] ?: return
         RegistrationDraftStore.checkpoint(appContext, item.coordinate.copy(), modelId, hash,
             RegistrationArchive.snapshotPairs(controller),
             if (includePlacement && !moveSession.hasPendingSave(id)) {
                 RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
                     RegistrationPlacementDraft.State(moveSession.sessionMove(id),precisionMove.snapshotHistory()))
-            } else null)
+            } else null, generation)
     }
 
     private fun showRegistrationStorageOptions(id: String) {
@@ -3784,6 +3790,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             !hasLiveStoredAnchor(id)) {showMoveMessage("Current tracked model changed");return@launch}
                         val restoreAnchor=latest.coordinate.copy()
                         val restoreBase=latest.placement
+                        val restoreGeneration = if (draft && record.has("sessionPlacement")) {
+                            val generation = moveGenerations[id] ?: error("Missing editing generation")
+                            check(viewModel.registrationGeneration() == generation) { "Database changed; reopen AR" }
+                            RegistrationDraftStore.requireGeneration(record,generation)
+                            generation
+                        } else null
                         val recovered=if(draft && record.has("sessionPlacement")) RegistrationPlacementDraft.decode(
                             record.getJSONObject("sessionPlacement"),restoreBase,restoreAnchor.updatedAt,priorScale) else null
                         val referenceSnapshot=lastDbItems.map{it.coordinate.copy()}
@@ -3795,8 +3807,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                                 restoreAltitudeMode,referenceSnapshot){operationJob?.ensureActive()}
                         }
                         val currentFileHash=withContext(Dispatchers.IO){RegistrationArchive.sha256(java.io.File(path)){operationJob?.ensureActive()}}
+                        val generationCurrent = restoreGeneration == null ||
+                            viewModel.registrationGeneration() == restoreGeneration
                         val latestAfter=moveItem(id)
-                        if(latestAfter==null || surveyReferences !== priorController ||
+                        if(!generationCurrent || latestAfter==null || surveyReferences !== priorController ||
                             priorController?.manager?.snapshot() != priorPairs || moveTargetId!=id || moveSession.isConfirming ||
                             moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id) || moveSession.sessionMove(id)!=priorMove ||
                             precisionMove.gestureInProgress || precisionMove.snapshotHistory()!=priorHistory || arModelScale!=priorScale || latestAfter.placement!=restoreBase ||
@@ -4777,9 +4791,39 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
 
     /** Enters Move mode for [coordId]'s model (from the pin sheet's "Move model"). */
     private fun startModelMove(coordId: String) {
+        val sequence = ++moveStartSequence
+        if (coordId == TEST_CUBE_ID) {
+            startModelMoveWithGeneration(coordId, null)
+            return
+        }
+        val initial = moveItem(coordId)?.coordinate?.copy() ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val generation = viewModel.registrationGeneration()
+                if (_binding == null || sequence != moveStartSequence) return@launch
+                if (moveItem(coordId)?.coordinate != initial) {
+                    showMoveMessage("Point changed; reopen Move model")
+                    return@launch
+                }
+                val previous = moveGenerations[coordId]
+                if (previous != null && previous != generation && !moveSession.sessionMove(coordId).isZero) {
+                    showMoveMessage("Database changed; reopen AR before editing this placement")
+                    return@launch
+                }
+                startModelMoveWithGeneration(coordId, generation)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                if (_binding != null && sequence == moveStartSequence)
+                    showMoveMessage("Could not verify coordinate database generation")
+            }
+        }
+    }
+
+    private fun startModelMoveWithGeneration(coordId: String, generation: String?) {
         if(RegistrationDraftStore.saveInProgress(coordId) || moveSession.hasPendingSave(coordId)){showMoveMessage("Placement save in progress");return}
         val item = moveItem(coordId) ?: run { showMoveMessage("This point's model isn't in AR right now"); return }
         if (moveTargetId != null) endModelMove(restore = false, reason = "switched")
+        if (generation != null) moveGenerations[coordId] = generation
         moveSession.start(coordId)
         filamentRenderer?.protectGeometry(coordId)
         registrationCriteria = try { RegistrationCriteriaStore.load(requireContext(),coordId) }
@@ -4907,11 +4951,12 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 val modelId=item?.modelId
                 val hash=path?.let { filamentRenderer?.indexedModelFingerprint(req.id,it) }
                 precisionMove.finishGesture(req.move)
-                val journal=if(appContext!=null && item!=null && modelId!=null && hash!=null) {
+                val generation = moveGenerations[req.id]
+                val journal=if(appContext!=null && item!=null && modelId!=null && hash!=null && generation!=null) {
                     RegistrationDraftStore.SaveJournal(appContext,item.coordinate.copy(),modelId,hash,
                         surveyReferences?.let(RegistrationArchive::snapshotPairs).orEmpty(),
                         RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
-                            RegistrationPlacementDraft.State(req.move,precisionMove.snapshotHistory())))
+                            RegistrationPlacementDraft.State(req.move,precisionMove.snapshotHistory())),generation)
                 } else null
                 leaveMoveMode()
                 // The move is now a pending save: the model stays where it is on screen.
@@ -5360,6 +5405,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         // Session moves and Move mode only for points that still have a model.
         val modelIds = items.filter { it.modelFilePath != null }.mapTo(HashSet()) { it.coordinate.id }
         sessionMoves.keys.retainAll(modelIds)
+        moveGenerations.keys.retainAll(modelIds)
         moveTargetId?.let { if (it !in modelIds) endModelMove(restore = false, reason = "point removed") }
 
         // Free the cached GLBs of coordinates that were deleted or lost their model link.

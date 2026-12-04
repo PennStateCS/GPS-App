@@ -206,4 +206,18 @@ class SaveModelMoveUseCaseTest {
         assertNull(save.receipt(id))
         assertEquals(before,repo.store.single())
     }
+    @Test fun generationGuardRejectsIdenticalRestoredCoordinate() = runTest {
+        val before = point().copy(updatedAt=42L)
+        val repo = FakeCoordinateRepository(listOf(before))
+        val save = SaveModelMoveUseCase(repo)
+        val generation = save.registrationGeneration()
+        repo.mergeBackup(listOf(before))
+        val operation = java.util.UUID.randomUUID().toString()
+        assertTrue(runCatching {
+            save.saveJournaled(operation,before,ModelMove(eastM=1f),0f,42L,generation)
+        }.isFailure)
+        assertNull(save.receipt(operation))
+        assertEquals(before,repo.store.single())
+    }
+
 }

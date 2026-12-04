@@ -21,9 +21,9 @@ internal object RegistrationDraftStore {
     private val dispatcher = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private data class Checkpoint(val context:Context,val anchor:CoordinateEntity,val modelId:String,
-        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint?)
+        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint?,val generation:String?)
     internal data class SaveJournal(val context:Context,val anchor:CoordinateEntity,val modelId:String,
-        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint)
+        val hash:String,val pairs:List<RegistrationArchive.CapturedPair>,val placement:PlacementCheckpoint,val generation:String)
     internal data class PlacementCheckpoint(val base:ModelPlacement,val globalScale:Float,
         val state:RegistrationPlacementDraft.State) {
         fun detached() = copy(state=state.copy(history=PrecisionMoveEditor.History(
@@ -42,8 +42,8 @@ internal object RegistrationDraftStore {
     }
 
     fun checkpoint(context: Context, anchor: CoordinateEntity, modelId: String, hash: String,
-        pairs: List<RegistrationArchive.CapturedPair>, placement:PlacementCheckpoint?=null) {
-        val next=Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),placement?.detached())
+        pairs: List<RegistrationArchive.CapturedPair>, placement:PlacementCheckpoint?=null,generation:String?=null) {
+        val next=Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),placement?.detached(),generation)
         val launchWorker=synchronized(lock) {
             // Replacing a pending value also replaces an older write with a deletion, or vice versa.
             if(anchor.id in saving) return
@@ -83,6 +83,7 @@ internal object RegistrationDraftStore {
             }
             else {
                 val record=RegistrationArchive.draft(next.anchor,next.modelId,next.hash,next.pairs)
+                next.generation?.let { record.put("databaseGeneration",it) }
                 next.placement?.let { p ->
                     record.put("sessionPlacement",RegistrationPlacementDraft.encode(
                         p.base,next.anchor.updatedAt,p.globalScale,p.state))
@@ -119,7 +120,7 @@ internal object RegistrationDraftStore {
      * must be reconciled, not silently replaced.
      */
     suspend fun prepareSave(context:Context,anchor:CoordinateEntity,modelId:String,hash:String,
-        pairs:List<RegistrationArchive.CapturedPair>,placement:PlacementCheckpoint,operationId:String) =
+        pairs:List<RegistrationArchive.CapturedPair>,placement:PlacementCheckpoint,operationId:String,generation:String?=null) =
         withContext(dispatcher) {
             require(saveInProgress(anchor.id))
             require(java.util.UUID.fromString(operationId).toString()==operationId)
@@ -128,7 +129,8 @@ internal object RegistrationDraftStore {
             val previous=if(exists(target)) read(context,anchor.id) else null
             require(previous?.has("pendingSave")!=true) { "Previous placement save must be reconciled" }
             val record=RegistrationArchive.draft(anchor,modelId,hash,pairs)
-            if(pairs.isEmpty() && previous!=null &&
+            generation?.let { record.put("databaseGeneration",it) }
+            if(pairs.isEmpty() && previous!=null && previous.optString("databaseGeneration", "") == (generation ?: "") &&
                 runCatching { RegistrationArchive.validateIdentity(previous,anchor,modelId,hash) }.isSuccess)
                 record.put("pairs",previous.getJSONArray("pairs"))
             record.put("sessionPlacement",RegistrationPlacementDraft.encode(
@@ -139,22 +141,25 @@ internal object RegistrationDraftStore {
 
     /** Receipt lookup must be authoritative. A database read failure must propagate, never
      * masquerade as absence of a receipt. Reconciliation never applies an adjustment. */
-    suspend fun reconcileSave(context:Context,id:String,receiptLookup:suspend (String)->Boolean):JSONObject? {
+    suspend fun reconcileSave(context:Context,id:String,generationCheck:(suspend () -> String)?=null,receiptLookup:suspend (String)->Boolean):JSONObject? {
         check(claimSave(id)) { "Placement save in progress" }
-        try { return reconcileClaimedSave(context,id,receiptLookup) }
+        try { return reconcileClaimedSave(context,id,generationCheck,receiptLookup) }
         finally { releaseSave(id) }
     }
 
-    suspend fun reconcileClaimedSave(context:Context,id:String,receiptLookup:suspend (String)->Boolean):JSONObject? {
+    suspend fun reconcileClaimedSave(context:Context,id:String,generationCheck:(suspend () -> String)?=null,receiptLookup:suspend (String)->Boolean):JSONObject? {
             check(saveInProgress(id))
             val record=withContext(dispatcher) {
                 synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
                 if(exists(file(context,id))) read(context,id) else null
             } ?: return null
+            if (generationCheck != null && (record.has("sessionPlacement") || record.has("pendingSave")))
+                requireGeneration(record,generationCheck())
             if(!record.has("pendingSave")) return record
             val operation=record.get("pendingSave") as? String ?: error("Invalid operation ID")
             require(java.util.UUID.fromString(operation).toString()==operation)
             val committed=receiptLookup(operation)
+            if (generationCheck != null) requireGeneration(record,generationCheck())
             return withContext(dispatcher) {
                 val target=file(context,id)
                 val latest=read(context,id)
@@ -170,6 +175,12 @@ internal object RegistrationDraftStore {
                     latest
                 }
             }
+    }
+
+    internal fun requireGeneration(record:JSONObject,generation:String) {
+        check(record.opt("databaseGeneration") == generation) {
+            "Draft belongs to an earlier or unknown database generation; recover controls from calibration history instead"
+        }
     }
 
     /** Explicit deletion only. Pending or unreadable journals may contain the sole operation ID. */

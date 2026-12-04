@@ -141,8 +141,10 @@ class OpenInARViewModel @Inject constructor(
 
     internal class PlacementSaveOutcomeUnknown(cause:Throwable):IllegalStateException("Save outcome unknown; reopen AR and resume draft",cause)
 
+    internal suspend fun registrationGeneration(): String = saveModelMoveUseCase.registrationGeneration()
+
     internal suspend fun reconcilePlacementDraft(context:android.content.Context,id:String):org.json.JSONObject? =
-        RegistrationDraftStore.reconcileSave(context,id) { op ->
+        RegistrationDraftStore.reconcileSave(context,id,::registrationGeneration) { op ->
             saveModelMoveUseCase.receipt(op)?.let {
                 check(it.coordinateId==id) { "Receipt belongs to another point" };true
             } ?: false
@@ -162,23 +164,28 @@ class OpenInARViewModel @Inject constructor(
                 try {
                     // Refuse to overwrite unresolved operations. A successful reconciliation
                     // of an earlier operation is not authorization to replay its adjustment.
+                    check(registrationGeneration() == journal.generation) { "Coordinate database generation changed; reopen AR" }
                     RegistrationDraftStore.prepareSave(journal.context,journal.anchor,journal.modelId,
-                        journal.hash,journal.pairs,journal.placement,operation)
+                        journal.hash,journal.pairs,journal.placement,operation,journal.generation)
                     prepared=true
                     val receipt=saveModelMoveUseCase.saveJournaled(operation,
                         journal.anchor.toDomain(),request.move,fallbackYawDeg,
-                        maxOf(System.currentTimeMillis(),request.startedAtMs))
+                        maxOf(System.currentTimeMillis(),request.startedAtMs),journal.generation)
                     // Commit is authoritative even if cleanup fails; the journal remains recoverable.
                     runCatching {
-                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id) { op ->
+                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id,::registrationGeneration) { op ->
                             check(op==operation);true
                         }
                     }.onFailure { DiagnosticsLogger.e(DIAG_MOVE,"Placement committed; journal cleanup deferred",it) }
+                    check(registrationGeneration() == journal.generation) { "Coordinate database generation changed during save" }
                     Result.success(receipt.committedRevision)
                 } catch(e:Exception) {
                     // A failed transaction may be ambiguous at the caller boundary. Resolve
                     // only from the durable receipt; leave the journal intact on read failure.
-                    val receipt=try { saveModelMoveUseCase.receipt(operation) }
+                    val receipt=try {
+                        check(registrationGeneration() == journal.generation) { "Coordinate database generation changed; reopen AR" }
+                        saveModelMoveUseCase.receipt(operation)
+                    }
                     catch(readError:Exception) {
                         DiagnosticsLogger.e(DIAG_MOVE,"Placement save outcome unknown; reconcile draft",readError)
                         return@withContext Result.failure(PlacementSaveOutcomeUnknown(readError))
@@ -186,7 +193,7 @@ class OpenInARViewModel @Inject constructor(
                     if(receipt!=null && receipt.coordinateId!=id)
                         return@withContext Result.failure(PlacementSaveOutcomeUnknown(e))
                     if(prepared) runCatching {
-                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id) { op ->
+                        RegistrationDraftStore.reconcileClaimedSave(journal.context,id,::registrationGeneration) { op ->
                             check(op==operation); receipt!=null
                         }
                     }.onFailure { DiagnosticsLogger.e(DIAG_MOVE,"Placement journal cleanup deferred",it) }

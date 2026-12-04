@@ -294,4 +294,39 @@ class RegistrationArchiveTest {
         assertTrue(RegistrationDraftStore.discard(ctx,point.id))
     }
 
+    @Test fun generationMismatchPreservesUnresolvedJournalWithoutReceiptLookup() = kotlinx.coroutines.runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val point = anchor.copy(id="generation-mismatch",updatedAt=42L)
+        val state = RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        val operation = java.util.UUID.randomUUID().toString()
+        val generation = java.util.UUID.randomUUID().toString()
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),
+                RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state),operation,generation)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        var lookedUp = false
+        assertTrue(runCatching {
+            RegistrationDraftStore.reconcileSave(ctx,point.id,{ "different" }) {
+                lookedUp = true
+                false
+            }
+        }.isFailure)
+        assertFalse(lookedUp)
+        val record = requireNotNull(RegistrationDraftStore.reconcileSave(ctx,point.id,{ generation }) {
+            assertEquals(operation,it)
+            false
+        })
+        assertEquals(generation,record.getString("databaseGeneration"))
+        assertTrue(record.has("sessionPlacement"))
+        assertTrue(RegistrationDraftStore.discard(ctx,point.id))
+    }
+
+    @Test fun legacyPlacementHasNoVerifiedDatabaseGeneration() {
+        assertTrue(runCatching {
+            RegistrationDraftStore.requireGeneration(org.json.JSONObject(),"current")
+        }.isFailure)
+    }
+
 }
