@@ -18,4 +18,14 @@ class RegistrationDiagnosticReportTest {
         assertTrue(report.contains("Configured acceptance criteria — enforced"))
         assertTrue(report.contains("Other diagnostics"))
     }
+
+    @Test fun geometryGuidanceIsReportedPerSolvedModel() {
+        val p=CalibrationPoint(0.0,0.0,0.0)
+        val report=RegistrationDiagnosticReport.format(RegistrationAssessment.calculate(listOf(ControlPoint("a",p,p)),
+            emptyList(),.1,RegistrationQuality.Criteria()))
+        assertTrue(report,report.contains("Control geometry by registration model"))
+        assertTrue(report,report.contains("Translation only: solvable, geometrically weak"))
+        assertTrue(report,report.contains("Translation + heading: cannot be determined from these controls"))
+        assertTrue(report,report.contains("Add an independent check control"))
+    }
 }

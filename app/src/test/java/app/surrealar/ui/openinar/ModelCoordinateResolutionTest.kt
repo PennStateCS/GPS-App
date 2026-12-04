@@ -63,4 +63,20 @@ class ModelCoordinateResolutionTest {
             catch (_: IllegalArgumentException) {}
         }
     }
+
+    @Test fun footprintResolvesAllEightLocalBoxCornersOrIsEmpty() {
+        val matrix = ResolvedModelTransform(bounds, ModelPlacement(placementOrigin = ModelPlacementOrigin.ORIGIN,
+            yawDeg = 30f, moveEastM = 5f), 1f).correctionMatrix()
+        assertTrue(adapter(matrix).footprint().isEmpty())
+        val box = io.github.pennstatecs.geokit.models.mesh.MeshBox(MeshPoint(-1.0, -2.0, -3.0), MeshPoint(3.0, 4.0, 5.0))
+        val r = ModelCoordinateResolution("v1", "site", matrix, anchor, anchor, box)
+        val footprint = r.footprint()
+        assertEquals(8, footprint.size)
+        val expected = listOf(-1.0, 3.0).flatMap { x -> listOf(-2.0, 4.0).flatMap { y -> listOf(-3.0, 5.0).map { z ->
+            r.resolve(MeshPoint(x, y, z)) } } }
+        // Same set of corners, independent of enumeration order.
+        for (e in expected) assertTrue(footprint.any { f ->
+            kotlin.math.abs(f.eastM - e.eastM) < 1e-9 && kotlin.math.abs(f.northM - e.northM) < 1e-9 &&
+                kotlin.math.abs(f.upM - e.upM) < 1e-9 })
+    }
 }

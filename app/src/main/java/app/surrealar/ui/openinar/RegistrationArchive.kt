@@ -18,6 +18,12 @@ import java.security.MessageDigest
 /** Explicitly saved local archive; contains private survey coordinates. Never add to ordinary diagnostics. */
 internal object RegistrationArchive {
     const val VERSION = 1
+    /** Version of the additive `geometryAssessment` field (GeoKit ControlGeometryAssessment, translation + heading). */
+    const val GEOMETRY_ASSESSMENT_VERSION = 1
+    /** Identifies the registration calculation (translation and heading least squares, robust heading, acceptance
+     * criteria, diagnostics). Increment when a change can alter archived solutions or diagnostics for the same inputs.
+     * Additive archive field; archives without it predate this field. */
+    const val REGISTRATION_ALGORITHM_VERSION = 1
     private const val MAX_BYTES = 8L*1024*1024
     internal data class CapturedPair(
         val pairing:ControlPointCorrespondenceManager.Pairing,
@@ -60,7 +66,7 @@ internal object RegistrationArchive {
         return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
     }
     private fun point(e:Double,n:Double,u:Double)=JSONArray().put(e).put(n).put(u)
-    private fun provenance(c:CoordinateEntity)=JSONObject().apply {
+    internal fun provenance(c:CoordinateEntity)=JSONObject().apply {
         put("id",c.id);put("latitude",c.latitude);put("longitude",c.longitude);put("ellipsoidalHeightM",c.altitude)
         put("crs",c.crsEpsg ?: JSONObject.NULL);put("frame",c.sourceFrame ?: JSONObject.NULL)
         put("epoch",c.coordinateEpoch ?: JSONObject.NULL);put("receiverFrame",c.receiverFrame ?: JSONObject.NULL)
@@ -106,6 +112,9 @@ internal object RegistrationArchive {
         put("epochPolicy","static-site approximation <= 7 days; no propagation")
         put("status","calculated_not_applied");put("placement",placement(p));put("globalScale",scale.toDouble())
         put("appVersion",app.surrealar.BuildConfig.VERSION_NAME)
+        // Additive: GeoKit is an included build of this repository, so the build revision identifies both.
+        put("registrationAlgorithmVersion",REGISTRATION_ALGORITHM_VERSION)
+        put("buildRevision",app.surrealar.util.BuildInfo.gitHashWithDirty)
         put("pairs", encodePairs(input.pairs, checkpoint))
         put("fitBefore",report(result.assessment.fitBefore,checkpoint));put("checkBefore",report(result.assessment.checkBefore,checkpoint))
         put("translation",solution(result.translation,result.assessment.translationCheck,p,checkpoint))
@@ -124,6 +133,10 @@ internal object RegistrationArchive {
         fun geometry(g:ControlGeometry?):Any=g?.let { checkpoint();JSONObject().put("rmsRadiusM",it.rmsRadiusM)
             .put("majorSpreadM",it.majorSpreadM).put("minorSpreadM",it.minorSpreadM) } ?: JSONObject.NULL
         put("sourceGeometry",geometry(result.sourceGeometry));put("targetGeometry",geometry(result.targetGeometry))
+        // Additive (archive VERSION unchanged): per-model pre-solve geometry; readers use optional access.
+        checkpoint()
+        put("geometryAssessmentVersion",GEOMETRY_ASSESSMENT_VERSION)
+        put("geometryAssessment",RegistrationGeometryGuidance.json(result.geometry))
         put("minimumHeadingRadiusM",result.minimumHeadingRadiusM)
         put("horizontalScaleDiscrepancyPpm",result.horizontalScaleDiscrepancyPpm ?: JSONObject.NULL)
         put("scaleDisplacementAt100SourceM",result.scaleDisplacementM(100.0) ?: JSONObject.NULL)
@@ -185,7 +198,7 @@ internal object RegistrationArchive {
     /** Validate every reference before publishing a new session. Recompute targets, never trust archived ENU. */
     // Compare values, not JSONObject serialization order. Require the exact recorded schema and
     // types; a numeric string must not masquerade as a survey coordinate or epoch.
-    private fun sameProvenance(saved:JSONObject,expected:JSONObject):Boolean {
+    internal fun sameProvenance(saved:JSONObject,expected:JSONObject):Boolean {
         if(saved.keys().asSequence().toSet()!=expected.keys().asSequence().toSet()) return false
         return expected.keys().asSequence().all { key ->
             val a=saved.get(key);val b=expected.get(key)
@@ -265,11 +278,15 @@ internal object RegistrationArchive {
     }
 
     fun csv(record:JSONObject,checkpoint:()->Unit = {}):String=buildString {
-        appendLine("reference_id,role,stage,east_m,north_m,up_m,spatial_m")
+        // Columns are only ever appended, so existing readers keep working.
+        appendLine("reference_id,role,stage,east_m,north_m,up_m,spatial_m,relative_weight")
         val pairs=record.getJSONArray("pairs")
-        val roles=(0 until pairs.length()).associate { i ->
+        val roles=HashMap<String,String>();val weights=HashMap<String,Double>()
+        for(i in 0 until pairs.length()) {
             checkpoint()
-            val p=pairs.getJSONObject(i);p.getJSONObject("reference").getString("id") to p.getString("role") }
+            val p=pairs.getJSONObject(i);val id=p.getJSONObject("reference").getString("id")
+            roles[id]=p.getString("role");p.optDouble("weight").takeIf { it.isFinite() }?.let { weights[id]=it }
+        }
         fun quote(s:String):String {
             val safe=if(s.firstOrNull() in listOf('=','+','-','@','\t','\r')) "'$s" else s
             return "\""+safe.replace("\"","\"\"")+"\""
@@ -279,7 +296,8 @@ internal object RegistrationArchive {
             for(i in 0 until a.length()) {
                 checkpoint()
                 val v=a.getJSONObject(i);val id=v.getString("id");val enu=v.getJSONArray("enu")
-                appendLine(listOf(quote(id),quote(roles[id].orEmpty()),stage,enu.getDouble(0),enu.getDouble(1),enu.getDouble(2),v.getDouble("spatialM")).joinToString(","))
+                appendLine(listOf(quote(id),quote(roles[id].orEmpty()),stage,enu.getDouble(0),enu.getDouble(1),enu.getDouble(2),v.getDouble("spatialM"),
+                    weights[id]?.toString().orEmpty()).joinToString(","))
             }
         }
         rows("before_fit",record.optJSONObject("fitBefore"));rows("before_check",record.optJSONObject("checkBefore"))

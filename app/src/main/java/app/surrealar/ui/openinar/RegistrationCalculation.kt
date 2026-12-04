@@ -17,9 +17,12 @@ internal object RegistrationCalculation {
      * anywhere. The lists are copied and unmodifiable; `ControlPoint` and `CalibrationPoint` are
      * themselves immutable.
      */
-    class Inputs internal constructor(fit: List<ControlPoint>, check: List<ControlPoint>) {
+    class Inputs internal constructor(fit: List<ControlPoint>, check: List<ControlPoint>,
+        footprint: List<CalibrationPoint> = emptyList()) {
         val fit: List<ControlPoint> = java.util.Collections.unmodifiableList(ArrayList(fit))
         val check: List<ControlPoint> = java.util.Collections.unmodifiableList(ArrayList(check))
+        /** Model footprint in the same frame as the control sources; geometry diagnostics only. */
+        val footprint: List<CalibrationPoint> = java.util.Collections.unmodifiableList(ArrayList(footprint))
     }
 
     /** Resolves the controls for [calculate]. Must run on the thread that owns [manager]. */
@@ -29,7 +32,8 @@ internal object RegistrationCalculation {
         manager.requireDistinctResolved(resolution::resolve)
         return Inputs(
             resolution.controls(manager, ControlPointCorrespondenceManager.Role.FIT),
-            resolution.controls(manager, ControlPointCorrespondenceManager.Role.CHECK))
+            resolution.controls(manager, ControlPointCorrespondenceManager.Role.CHECK),
+            resolution.footprint())
     }
 
     /** Resolves and computes in one step; only safe on the thread that owns [manager]. */
@@ -45,6 +49,7 @@ internal object RegistrationCalculation {
     fun calculate(inputs: Inputs,
         minimumHeadingRadiusM: Double = MIN_HEADING_RADIUS_M,
         criteria: RegistrationQuality.Criteria = RegistrationQuality.Criteria()): RegistrationAssessment.Result {
-        return RegistrationAssessment.calculate(inputs.fit,inputs.check,minimumHeadingRadiusM,criteria)
+        return RegistrationAssessment.calculate(inputs.fit,inputs.check,minimumHeadingRadiusM,criteria,
+            footprint=inputs.footprint)
     }
 }

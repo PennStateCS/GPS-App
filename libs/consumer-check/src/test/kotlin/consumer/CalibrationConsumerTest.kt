@@ -45,4 +45,39 @@ class CalibrationConsumerTest {
         val line=(0..3).map{ControlPoint("l$it",CalibrationPoint(it*10.0,0.0,0.0),CalibrationPoint(it*10.0,1.0,0.0))}
         assertTrue(RigidCalibrationDiagnostics.rotationObservability(line).rankDeficient)
     }
+    @Test fun publishedSimilarityKeepsScaleExplicitAndEvaluatesSeparateChecks() {
+        fun pair(id: String, x: Double, y: Double, z: Double) = ControlPoint(id,
+            CalibrationPoint(x, y, z), CalibrationPoint(5.0 - 2.0*y, 7.0 + 2.0*x, 2.0*z))
+        val fit = SimilarityCalibration.fit(listOf(pair("a",0.0,0.0,0.0),
+            pair("b",2.0,0.0,0.0), pair("c",0.0,3.0,0.0)), .95, 1.05)
+        assertTrue(fit.scaleOutsideRange)
+        assertEquals(2.0, fit.transform.scale, 1e-12)
+        assertEquals(0.0, SimilarityCalibration.evaluate(fit.transform,
+            listOf(pair("check",3.0,2.0,8.0))).maxSpatialM, 1e-11)
+    }
+
+    @Test fun publishedGeometryAssessmentDistinguishesModels() {
+        val line=(0..3).map{ControlPoint("l$it",CalibrationPoint(it*10.0,0.0,0.0),CalibrationPoint(it*10.0,0.0,0.0))}
+        val heading=ControlGeometryAssessment.assess(ControlGeometryAssessment.Model.HEADING,line)
+        val rigid=ControlGeometryAssessment.assess(ControlGeometryAssessment.Model.RIGID,line)
+        assertTrue(heading.solvable)
+        assertTrue(!rigid.solvable)
+        assertTrue(rigid.recommendations.any{it.type==ControlGeometryAssessment.RecommendationType.ADD_CONTROL_OFF_LINE})
+    }
+
+    @Test fun publishedTransformComparisonUsesRelativeRotation() {
+        val a=ComparableTransform.of(HeadingTransform(359.0,CalibrationPoint(0.0,0.0,0.0)))
+        val b=ComparableTransform.of(HeadingTransform(1.0,CalibrationPoint(0.0,0.0,0.0)))
+        val d=TransformComparison.compare(a,b,listOf(CalibrationPoint(0.0,100.0,0.0)))
+        assertEquals(2.0,d.headingDifferenceDeg!!,1e-12)
+        assertEquals(2.0,d.rotationAngleDeg,1e-12)
+    }
+
+    @Test fun publishedCandidateAssistanceIsAdvisory() {
+        val line=(0..2).map{ControlPoint("l$it",CalibrationPoint(it*10.0,0.0,0.0),CalibrationPoint(it*10.0,0.0,0.0))}
+        val ranked=ControlCandidateAssistance.rank(ControlGeometryAssessment.Model.RIGID,line,emptyList(),
+            listOf(ControlCandidateAssistance.Candidate("off",CalibrationPoint(10.0,8.0,0.0))))
+        assertEquals(ControlCandidateAssistance.SuggestedRole.FIT,ranked.single().role)
+        assertTrue(ControlCandidateAssistance.Reason.MAKES_SOLVABLE in ranked.single().reasons)
+    }
 }

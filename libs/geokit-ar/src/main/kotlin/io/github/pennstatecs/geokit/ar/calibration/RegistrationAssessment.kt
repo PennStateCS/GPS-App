@@ -22,7 +22,11 @@ public object RegistrationAssessment {
         val heading: CalibrationFit?,
         val headingUnavailable: String?,
         val assessment: Assessment,
-        val quality: RegistrationQuality.Result
+        val quality: RegistrationQuality.Result,
+        /** Pre-solve [ControlGeometryAssessment] of the fit and check sources for the models this assessment
+         *  solves ([ControlGeometryAssessment.Model.TRANSLATION] and [ControlGeometryAssessment.Model.HEADING]),
+         *  using the caller's model footprint when supplied. Empty without fit controls. */
+        val geometry: List<ControlGeometryAssessment.Assessment> = emptyList(),
     ) {
         /** Signed horizontal RMS spread discrepancy (model / survey minus one), in ppm.
          * Not a fitted similarity transform or an accuracy estimate.
@@ -47,7 +51,9 @@ public object RegistrationAssessment {
     }
 
     public fun calculate(fit: List<ControlPoint>, check: List<ControlPoint>,
-        minimumHeadingRadiusM: Double, criteria: RegistrationQuality.Criteria): Result {
+        minimumHeadingRadiusM: Double, criteria: RegistrationQuality.Criteria,
+        geometryCriteria: ControlGeometryAssessment.Criteria = ControlGeometryAssessment.Criteria(),
+        footprint: List<CalibrationPoint> = emptyList()): Result {
         require(minimumHeadingRadiusM.isFinite() && minimumHeadingRadiusM > 0)
         requireIndependentControlIds(fit,check)
         val identity = HeadingTransform(0.0,CalibrationPoint(0.0,0.0,0.0))
@@ -129,9 +135,11 @@ public object RegistrationAssessment {
                 }
             }
         }
+        val geometry = listOf(ControlGeometryAssessment.Model.TRANSLATION, ControlGeometryAssessment.Model.HEADING)
+            .map { ControlGeometryAssessment.assess(it, fit, check, footprint, geometryCriteria) }
         return Result(fit.size,check.size,source,target,minimumHeadingRadiusM,translation,heading,headingIssue,
             Assessment(beforeFit,beforeCheck,translationCheck,headingCheck,warnings),
-            quality)
+            quality,geometry)
     }
 
     /** Kish equivalent equal-weight count: describes weight concentration only, not

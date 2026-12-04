@@ -3,7 +3,9 @@ package app.surrealar.ui.openinar
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.ModelEntity
 import app.surrealar.domain.model.CoordinateModelLink
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.models.glb.BoundedJson
+import org.json.JSONObject
 import java.io.File
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -17,10 +19,20 @@ internal object RegistrationRevisionAudit {
     enum class Finding { CURRENT, MISSING_ANCHOR, MISSING_MODEL, CHANGED_MODEL_LINK,
         CHANGED_MODEL_BYTES, CHANGED_ANCHOR, CHANGED_REFERENCE, MISSING_REFERENCE,
         STALE_GENERATION, UNKNOWN_GENERATION, UNVERIFIED, UNREADABLE, PENDING_SAVE }
-    data class Report(val counts: Map<Finding,Int>, val truncated: Boolean) {
+    /** [impacts] classifies what each inspected record's changes mean ([RegistrationProvenanceImpact]); records that
+     * could not be read or verified are not classified. Findings and restore policy are unchanged by it. */
+    data class Report(val counts: Map<Finding,Int>, val truncated: Boolean,
+        val impacts: Map<RegistrationProvenanceImpact.Impact,Int> = emptyMap()) {
         fun format(): String = buildString {
             appendLine("Registration revision audit (drafts and snapshots)")
             for ((finding,count) in counts) appendLine("  ${finding.name.lowercase().replace('_',' ')}: $count")
+            if (impacts.isNotEmpty()) {
+                appendLine("What changed means (restore still requires matching provenance):")
+                for (impact in RegistrationProvenanceImpact.Impact.entries) {
+                    val count = impacts[impact] ?: continue
+                    appendLine("  ${impact.name.lowercase().replace('_',' ')}: $count — ${RegistrationProvenanceImpact.explanation(impact)}")
+                }
+            }
             if (truncated) appendLine("Scan limit reached; remaining records not inspected.")
             append("Advisory only; matching provenance and bytes do not establish placement accuracy.")
         }
@@ -35,7 +47,9 @@ internal object RegistrationRevisionAudit {
         var remaining = MAX_HASH_BYTES
         var inspected = 0
         var truncated = false
+        val impacts = linkedMapOf<RegistrationProvenanceImpact.Impact,Int>()
         fun add(f: Finding) { counts[f] = (counts[f] ?: 0) + 1 }
+        fun impact(i: RegistrationProvenanceImpact.Impact?) { if (i != null) impacts[i] = (impacts[i] ?: 0) + 1 }
         for (folder in listOf("registration_drafts","registration_archives")) {
             val dir = File(root,folder)
             if (!dir.exists()) continue
@@ -70,18 +84,26 @@ internal object RegistrationRevisionAudit {
                     require(name == RegistrationStorageInventory.ownerKey(id)+".json")
                     if (record.has("pendingSave")) add(Finding.PENDING_SAVE)
                     val point = byPoint[id]
-                    if (point == null) { add(Finding.MISSING_ANCHOR); continue }
+                    val notApplicable = RegistrationProvenanceImpact.Impact.NOT_APPLICABLE
+                    if (point == null) { add(Finding.MISSING_ANCHOR); impact(notApplicable); continue }
                     val modelId = record.getString("modelId")
                     if (CoordinateModelLink.resolveModelId(point.modelId,point.icon) != modelId) {
-                        add(Finding.CHANGED_MODEL_LINK); continue
+                        add(Finding.CHANGED_MODEL_LINK); impact(notApplicable); continue
                     }
                     val model = byModel[modelId]
-                    if (model == null) { add(Finding.MISSING_MODEL); continue }
-                    if (!RegistrationArchive.matchesProvenance(saved,point)) { add(Finding.CHANGED_ANCHOR); continue }
+                    if (model == null) { add(Finding.MISSING_MODEL); impact(notApplicable); continue }
+                    // Advisory: a record too malformed to classify keeps its finding and is simply not classified.
+                    val provenanceImpact = runCatching { impactOf(record, point, ModelPlacement.resolve(point, model), byPoint) }.getOrNull()
+                    if (!RegistrationArchive.matchesProvenance(saved,point)) {
+                        add(Finding.CHANGED_ANCHOR); impact(provenanceImpact); continue
+                    }
                     if (record.has("sessionPlacement") || record.has("pendingSave")) {
                         val recorded = record.opt("databaseGeneration") as? String
-                        if (recorded == null || generation == null) { add(Finding.UNKNOWN_GENERATION); continue }
-                        if (recorded != generation) { add(Finding.STALE_GENERATION); continue }
+                        // The draft's session placement may rest on database values that have since changed.
+                        val stale = provenanceImpact?.let { RegistrationProvenanceImpact.worst(listOf(it,
+                            RegistrationProvenanceImpact.Impact.RECALCULATE)) }
+                        if (recorded == null || generation == null) { add(Finding.UNKNOWN_GENERATION); impact(stale); continue }
+                        if (recorded != generation) { add(Finding.STALE_GENERATION); impact(stale); continue }
                     }
                     val pairs = record.getJSONArray("pairs")
                     require(pairs.length() <= 10000)
@@ -95,9 +117,9 @@ internal object RegistrationRevisionAudit {
                             referenceProblem = Finding.CHANGED_REFERENCE; break
                         }
                     }
-                    if (referenceProblem != null) { add(referenceProblem); continue }
+                    if (referenceProblem != null) { add(referenceProblem); impact(provenanceImpact); continue }
                     val path = File(model.filePath)
-                    if (!path.isFile) { add(Finding.MISSING_MODEL); continue }
+                    if (!path.isFile) { add(Finding.MISSING_MODEL); impact(notApplicable); continue }
                     // Avoid trusting a cached hash if the file metadata changed during the scan.
                     val length = path.length()
                     val modified = path.lastModified()
@@ -113,14 +135,33 @@ internal object RegistrationRevisionAudit {
                         computed
                     }
                     if (hash == null) add(Finding.UNVERIFIED)
-                    else if (hash != record.getString("modelSha256")) add(Finding.CHANGED_MODEL_BYTES)
+                    else if (hash != record.getString("modelSha256")) { add(Finding.CHANGED_MODEL_BYTES); impact(notApplicable) }
                     else if (record.getInt("version") != RegistrationArchive.VERSION) add(Finding.UNVERIFIED)
-                    else add(Finding.CURRENT)
+                    else { add(Finding.CURRENT); impact(provenanceImpact) }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { add(Finding.UNREADABLE) }
             }
             if (truncated) break
         }
-        return Report(counts,truncated)
+        return Report(counts,truncated,impacts)
+    }
+
+    /** Worst provenance and placement impact of one record against the current database (no model hashing). */
+    internal fun impactOf(record: JSONObject, anchor: CoordinateEntity, placement: ModelPlacement,
+        byPoint: Map<String,CoordinateEntity>): RegistrationProvenanceImpact.Impact {
+        val impacts = ArrayList<RegistrationProvenanceImpact.Impact>()
+        impacts += RegistrationProvenanceImpact.anchorImpact(RegistrationProvenanceImpact.changedFields(
+            record.getJSONObject("anchor"), RegistrationArchive.provenance(anchor)))
+        val pairs = record.getJSONArray("pairs")
+        require(pairs.length() <= 10000)
+        for (i in 0 until pairs.length()) {
+            val reference = pairs.getJSONObject(i).getJSONObject("reference")
+            val current = byPoint[reference.getString("id")]
+            impacts += if (current == null) RegistrationProvenanceImpact.Impact.RECONFIRM_CONTROLS
+            else RegistrationProvenanceImpact.referenceImpact(RegistrationProvenanceImpact.changedFields(
+                reference, RegistrationArchive.provenance(current)))
+        }
+        impacts += RegistrationProvenanceImpact.placementImpact(record, placement)
+        return RegistrationProvenanceImpact.worst(impacts)
     }
 }

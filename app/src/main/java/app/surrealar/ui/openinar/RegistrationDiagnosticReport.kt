@@ -32,6 +32,10 @@ internal object RegistrationDiagnosticReport {
             it.contains("check",true)||it.contains("radial trend",true)
         }
         section("Other diagnostics") { true }
+        if(result.geometry.isNotEmpty()) {
+            appendLine();appendLine("Control geometry by registration model (pre-solve; not accuracy)")
+            result.geometry.forEach { appendLine("• "+RegistrationGeometryGuidance.describe(it)) }
+        }
         appendLine();appendLine("Configured acceptance criteria — "+if(result.quality.criteria.enforce)"enforced" else "advisory")
         fun criteria(name:String,failures:List<String>?) {
             appendLine(name+": "+when {

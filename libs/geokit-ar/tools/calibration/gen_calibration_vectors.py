@@ -656,12 +656,53 @@ def monte_carlo(out):
     return wr.count
 
 
+def similarity(out):
+    """Weighted proper Procrustes by SVD; scale is the signed singular-value sum / source inertia."""
+    g = rng(47)
+    writer = Writer(os.path.join(out, "similarity.txt"), "Weighted similarity SVD reference")
+    for name, scale, origin, noise in [
+        ("unit", 1.0, 0, 0), ("millimetre_change", 1.00002, 0, 0),
+        ("feet_conversion", 0.3048, 0, 0), ("large_scale", 1000, 0, 0),
+        ("site_offset", 0.99995, 6e6, 5e-4), ("noisy", 1.012, 0, .03),
+        ("outlier", 1.0, 0, .002), ("planar", 2.5, 0, 0),
+        ("nearly_planar", 1.8, 0, 0), ("duplicate", 1.2, 0, 0),
+    ]:
+        x = g.normal(size=(8, 3)) * [25, 14, 7]
+        if name == "planar":
+            x[:, 2] = 0
+        if name == "nearly_planar":
+            x[:, 2] *= 1e-7
+        if name == "duplicate":
+            x[1] = x[0]
+        orient, _ = np.linalg.qr(g.normal(size=(3, 3)))
+        orient[:, 0] *= np.linalg.det(orient)
+        y = scale * x @ orient.T + [3.4, -8.5, 10.2] + g.normal(size=x.shape) * noise
+        x += origin
+        y -= origin
+        w = g.uniform(.1, 4, len(x))
+        if name == "outlier":
+            y[-1] += [3, -4, 2]
+            w[-1] = .01
+        a, ca = centred(x, w)
+        b, cb = centred(y, w)
+        u, sig, vt = np.linalg.svd((w[:, None] * a).T @ b)
+        sign = np.linalg.det(vt.T @ u.T)
+        rot = vt.T @ np.diag([1, 1, np.sign(sign)]) @ u.T
+        k = (sig[0] + sig[1] + np.sign(sign) * sig[2]) / np.sum(w[:, None] * a**2)
+        residual = b - k * a @ rot.T
+        writer.case(name, src=x, tgt=y, w=w, rotation=rot, scale=k,
+                    translation=cb-k*rot@ca, rms=residual_stats(residual, w)[4],
+                    maximum=np.linalg.norm(residual, axis=1).max())
+    writer.close()
+    return writer.count
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    counts = {f.__name__: f(out) for f in (translation, heading, rigid, residuals, covariance, loo, geometry, robust, monte_carlo)}
+    counts = {f.__name__: f(out) for f in (translation, heading, rigid, residuals, covariance, loo, geometry, robust, monte_carlo, similarity)}
     print("cases:", counts)
 
 
