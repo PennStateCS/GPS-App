@@ -20,10 +20,32 @@ updated as each workstream lands. Status values: **Complete** (implemented, test
 
 | Workstream | Capability | Future phase | Status | Verification | Commit |
 |---|---|---|---|---|---|
-| A | `Affine3`, `Box3`, `PivotAdjustment`, `ModelPlacementPipeline`, `ModelGeoreferencing.localAffine` | 3 (placement) | Complete | `Affine3Test` (13), `ModelPlacementPipelineTest` (8), solver-equivalence test in `CalibrationUncertaintyBridgeTest` | df3371b, (D commit) |
+| A | `Affine3`, `Box3`, `PivotAdjustment`, `ModelPlacementPipeline`, `ModelGeoreferencing.localAffine` | 3 (placement) | Complete | `Affine3Test` (13), `ModelPlacementPipelineTest` (8), solver-equivalence test in `CalibrationUncertaintyBridgeTest` | df3371b, 4d1de13 |
 | B | `GeoreferenceValidation` → issues + `PlacementPlan` | 3 | Complete | `GeoreferenceValidationTest` (10) | bb1c29a |
 | C | `GridLocalApproximation`, `ExtentDistortion` | 3 | Complete | `ExtentDistortionTest` (8) | bb1c29a |
-| D | `CalibrationUncertaintyBridge`, `CoreRigidUncertainty`, `FootprintUncertainty` | 3 | Complete | `CalibrationUncertaintyBridgeTest` (9) | (D commit) |
+| D | `CalibrationUncertaintyBridge`, `CoreRigidUncertainty`, `FootprintUncertainty` | 3 | Complete | `CalibrationUncertaintyBridgeTest` (9) | 4d1de13 |
+| I | `LandXmlSurface`, `TinValidation`, `LandXmlDocument.surfaces` | 4 (design data) | Complete | `LandXmlSurfaceTest` (7) | 3a29457 |
+| E | `Fresnel`, `HorizontalElement.Spiral`, LandXML clothoid reading | 4 | Complete | `FresnelTest` (4), `SpiralTest` (5), `LandXmlSpiralTest` (2) | 30bba5e |
+| F | `Alignment3D`, `LandXmlAlignment.toAlignment3D` | 4 | Complete | `Alignment3DTest` (6), `LandXmlAlignment3DTest` (1) | 25b96d0 |
+| H | `TerrainElevation`, `TerrainValidation`, `SurfaceEarthworks` | 4 | Complete | `SurfaceEarthworkTest` (5), `TerrainAmbiguityTest` (3) | ae0d569 |
+| M | `MeshSpatialIndex.nearestPoints` (best-first k-nearest) | 5 (large models) | Complete | `MeshSpatialIndexBestFirstTest` (2) + gated benchmark | cf230ac |
+| N | `MeshTiling`, `MeshTile`, `TileKey` | 5 | Complete | `MeshTilingTest` (4) | 2cca8eb |
+| Q | `HausdorffBoundsEstimator`, `HausdorffBounds` | 5, 6 | Complete | `HausdorffBoundsTest` (4) | 1e1e296 |
+| K | IFC georeferencing checked against the specification text | 3 | **Blocked** | Specification hosts unreachable (DNS failure); nothing verified, nothing changed | — |
+| J | `GeoJsonWriter`, `GeoJsonWriteOptions`, builders, bbox and foreign members | 6 (interoperability) | Complete | `GeoJsonWriterTest` (7) | 74b6d1c |
+| S | `DeterministicRandom`, `Ransac`, `RobustGeometricFit`, `AbsoluteOrientation` | 3, 6 | Complete | `RansacTest` (10) | 773654b |
+| R | `SerialCorrelation`, `BlockBootstrap`, `CorrelatedTrend` | 3, 6 | Complete | `SerialCorrelationTest` (6) | 3ac0831 |
+| G | `Corridor`, `SectionTemplate`, `CorridorSection`, `CorridorVolumes` | 4 | Complete | `CorridorTest` (6) | 2b62b01 |
+| W | Fuzzing of GeoJSON (with writer) and LandXML; adversarial inputs | 6 | Complete (no defects found) | `TextFormatFuzzTest` (3) | 69a9835 |
+| U | `RobustPredicates` (orient2d, orient3d, incircle, segment intersection) | 5, 6 | Complete | `RobustPredicatesTest` (4) | 4e99754 |
+| V | Zone 492020 point-scale explanation; foot-unit SPCS83 reference vectors | 6 | Complete | `NgsPointScaleSeriesTest` (1), `SpcsFeetReferenceTest` (2) | c8e4a20 |
+| L | `FormatDetection`, `DetectedFormat` | 6 | Complete | `FormatDetectionTest` (4) | 1d83e59 |
+| O | `MeshPartitioning.medianSplit` | 5 | Complete | `MeshPartitioningTest` (2) | 3f6643e |
+| P | `LodMath`, `LodView` | 5 | Complete | `LodMathTest` (4) | 3f6643e |
+| T | Numerical regression suite (independent references and labelled snapshots) | all | Complete | `NumericalRegressionTest` (5) | ba8b97c |
+| X | Advanced placement in the app — design | 3 | Complete (design only) | Review; no code | docs commit |
+| Y | Phase 3 integration sequence — design | 3 | Complete (design only) | Review; no code | docs commit |
+| Z | Documentation consolidation, capability matrix | all | Complete | Review | docs commit |
 
 ## 3. Methods
 
@@ -85,6 +107,158 @@ With o = c (the default) J is a block permutation; with o = 0 it reproduces `par
 result is validated as positive semidefinite (indefinite input rejected, not clamped). `CoreRigidUncertainty.footprint`
 gives per-vertex covariance and the worst horizontal confidence ellipse over a footprint.
 
+### I. LandXML TIN surfaces
+
+`<Surface><Definition surfType="TIN">` is read into a `TriangleMesh` in (E, N, Z) order (LandXML writes "N E Z").
+Faces are re-wound to face upward. Invisible (`i="1"`), degenerate and duplicate faces are excluded and counted.
+Unreferenced points, non-manifold, boundary and folded edges are reported in `TinValidation`. Non-TIN surfaces are
+skipped with a warning; malformed ones throw `IllegalArgumentException`.
+
+### E. Clothoid spirals
+
+`Fresnel.cs` uses the power series below |x| = 1.5 and the erfc continued fraction (modified Lentz) above. The phase
+πx²/2 is reduced exactly, using x² mod 4 and FMA, so large arguments keep full accuracy. `HorizontalElement.Spiral`
+evaluates a general clothoid (curvature linear in length, either end possibly zero) in three ways:
+- Fresnel integrals when the scaled phase is at most 10⁴.
+- The constant-curvature limit when |a|L² < 10⁻¹².
+- Gauss–Legendre quadrature otherwise.
+
+LandXML `Spiral` elements with `spiType="clothoid"` are read and checked against their End and PI points. Incomplete
+or other spiral types stay in `unsupported`.
+
+### F. 3D alignments
+
+`Alignment3D` combines a `HorizontalAlignment` and a `VerticalProfile` over their common stations. Offsets are positive
+to the right, and the cross slope is rise per metre to the right. The 3D length ∫√(1+g²) ds is evaluated in closed form
+between profile breaks (exact for tangents and parabolic curves). `sample` honours a maximum spacing and an optional
+chord tolerance.
+
+### H. Terrain ambiguity and surface-to-surface earthwork
+
+`TerrainSurface.elevationAt` returns `Outside`, `Single`, `Multiple` (stacked surfaces, folds, walls) or
+`HitLimitExceeded`. A ray hit budget that is exceeded fails closed instead of truncating. `SurfaceEarthworks.between`
+overlays the two TINs in plan by Sutherland–Hodgman clipping on a plan grid. It splits each overlap polygon where the
+linear height difference changes sign and accumulates cut and fill with Kahan summation.
+
+### M. Best-first k-nearest
+
+`nearestPoints(point, k, maxDistance)` searches the BVH best-first with a node heap and breaks ties by lowest triangle
+index. The search stops when the nearest unexpanded node's box distance exceeds the current k-th distance, with a
+slack bound for rounding. The depth-first `nearestPoint` is unchanged.
+
+### N. Tiling
+
+`MeshTiling.build` assigns triangles to square plan cells, either by centroid (each triangle in one tile) or by exact
+clipping (pieces in every cell they cross, area preserved). Each tile has a local origin, so tiles can be rendered
+in single precision. Welded vertices are bitwise identical only within a tile.
+
+### Q. Hausdorff bounds
+
+Samples on a triangular lattice of spacing s on each face give a lower bound (the largest sampled distance) and an
+upper bound. The upper bound adds the lattice's covering radius, edge/(n√3), to the largest sampled distance, so it
+holds to rounding. A sample with no surface within the search distance makes the bound unavailable (null) rather than
+wrong.
+
+### J. GeoJSON writer and extensions
+
+The writer is a fixed-order, compact RFC 7946 serialiser:
+- Numbers are plain decimals rounded half-even (`BigDecimal`), with 9 decimals by default for longitude and latitude
+  and 4 for height.
+- Rings are rewound to the right-hand rule unless that is turned off.
+- A collection bbox can optionally be computed.
+- Properties and foreign members are re-serialised from parsed JSON, so they are validated.
+
+The reader now validates `bbox`, records whether an id was numeric, and preserves foreign members, so read → write →
+read is a fixed point.
+
+### S. Robust fitting and deterministic RANSAC
+
+- **Sampling.** `Ransac.run` draws minimal samples with a SplitMix64 generator (`DeterministicRandom`, specified, so
+  the same seed gives the same stream on every JVM and Android release). Samples come from a partial Fisher–Yates
+  shuffle.
+- **Scoring.** By MSAC (Σ min(r², t²)) or by inlier count.
+- **Stopping.** The adaptive bound is N = ⌈ln(1−p)/ln(1−wˢ)⌉. When C(n, s) does not exceed the iteration budget,
+  every subset is enumerated instead, which is deterministic and optimal over minimal models.
+- **Refitting.** The inlier set is refitted by least squares until it stops changing.
+- **Fits.** `AbsoluteOrientation.rigid` is Horn's quaternion method (largest eigenvector of the 4×4 matrix, never a
+  reflection; it returns null for collinear sources). Plane and line fits use the existing orthogonal regression.
+
+### R. Correlated errors
+
+- **Autocorrelation.** Divide-by-n autocovariance.
+- **Integrated autocorrelation time.** Geyer's initial monotone sequence, with effective sample size n/τ and standard
+  error of the mean √(s²τ/n).
+- **Block bootstrap.** Circular block bootstrap (Politis–Romano).
+- **Trend.** `CorrelatedTrend` reports the OLS slope with three standard errors:
+  - naive;
+  - Newey–West, with Bartlett kernel and lag ⌊4(n/100)^(2/9)⌋;
+  - residual circular block bootstrap, with a percentile interval.
+
+### G. Corridors
+
+Sections are cut in the vertical plane normal to the alignment, using the existing exact TIN cross-section, and turned
+into a single-valued ground line. Gaps and non-single-valued ground are reported, never interpolated.
+- **Template placement.** The template sits on the grade line. Each edge daylights at the cut slope when the ground
+  is above it, otherwise at the fill slope, to the first ground intersection within a maximum width.
+- **Areas.** Cut and fill areas and their centroids are integrated exactly between the two piecewise-linear lines.
+- **Volumes.** Average end area, plus a Pappus correction that weights each area by (1 + κ·x̄): curvature positive
+  left, offsets positive right.
+
+### W. Parser hardening
+
+Deterministic mutation fuzzing: byte edits, token insertion, truncation, span duplication and deletion.
+- **GeoJSON:** 6 000 cases; every accepted document must also round-trip through the writer.
+- **LandXML:** 6 000 cases; the corpus has a TIN, a clothoid, a parabolic profile and imperial units, and every
+  accepted alignment is also converted to 3D and sampled.
+- **Adversarial inputs:** 100 000-deep JSON and XML nesting, entity expansion ("billion laughs"), external entities,
+  element and attribute budgets, a 5 000-digit number, invalid TIN references and duplicate keys.
+
+The contract is the one already used for meshes: a result or `IllegalArgumentException`, and nothing else.
+
+### U. Exact predicates
+
+The floating-point determinant is accepted when its magnitude exceeds Shewchuk's stage-A forward error bound:
+- (3 + 16ε)ε for orient2d;
+- (7 + 56ε)ε for orient3d;
+- (10 + 96ε)ε for incircle.
+
+Otherwise the determinant is recomputed exactly with `BigDecimal`, which represents every double exactly.
+
+### V. Projection references
+
+- **Zone 492020.** The library's TM point scale at the NGS example point was compared with a 40-digit evaluation
+  (6th-order Krüger series in mpmath, differentiated numerically) and with PROJ 9.8.1. Every NGS TM example point was
+  then compared with the classical series k = k₀[1 + (1+C)A²/2 + (5 − 4T + 42C + 13C² − 28e′²)A⁴/24 (+ A⁶ term)]
+  (Snyder 1987, eq. 8-11).
+- **Foot-unit zones.** PROJ 9.8.1 (pyproj 3.8.0, installed from PyPI into the development container, with its bundled
+  EPSG database) projected the existing SPCS83 test points into the official EPSG foot CRS of each zone. That gives
+  104 zones and 936 points.
+
+### L. Format detection
+
+Detection reads the first 4 KiB and the total length:
+- **Binary signatures first:** glTF with version and declared length, ASTM-E57, LASF (bit 7 of the point format means
+  LAZ), and ply. A binary STL is recognised when its length is exactly 84 + 50n, so a header beginning "solid" does
+  not mislead.
+- **Then text:** the IFC `FILE_SCHEMA` in a STEP header, the LandXML root element, glTF or GeoJSON JSON, an ASCII STL
+  `facet normal`, and OBJ statement density.
+
+The file extension only raises a mismatch flag.
+
+### O and P. Partitioning and LOD
+
+- **Partitioning.** A median split of triangle centroids along the longest axis, iterative, with ties broken by
+  index. Every triangle is owned by exactly one part, and the overlap of part bounds is reported.
+- **Screen-space error.** ρ = ε·H/(2d·tan(fov/2)), with switch distance d = ε·H/(2ρ·tan(fov/2)) and distance taken
+  to the nearest point of the bounds.
+- **Selection.** The coarsest level within the pixel budget, with optional hysteresis.
+- **Geometric error.** A guaranteed geometric error from the Q upper bound.
+
+### T. Numerical regression
+
+Independent 30-digit mpmath references for the clothoid end point (quadrature) and Fresnel C, S at 3.7. Labelled
+snapshots of the deterministic stream, RANSAC, extent distortion and correlated-trend outputs.
+
 ## 4. Actual results
 
 ### C. Single-transform error over a square of half-width d (UTM zone 18N, WGS84, reference height 300 m, 9×9 lattice)
@@ -119,17 +293,103 @@ Findings:
   uses √(MN). `ElevationScaling.ANISOTROPIC` removes it (verified: residual < 5 % of the Gaussian-factor error), at the
   cost of an affine rather than similarity plan.
 
-## 5. Tests added (counts at the commit that added them)
+### M. Best-first versus depth-first nearest point (µs per query)
 
-- core: `Affine3Test` 13, `ModelPlacementPipelineTest` 8, `ExtentDistortionTest` 8, `GeoreferenceValidationTest` 10.
-  Core total 706, 0 failures.
-- ar: `CalibrationUncertaintyBridgeTest` 9, covering propagation equality for 4 rotations × 2 centres × 3 origins, the
-  origin-form reorder, analytic J against central differences of the exact reparameterisation (h = 10⁻⁶,
-  agreement 10⁻⁶), deterministic Monte Carlo (40 000 samples, seed 2024, 3 % tolerance on a ≈0.7 % sampling
-  error), correlated and rank-deficient covariance, UTM-magnitude centroids, footprint, and solver-to-pipeline
-  equivalence.
+JVM 21, 4 CPUs, 512 MB heap, `GEOKIT_SYNTHETIC_BENCH=1`; wall clock on one machine. Two runs, in opposite order:
 
-## 6. Limitations (so far)
+| Mesh | Run 1 best-first | Run 1 depth-first | Run 2 depth-first | Run 2 best-first | Run 2 k = 8 | Index build |
+|---|---|---|---|---|---|---|
+| terrain 10k | 13.16 | 11.25 | 13.70 | 11.95 | 17.11 | 23 ms |
+| terrain 100k | 12.62 | 11.96 | 13.82 | 13.12 | 21.63 | 81 ms |
+| terrain 1M | 19.27 | 17.19 | 20.30 | 18.98 | 25.94 | 519 ms |
+| soup 100k | 11.72 | 10.93 | 15.64 | 16.85 | 34.34 | 95 ms |
+| soup 1M | 20.54 | 18.73 | 24.55 | 26.23 | 51.86 | 643 ms |
+
+The two searches are within about ±15 % of each other, with no consistent winner. Their order of measurement matters
+as much as the algorithm. Best-first is kept for k > 1, where depth-first has no equivalent; `nearestPoint` was not
+replaced.
+
+### R. Coverage of 95 % intervals under AR(1) errors (deterministic simulation in `SerialCorrelationTest`)
+
+| Quantity | Setting | Naive | Corrected |
+|---|---|---|---|
+| Mean | φ = 0.7, n = 500, 400 trials | 0.600 | 0.938 (τ-corrected) |
+| Drift rate | φ = 0.9, n = 600 (10 Hz, 60 s), 300 trials | 0.327 | Newey–West 0.623; block bootstrap, b = 9: 0.697; b = 40: 0.850 |
+
+Naive intervals are far too narrow for correlated tracking errors. The corrected ones are better but still under-cover
+when the correlation length (here τ ≈ 19 samples) is a sizeable fraction of the record. Longer blocks help.
+
+### S. Robust registration
+
+With 33 % gross outliers among 60 correspondences (rigid, survey-magnitude coordinates, 3 mm noise), RANSAC recovers
+exactly the inlier set in fewer than 200 iterations, with a rotation error below 2·10⁻⁴ rad. With 40 % outliers in a
+500-point plane, it recovers exactly the inlier set, and the normal agrees with the true one to 10⁻⁸. Horn's solution
+on noiseless data at 4.4·10⁶ m agrees to 5·10⁻¹² rad. That is the rounding of the inputs: ½ ulp ≈ 4.7·10⁻¹⁰ m over
+a 50 m spread.
+
+### V. Zone 492020 and foot-unit zones
+
+- **The zone 492020 outlier.** At the NGS Alta point the library gives k = 1.000379816033. The 40-digit reference is
+  1.000379816026, and PROJ gives 1.000379816005 (its own numerical derivative). NGS lists 1.000379818. The Snyder
+  series truncated after A⁴ gives 1.000379818428, and with the A⁶ term 1.000379816405. At all 423 NGS TM example
+  points, the A⁴-truncated series matches NGS to within 4.99·10⁻¹⁰, inside the published 10⁻⁹ rounding. Including
+  the A⁶ term or computing exactly misses only zone 492020. **The NGS values are consistent with a series truncated
+  after A⁴; the library is not changed to match them.** NGS's implementation was not inspected.
+- **Foot-unit zones.** The library matches PROJ in feet within 0.0026 ft (0.8 mm) at all 936 points. Within PROJ
+  itself, each EPSG foot CRS equals its metre zone divided by the correct foot plus a constant false-origin offset:
+  - the offset is the same at every point of a zone to 1·10⁻⁶ ft, so there is no scale or unit error;
+  - it is up to 3.3·10⁻⁴ ft where EPSG rounds US-survey-foot origins to 0.001 ft (656 166.667 for 200 000 m);
+  - it is 2.6·10⁻³ ft for North Carolina, whose 2 000 000 ftUS is exact while the metre zone uses 609 601.22 m.
+
+  Using the wrong foot would move every point by more than 0.01 ft, and the test confirms it does.
+
+### W. Fuzzing
+
+The GeoJSON suite accepted 111 of 6 000 mutated documents, and all 111 round-tripped through the writer. The LandXML
+suite produced 73 surfaces and 55 convertible 3D alignments among accepted documents. Every adversarial structure was
+rejected with `IllegalArgumentException`. There were no unexpected exceptions and no case slower than 2 s (each
+suite takes about 0.3 s). No defects were found.
+
+## 5. Tests
+
+Totals at the end of the branch (full module runs, 0 failures): core 749 (1 skipped, the gated benchmark), models
+348, ar 224. At `ef1a458` they were core 666, models 293, ar 215. The added test classes and their counts are listed
+in section 2.
+
+Tolerances that were changed during development were all in tests written on this branch, and each change is
+explained in the test:
+- **1e-15 → 1e-13** for working-frame round trips: the spacing of doubles at the magnitudes used.
+- **1e-12 → 3e-11 rad** for Horn at 4.4·10⁶ m: input rounding.
+- **2e-12 → 1e-10** for the library point scale against the 40-digit value: the documented central-difference
+  error; the observed difference is 6.5·10⁻¹².
+- **0.1 mm → 1 mm** for foot zones against PROJ: the same bound as the existing metre-zone test. The definitional
+  check was added separately.
+- **Fuzz coverage thresholds:** set below the first observed counts.
+- **Lag-1 assertion:** one assertion that rounding-level residuals have no lag-1 correlation was removed, because it
+  was false.
+
+No existing test was weakened.
+
+## 6. Defects and findings
+
+- **In this branch's code, found by its own tests before commit:**
+  - The terrain ray-hit budget truncated silently; it now fails closed with `HitLimitExceeded`.
+  - The LandXML face de-duplication hash fallback was not exact; it now is.
+  - The best-first stop condition needed a rounding slack.
+  - The tiling documentation over-promised welding across tiles; it was corrected.
+- **External data:**
+  - The NGS SPCS2022 point scale at zone 492020 (section 4).
+  - EPSG foot CRS false origins rounded in one unit (section 4).
+- **Existing library code:** no defects found. Fuzzing and the new reference tests passed against the unchanged
+  readers and projections.
+
+## 7. Blocked
+
+- **K, IFC specification verification.** The buildingSMART specification hosts (standards.buildingsmart.org,
+  ifc43-docs.standards.buildingsmart.org) and www.landxml.org did not resolve from the development environment (DNS
+  failure). No specification text was read, so no IFC behaviour was re-verified or changed, and none is claimed.
+
+## 8. Limitations
 
 - C uses ellipsoidal heights only and the projection's own inverse; there is no geoid and no datum transformation.
   Results are for the conformal projections GeoKit implements (TM, LCC, Hotine oblique Mercator variants where an
@@ -138,3 +398,64 @@ Findings:
   A model that is mostly empty space is judged by its box.
 - D is first order. The Monte Carlo agrees at the tested noise (rotation σ ≈ 10⁻⁴ rad), but large rotation uncertainty
   would need a second-order treatment.
+- E supports clothoids only. Cubic and sinusoidal spirals and the Bloss curve are reported as unsupported.
+- F has no superelevation; cross slope is a single value per call.
+- G uses average end area, which differs from the prismoidal formula by ΔS/3·(A₁ + A₂ − 2Aₘ). It does not detect
+  overlapping normals when the swath half-width exceeds the curve radius, and it applies no shrink or swell.
+- M brings no speed-up for single nearest queries (see benchmarks).
+- N welds vertices only within a tile.
+- O never splits triangles, so part bounds overlap along seams.
+- P is a perspective small-angle formula. It does no simplification itself.
+- Q bounds are as tight as the lattice spacing. They are bounds, not the exact Hausdorff distance.
+- R's corrected intervals still under-cover under strong correlation; block length is the caller's choice.
+- S needs the inlier threshold from the caller. The adaptive iteration bound assumes independent inliers.
+- U constructs no exact intersection points; it decides signs only.
+- V's foot-zone results inherit the metre definitions: up to 0.8 mm (North Carolina) from EPSG's foot-exact origins.
+- L recognises PLY, IFC, E57, LAS and LAZ but cannot read them.
+- Nothing has been verified on a device or in the field, and nothing is integrated into the app.
+
+## 9. References
+
+- Fischler, M. A. and Bolles, R. C. (1981). Random sample consensus. Comm. ACM 24(6).
+- Torr, P. H. S. and Zisserman, A. (2000). MLESAC. Computer Vision and Image Understanding 78 (MSAC scoring).
+- Horn, B. K. P. (1987). Closed-form solution of absolute orientation using unit quaternions. JOSA A 4(4).
+- Geyer, C. J. (1992). Practical Markov chain Monte Carlo. Statistical Science 7(4).
+- Newey, W. K. and West, K. D. (1987, 1994). HAC covariance; automatic lag selection.
+- Politis, D. N. and Romano, J. P. (1992). A circular block-resampling procedure for stationary data.
+- Shewchuk, J. R. (1997). Adaptive precision floating-point arithmetic and fast robust geometric predicates.
+- Snyder, J. P. (1987). Map Projections — A Working Manual. USGS PP 1395, eq. 8-11.
+- Karney, C. F. F. (2011). Transverse Mercator with an accuracy of a few nanometres. J. Geodesy 85 (Krüger series).
+- Abramowitz, M. and Stegun, I. A. (1964). Handbook of Mathematical Functions, table 7.7 (Fresnel integrals).
+- RFC 7946 (GeoJSON). LandXML 1.2 schema: element usage follows the existing reader; the schema host was not
+  reachable, so it was not re-checked.
+- Independent tools used while preparing tests, not part of the build: PROJ 9.8.1 / pyproj 3.8.0 (EPSG database);
+  mpmath (30–40 digit evaluation).
+
+## 10. Android integration sequence
+
+See [`geokit-phase3-integration-design.md`](geokit-phase3-integration-design.md) (order and device checks) and
+[`geokit-advanced-placement-android-design.md`](geokit-advanced-placement-android-design.md) (placement flow). In
+short:
+1. Content-based format detection.
+2. `ArFrames` consolidation.
+3. Georeferencing validation.
+4. Pipeline-built renderer transform.
+5. Affine placements.
+6. Uncertainty footprint.
+7. Robust registration.
+8. Tiling.
+9. LandXML design data.
+10. GeoJSON export.
+11. Drift diagnostics.
+
+Each step stays behind a flag until its device check is written up.
+
+## 11. Backlog
+
+- IFC georeferencing re-check against the specification once the hosts are reachable (K).
+- Prismoidal volumes and superelevation in corridors. Detect overlapping section normals.
+- Weld across tiles. A simplification pipeline to pair with `LodMath`.
+- Exact intersection constructions on top of `RobustPredicates`.
+- PLY and LAS readers, behind the same bounded-input contract.
+- Second-order uncertainty propagation for poorly conditioned registrations.
+- A device verification plan and write-ups for each integration step.

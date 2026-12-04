@@ -1,8 +1,9 @@
 # GeoKit architecture
 
-GeoKit is two JVM libraries under `libs/`. They have no Android dependency and no dependency on the app. The Iteration 2
-capabilities on `feature/geokit-forward-development` are not integrated into the app; this page describes the library
-structure they extend.
+GeoKit is a set of JVM libraries under `libs/` (core, models, ar, gnss, emlid). They have no Android dependency and no
+dependency on the app. The Iteration 2 and Phase 3–6 foundation capabilities are not integrated into the app; this page
+describes the library structure they extend. What exists, how it was verified and which phase it serves is listed in
+the [capability matrix](geokit-capability-matrix.md).
 
 ## Modules and packages
 
@@ -10,22 +11,23 @@ structure they extend.
 flowchart TB
     subgraph core["geokit-core (pure Kotlin/JVM + GeographicLib)"]
         ell["ellipsoid · datum · convert · crs"]
-        proj["projection (SPCS83/2022, UTM, distortion)"]
+        proj["projection (SPCS83/2022, UTM, distortion,<br/>extent distortion)"]
         geoid["geoid"]
-        geom["geometry (Rotation3, transforms, fits, uncertainty)"]
+        geom["geometry (Rotation3, transforms, Affine3, fits,<br/>robust fits, exact predicates, uncertainty)"]
         acc["accuracy (covariance validation, ellipses)"]
-        stats["stats (robust statistics, IRLS)"]
-        survey["survey (traverse, levels, intersections, polygons,<br/>alignments, profiles, construction checks)"]
-        georef["georef (ModelGeoreferencing, IFC mapping)"]
+        stats["stats (robust statistics, IRLS, RANSAC,<br/>serial correlation, block bootstrap)"]
+        survey["survey (traverse, levels, intersections, polygons,<br/>alignments, clothoids, 3D alignments, profiles,<br/>construction checks)"]
+        georef["georef (ModelGeoreferencing, IFC mapping,<br/>placement pipeline, validation)"]
         tracking["tracking (drift diagnostics)"]
     end
     subgraph models["geokit-models (core + org.json API)"]
-        mesh["mesh · spatial (BVH index)"]
-        analysis["analysis (surface/mesh comparison,<br/>topology, pseudo-normal signed distance)"]
-        exchange["exchange (BoundedXml, LandXml, GeoJson, mesh I/O)"]
+        mesh["mesh · spatial (BVH index, k-nearest,<br/>tiling, partitioning)"]
+        analysis["analysis (surface/mesh comparison,<br/>topology, pseudo-normal signed distance,<br/>Hausdorff bounds)"]
+        terrain["terrain · lod (TIN queries, earthwork,<br/>corridors, LOD arithmetic)"]
+        exchange["exchange (BoundedXml, LandXml incl. TIN,<br/>GeoJson read/write, format detection, mesh I/O)"]
         glb["glb · gltf · georef (bounded JSON, GLB)"]
     end
-    app["Android app"] -. "uses released APIs only;<br/>Iteration 2 APIs not integrated" .-> core
+    app["Android app"] -. "uses released APIs only;<br/>Iteration 2 and Phase 3–6 APIs not integrated" .-> core
     app -.-> models
     models --> core
     georef --> proj
@@ -33,6 +35,8 @@ flowchart TB
     survey --> geom
     tracking --> geom
     analysis --> mesh
+    terrain --> mesh
+    terrain --> survey
     exchange --> survey
     exchange --> georef
 ```
