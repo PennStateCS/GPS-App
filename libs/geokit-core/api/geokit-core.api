@@ -2026,6 +2026,178 @@ public final class io/github/pennstatecs/geokit/geometry/Vector3$Companion {
 	public final fun getZERO ()Lio/github/pennstatecs/geokit/geometry/Vector3;
 }
 
+public final class io/github/pennstatecs/geokit/georef/FrameEpoch {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Double;)V
+	public final fun getEpochYear ()Ljava/lang/Double;
+	public final fun getFrameId ()Ljava/lang/String;
+}
+
+public abstract class io/github/pennstatecs/geokit/georef/GeodeticResult {
+}
+
+public final class io/github/pennstatecs/geokit/georef/GeodeticResult$Unavailable : io/github/pennstatecs/geokit/georef/GeodeticResult {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getReason ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/GeodeticResult$Value : io/github/pennstatecs/geokit/georef/GeodeticResult {
+	public fun <init> (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;Lio/github/pennstatecs/geokit/georef/FrameEpoch;Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)V
+	public final fun getEllipsoid ()Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;
+	public final fun getFrame ()Lio/github/pennstatecs/geokit/georef/FrameEpoch;
+	public final fun getPosition ()Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
+public final class io/github/pennstatecs/geokit/georef/GeoreferenceAuthority : java/lang/Enum {
+	public static final field AUTHORITATIVE Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;
+	public static final field INFERRED Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;
+	public static final field OPERATOR_ENTERED Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;
+	public static fun values ()[Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;
+}
+
+public final class io/github/pennstatecs/geokit/georef/GeoreferenceProvenance {
+	public fun <init> (Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;Ljava/lang/String;)V
+	public final fun getAuthority ()Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;
+	public final fun getSource ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/LengthInterpretation : java/lang/Enum {
+	public static final field GRID Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
+	public static final field GROUND Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
+	public static fun values ()[Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
+}
+
+public final class io/github/pennstatecs/geokit/georef/LengthUnit : java/lang/Enum {
+	public static final field CENTIMETRE Lio/github/pennstatecs/geokit/georef/LengthUnit;
+	public static final field FOOT Lio/github/pennstatecs/geokit/georef/LengthUnit;
+	public static final field METRE Lio/github/pennstatecs/geokit/georef/LengthUnit;
+	public static final field MILLIMETRE Lio/github/pennstatecs/geokit/georef/LengthUnit;
+	public static final field US_SURVEY_FOOT Lio/github/pennstatecs/geokit/georef/LengthUnit;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMetres ()D
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/LengthUnit;
+	public static fun values ()[Lio/github/pennstatecs/geokit/georef/LengthUnit;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelAxes {
+	public static final field Companion Lio/github/pennstatecs/geokit/georef/ModelAxes$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/georef/SignedAxis;Lio/github/pennstatecs/geokit/georef/SignedAxis;Lio/github/pennstatecs/geokit/georef/SignedAxis;)V
+	public final fun getEast ()Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public final fun getNorth ()Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public final fun getUp ()Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelAxes$Companion {
+	public final fun getGLTF_Z_NORTH ()Lio/github/pennstatecs/geokit/georef/ModelAxes;
+	public final fun getX_EAST_Y_NORTH_Z_UP ()Lio/github/pennstatecs/geokit/georef/ModelAxes;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelFrame {
+	public fun <init> (Lio/github/pennstatecs/geokit/georef/LengthUnit;Lio/github/pennstatecs/geokit/georef/ModelAxes;)V
+	public final fun getAxes ()Lio/github/pennstatecs/geokit/georef/ModelAxes;
+	public final fun getUnit ()Lio/github/pennstatecs/geokit/georef/LengthUnit;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class io/github/pennstatecs/geokit/georef/ModelGeoreferencing {
+	public static final field Companion Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing$Companion;
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/georef/ModelFrame;DDLio/github/pennstatecs/geokit/georef/VerticalReference;Lio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getHorizontalScale ()D
+	public final fun getModel ()Lio/github/pennstatecs/geokit/georef/ModelFrame;
+	public abstract fun getOrigin ()Lio/github/pennstatecs/geokit/georef/TargetPosition;
+	public final fun getProvenance ()Lio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;
+	public final fun getRotationRad ()D
+	public final fun getVertical ()Lio/github/pennstatecs/geokit/georef/VerticalReference;
+	public final fun localSimilarity ()Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;
+	public abstract fun toGeodetic (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/georef/GeodeticResult;
+	public final fun toModel (Lio/github/pennstatecs/geokit/georef/TargetPosition;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun toTarget (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/georef/TargetPosition;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelGeoreferencing$Companion {
+	public final fun rotationFromXAxis (DD)D
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelGeoreferencing$LocalEngineering : io/github/pennstatecs/geokit/georef/ModelGeoreferencing {
+	public fun <init> (Lio/github/pennstatecs/geokit/georef/ModelFrame;Ljava/lang/String;Lio/github/pennstatecs/geokit/georef/TargetPosition;DDLio/github/pennstatecs/geokit/georef/VerticalReference;Lio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;)V
+	public fun getOrigin ()Lio/github/pennstatecs/geokit/georef/TargetPosition;
+	public final fun getSiteDescription ()Ljava/lang/String;
+	public fun toGeodetic (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/georef/GeodeticResult;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelGeoreferencing$LocalTangentPlane : io/github/pennstatecs/geokit/georef/ModelGeoreferencing {
+	public static final field Companion Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing$LocalTangentPlane$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/georef/ModelFrame;Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/georef/FrameEpoch;DLio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;)V
+	public final fun fromGeodetic (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getEllipsoid ()Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;
+	public final fun getFrame ()Lio/github/pennstatecs/geokit/georef/FrameEpoch;
+	public fun getOrigin ()Lio/github/pennstatecs/geokit/georef/TargetPosition;
+	public final fun getOriginGeodetic ()Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public fun toGeodetic (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/georef/GeodeticResult;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelGeoreferencing$LocalTangentPlane$Companion {
+	public final fun fromEcefOrigin (Lio/github/pennstatecs/geokit/georef/ModelFrame;DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/georef/FrameEpoch;DLio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;)Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing$LocalTangentPlane;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelGeoreferencing$ProjectedGrid : io/github/pennstatecs/geokit/georef/ModelGeoreferencing {
+	public static final field Companion Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing$ProjectedGrid$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/georef/ModelFrame;Ljava/lang/String;Lio/github/pennstatecs/geokit/projection/SpcsProjection;Lio/github/pennstatecs/geokit/georef/FrameEpoch;Lio/github/pennstatecs/geokit/georef/TargetPosition;DDLio/github/pennstatecs/geokit/georef/LengthInterpretation;Lio/github/pennstatecs/geokit/georef/VerticalReference;Lio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;)V
+	public final fun getCrsId ()Ljava/lang/String;
+	public final fun getFrame ()Lio/github/pennstatecs/geokit/georef/FrameEpoch;
+	public final fun getInterpretation ()Lio/github/pennstatecs/geokit/georef/LengthInterpretation;
+	public fun getOrigin ()Lio/github/pennstatecs/geokit/georef/TargetPosition;
+	public final fun getProjection ()Lio/github/pennstatecs/geokit/projection/SpcsProjection;
+	public fun toGeodetic (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/georef/GeodeticResult;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ModelGeoreferencing$ProjectedGrid$Companion {
+	public final fun groundModel (Lio/github/pennstatecs/geokit/georef/ModelFrame;Ljava/lang/String;Lio/github/pennstatecs/geokit/projection/SpcsProjection;Lio/github/pennstatecs/geokit/georef/FrameEpoch;Lio/github/pennstatecs/geokit/georef/TargetPosition;DLio/github/pennstatecs/geokit/projection/GridGroundScale;Lio/github/pennstatecs/geokit/georef/VerticalReference;Lio/github/pennstatecs/geokit/georef/GeoreferenceProvenance;)Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing$ProjectedGrid;
+}
+
+public final class io/github/pennstatecs/geokit/georef/SignedAxis : java/lang/Enum {
+	public static final field NEG_X Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public static final field NEG_Y Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public static final field NEG_Z Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public static final field POS_X Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public static final field POS_Y Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public static final field POS_Z Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/SignedAxis;
+	public static fun values ()[Lio/github/pennstatecs/geokit/georef/SignedAxis;
+}
+
+public final class io/github/pennstatecs/geokit/georef/TargetPosition {
+	public fun <init> (DDD)V
+	public final fun getX ()D
+	public final fun getY ()D
+	public final fun getZ ()D
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract class io/github/pennstatecs/geokit/georef/VerticalReference {
+}
+
+public final class io/github/pennstatecs/geokit/georef/VerticalReference$Ellipsoidal : io/github/pennstatecs/geokit/georef/VerticalReference {
+	public fun <init> (Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)V
+	public final fun getEllipsoid ()Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;
+}
+
+public final class io/github/pennstatecs/geokit/georef/VerticalReference$LocalDatum : io/github/pennstatecs/geokit/georef/VerticalReference {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getDescription ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/VerticalReference$Orthometric : io/github/pennstatecs/geokit/georef/VerticalReference {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun getDatum ()Ljava/lang/String;
+	public final fun getGeoidModel ()Ljava/lang/String;
+}
+
 public final class io/github/pennstatecs/geokit/grid/FrameAwareProjectedGrid {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/grid/FrameAwareProjectedGrid;
 	public final fun generate-vOhPnVA (Lio/github/pennstatecs/geokit/grid/GridRequest;Lio/github/pennstatecs/geokit/crs/CrsDefinition;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDLio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;)Lio/github/pennstatecs/geokit/grid/GridResult;
