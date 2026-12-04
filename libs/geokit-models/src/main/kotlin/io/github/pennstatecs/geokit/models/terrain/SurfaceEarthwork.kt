@@ -169,6 +169,9 @@ public object SurfaceEarthworks {
         operator fun get(i: Int) = a[i]
     }
 
+    /** At most this many (triangle, cell) entries in the design's plan grid (400 MB of Int). */
+    internal const val MAX_GRID_ENTRIES: Long = 100_000_000L
+
     /** Uniform plan grid of triangle bounding boxes; each triangle is listed in every cell its box touches. */
     private class PlanGrid(private val v: DoubleArray, private val f: IntArray) {
         private val minX: Double; private val minY: Double; private val cell: Double; private val nx: Int; private val ny: Int
@@ -190,7 +193,13 @@ public object SurfaceEarthworks {
                 val ly = min(v[3 * a + 1], min(v[3 * b + 1], v[3 * c + 1])); val hy = max(v[3 * a + 1], max(v[3 * b + 1], v[3 * c + 1]))
                 for (i in cx(lx)..cx(hx)) for (j in cy(ly)..cy(hy)) visit(j * nx + i)
             }
-            for (tri in 0 until t) cells(tri) { counts[it + 1]++ }
+            // Each triangle is listed once per cell its box touches: large triangles over a fine grid (set by many small
+            // ones) can need more entries than an IntArray holds. Count in Long and refuse before allocating.
+            var entries = 0L
+            for (tri in 0 until t) cells(tri) { counts[it + 1]++; entries++ }
+            require(entries <= MAX_GRID_ENTRIES) {
+                "Design surface needs $entries plan-grid entries (limit $MAX_GRID_ENTRIES): triangle sizes vary too widely"
+            }
             for (k in 1..nx * ny) counts[k] += counts[k - 1]
             start = counts.copyOf(); items = IntArray(counts[nx * ny])
             val fillPos = counts.copyOf()

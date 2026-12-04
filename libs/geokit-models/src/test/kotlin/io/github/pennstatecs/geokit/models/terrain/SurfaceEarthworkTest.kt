@@ -121,4 +121,19 @@ class SurfaceEarthworkTest {
         assertEquals(800.0, r.overlapAreaM2, 1e-6); assertEquals(800.0, r.existingOnlyAreaM2, 1e-6)
         assertEquals(800.0, r.cutM3, 1e-6); assertEquals(0.0, r.fillM3, 0.0)
     }
+
+    @Test fun planGridWorkIsBoundedForWidelyVaryingTriangleSizes() {
+        // 20 000 triangles each covering the whole design extent: about 8 900 grid cells, each listing all of them, is
+        // 1.8·10⁸ entries. Refused before allocation instead of overflowing or exhausting memory.
+        val n = 20_000
+        val v = DoubleArray(9 * n); val f = IntArray(3 * n) { it }
+        for (k in 0 until n) {
+            val d = k * 1e-3
+            doubleArrayOf(0.0 + d, 0.0, 0.0, 1000.0, d, 0.0, 0.0, 1000.0 - d, 0.0).copyInto(v, 9 * k)
+        }
+        val design = io.github.pennstatecs.geokit.models.mesh.TriangleMesh(v, f)
+        val existing = gridTin(4, 0.0, 0.0, 1000.0, 1000.0, seed = 1) { _, _ -> 1.0 }
+        val e = org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { SurfaceEarthworks.between(existing, design) }
+        org.junit.Assert.assertTrue(e.message!!.contains("plan-grid entries"))
+    }
 }
