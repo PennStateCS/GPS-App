@@ -53,7 +53,7 @@ storage work. The source and `docs/validation/ar-phase2-finalization-official-va
 | Verification report expansion | 6 | In progress | Geometry diagnostics and version field archived; algorithm/provenance audit below | — | `89fba31` |
 | Transform comparison (GeoKit) | 7 | Completed and verified | `TransformComparison` | Local GeoKit, consumer | `ba5ac0a` |
 | History comparison (app) | 7 | Completed and verified | `RegistrationRecordComparison` | PR #49 CI | `b9149d8` |
-| Provenance auditing | 8 | Implemented, awaiting CI | `RegistrationProvenanceImpact` in the revision audit | App via PR #49 CI | this update |
+| Provenance auditing | 8 | Completed and verified | `RegistrationProvenanceImpact` in the revision audit | PR #49 CI | `5093555` |
 | Candidate assistance | 9 | Completed and verified | GeoKit ranking + app suggestions dialog | GeoKit local; app via PR #49 CI | `60fec5c`, `d1ef86b` |
 | Model footprint in diagnostics and suggestions | 4/9 | Completed and verified | Bounding-box corners from `ModelCoordinateResolution` | GeoKit local (ar 250, consumer 34); PR #49 CI | `c0087b6` |
 | Performance review | 10 | Deferred | No measured hotspot | — | — |
@@ -187,6 +187,7 @@ the environment's network policy), so app compilation and tests rely on PR CI.
 | PR #49 CI run [47280331142](https://github.com/PennStateCS/GPS-App/actions/runs/47280331142) on `29ba081` | Pass: Android unit/Robolectric tests, lint, debug assembly; GeoKit JVM, ABI, consumer |
 | PR #49 CI run [47281681828](https://github.com/PennStateCS/GPS-App/actions/runs/47281681828) on `1c05a67` (adds candidate assistance) | Pass: same jobs |
 | PR #49 CI run [47284155101](https://github.com/PennStateCS/GPS-App/actions/runs/47284155101) on `c0087b6` (adds model footprint) | Pass: same jobs |
+| PR #49 CI run [47285524166](https://github.com/PennStateCS/GPS-App/actions/runs/47285524166) on `5093555` (adds provenance impact) | Pass: same jobs |
 
 Release compilation, Room migration instrumentation and connected tests were not run in session 2.
 
