@@ -2214,6 +2214,26 @@ public final class io/github/pennstatecs/geokit/local/LocalEnu {
 	public static synthetic fun toGeodetic$default (Lio/github/pennstatecs/geokit/local/LocalEnu;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
 }
 
+public final class io/github/pennstatecs/geokit/projection/GridGroundScale {
+	public static final field Companion Lio/github/pennstatecs/geokit/projection/GridGroundScale$Companion;
+	public fun <init> (DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)V
+	public synthetic fun <init> (DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCombinedFactor ()D
+	public final fun getElevationFactor ()D
+	public final fun getEllipsoidHeightM ()D
+	public final fun getLatDeg ()D
+	public final fun getPointScale ()D
+	public final fun gridDistance (D)D
+	public final fun groundDistance (D)D
+	public final fun toGrid (DDDD)Lkotlin/Pair;
+	public final fun toGround (DDDD)Lkotlin/Pair;
+}
+
+public final class io/github/pennstatecs/geokit/projection/GridGroundScale$Companion {
+	public final fun at (Lio/github/pennstatecs/geokit/projection/SpcsProjection;DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)Lio/github/pennstatecs/geokit/projection/GridGroundScale;
+	public static synthetic fun at$default (Lio/github/pennstatecs/geokit/projection/GridGroundScale$Companion;Lio/github/pennstatecs/geokit/projection/SpcsProjection;DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/projection/GridGroundScale;
+}
+
 public final class io/github/pennstatecs/geokit/projection/HomA : io/github/pennstatecs/geokit/projection/SpcsProjection {
 	public fun <init> (DDDDDDD)V
 	public fun forward (DD)Lkotlin/Pair;
@@ -2227,6 +2247,23 @@ public final class io/github/pennstatecs/geokit/projection/Lcc2 : io/github/penn
 	public fun getMethod ()Lio/github/pennstatecs/geokit/projection/ProjectionMethod;
 	public fun getParameters ()Ljava/util/Map;
 	public final fun inverse (DD)Lkotlin/Pair;
+}
+
+public final class io/github/pennstatecs/geokit/projection/ProjectionDistortion {
+	public static final field Companion Lio/github/pennstatecs/geokit/projection/ProjectionDistortion$Companion;
+	public final fun getConformalityError ()D
+	public final fun getConvergenceDeg ()D
+	public final fun getLatDeg ()D
+	public final fun getLonDeg ()D
+	public final fun getPointScale ()D
+	public final fun getScaleAlongMeridian ()D
+	public final fun getScaleAlongParallel ()D
+	public final fun getScalePpm ()D
+}
+
+public final class io/github/pennstatecs/geokit/projection/ProjectionDistortion$Companion {
+	public final fun at (Lio/github/pennstatecs/geokit/projection/SpcsProjection;DDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)Lio/github/pennstatecs/geokit/projection/ProjectionDistortion;
+	public static synthetic fun at$default (Lio/github/pennstatecs/geokit/projection/ProjectionDistortion$Companion;Lio/github/pennstatecs/geokit/projection/SpcsProjection;DDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/projection/ProjectionDistortion;
 }
 
 public final class io/github/pennstatecs/geokit/projection/ProjectionMethod : java/lang/Enum {
