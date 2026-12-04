@@ -194,4 +194,24 @@ class CalibrationUncertaintyBridgeTest {
         }
         return l
     }
+
+    @Test fun conversionStaysValidForRankDeficientAndRoundingNegativeInputAtFarOrigins() {
+        val base = fitted(9, Vector3(512_345.0, 4_456_789.0, 350.0), rotations[2])
+        val c0 = base.centredParameterCovariance()
+        // Levelled: δθE and δθN fixed, so rank 4; and one copy with a rounding-level negative eigenvalue on a zeroed axis.
+        val lev = c0.copyOf().also { for (k in 0..5) { it[6 * 3 + k] = 0.0; it[6 * k + 3] = 0.0; it[6 * 4 + k] = 0.0; it[6 * k + 4] = 0.0 } }
+        val neg = lev.copyOf().also { it[6 * 3 + 3] = -1e-13 * lev.maxOf { x -> abs(x) } }
+        for (cov in listOf(c0, lev, neg)) {
+            val u = RigidCalibrationUncertainty(base.transform, base.centroid, cov, base.degreesOfFreedom, base.observability)
+            for (origin in listOf(v(u.centroid), Vector3.ZERO, v(u.centroid) + Vector3(1e5, -2e5, 30.0))) {
+                val core = CalibrationUncertaintyBridge.toCore(u, origin) // must not throw
+                val a = io.github.pennstatecs.geokit.accuracy.CovarianceValidation.assess(core.covariance(), 6)
+                assertTrue("${a.status} ${a.reason}", a.isValid)
+                // Propagation agrees with the calibration's own to the cancellation the lever arm implies:
+                // relative error ≈ ε·(|o − c| / |q − c|)², here ≤ 1.1e-16·(4.5e6/60)² ≈ 6e-7; allow 1e-5.
+                val q = v(u.centroid) + Vector3(40.0, -45.0, 2.0)
+                relClose(core.propagate(q), u.propagated(cp(q)), 1e-5)
+            }
+        }
+    }
 }

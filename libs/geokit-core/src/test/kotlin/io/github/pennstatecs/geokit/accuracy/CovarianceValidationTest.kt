@@ -2,6 +2,7 @@ package io.github.pennstatecs.geokit.accuracy
 
 import io.github.pennstatecs.geokit.geometry.Rotation3
 import io.github.pennstatecs.geokit.geometry.Vector3
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -69,5 +70,16 @@ class CovarianceValidationTest {
         assertEquals(CovarianceStatus.POSITIVE_DEFINITE, status(doubleArrayOf(1.0, 0.2, 0.2 + 1e-17, 1.0), 2))
         assertThrows(IllegalArgumentException::class.java) { CovarianceValidation.assess(DoubleArray(4), 0) }
         assertThrows(IllegalArgumentException::class.java) { CovarianceValidation.assess(DoubleArray(4), 2, -1.0) }
+    }
+
+    @Test fun clampRoundingNegativeZeroesOnlyRoundingLevelEigenvalues() {
+        val m = doubleArrayOf(4.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, -1e-13)
+        val c = CovarianceValidation.clampRoundingNegative(m, 3)
+        assertEquals(4.0, c[0], 0.0); assertEquals(1.0, c[4], 1e-15); assertEquals(0.0, c[8], 0.0)
+        assertFalse(CovarianceValidation.assess(c, 3).roundingNegative)
+        val pd = doubleArrayOf(2.0, 0.5, 0.5, 1.0)
+        assertArrayEquals(pd, CovarianceValidation.clampRoundingNegative(pd, 2), 0.0)
+        // A material violation is still rejected, never clamped.
+        assertThrows(IllegalArgumentException::class.java) { CovarianceValidation.clampRoundingNegative(doubleArrayOf(1.0, 0.0, 0.0, -1e-3), 2) }
     }
 }

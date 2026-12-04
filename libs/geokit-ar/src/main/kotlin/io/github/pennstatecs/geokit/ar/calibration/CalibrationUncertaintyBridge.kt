@@ -95,7 +95,9 @@ public object CalibrationUncertaintyBridge {
 
     /** [u] in core convention about [sourceOrigin] (default: the centroid). */
     public fun toCore(u: RigidCalibrationUncertainty, sourceOrigin: Vector3 = u.centroid.let { Vector3(it.eastM, it.northM, it.upM) }): CoreRigidUncertainty {
-        val j = jacobian(u, sourceOrigin); val c = u.centredParameterCovariance()
+        // Clamp rounding-level negative eigenvalues first: J scales them by the lever arm |o − c|², so at a far origin a
+        // −10⁻¹³-relative input eigenvalue became −6·10⁻⁶ against an output tolerance of 9·10⁻⁸ and was rejected.
+        val j = jacobian(u, sourceOrigin); val c = CovarianceValidation.clampRoundingNegative(u.centredParameterCovariance(), 6)
         val out = DoubleArray(36) { k -> val i = k / 6; val m = k % 6
             (0..5).sumOf { a -> (0..5).sumOf { b -> j[6 * i + a] * c[6 * a + b] * j[6 * m + b] } } }
         for (i in 0..5) for (m in i + 1..5) { val s = 0.5 * (out[6 * i + m] + out[6 * m + i]); out[6 * i + m] = s; out[6 * m + i] = s }

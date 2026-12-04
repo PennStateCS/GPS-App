@@ -53,6 +53,8 @@ public final class io/github/pennstatecs/geokit/accuracy/CovarianceValidation {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/CovarianceValidation;
 	public final fun assess ([DID)Lio/github/pennstatecs/geokit/accuracy/CovarianceAssessment;
 	public static synthetic fun assess$default (Lio/github/pennstatecs/geokit/accuracy/CovarianceValidation;[DIDILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CovarianceAssessment;
+	public final fun clampRoundingNegative ([DID)[D
+	public static synthetic fun clampRoundingNegative$default (Lio/github/pennstatecs/geokit/accuracy/CovarianceValidation;[DIDILjava/lang/Object;)[D
 	public final fun requireValid ([DID)Lio/github/pennstatecs/geokit/accuracy/CovarianceAssessment;
 	public static synthetic fun requireValid$default (Lio/github/pennstatecs/geokit/accuracy/CovarianceValidation;[DIDILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CovarianceAssessment;
 }

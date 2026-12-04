@@ -104,6 +104,29 @@ public object CovarianceValidation {
             if (rank == n) "Positive definite" else "Positive semidefinite, rank $rank of $n")
     }
 
+    /**
+     * A valid covariance ([requireValid]) made exactly positive semidefinite: symmetrised, with eigenvalues in
+     * [−tolerance, 0) (the rounding-level negatives [assess] accepts) set to zero. A material violation still throws.
+     *
+     * Use it before an ill-conditioned congruence J·C·Jᵀ: the inertia is preserved, but a rounding-level negative
+     * eigenvalue is scaled by J, so it can come out far below the output's own rounding tolerance. Already-PSD input
+     * comes back as its symmetrised copy.
+     */
+    public fun clampRoundingNegative(matrix: DoubleArray, dimension: Int, relativeTolerance: Double = DEFAULT_RELATIVE_TOLERANCE): DoubleArray {
+        val a = requireValid(matrix, dimension, relativeTolerance)
+        val n = dimension
+        val sym = DoubleArray(n * n) { k -> 0.5 * (matrix[k] + matrix[(k % n) * n + k / n]) }
+        if (!a.roundingNegative) return sym
+        val e = symmetricEigen(sym, n)
+        val out = DoubleArray(n * n)
+        for (k in 0 until n) {
+            val lam = e.values[k]; if (lam <= 0.0) continue
+            val v = e.vectors[k]
+            for (i in 0 until n) for (j in 0 until n) out[i * n + j] += lam * v[i] * v[j]
+        }
+        return out
+    }
+
     /** As [assess], throwing [IllegalArgumentException] with the reason when the matrix is not a valid covariance. */
     public fun requireValid(matrix: DoubleArray, dimension: Int, relativeTolerance: Double = DEFAULT_RELATIVE_TOLERANCE): CovarianceAssessment {
         val a = assess(matrix, dimension, relativeTolerance)
