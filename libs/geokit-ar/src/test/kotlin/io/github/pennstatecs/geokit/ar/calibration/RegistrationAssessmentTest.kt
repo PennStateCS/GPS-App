@@ -197,4 +197,15 @@ class RegistrationAssessmentTest {
         org.junit.Assert.assertTrue(r.geometry.all{it.solvable && it.has(ControlGeometryAssessment.FindingType.NO_CHECK_CONTROLS)})
         org.junit.Assert.assertTrue(RegistrationAssessment.calculate(emptyList(),fit,.1,RegistrationQuality.Criteria()).geometry.isEmpty())
     }
+
+    @Test fun geometryAssessmentUsesTheSuppliedFootprint() {
+        fun c(id:String,e:Double,n:Double)=CalibrationPoint(e,n,0.0).let{ControlPoint(id,it,it)}
+        val fit=listOf(c("a",0.0,0.0),c("b",1.0,0.0),c("d",0.0,1.0))
+        val footprint=listOf(p(0.0,0.0),p(50.0,0.0),p(50.0,50.0),p(0.0,50.0))
+        val r=RegistrationAssessment.calculate(fit,emptyList(),.1,RegistrationQuality.Criteria(),footprint=footprint)
+        val heading=r.geometry.single{it.model==ControlGeometryAssessment.Model.HEADING}
+        assertTrue(heading.has(ControlGeometryAssessment.FindingType.FOOTPRINT_EXTRAPOLATION))
+        assertEquals(0.75,heading.footprintOutsideFraction!!,1e-12)
+        assertNull(RegistrationAssessment.calculate(fit,emptyList(),.1,RegistrationQuality.Criteria()).geometry.first().maxFootprintAmplification)
+    }
 }

@@ -81,6 +81,8 @@ internal object RegistrationGeometryGuidance {
             .put("principalSpreadsM", JSONArray(a.principalSpreadsM().toList()))
             .put("horizontalRmsRadiusM", nullable(a.horizontalRmsRadiusM)).put("verticalSpreadM", nullable(a.verticalSpreadM))
             .put("maxCheckAmplification", nullable(a.maxCheckAmplification))
+            .put("maxFootprintAmplification", nullable(a.maxFootprintAmplification))
+            .put("footprintOutsideFraction", nullable(a.footprintOutsideFraction))
             .put("largestAzimuthGapDeg", nullable(a.largestAzimuthGapDeg))
             .put("influence", JSONArray().apply {
                 for (i in a.influence) put(JSONObject().put("id", i.id).put("leverage", nullable(i.leverage))

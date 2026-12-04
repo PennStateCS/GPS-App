@@ -28,7 +28,7 @@ internal object RegistrationCandidateSuggestions {
 
     fun rank(fit: List<ControlPoint>, check: List<ControlPoint>, references: List<CoordinateEntity>,
         issue: (CoordinateEntity) -> String?, toEnu: (CoordinateEntity) -> CalibrationPoint,
-        correction: HeadingTransform?): List<ControlCandidateAssistance.Suggestion> {
+        correction: HeadingTransform?, footprint: List<CalibrationPoint> = emptyList()): List<ControlCandidateAssistance.Suggestion> {
         val used = (fit + check).map { it.id }.toSet()
         val candidates = references.asSequence()
             .filter { it.id !in used && issue(it) == null }
@@ -39,7 +39,7 @@ internal object RegistrationCandidateSuggestions {
             .take(MAX_CANDIDATES)
             .map { (id, target) -> ControlCandidateAssistance.Candidate(id, correction?.inverse(target) ?: target) }
             .toList()
-        return ControlCandidateAssistance.rank(ControlGeometryAssessment.Model.HEADING, fit, check, candidates)
+        return ControlCandidateAssistance.rank(ControlGeometryAssessment.Model.HEADING, fit, check, candidates, footprint)
     }
 
     private fun reason(r: Reason) = when (r) {

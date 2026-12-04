@@ -4280,7 +4280,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             val text=try {
                 withContext(Dispatchers.Default) {
                     RegistrationCandidateSuggestions.format(RegistrationCandidateSuggestions.rank(snap.inputs.fit,
-                        snap.inputs.check,references,{ issues[it.id] },{ targets.getValue(it.id) },correction),names)
+                        snap.inputs.check,references,{ issues[it.id] },{ targets.getValue(it.id) },correction,
+                        snap.inputs.footprint),names)
                 }
             } catch(e:IllegalArgumentException) {
                 showMoveMessage(e.message ?: "Suggestions unavailable");return@launch

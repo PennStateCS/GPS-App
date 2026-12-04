@@ -55,4 +55,17 @@ class RegistrationCandidateSuggestionsTest {
         val text = RegistrationCandidateSuggestions.format(emptyList(), emptyMap())
         assertTrue(text.contains("No eligible survey point"))
     }
+
+    @Test fun `footprint extrapolation reaches the ranking`() {
+        // Three compact controls under a 400 m model: a distant point is suggested to reduce extrapolation.
+        val fit = listOf(c("fit1", 0.0, 0.0), c("fit2", 10.0, 0.0), c("fit3", 0.0, 10.0))
+        val footprint = listOf(CalibrationPoint(0.0, 0.0, 0.0), CalibrationPoint(400.0, 0.0, 0.0),
+            CalibrationPoint(400.0, 400.0, 0.0), CalibrationPoint(0.0, 400.0, 0.0))
+        val far = CalibrationPoint(400.0, 400.0, 0.0)
+        val s = RegistrationCandidateSuggestions.rank(fit, emptyList(), listOf(point("corner")), { null }, { far },
+            null, footprint).single()
+        assertEquals(SuggestedRole.FIT, s.role)
+        assertTrue(s.reasons.toString(), io.github.pennstatecs.geokit.ar.calibration.ControlCandidateAssistance.Reason
+            .REDUCES_FOOTPRINT_AMPLIFICATION in s.reasons)
+    }
 }

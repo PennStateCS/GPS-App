@@ -346,8 +346,8 @@ public final class io/github/pennstatecs/geokit/ar/calibration/PrecisionAlignmen
 
 public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment;
-	public final fun calculate (Ljava/util/List;Ljava/util/List;DLio/github/pennstatecs/geokit/ar/calibration/RegistrationQuality$Criteria;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;)Lio/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment$Result;
-	public static synthetic fun calculate$default (Lio/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment;Ljava/util/List;Ljava/util/List;DLio/github/pennstatecs/geokit/ar/calibration/RegistrationQuality$Criteria;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment$Result;
+	public final fun calculate (Ljava/util/List;Ljava/util/List;DLio/github/pennstatecs/geokit/ar/calibration/RegistrationQuality$Criteria;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment$Result;
+	public static synthetic fun calculate$default (Lio/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment;Ljava/util/List;Ljava/util/List;DLio/github/pennstatecs/geokit/ar/calibration/RegistrationQuality$Criteria;Lio/github/pennstatecs/geokit/ar/calibration/ControlGeometryAssessment$Criteria;Ljava/util/List;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment$Result;
 }
 
 public final class io/github/pennstatecs/geokit/ar/calibration/RegistrationAssessment$Assessment {
