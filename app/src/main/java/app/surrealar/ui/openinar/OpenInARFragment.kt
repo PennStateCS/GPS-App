@@ -106,6 +106,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     @Inject lateinit var readinessRepository: app.surrealar.ui.models.readiness.ModelReadinessRepository
     private val readinessLoggedModelIds = mutableSetOf<String>()
 
+    /** Shared registration recovery/storage maintenance logic; the same instance Developer Tools uses,
+     * so production and developer recovery flows enforce identical safety rules (O-3). */
+    @Inject lateinit var dataHealthChecker: app.surrealar.data.health.DataHealthChecker
+
     private val viewModel: OpenInARViewModel by viewModels()
 
     // Current GNSS fix from switchboard (surveying-grade GPS)
@@ -841,6 +845,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         }
                         showMoveMessage(message)
                     }
+                    // Keep the persistent in-panel warning (O-4) in step with the flow, not only the
+                    // 500 ms panel ticker, so it appears/clears promptly for the current anchor.
+                    updateMovePanel()
                 }
             }
         }
@@ -3735,42 +3742,75 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             } else null, generation)
     }
 
+    /**
+     * Production registration recovery & storage interface (O-3), reached from Precision placement →
+     * "Manage saved registration records" and from the persistent checkpoint warning. It exposes the
+     * essential recovery tools to release operators (not only debug builds) through the same shared
+     * [RegistrationMaintenanceUi] / [DataHealthChecker] logic Developer Tools uses, so both enforce the
+     * same safety rules. Advanced maintenance (historical-receipt retirement) stays in Developer Tools.
+     */
     private fun showRegistrationStorageOptions(id: String) {
         val ctx = context ?: return
+        val scope = viewLifecycleOwner.lifecycleScope
+        // Only message the live move panel for this anchor; the helper holds no view reference.
+        val notify: (String) -> Unit = { msg -> if (_binding != null && moveTargetId == id) showMoveMessage(msg) }
+        data class RecordAction(val label: String, val run: () -> Unit)
+        val actions = listOf(
+            RecordAction(getString(R.string.reg_maint_item_usage)) {
+                RegistrationMaintenanceUi.inspectStorage(ctx, scope, dataHealthChecker, notify = notify) },
+            RecordAction(getString(R.string.reg_maint_item_obsolete)) {
+                RegistrationMaintenanceUi.resolveObsoleteJournals(ctx, scope, dataHealthChecker, notify = notify) },
+            RecordAction(getString(R.string.reg_maint_item_orphans)) {
+                RegistrationMaintenanceUi.reviewOrphans(ctx, scope, dataHealthChecker, notify = notify) },
+            RecordAction(getString(R.string.reg_maint_item_budget)) {
+                RegistrationMaintenanceUi.configureBudget(ctx, scope, notify) },
+            RecordAction(getString(R.string.reg_maint_item_help)) {
+                RegistrationMaintenanceUi.recoveryHelp(ctx) },
+            RecordAction(getString(R.string.reg_maint_item_discard_draft)) { confirmDiscardRegistrationRecord(id, draft = true) },
+            RecordAction(getString(R.string.reg_maint_item_delete_snapshot)) { confirmDiscardRegistrationRecord(id, draft = false) },
+        )
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Saved registration records")
-            .setItems(arrayOf("Discard recovery draft", "Delete local calibration snapshot")) { _, choice ->
+            .setItems(actions.map { it.label }.toTypedArray()) { _, choice ->
                 if (moveTargetId != id || _binding == null) return@setItems
-                val draft = choice == 0
-                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
-                    .setTitle(if (draft) "Discard saved draft?" else "Delete saved calibration?")
-                    .setMessage(if (draft)
-                        "Removes the saved recovery copy only. Active edits are unchanged and may be checkpointed again. An unresolved save cannot be discarded."
-                    else "Removes the local calibration snapshot only. History, exported files, and surveyed coordinates are unchanged.")
-                    .setNegativeButton(android.R.string.cancel,null)
-                    .setPositiveButton("Delete") { _, _ ->
-                        if (moveTargetId != id || _binding == null) return@setPositiveButton
-                        if (moveSession.isConfirming || precisionMove.gestureInProgress ||
-                            moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id) ||
-                            registrationRestoreInFlight || registrationArchiveInFlight) {
-                            showMoveMessage("Finish the current registration operation first")
-                            return@setPositiveButton
+                actions[choice].run()
+            }.show()
+    }
+
+    /** Confirm and run the one destructive record action: discard the recovery draft, or delete the
+     * local calibration snapshot. An unresolved save is refused; surveyed coordinates are never touched.
+     * The selection and the in-flight guards are re-checked before the deletion runs. */
+    private fun confirmDiscardRegistrationRecord(id: String, draft: Boolean) {
+        val ctx = context ?: return
+        if (moveTargetId != id || _binding == null) return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle(if (draft) "Discard saved draft?" else "Delete saved calibration?")
+            .setMessage(if (draft)
+                "Removes the saved recovery copy only. Active edits are unchanged and may be checkpointed again. An unresolved save cannot be discarded."
+            else "Removes the local calibration snapshot only. History, exported files, and surveyed coordinates are unchanged.")
+            .setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton("Delete") { _, _ ->
+                if (moveTargetId != id || _binding == null) return@setPositiveButton
+                if (moveSession.isConfirming || precisionMove.gestureInProgress ||
+                    moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id) ||
+                    registrationRestoreInFlight || registrationArchiveInFlight) {
+                    showMoveMessage("Finish the current registration operation first")
+                    return@setPositiveButton
+                }
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val removed = withContext(Dispatchers.IO) {
+                            if (draft) RegistrationDraftStore.discard(ctx.applicationContext,id)
+                            else RegistrationArchive.discard(ctx.applicationContext,id)
                         }
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            try {
-                                val removed = withContext(Dispatchers.IO) {
-                                    if (draft) RegistrationDraftStore.discard(ctx.applicationContext,id)
-                                    else RegistrationArchive.discard(ctx.applicationContext,id)
-                                }
-                                if (_binding != null && moveTargetId == id)
-                                    showMoveMessage(if (removed) "Saved record removed" else "No saved record")
-                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                            catch (_: Exception) {
-                                if (_binding != null && moveTargetId == id)
-                                    showMoveMessage("Could not remove record; resolve any pending save first")
-                            }
-                        }
-                    }.show()
+                        if (_binding != null && moveTargetId == id)
+                            showMoveMessage(if (removed) "Saved record removed" else "No saved record")
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) {
+                        if (_binding != null && moveTargetId == id)
+                            showMoveMessage("Could not remove record; resolve any pending save first")
+                    }
+                }
             }.show()
     }
 
@@ -5095,6 +5135,41 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         p.txtMoveHint.text = if(correspondenceMode!=null) "Tap model reference (${correspondenceMode?.name}); reopen options to change mode"
                              else if (moveFrame?.anchor == null) "Point the camera at the model to move it"
                              else getString(R.string.ar_move_hint)
+        updateCheckpointWarning(p, id)
+    }
+
+    /**
+     * Persistent recovery-checkpoint warning in the move panel (O-4). It is shown only while the
+     * *current* anchor has an unresolved recovery-draft failure in the shared [RegistrationDraftStore]
+     * StateFlow, and clears when a successful checkpoint or reconcile removes that entry — so it
+     * survives view recreation, reflects the right model when the target changes, and does not flood
+     * the operator (the flow is de-duplicated and bounded). It always describes the recovery draft,
+     * never a committed placement: a recovery draft and a saved placement are distinct states. Tapping
+     * it shows failure-specific guidance with direct access to the recovery/storage controls.
+     */
+    private fun updateCheckpointWarning(p: app.surrealar.databinding.ViewArMovePanelBinding, id: String) {
+        val warn = p.txtMoveCheckpointWarning
+        val failure = RegistrationDraftStore.checkpointFailures.value[id]
+        if (failure == null) {
+            warn.visibility = View.GONE
+            warn.isClickable = false
+            warn.setOnClickListener(null)
+            return
+        }
+        val (message, guidance) = CheckpointWarningText.of(failure)
+        warn.text = getString(message)
+        warn.visibility = View.VISIBLE
+        warn.isClickable = true
+        warn.setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle(R.string.ar_checkpoint_warning_title)
+                .setMessage(guidance)
+                .setNegativeButton(android.R.string.ok, null)
+                .setPositiveButton(R.string.ar_checkpoint_manage_records) { _, _ ->
+                    if (moveTargetId == id) showRegistrationStorageOptions(id)
+                }.show()
+        }
     }
 
     /** Move mode gestures: one finger drags across the ground; two fingers twist to turn and slide to raise/lower. */

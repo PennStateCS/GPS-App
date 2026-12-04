@@ -440,142 +440,42 @@ class DevelopmentFragment : BaseTwoPaneFragment() {
                 }
             }
             deviceInfoTableContainer.addView(healthBtn)
+            // These Developer Tools registration-maintenance actions share one implementation and one
+            // set of safety policies with the production operator interface (AR move mode → Manage
+            // saved registration records), via RegistrationMaintenanceUi. Historical-receipt retirement
+            // stays here as advanced maintenance only.
+            fun notify(msg: String) { if (view.isAttachedToWindow) Snackbar.make(view, msg, Snackbar.LENGTH_LONG).show() }
             deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Registration storage budget"
                 setOnClickListener {
-                    val budget = app.surrealar.ui.openinar.RegistrationStorageBudget
-                    val choices = budget.optionsMiB
-                    MaterialAlertDialogBuilder(ctx)
-                        .setTitle("Registration storage limit")
-                        .setSingleChoiceItems(choices.map { "$it MiB" }.toTypedArray(),
-                            choices.indexOf(budget.limitMiB(ctx))) { dialog, index ->
-                            dialog.dismiss()
-                            categoryScope.launch {
-                                try {
-                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                        budget.setLimitMiB(ctx.applicationContext,choices[index])
-                                    }
-                                    if (view.isAttachedToWindow) Snackbar.make(view,"Storage limit updated; existing records retained",Snackbar.LENGTH_LONG).show()
-                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                catch (_: Exception) {
-                                    if (view.isAttachedToWindow) Snackbar.make(view,"Could not update storage limit",Snackbar.LENGTH_LONG).show()
-                                }
-                            }
-                        }.setNegativeButton("Cancel",null).show()
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.configureBudget(ctx, categoryScope, ::notify)
                 }
             })
             deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Resolve obsolete registration journals"
                 setOnClickListener { button ->
-                    button.isEnabled=false
-                    categoryScope.launch {
-                        try {
-                            val journals=dataHealthChecker.obsoleteRegistrationJournals(ctx.applicationContext)
-                            if(!view.isAttachedToWindow) return@launch
-                            if(journals.isEmpty()) {
-                                Snackbar.make(view,"No eligible obsolete journals",Snackbar.LENGTH_LONG).show()
-                                return@launch
-                            }
-                            MaterialAlertDialogBuilder(ctx).setTitle("Obsolete journals — select one")
-                                .setItems(journals.map { it.label }.toTypedArray()) { _, index ->
-                                    val selected=journals[index]
-                                    MaterialAlertDialogBuilder(ctx).setTitle("Abandon obsolete adjustment?")
-                                        .setMessage(selected.label+"\nOperation: "+selected.operationId+
-                                            "\n\nThe original journal will be preserved as private evidence. The obsolete adjustment cannot be restored or applied; saved survey coordinates are unchanged. Calibration controls remain available for validation.")
-                                        .setNegativeButton("Cancel",null)
-                                        .setPositiveButton("Abandon") { _, _ ->
-                                            categoryScope.launch {
-                                                try {
-                                                    dataHealthChecker.abandonRegistrationJournal(ctx.applicationContext,selected)
-                                                    if(view.isAttachedToWindow) Snackbar.make(view,"Obsolete adjustment abandoned; evidence preserved",Snackbar.LENGTH_LONG).show()
-                                                } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-                                                catch(_:Exception) {
-                                                    if(view.isAttachedToWindow) Snackbar.make(view,"Resolution blocked; journal retained",Snackbar.LENGTH_LONG).show()
-                                                }
-                                            }
-                                        }.show()
-                                }.setNegativeButton("Close",null).show()
-                        } catch(e:kotlinx.coroutines.CancellationException) { throw e }
-                        catch(_:Exception) {
-                            if(view.isAttachedToWindow) Snackbar.make(view,"Journal review unavailable",Snackbar.LENGTH_LONG).show()
-                        } finally { button.isEnabled=true }
-                    }
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.resolveObsoleteJournals(
+                        ctx, categoryScope, dataHealthChecker, busy = { button.isEnabled = !it }, notify = ::notify)
                 }
             })
             deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Review orphan registration records"
                 setOnClickListener { button ->
-                    button.isEnabled = false
-                    categoryScope.launch {
-                        try {
-                            val records = dataHealthChecker.registrationOrphans(ctx.applicationContext)
-                            if (!view.isAttachedToWindow) return@launch
-                            if (records.isEmpty()) {
-                                Snackbar.make(view,"No eligible orphan records found",Snackbar.LENGTH_LONG).show()
-                                return@launch
-                            }
-                            MaterialAlertDialogBuilder(ctx)
-                                .setTitle("Orphan records — select one")
-                                .setItems(records.map { it.label }.toTypedArray()) { _, index ->
-                                    val selected = records[index]
-                                    MaterialAlertDialogBuilder(ctx)
-                                        .setTitle("Delete selected orphan?")
-                                        .setMessage(selected.label+"\n\nThe original anchor is absent. The selected private record will be removed; history and exports are retained.")
-                                        .setNegativeButton(android.R.string.cancel,null)
-                                        .setPositiveButton("Delete") { _, _ ->
-                                            categoryScope.launch {
-                                                try {
-                                                    val removed = dataHealthChecker.discardRegistrationOrphan(ctx.applicationContext,selected)
-                                                    if (view.isAttachedToWindow) Snackbar.make(view,if (removed) "Orphan removed" else "Record no longer eligible",Snackbar.LENGTH_LONG).show()
-                                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                                catch (_: Exception) {
-                                                    if (view.isAttachedToWindow) Snackbar.make(view,"Deletion blocked; review again",Snackbar.LENGTH_LONG).show()
-                                                }
-                                            }
-                                        }.show()
-                                }.setNegativeButton("Close",null).show()
-                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                        catch (_: Exception) {
-                            if (view.isAttachedToWindow) Snackbar.make(view,"Orphan review unavailable",Snackbar.LENGTH_LONG).show()
-                        } finally { button.isEnabled = true }
-                    }
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.reviewOrphans(
+                        ctx, categoryScope, dataHealthChecker, busy = { button.isEnabled = !it }, notify = ::notify)
                 }
             })
             deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Retire historical registration receipts"
                 setOnClickListener {
-                    MaterialAlertDialogBuilder(ctx)
-                        .setTitle("Retire historical receipts?")
-                        .setMessage("Remove up to 1,000 eligible receipts from earlier database generations. Current, legacy and unresolved-journal receipts are retained. No surveyed points or calibration records are removed.")
-                        .setNegativeButton(android.R.string.cancel,null)
-                        .setPositiveButton("Retire") { _, _ ->
-                            categoryScope.launch {
-                                try {
-                                    val removed = dataHealthChecker.retireRegistrationReceipts(ctx.applicationContext)
-                                    if (view.isAttachedToWindow) Snackbar.make(view,"Retired $removed historical receipts",Snackbar.LENGTH_LONG).show()
-                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                catch (_: Exception) {
-                                    if (view.isAttachedToWindow) Snackbar.make(view,"Receipt retirement blocked; evidence retained",Snackbar.LENGTH_LONG).show()
-                                }
-                            }
-                        }.show()
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.retireReceipts(ctx, categoryScope, dataHealthChecker, ::notify)
                 }
             })
             deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Inspect Registration Storage"
                 setOnClickListener { button ->
-                    button.isEnabled = false
-                    categoryScope.launch {
-                        try {
-                            val report = dataHealthChecker.registrationStorage(ctx.applicationContext)
-                            if (view.isAttachedToWindow) MaterialAlertDialogBuilder(ctx)
-                                .setTitle("Registration storage")
-                                .setMessage(report).setPositiveButton("Close",null).show()
-                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                        catch (_: Exception) {
-                            if (view.isAttachedToWindow) Snackbar.make(view,"Registration inventory unavailable",Snackbar.LENGTH_SHORT).show()
-                        } finally { button.isEnabled = true }
-                    }
+                    app.surrealar.ui.openinar.RegistrationMaintenanceUi.inspectStorage(
+                        ctx, categoryScope, dataHealthChecker, busy = { button.isEnabled = !it }, notify = ::notify)
                 }
             })
         }

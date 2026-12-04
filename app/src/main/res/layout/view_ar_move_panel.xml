@@ -46,6 +46,19 @@
             android:text="@string/ar_move_hint"
             android:textAppearance="@style/TextAppearance.App.AR.OverlaySmall" />
 
+        <!-- Persistent recovery-checkpoint warning (O-4): shown only while the active anchor has an
+             unresolved recovery-draft failure. It describes the recovery draft, never a committed
+             placement, and is tappable for guidance. Themed error colour, no hardcoded colours. -->
+        <TextView
+            android:id="@+id/txtMoveCheckpointWarning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:paddingVertical="4dp"
+            android:visibility="gone"
+            android:textColor="?attr/colorError"
+            android:textAppearance="@style/TextAppearance.App.AR.OverlaySmall" />
+
         <!-- Fine nudges, relative to where the camera looks -->
         <LinearLayout
             android:layout_width="match_parent"
