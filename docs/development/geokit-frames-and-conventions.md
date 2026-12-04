@@ -93,3 +93,57 @@ flowchart TB
 | Leave-one-out residual | Disagreement when the observation is predicted from the others | A field-verified error |
 | Spread (pose, rotation) | Repeatability of the samples | Closeness to truth (smooth drift is self-consistent) |
 | Propagated covariance | Precision under the model's assumptions | Accuracy, unless the model and inputs are validated independently |
+
+## Model georeferencing (Iteration 2)
+
+`ModelGeoreferencing` maps a model point to its target frame in four explicit steps. The variant says what the target
+frame is, and that decides which further conversions are allowed.
+
+```mermaid
+flowchart LR
+    P["model point<br/>(model units, model axes)"] -- "× unit.metres" --> M["metres"]
+    M -- "ModelAxes → (x′ east, y′ north, z′ up)" --> L["local ENU-like axes"]
+    L -- "rotate θ about up (CCW from target east)<br/>scale s horizontally only" --> R["rotated"]
+    R -- "+ origin" --> T["target coordinates"]
+    T -- "ProjectedGrid + projection inverse<br/>(ellipsoidal heights only)" --> G["geodetic"]
+    T -- "LocalTangentPlane (LocalEnu)" --> G
+    T -. "LocalEngineering: refused" .-> X["no geodetic result"]
+```
+
+| Item | Convention |
+|---|---|
+| θ | Counter-clockwise from target (grid) east to the model x′ axis; `rotationFromXAxis(abscissa, ordinate)` takes IFC's XAxisAbscissa/XAxisOrdinate |
+| s | Horizontal only, within 1 % of 1 (a grid/ground factor). Unit conversion is NOT expressed through s |
+| Units | `ModelLengthUnit` (METRE, MILLIMETRE, CENTIMETRE, FOOT, US_SURVEY_FOOT = 1200/3937 m). This is separate from `convert.LengthUnit`, which lists conversion output units |
+| Heights | Never scaled. Ellipsoidal, orthometric (datum + geoid model) or local datum, stated in `VerticalReference` |
+| Frame | `FrameEpoch` is carried verbatim; no datum or frame transformation is applied or invented |
+| IFC | `IfcGeoreferencing` splits `IfcMapConversion.Scale` into the unit ratio and, if within 1 %, a grid factor (flagged as not defined by IFC4); a Scale that is ambiguous is rejected |
+
+## Alignments and profiles (Iteration 2)
+
+| Item | Convention |
+|---|---|
+| Bearing | Clockwise from grid north, degrees in [0, 360) |
+| Offset | Positive to the RIGHT of increasing station |
+| Curvature | +1/R for a left (counter-clockwise) turn, −1/R for a right turn |
+| LandXML order | Coordinates are written NORTHING first ("N E Z"); `LandXml` returns named fields |
+| Ambiguity | `HorizontalAlignment.stationOffset` lists equally close alternative stations; empty means unique |
+| Profile | AASHTO equal-tangent parabola: elevation = E_BVC + g₁x + (g₂ − g₁)x²/(2L); grades are ratios (0.02 = 2 %) |
+| K value | L / |A| in metres per percent of grade change |
+
+## Surfaces and meshes (Iteration 2)
+
+| Quantity | Meaning | Not to be read as |
+|---|---|---|
+| Closed (topology) | Every edge has exactly two faces | A watertight solid (self-intersection is not checked) |
+| Pseudo-normal sign | Exact inside/outside for closed, manifold, consistently wound meshes; null otherwise, with a reason | A guess on open surfaces |
+| Approximate Hausdorff | Maximum of sampled point-to-surface distances in both directions | The exact Hausdorff distance (it is a lower bound) |
+| Chamfer | mean(A→B) + mean(B→A), unsquared | A squared or averaged Chamfer from other software |
+| Coverage | Fraction of samples with a surface within the search radius | Accuracy |
+
+## Temporal drift (Iteration 2)
+
+`DriftDiagnostics` assumes the true pose is constant: for example, the observed pose of one fixed anchor. Runs end at
+declared resets, gaps, jumps and change points. A rate is a least-squares slope inside one run. Change points come from
+a BIC gate under independence, which tracking errors do not satisfy, so treat them as indications. None of this can
+detect a constant offset.
