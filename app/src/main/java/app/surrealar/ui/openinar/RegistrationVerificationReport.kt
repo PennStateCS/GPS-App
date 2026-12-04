@@ -129,7 +129,7 @@ internal object RegistrationVerificationReport {
             appendLine(String.format(Locale.US, "• Fit RMS ≤ %s m; check RMS ≤ %s m; any check ≤ %s m; at least %d checks",
                 number(c, "maxFitRmsM", "%.3f"), number(c, "maxCheckRmsM", "%.3f"), number(c, "maxCheckPointM", "%.3f"),
                 c.optInt("minChecks")))
-            quality?.optString("assumptions").takeIf { it.isNotBlank() }?.let { appendLine("• Uncertainty assumptions: $it") }
+            quality?.optString("assumptions")?.takeIf { it.isNotBlank() }?.let { appendLine("• Uncertainty assumptions: $it") }
         }
 
         appendLine(); appendLine("Limitations")
