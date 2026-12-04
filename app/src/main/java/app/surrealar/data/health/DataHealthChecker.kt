@@ -85,7 +85,8 @@ class DataHealthChecker @Inject constructor(
         app.surrealar.ui.openinar.RegistrationStorageInventory.scan(context.noBackupFilesDir,owners)
             .format(coordinateDao.countPlacementSaveReceipts()) + "\n\n" +
             app.surrealar.ui.openinar.RegistrationRevisionAudit.scan(context.noBackupFilesDir,points,models,
-                coordinateDao.readRegistrationGeneration()).format()
+                coordinateDao.readRegistrationGeneration()).format() + "\n\n" +
+            app.surrealar.ui.openinar.RegistrationStorageBudget.usage(context).format()
     }
 
     internal suspend fun registrationOrphans(context: android.content.Context) = withContext(Dispatchers.IO) {

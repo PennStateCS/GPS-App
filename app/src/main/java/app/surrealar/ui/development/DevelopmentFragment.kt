@@ -441,6 +441,30 @@ class DevelopmentFragment : BaseTwoPaneFragment() {
             }
             deviceInfoTableContainer.addView(healthBtn)
             deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Registration storage budget"
+                setOnClickListener {
+                    val budget = app.surrealar.ui.openinar.RegistrationStorageBudget
+                    val choices = budget.optionsMiB
+                    MaterialAlertDialogBuilder(ctx)
+                        .setTitle("Registration storage limit")
+                        .setSingleChoiceItems(choices.map { "$it MiB" }.toTypedArray(),
+                            choices.indexOf(budget.limitMiB(ctx))) { dialog, index ->
+                            dialog.dismiss()
+                            categoryScope.launch {
+                                try {
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        budget.setLimitMiB(ctx.applicationContext,choices[index])
+                                    }
+                                    if (view.isAttachedToWindow) Snackbar.make(view,"Storage limit updated; existing records retained",Snackbar.LENGTH_LONG).show()
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (_: Exception) {
+                                    if (view.isAttachedToWindow) Snackbar.make(view,"Could not update storage limit",Snackbar.LENGTH_LONG).show()
+                                }
+                            }
+                        }.setNegativeButton("Cancel",null).show()
+                }
+            })
+            deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Review orphan registration records"
                 setOnClickListener { button ->
                     button.isEnabled = false

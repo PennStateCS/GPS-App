@@ -236,8 +236,11 @@ internal object RegistrationArchive {
     }
     @Synchronized fun save(context:Context,id:String,record:JSONObject) {
         val bytes=record.toString(2).toByteArray(Charsets.UTF_8);require(bytes.size.toLong()<=MAX_BYTES)
-        val atomic=AtomicFile(file(context,id));val out=atomic.startWrite()
-        try{out.write(bytes);atomic.finishWrite(out)}catch(e:Exception){atomic.failWrite(out);throw e}
+        val target=file(context,id)
+        RegistrationStorageBudget.write(context,target,bytes.size.toLong(),RegistrationStorageBudget.Write.ORDINARY) {
+            val atomic=AtomicFile(target);val out=atomic.startWrite()
+            try{out.write(bytes);atomic.finishWrite(out)}catch(e:Exception){atomic.failWrite(out);throw e}
+        }
     }
     @Synchronized fun load(context:Context,id:String):JSONObject {
         val f=file(context,id);require(f.isFile && f.length() in 1..MAX_BYTES) { "No valid saved calibration" }

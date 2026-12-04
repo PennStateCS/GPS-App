@@ -89,20 +89,22 @@ internal object RegistrationDraftStore {
                     record.put("sessionPlacement",RegistrationPlacementDraft.encode(
                         p.base,next.anchor.updatedAt,p.globalScale,p.state))
                 }
-                writeRecord(target,record)
+                writeRecord(next.context,target,record,RegistrationStorageBudget.Write.ORDINARY)
             }
     }
 
-    private fun writeRecord(target:AtomicFile,record:JSONObject) {
+    private fun writeRecord(context:Context,target:AtomicFile,record:JSONObject,mode:RegistrationStorageBudget.Write) {
         val bytes=record.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size<=MAX_BYTES)
         val parent=requireNotNull(target.baseFile.parentFile)
         check(parent.isDirectory || parent.mkdirs()) { "Could not create registration draft directory" }
-        val stream=target.startWrite()
-        try { stream.write(bytes);target.finishWrite(stream) }
-        catch(e:Exception) { target.failWrite(stream);throw e }
-        check(target.baseFile.length()==bytes.size.toLong() && target.readFully().contentEquals(bytes)) {
-            "Registration draft write could not be verified"
+        RegistrationStorageBudget.write(context,target.baseFile,bytes.size.toLong(),mode) {
+            val stream=target.startWrite()
+            try { stream.write(bytes);target.finishWrite(stream) }
+            catch(e:Exception) { target.failWrite(stream);throw e }
+            check(target.baseFile.length()==bytes.size.toLong() && target.readFully().contentEquals(bytes)) {
+                "Registration draft write could not be verified"
+            }
         }
     }
 
@@ -168,7 +170,7 @@ internal object RegistrationDraftStore {
             record.put("sessionPlacement",RegistrationPlacementDraft.encode(
                     placement.base,anchor.updatedAt,placement.globalScale,placement.state))
                 .put("pendingSave",operationId)
-            writeRecord(target,record)
+            writeRecord(context,target,record,RegistrationStorageBudget.Write.PREPARE_JOURNAL)
         }
 
     /** Receipt lookup must be authoritative. A database read failure must propagate, never
@@ -203,7 +205,7 @@ internal object RegistrationDraftStore {
                     check(!exists(target)) { "Could not clear committed journal" }
                     null
                 } else {
-                    writeRecord(target,latest)
+                    writeRecord(context,target,latest,RegistrationStorageBudget.Write.COMPLETE_EXISTING)
                     latest
                 }
             }
