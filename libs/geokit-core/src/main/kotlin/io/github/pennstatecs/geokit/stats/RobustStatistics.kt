@@ -85,15 +85,34 @@ public sealed class RobustLoss {
     }
 }
 
+/** Why an IRLS fit stopped. */
+public enum class RobustTermination {
+    /** Parameters changed by less than the tolerance and the reported weights are consistent with the residuals. */
+    CONVERGED,
+    /**
+     * Converged with the robust scale at its floor: at least half the observations fit exactly. Observations that do not
+     * fit get (near) zero weight; the scale is a floor, not an estimate of noise.
+     */
+    EXACT_FIT,
+    /** The iteration limit was reached before convergence. */
+    ITERATION_LIMIT,
+    /** Fewer observations kept a nonzero robust weight than there are parameters. */
+    INSUFFICIENT_OBSERVATIONS,
+    /** The reweighted design became rank deficient (for example, all weight left a parameter's observations). */
+    RANK_DEFICIENT,
+}
+
 /**
- * Result of an iteratively reweighted least-squares fit.
+ * Result of an iteratively reweighted least-squares fit. The three arrays describe ONE weighted solve:
  *
- * - [parameters] and [residuals] (observed − fitted) are from the final weighted solve.
- * - [robustWeights] are the multipliers applied on top of the caller's prior weights, in [0, 1]. A weight of 0 means the
- *   observation was excluded from the final solve; it is still reported with its residual.
- * - [scale] is the robust σ̂ used to standardize residuals in the final iteration (MAD of √prior·r, normal-consistent).
- * - [converged] is false when the iteration limit was reached or the reweighted design became rank deficient; the
- *   last valid solution is returned either way.
+ * - [parameters] solve the weighted problem with weights prior × [robustWeights];
+ * - [residuals] are observed − fitted for those [parameters], for every observation (zero-weight ones included);
+ * - [robustWeights] are the multipliers used in that solve, in [0, 1]. A weight of 0 means the observation was excluded.
+ *
+ * At convergence the weights recomputed from the final residuals differ from [robustWeights] by at most
+ * [weightChange]; on any other termination the arrays are the last valid solve and may not be a fixed point.
+ * [scale] is the robust σ̂ (normal-consistent MAD of √prior·r) from which [robustWeights] were computed.
+ * [effectiveObservations] counts observations with nonzero robust weight.
  *
  * Downweighting is a diagnostic. It does not prove that an observation is wrong, and observations are never
  * removed from the caller's data.
@@ -104,7 +123,8 @@ public class RobustFit internal constructor(
     robustWeights: DoubleArray,
     public val scale: Double,
     public val iterations: Int,
-    public val converged: Boolean,
+    public val termination: RobustTermination,
+    public val weightChange: Double,
     public val loss: RobustLoss,
 ) {
     private val p = parameters.copyOf()
@@ -114,18 +134,30 @@ public class RobustFit internal constructor(
     public fun residuals(): DoubleArray = r.copyOf()
     public fun robustWeights(): DoubleArray = w.copyOf()
 
+    /** True for [RobustTermination.CONVERGED] and [RobustTermination.EXACT_FIT]. */
+    public val converged: Boolean get() = termination == RobustTermination.CONVERGED || termination == RobustTermination.EXACT_FIT
+    public val effectiveObservations: Int get() = w.count { it > 0.0 }
+
     /** Indices whose robust weight is below [threshold] (default 0.5), ordered by index. */
     public fun downweighted(threshold: Double = 0.5): List<Int> = w.indices.filter { w[it] < threshold }
 }
 
-/** Robust linear regression by IRLS on top of [WeightedLeastSquares]. */
+/** Robust linear regression by IRLS on top of [WeightedLeastSquares] (the same QR solver; no second implementation). */
 public object RobustLeastSquares {
+    /** Weights below this are treated as zero (the observation is excluded from the solve). */
+    private const val ZERO_WEIGHT = 1e-12
+
     /**
      * Fits `design · x ≈ observations` with prior relative [weights], reweighting by [loss].
      *
-     * Tukey starts from a converged Huber fit because its objective is not convex. Iteration stops when no parameter
-     * changes by more than [relativeTolerance] × (|parameter| + parameter scale). The robust scale is floored at
-     * 10⁻¹² × the largest |√prior·r| of the starting fit, so an exact fit of most observations does not divide by zero.
+     * Tukey starts from a converged Huber fit because its objective is not convex. Convergence requires both that no
+     * parameter changes by more than [relativeTolerance] × (|parameter| + parameter scale) and that the weights implied
+     * by the new residuals differ from the weights just used by at most [weightTolerance]; small parameter steps alone are
+     * not taken as convergence. The robust scale is floored at 10⁻¹² × the larger of max |√prior·r| (starting fit) and max |√prior·y|, so an
+     * exact fit of most observations is reported as [RobustTermination.EXACT_FIT] instead of dividing by zero.
+     *
+     * Invalid inputs (non-finite values, non-positive prior weights, a rank-deficient initial design) are rejected with
+     * [IllegalArgumentException] by [WeightedLeastSquares].
      */
     public fun fit(
         design: Array<DoubleArray>,
@@ -134,49 +166,67 @@ public object RobustLeastSquares {
         loss: RobustLoss = RobustLoss.Huber(),
         maxIterations: Int = 50,
         relativeTolerance: Double = 1e-10,
+        weightTolerance: Double = 1e-6,
     ): RobustFit {
         require(maxIterations >= 1) { "maxIterations must be at least 1" }
-        require(relativeTolerance.isFinite() && relativeTolerance > 0.0)
+        require(relativeTolerance.isFinite() && relativeTolerance > 0.0) { "relativeTolerance must be positive" }
+        require(weightTolerance.isFinite() && weightTolerance > 0.0) { "weightTolerance must be positive" }
+        val base = WeightedLeastSquares.solve(design, observations, weights)
         val start = if (loss is RobustLoss.Tukey) {
-            fit(design, observations, weights, RobustLoss.Huber(), maxIterations, relativeTolerance)
+            fit(design, observations, weights, RobustLoss.Huber(), maxIterations, relativeTolerance, weightTolerance)
         } else null
         val m = observations.size
-        val base = WeightedLeastSquares.solve(design, observations, weights)
         val n = base.parameters().size
         var x = start?.parameters() ?: base.parameters()
+        // The weights that produced x: prior only for least squares, Huber's for a Tukey start.
+        var robust = start?.robustWeights() ?: DoubleArray(m) { 1.0 }
         val sqrtPrior = DoubleArray(m) { sqrt(weights[it]) }
         fun residualsOf(p: DoubleArray) = DoubleArray(m) { i -> observations[i] - p.indices.sumOf { design[i][it] * p[it] } }
         var res = residualsOf(x)
-        val floor = 1e-12 * (res.indices.maxOfOrNull { abs(res[it] * sqrtPrior[it]) } ?: 0.0)
+        // Residuals below 10⁻¹² of the largest starting residual, or of the largest weighted observation, are rounding:
+        // the second term stops an exact fit (all residuals at rounding level) from reweighting on noise forever.
+        val floor = 1e-12 * maxOf(res.indices.maxOfOrNull { abs(res[it] * sqrtPrior[it]) } ?: 0.0,
+            observations.indices.maxOfOrNull { abs(observations[it] * sqrtPrior[it]) } ?: 0.0)
         val paramScale = x.maxOf { abs(it) }
-        var robust = DoubleArray(m) { 1.0 }
-        var scale = 0.0
-        var converged = false
+        var scale = start?.scale ?: 0.0
+        var termination = RobustTermination.ITERATION_LIMIT
+        var weightChange = Double.NaN
         var iterations = 0
         while (iterations < maxIterations) {
-            iterations++
             val scaled = DoubleArray(m) { res[it] * sqrtPrior[it] }
-            scale = maxOf(RobustStatistics.madSigma(scaled), floor)
-            if (scale == 0.0) { robust = DoubleArray(m) { 1.0 }; converged = true; break }  // exact fit
-            val next = DoubleArray(m) { loss.weight(scaled[it] / scale) }
-            val keep = (0 until m).filter { next[it] > 1e-12 }
-            if (keep.size < n) break
+            val mad = maxOf(RobustStatistics.madSigma(scaled), floor)
+            if (mad == 0.0) { scale = 0.0; termination = RobustTermination.EXACT_FIT; weightChange = 0.0; break }  // all residuals zero
+            val next = DoubleArray(m) { loss.weight(scaled[it] / mad).let { w -> if (w > ZERO_WEIGHT) w else 0.0 } }
+            weightChange = next.indices.maxOf { abs(next[it] - robust[it]) }
+            if (iterations > 0 && weightChange <= weightTolerance) { termination = converged(mad, floor); break }
+            val keep = (0 until m).filter { next[it] > 0.0 }
+            if (keep.size < n) { termination = RobustTermination.INSUFFICIENT_OBSERVATIONS; break }
+            iterations++
             val solved = runCatching {
                 WeightedLeastSquares.solve(
                     Array(keep.size) { design[keep[it]] },
                     DoubleArray(keep.size) { observations[keep[it]] },
                     DoubleArray(keep.size) { weights[keep[it]] * next[keep[it]] },
                 )
-            }.getOrNull() ?: break
+            }.getOrNull()
+            if (solved == null) { termination = RobustTermination.RANK_DEFICIENT; break }
             val nx = solved.parameters()
-            robust = DoubleArray(m) { if (next[it] > 1e-12) next[it] else 0.0 }
             val delta = nx.indices.maxOf { abs(nx[it] - x[it]) / (abs(nx[it]) + paramScale + Double.MIN_VALUE) }
-            x = nx
+            x = nx; robust = next; scale = mad
             res = residualsOf(x)
-            if (delta <= relativeTolerance) { converged = true; break }
+            if (delta > relativeTolerance) continue
+            // Parameters settled: confirm the weights implied by the new residuals match the ones just used.
+            val check = DoubleArray(m) { res[it] * sqrtPrior[it] }
+            val checkMad = maxOf(RobustStatistics.madSigma(check), floor)
+            weightChange = if (checkMad == 0.0) 0.0 else
+                (0 until m).maxOf { abs(loss.weight(check[it] / checkMad).let { w -> if (w > ZERO_WEIGHT) w else 0.0 } - robust[it]) }
+            if (weightChange <= weightTolerance) { termination = converged(checkMad, floor); break }
         }
-        return RobustFit(x, res, robust, scale, iterations, converged, loss)
+        return RobustFit(x, res, robust, scale, iterations, termination, weightChange, loss)
     }
+
+    private fun converged(mad: Double, floor: Double) =
+        if (mad <= floor) RobustTermination.EXACT_FIT else RobustTermination.CONVERGED
 }
 
 /**

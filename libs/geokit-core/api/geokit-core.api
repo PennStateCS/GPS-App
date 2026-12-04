@@ -2662,9 +2662,12 @@ public final class io/github/pennstatecs/geokit/stats/RobustFit {
 	public final fun downweighted (D)Ljava/util/List;
 	public static synthetic fun downweighted$default (Lio/github/pennstatecs/geokit/stats/RobustFit;DILjava/lang/Object;)Ljava/util/List;
 	public final fun getConverged ()Z
+	public final fun getEffectiveObservations ()I
 	public final fun getIterations ()I
 	public final fun getLoss ()Lio/github/pennstatecs/geokit/stats/RobustLoss;
 	public final fun getScale ()D
+	public final fun getTermination ()Lio/github/pennstatecs/geokit/stats/RobustTermination;
+	public final fun getWeightChange ()D
 	public final fun parameters ()[D
 	public final fun residuals ()[D
 	public final fun robustWeights ()[D
@@ -2672,8 +2675,8 @@ public final class io/github/pennstatecs/geokit/stats/RobustFit {
 
 public final class io/github/pennstatecs/geokit/stats/RobustLeastSquares {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/stats/RobustLeastSquares;
-	public final fun fit ([[D[D[DLio/github/pennstatecs/geokit/stats/RobustLoss;ID)Lio/github/pennstatecs/geokit/stats/RobustFit;
-	public static synthetic fun fit$default (Lio/github/pennstatecs/geokit/stats/RobustLeastSquares;[[D[D[DLio/github/pennstatecs/geokit/stats/RobustLoss;IDILjava/lang/Object;)Lio/github/pennstatecs/geokit/stats/RobustFit;
+	public final fun fit ([[D[D[DLio/github/pennstatecs/geokit/stats/RobustLoss;IDD)Lio/github/pennstatecs/geokit/stats/RobustFit;
+	public static synthetic fun fit$default (Lio/github/pennstatecs/geokit/stats/RobustLeastSquares;[[D[D[DLio/github/pennstatecs/geokit/stats/RobustLoss;IDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/stats/RobustFit;
 }
 
 public abstract class io/github/pennstatecs/geokit/stats/RobustLoss {
@@ -2707,6 +2710,17 @@ public final class io/github/pennstatecs/geokit/stats/RobustStatistics {
 	public final fun median ([D)D
 	public final fun quantile ([DD)D
 	public final fun robustZScores ([D)[D
+}
+
+public final class io/github/pennstatecs/geokit/stats/RobustTermination : java/lang/Enum {
+	public static final field CONVERGED Lio/github/pennstatecs/geokit/stats/RobustTermination;
+	public static final field EXACT_FIT Lio/github/pennstatecs/geokit/stats/RobustTermination;
+	public static final field INSUFFICIENT_OBSERVATIONS Lio/github/pennstatecs/geokit/stats/RobustTermination;
+	public static final field ITERATION_LIMIT Lio/github/pennstatecs/geokit/stats/RobustTermination;
+	public static final field RANK_DEFICIENT Lio/github/pennstatecs/geokit/stats/RobustTermination;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/stats/RobustTermination;
+	public static fun values ()[Lio/github/pennstatecs/geokit/stats/RobustTermination;
 }
 
 public final class io/github/pennstatecs/geokit/stats/RunningCartesianCovariance {
