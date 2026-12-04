@@ -3233,6 +3233,81 @@ public final class io/github/pennstatecs/geokit/survey/VerticalProfile {
 	public final fun gradeAt (D)D
 }
 
+public final class io/github/pennstatecs/geokit/tracking/DriftDiagnostics {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/tracking/DriftDiagnostics;
+	public final fun analyze (Ljava/util/List;Lio/github/pennstatecs/geokit/tracking/DriftThresholds;)Lio/github/pennstatecs/geokit/tracking/DriftReport;
+	public static synthetic fun analyze$default (Lio/github/pennstatecs/geokit/tracking/DriftDiagnostics;Ljava/util/List;Lio/github/pennstatecs/geokit/tracking/DriftThresholds;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/tracking/DriftReport;
+}
+
+public final class io/github/pennstatecs/geokit/tracking/DriftEvent {
+	public final fun getIndex ()I
+	public final fun getKind ()Lio/github/pennstatecs/geokit/tracking/DriftEventKind;
+	public final fun getStepRotationDeg ()D
+	public final fun getStepTranslationM ()D
+	public final fun getTimeS ()D
+}
+
+public final class io/github/pennstatecs/geokit/tracking/DriftEventKind : java/lang/Enum {
+	public static final field CHANGE_POINT Lio/github/pennstatecs/geokit/tracking/DriftEventKind;
+	public static final field DECLARED_RESET Lio/github/pennstatecs/geokit/tracking/DriftEventKind;
+	public static final field GAP Lio/github/pennstatecs/geokit/tracking/DriftEventKind;
+	public static final field JUMP Lio/github/pennstatecs/geokit/tracking/DriftEventKind;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/tracking/DriftEventKind;
+	public static fun values ()[Lio/github/pennstatecs/geokit/tracking/DriftEventKind;
+}
+
+public final class io/github/pennstatecs/geokit/tracking/DriftReport {
+	public final fun events (Lio/github/pennstatecs/geokit/tracking/DriftEventKind;)Ljava/util/List;
+	public final fun getEvents ()Ljava/util/List;
+	public final fun getRolling ()Ljava/util/List;
+	public final fun getRuns ()Ljava/util/List;
+	public final fun getThresholds ()Lio/github/pennstatecs/geokit/tracking/DriftThresholds;
+}
+
+public final class io/github/pennstatecs/geokit/tracking/DriftRun {
+	public final fun getCount ()I
+	public final fun getDurationS ()D
+	public final fun getEndIndex ()I
+	public final fun getEndTimeS ()D
+	public final fun getNetRotationDeg ()D
+	public final fun getNetTranslationM ()D
+	public final fun getResidualRmsM ()Ljava/lang/Double;
+	public final fun getRotationRateDegPerS ()Ljava/lang/Double;
+	public final fun getStartIndex ()I
+	public final fun getStartTimeS ()D
+	public final fun getTranslationRateMPerS ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/tracking/DriftThresholds {
+	public fun <init> ()V
+	public fun <init> (DDDDIID)V
+	public synthetic fun <init> (DDDDIIDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getChangePointPenalty ()D
+	public final fun getJumpRotationDeg ()D
+	public final fun getJumpTranslationM ()D
+	public final fun getMaxChangePoints ()I
+	public final fun getMaxGapS ()D
+	public final fun getMinChangePointSegment ()I
+	public final fun getWindowS ()D
+}
+
+public final class io/github/pennstatecs/geokit/tracking/RollingDriftSample {
+	public final fun getIndex ()I
+	public final fun getTimeS ()D
+	public final fun getTranslationRateMPerS ()Ljava/lang/Double;
+	public final fun getTranslationSpreadM ()D
+	public final fun getWindowCount ()I
+}
+
+public final class io/github/pennstatecs/geokit/tracking/TimedPose {
+	public fun <init> (DLio/github/pennstatecs/geokit/geometry/RigidTransform3;I)V
+	public synthetic fun <init> (DLio/github/pennstatecs/geokit/geometry/RigidTransform3;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getPose ()Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public final fun getSegmentId ()I
+	public final fun getTimeS ()D
+}
+
 public final class io/github/pennstatecs/geokit/validation/LatLonValidation {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/validation/LatLonValidation;
 	public static final field NULL_ISLAND_EPSILON_DEG D
