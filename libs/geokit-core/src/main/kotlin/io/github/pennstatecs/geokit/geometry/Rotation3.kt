@@ -24,11 +24,17 @@ public data class Vector3(public val x: Double, public val y: Double, public val
     /** Euclidean length without intermediate overflow or underflow. */
     public val norm: Double get() = hypot(hypot(x, y), z)
 
-    /** Unit vector in the same direction; rejects the zero vector. */
+    /**
+     * Unit vector in the same direction; rejects the zero vector. Components are first divided by the largest
+     * |component|, so every finite nonzero vector (including subnormal and near-[Double.MAX_VALUE] components)
+     * normalizes without overflow or underflow, and the result has length 1 to within a few ulps.
+     */
     public fun unit(): Vector3 {
-        val n = norm
-        require(n > 0.0) { "Zero vector has no direction" }
-        return Vector3(x / n, y / n, z / n)
+        val m = maxOf(abs(x), abs(y), abs(z))
+        require(m > 0.0) { "Zero vector has no direction" }
+        val sx = x / m; val sy = y / m; val sz = z / m
+        val n = sqrt(sx * sx + sy * sy + sz * sz)   // in [1, √3]
+        return Vector3(sx / n + 0.0, sy / n + 0.0, sz / n + 0.0)
     }
 
     public companion object {
@@ -84,10 +90,17 @@ public class EulerAngles internal constructor(
 public class Rotation3 private constructor(w: Double, x: Double, y: Double, z: Double) {
     public val w: Double; public val x: Double; public val y: Double; public val z: Double
     init {
-        val n = sqrt(w * w + x * x + y * y + z * z)
-        require(n.isFinite() && n > 0.0) { "Quaternion must be finite and nonzero" }
-        val s = if (w < 0.0) -1.0 / n else 1.0 / n
-        this.w = w * s; this.x = x * s; this.y = y * s; this.z = z * s
+        require(w.isFinite() && x.isFinite() && y.isFinite() && z.isFinite()) { "Quaternion components must be finite" }
+        // Scale by the largest |component| first so the sum of squares neither overflows nor underflows.
+        val m = maxOf(maxOf(abs(w), abs(x)), maxOf(abs(y), abs(z)))
+        require(m > 0.0) { "Quaternion must be nonzero" }
+        val sw = w / m; val sx = x / m; val sy = y / m; val sz = z / m
+        val n = sqrt(sw * sw + sx * sx + sy * sy + sz * sz)   // in [1, 2]
+        // Canonical sign: w > 0; for half turns (w = 0) the first nonzero vector component is positive. Adding 0.0
+        // turns −0.0 into +0.0, so equal rotations have equal components, equals() and hashCode().
+        val negate = sw < 0.0 || (sw == 0.0 && (sx < 0.0 || (sx == 0.0 && (sy < 0.0 || (sy == 0.0 && sz < 0.0)))))
+        val k = if (negate) -1.0 / n else 1.0 / n
+        this.w = sw * k + 0.0; this.x = sx * k + 0.0; this.y = sy * k + 0.0; this.z = sz * k + 0.0
     }
 
     // Initializers see the constructor parameters (unnormalized) under the same names: read the properties explicitly.
@@ -169,11 +182,16 @@ public class Rotation3 private constructor(w: Double, x: Double, y: Double, z: D
         val cosB = hypot(r(i, i), r(i, j))
         val b = atan2(s * r(i, k), cosB)
         // Lock when cos(b) is at rounding level of a unit matrix entry.
-        return if (cosB > 1e-12) {
-            EulerAngles(atan2(-s * r(j, k), r(k, k)), b, atan2(-s * r(i, j), r(i, i)), false)
-        } else {
-            EulerAngles(atan2(s * r(k, j), r(j, j)), b, 0.0, true)
-        }
+        val lock = cosB <= 1e-12
+        val a = if (lock) atan2(s * r(k, j), r(j, j)) else atan2(-s * r(j, k), r(k, k))
+        // The third angle is taken from the remaining rotation Rk(c) = Rj(b)ᵀ·Ri(a)ᵀ·R rather than from R's own entries.
+        // Near gimbal lock a and c are individually ill-conditioned (only a ± c is well determined); deriving c from what
+        // a and b leave over keeps the three angles consistent, so they reproduce the rotation to rounding accuracy.
+        val rest = about(sequence.second, b).inverse() * about(sequence.first, a).inverse() * this
+        val qk = when (k) { 0 -> rest.x; 1 -> rest.y; else -> rest.z }
+        var c = if (lock) 0.0 else 2 * atan2(qk, rest.w)
+        if (c > Math.PI) c -= 2 * Math.PI else if (c <= -Math.PI) c += 2 * Math.PI
+        return EulerAngles(a, b, c, lock)
     }
 
     /** Whether this and [other] rotate every vector the same way within [toleranceRad]. */
@@ -246,18 +264,32 @@ public class Rotation3 private constructor(w: Double, x: Double, y: Double, z: D
             return fromMatrixRowMajor(DoubleArray(9) { c[(it % 3) * 3 + it / 3] }, tolerance)
         }
 
-        /** The rotation taking unit direction [from] to [to] by the smallest angle. For opposite directions an
-         * arbitrary perpendicular axis is used (the rotation is then not unique). */
+        /**
+         * The rotation taking direction [from] to direction [to] (neither need be unit; both must be nonzero) by the
+         * smallest angle, about the axis from × to. Accurate for every separation, including nearly opposite
+         * directions. For exactly opposite directions the rotation is not unique: a half turn about from × e is
+         * returned, where e is the coordinate axis of from's smallest |component| (X, then Y, then Z on ties).
+         */
         public fun between(from: Vector3, to: Vector3): Rotation3 {
             val a = from.unit(); val b = to.unit()
             val c = a cross b
             val d = a dot b
-            if (c.norm <= 1e-15 && d < 0) {
-                val helper = if (abs(a.x) < 0.9) Vector3.X else Vector3.Y
+            val sinTheta = c.norm
+            if (sinTheta == 0.0) {
+                if (d > 0.0) return IDENTITY
+                // Exactly opposite: any axis perpendicular to `from` works. Deterministic choice: the cross product of
+                // `from` with the coordinate axis of its smallest |component| (ties: X before Y before Z).
+                val ax = abs(a.x); val ay = abs(a.y); val az = abs(a.z)
+                val helper = if (ax <= ay && ax <= az) Vector3.X else if (ay <= az) Vector3.Y else Vector3.Z
                 return fromAxisAngle(a cross helper, Math.PI)
             }
-            // q = (1 + d, a × b) normalized: half-angle form, accurate except near opposite directions.
-            return Rotation3(1 + d, c.x, c.y, c.z)
+            // θ from atan2 is accurate over the whole range, unlike acos(d) or the (1 + d, a × b) form, which loses all
+            // precision as d → −1. The axis must be perpendicular to `from`: remove the rounding component along it, so
+            // that nearly opposite directions (|a × b| ~ 1e-12) still map `from` onto `to` to rounding accuracy.
+            val theta = atan2(sinTheta, d)
+            var axis = c - a * (c dot a)
+            if (axis.norm == 0.0) axis = c
+            return fromAxisAngle(axis, theta)
         }
 
         internal fun requireRotation(r: DoubleArray, tolerance: Double) {
