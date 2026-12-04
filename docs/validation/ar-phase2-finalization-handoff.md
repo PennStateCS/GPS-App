@@ -54,3 +54,8 @@ safety, orphan serialization, obsolete-journal evidence preservation, and the st
 verified. Determination: **merge-ready with documented non-blocking limitations** (O-1..O-4);
 instrumentation and physical-device/process-death validation remain per the device checklist in the
 official report. Not merged.
+
+**Follow-up (2026-12-04):** O-1..O-4 have since been implemented and verified on this branch — see
+"Phase 2 finalization reliability improvements (2026-12-04)" in the official report. Full app suite
+2463/0/0/4, debug APK, release compilation and lint all pass; recovery dialogs (O-3) and the
+persistent warning (O-4) still need physical-device/instrumentation UI verification. Not merged.

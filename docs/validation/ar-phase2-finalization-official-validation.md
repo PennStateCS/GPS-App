@@ -32,7 +32,7 @@ per §1/§4. All six referenced docs exist. `main` was fast-forwarded locally to
 
 Both corrections are mechanical/test-only; no production logic in the registration core was changed.
 
-### Non-blocking observations (documented, not corrected — see Remaining limitations)
+### Non-blocking observations (originally documented; all four since resolved — see the follow-up section "Phase 2 finalization reliability improvements (2026-12-04)" at the end of this report)
 
 - **O-1 (lifecycle, low).** `RegistrationDraftStore.prepareSave` now drops the in-memory pending
   checkpoint without flushing it before writing the journal. The journal supersedes it on the normal
@@ -294,3 +294,87 @@ the checklist above.
 
 This determination is a **software** merge-readiness assessment of a **draft** PR; it is **not** a
 claim of survey-grade field readiness, and the PR is **not** merged (merge remains a human decision).
+
+---
+
+## Phase 2 finalization reliability improvements (2026-12-04)
+
+Follow-up effort: implement and verify the four remaining observations (O-1…O-4) on the same branch.
+Prior results were preserved; no unrelated features or Phase 3 work were introduced; no new Room
+schema version was needed (v17 unchanged). All registration-maintenance logic remains a single shared
+path (`DataHealthChecker` / `RegistrationDraftStore` / `RegistrationStorageBudget`), so the production
+operator interface and Developer Tools enforce identical safety rules.
+
+### Resolution summary
+
+| Finding | Original problem | Correction | Verification | Status |
+|---|---|---|---|---|
+| O-1 | Queued checkpoint loss when journal preparation fails | `prepareSave` removes the redundant in-memory checkpoint only provisionally; it is permanently superseded only after the journal is durably written and verified. On failure (admission, filesystem, cancellation) the checkpoint is restored to memory, durable evidence is left intact, the operator is warned, and no DB transaction runs. Still never forces an ordinary write into the journal reserve. | `journalPreparationStorageFailureKeepsDurableDraftAndRetrySucceeds`, `journalPreparationFilesystemFailureIsReportedAndWritesNoJournal` (Robolectric); existing save-flow tests; code review of `OpenInARViewModel.saveJournaledMove` (prepare-fails ⇒ `prepared=false` ⇒ commit unreachable). | Resolved |
+| O-2 | Obsolete journal unresolvable at a full budget | New `RegistrationStorageBudget.Write.RECOVERY_EVIDENCE`: a single bounded terminal recovery write may exceed the logical budget but still requires physical free space; used only for the obsolete-journal evidence copy. Identical evidence is reused, conflicting evidence aborts, ordinary/journal writes stay capped. | `recoveryEvidenceMayExceedLogicalBudgetButNotPhysicalSpace`, `obsoleteJournalResolvesEvenWhenLogicalBudgetIsExhausted`, `identicalAbandonedEvidenceIsReusedAndConflictingEvidenceAborts`; existing abandonment/evidence tests. | Resolved |
+| O-3 | Recovery controls DEBUG-only | The existing production interface (AR → Precision placement → *Manage saved registration records*) gains, in release builds: storage usage, storage budget, resolve obsolete journal, review orphans, recovery help — through the shared `RegistrationMaintenanceUi` and `DataHealthChecker`. Developer Tools refactored onto the same helper (no duplication). Historical-receipt retirement stays advanced/Developer-only. | Release variant compiles (`:app:compileReleaseKotlin`); underlying operations already covered by existing tests; identical-safety is structural (one shared path). Interactive dialog behaviour pending device/instrumentation (disclosed). | Resolved (code); device UI check pending |
+| O-4 | Transient checkpoint warnings | A compact, themed, persistent warning in the move panel, shown only while the current anchor has an unresolved recovery-draft failure; it clears when a successful checkpoint/reconcile removes the flag, survives view recreation, reflects the active anchor, and is tappable for failure-specific guidance + direct access to the recovery controls. Always speaks of the recovery draft, never a committed placement. The initial Snackbar is retained. | `CheckpointWarningTextTest` (distinct message+guidance per category); layout/view wiring verified by generated-binding compilation. Interactive display pending device (disclosed). | Resolved (code); device UX check pending |
+
+### Architectural decisions
+
+- Extended the **existing** registration management interface rather than adding a new screen or
+  touching the AR toolbar/placement layouts (per the assignment and CLAUDE.md AR-UI caution). The one
+  layout change is an additive, initially-`gone` warning `TextView` in `view_ar_move_panel.xml`.
+- The logical-budget exemption is a **single, explicitly-named, bounded** write mode reachable only
+  from the obsolete-journal evidence path; physical free-space safety is unchanged and ordinary writes
+  remain capped below the reserve.
+- One shared maintenance UI helper + one shared `DataHealthChecker` back both interfaces, so there is
+  no second set of maintenance operations or safety policies.
+- All maintenance runs off the main thread (IO dispatchers / the serialized registration dispatcher);
+  destructive actions require explicit confirmation; selections are re-validated inside the operation.
+
+### Cross-cutting (§7)
+
+Replaced the unbounded `readBytes()` of a potentially-corrupt obsolete journal with a shared bounded
+streaming reader (`readBounded`), so the record ceiling is enforced during the read itself, not only
+by an earlier `length()` check; `inspectObsolete` reuses it. Lock ordering, operation-ID validation,
+generation consistency, AtomicFile recovery and canonical-path guards were reviewed and left unchanged.
+
+### New regression tests (executed)
+
+`RegistrationStorageBudgetTest` +1, `RegistrationArchiveTest` +4, `CheckpointWarningTextTest` +1 (new
+file). All run in the suite below.
+
+### Commands executed (2026-12-04, PowerShell)
+
+```
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:compileReleaseKotlin :app:lintDebug --console=plain --continue
+```
+
+### Actual results
+
+- `:app:testDebugUnitTest` — **2463 passed, 0 failed, 0 errors, 4 skipped** (up from 2453; the four
+  skips are the pre-existing ones — Windows symlink, opt-in benchmark, placeholder). All three new /
+  changed classes executed.
+- `:app:assembleDebug` — **BUILD SUCCESSFUL** (debug APK built).
+- `:app:compileReleaseKotlin` — **SUCCESSFUL** (release variant compiles with the O-3/O-4 changes; no
+  production signing required).
+- `:app:lintDebug` — **passed** (build did not abort; no new lint errors). Overall `BUILD SUCCESSFUL in 9m 52s`.
+- Room schema v17 unchanged (no DB change); migration suite unchanged and green within the app suite.
+- GeoKit libraries were **not** modified this pass, so they were not re-run; the prior validation's
+  GeoKit results stand.
+
+### Remaining limitations
+
+- Interactive UI behaviour of the production recovery dialogs (O-3) and the persistent warning (O-4)
+  was **not** exercised on a physical device or via instrumentation here — only the underlying logic
+  (unit/Robolectric) and release compilation. The device checklist above applies; add dialog
+  navigation, light/dark rendering, repeated-press/rotation, and release-build operator access to it.
+- O-1's restored checkpoint is in-memory until the next successful persistence; under persistent
+  storage exhaustion it may still be lost on process death — by design, and the operator is told the
+  edits are session-only.
+- The bounded-read hardening targets the externally-influenced obsolete-journal read; evidence/archive
+  reads are of app-written, budget-bounded AtomicFiles.
+
+### Updated merge-readiness determination
+
+**Merge-ready with device UI verification pending.** All four observations are resolved in code with
+executed regression coverage; the full app suite, debug APK, release compilation and lint pass; data
+integrity and recovery-safety invariants are intact and strengthened. The only open item is
+physical-device / instrumentation verification of the new recovery dialogs and persistent warning
+(logic and compilation are verified). This remains a software assessment of a draft PR, not a claim of
+survey-grade field readiness, and the PR is **not** merged.
