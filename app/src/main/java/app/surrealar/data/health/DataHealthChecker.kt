@@ -89,6 +89,20 @@ class DataHealthChecker @Inject constructor(
             app.surrealar.ui.openinar.RegistrationStorageBudget.usage(context).format()
     }
 
+    internal suspend fun obsoleteRegistrationJournals(context:android.content.Context) =
+        app.surrealar.ui.openinar.RegistrationDraftStore.obsoleteJournals(context,coordinateDao.registrationGeneration())
+
+    internal suspend fun abandonRegistrationJournal(context:android.content.Context,
+        selected:app.surrealar.ui.openinar.RegistrationDraftStore.ObsoleteJournal):Boolean =
+        app.surrealar.ui.openinar.RegistrationDraftStore.abandonObsolete(context,selected,
+            coordinateDao::registrationGeneration) { operation ->
+            coordinateDao.placementSaveReceipt(operation)?.let {
+                check(it.coordinateId==selected.anchorId) { "Receipt anchor mismatch" }
+                check(it.databaseGeneration==selected.generation) { "Receipt generation mismatch" }
+                true
+            } ?: false
+        }
+
     internal suspend fun registrationOrphans(context: android.content.Context) = withContext(Dispatchers.IO) {
         app.surrealar.ui.openinar.RegistrationOrphanReview.list(context.noBackupFilesDir,
             coordinateDao.getAllCoordinatesList().mapTo(HashSet()) { it.id })

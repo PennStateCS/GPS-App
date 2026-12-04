@@ -21,7 +21,8 @@ class RegistrationStorageBudgetTest {
         file("registration_drafts/a.json.bak",11)
         file("registration_archives/b.json",13)
         file("registration_history/owner/c.json.new",17)
-        assertEquals(listOf(18L,13L,17L),budget.countBytes(root))
+        file("registration_abandoned/op.json",19)
+        assertEquals(listOf(18L,13L,17L,19L),budget.countBytes(root))
     }
 
     @Test fun ordinaryWritesCannotUseJournalReserve() {

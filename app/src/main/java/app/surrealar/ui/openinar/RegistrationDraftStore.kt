@@ -124,12 +124,17 @@ internal object RegistrationDraftStore {
         try {
             val protected = withContext(dispatcher) {
                 val dir = File(context.noBackupFilesDir,"registration_drafts")
-                val records = if (!dir.exists()) emptyList() else requireNotNull(dir.listFiles()).toList()
+                val evidenceDir=File(context.noBackupFilesDir,"registration_abandoned")
+                val records = (if (!dir.exists()) emptyList() else requireNotNull(dir.listFiles()).toList()) +
+                    (if (!evidenceDir.exists()) emptyList() else requireNotNull(evidenceDir.listFiles()).toList())
                 check(records.size <= 10000) { "Too many draft files for safe inspection" }
                 val operations = mutableSetOf<String>()
                 for (record in records) {
-                    check(record.isFile && record.canonicalFile.parentFile == dir.canonicalFile)
-                    check(record.name.matches(Regex("[0-9a-f]{64}[.]json([.](bak|new))?")))
+                    val parent=record.canonicalFile.parentFile
+                    check(record.isFile && (parent==dir.canonicalFile || parent==evidenceDir.canonicalFile))
+                    val pattern=if(parent==dir.canonicalFile) "[0-9a-f]{64}[.]json([.](bak|new))?"
+                        else "[0-9a-f-]{36}[.]json([.](bak|new))?"
+                    check(record.name.matches(Regex(pattern)))
                     check(record.length() in 1..MAX_BYTES.toLong())
                     val parsed = record.inputStream().use(::readRecord)
                     if (parsed.has("pendingSave")) {
@@ -211,6 +216,101 @@ internal object RegistrationDraftStore {
                     latest
                 }
             }
+    }
+
+    /** Review only complete, unambiguous journal files. No receipt absence is inferred here. */
+    internal data class ObsoleteJournal(val anchorId:String,val operationId:String,
+        val generation:String?,val digest:String) {
+        val label get() = "$anchorId — " + if(generation==null) "unknown generation" else "earlier generation"
+    }
+    private fun inspectObsolete(target:File,current:String):ObsoleteJournal? {
+        if (!target.isFile || target.canonicalFile != target.absoluteFile ||
+            File(target.path+".bak").exists() || File(target.path+".new").exists() ||
+            target.length() !in 1..MAX_BYTES.toLong()) return null
+        val bytes=target.inputStream().use { input ->
+            val out=java.io.ByteArrayOutputStream()
+            val buf=ByteArray(8192)
+            while(true) {
+                val n=input.read(buf)
+                if(n<0) break
+                require(out.size()+n<=MAX_BYTES)
+                out.write(buf,0,n)
+            }
+            out.toByteArray()
+        }
+        val record=readRecord(bytes.inputStream())
+        if(record.getInt("version")!=RegistrationArchive.VERSION || !record.has("pendingSave")) return null
+        val generation=if(record.has("databaseGeneration")) {
+            val raw=record.get("databaseGeneration") as? String ?: return null
+            require(java.util.UUID.fromString(raw).toString()==raw)
+            raw
+        } else null
+        if(generation==current) return null
+        val id=record.getJSONObject("anchor").getString("id")
+        require(target.name==RegistrationStorageInventory.ownerKey(id)+".json")
+        val op=record.get("pendingSave") as? String ?: return null
+        require(java.util.UUID.fromString(op).toString()==op)
+        val digest=MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        return ObsoleteJournal(id,op,generation,digest)
+    }
+
+    suspend fun obsoleteJournals(context:Context,current:String):List<ObsoleteJournal> = withContext(dispatcher) {
+        val dir=File(context.noBackupFilesDir,"registration_drafts")
+        if(!dir.exists()) return@withContext emptyList()
+        requireNotNull(dir.listFiles()).sortedBy { it.name }
+            .asSequence().filter { it.name.matches(Regex("[0-9a-f]{64}[.]json")) }
+            .take(200).mapNotNull { runCatching { inspectObsolete(it,current) }.getOrNull() }
+            .take(100).toList()
+    }
+
+    /** Explicit abandonment only. Preserve original bytes in a separate non-restorable evidence
+     * record before removing the active journal. Current-generation journals cannot be abandoned.
+     * Receipt lookup is authoritative and never changes coordinates. The receipt remains protected
+     * by the evidence file; normal recovery never reads this directory.
+     */
+    suspend fun abandonObsolete(context:Context,selected:ObsoleteJournal,
+        currentGeneration:suspend ()->String,receiptLookup:suspend (String)->Boolean):Boolean {
+        check(claimSave(selected.anchorId)) { "Registration operation in progress" }
+        try {
+            return withContext(dispatcher) {
+                val target=file(context,selected.anchorId)
+                val current=currentGeneration()
+                check(inspectObsolete(target.baseFile,current)==selected) { "Journal changed; review again" }
+                val committed=receiptLookup(selected.operationId)
+                check(currentGeneration()==current) { "Database changed; review again" }
+                val record=read(context,selected.anchorId)
+                check(inspectObsolete(target.baseFile,current)==selected) { "Journal changed; review again" }
+                val evidenceDir=File(context.noBackupFilesDir,"registration_abandoned")
+                check(evidenceDir.isDirectory || evidenceDir.mkdirs())
+                val evidence=AtomicFile(File(evidenceDir,selected.operationId+".json"))
+                val original=target.baseFile.readBytes()
+                require(original.size in 1..MAX_BYTES)
+                val digest=MessageDigest.getInstance("SHA-256").digest(original)
+                    .joinToString("") { "%02x".format(it.toInt() and 255) }
+                check(digest==selected.digest)
+                // Preserve exact original journal rather than mutating the evidence payload.
+                if(exists(evidence)) {
+                    check(evidence.readFully().contentEquals(original)) { "Conflicting evidence" }
+                } else {
+                    RegistrationStorageBudget.write(context,evidence.baseFile,original.size.toLong(),
+                        RegistrationStorageBudget.Write.PREPARE_JOURNAL) {
+                        val stream=evidence.startWrite()
+                        try { stream.write(original);evidence.finishWrite(stream) }
+                        catch(e:Exception) { evidence.failWrite(stream);throw e }
+                        check(evidence.readFully().contentEquals(original))
+                    }
+                }
+                // Controls are retained, but the adjustment and operation cannot be recovered.
+                record.remove("pendingSave")
+                record.remove("sessionPlacement")
+                record.put("abandonedOperation",selected.operationId)
+                record.put("abandonedReceiptFound",committed)
+                writeRecord(context,target,record,RegistrationStorageBudget.Write.COMPLETE_EXISTING)
+                synchronized(lock) { pending.remove(selected.anchorId) }
+                true
+            }
+        } finally { releaseSave(selected.anchorId) }
     }
 
     internal fun requireGeneration(record:JSONObject,generation:String) {

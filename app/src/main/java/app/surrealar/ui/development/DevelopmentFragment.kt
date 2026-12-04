@@ -465,6 +465,44 @@ class DevelopmentFragment : BaseTwoPaneFragment() {
                 }
             })
             deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Resolve obsolete registration journals"
+                setOnClickListener { button ->
+                    button.isEnabled=false
+                    categoryScope.launch {
+                        try {
+                            val journals=dataHealthChecker.obsoleteRegistrationJournals(ctx.applicationContext)
+                            if(!view.isAttachedToWindow) return@launch
+                            if(journals.isEmpty()) {
+                                Snackbar.make(view,"No eligible obsolete journals",Snackbar.LENGTH_LONG).show()
+                                return@launch
+                            }
+                            MaterialAlertDialogBuilder(ctx).setTitle("Obsolete journals — select one")
+                                .setItems(journals.map { it.label }.toTypedArray()) { _, index ->
+                                    val selected=journals[index]
+                                    MaterialAlertDialogBuilder(ctx).setTitle("Abandon obsolete adjustment?")
+                                        .setMessage(selected.label+"\nOperation: "+selected.operationId+
+                                            "\n\nThe original journal will be preserved as private evidence. The obsolete adjustment cannot be restored or applied; saved survey coordinates are unchanged. Calibration controls remain available for validation.")
+                                        .setNegativeButton("Cancel",null)
+                                        .setPositiveButton("Abandon") { _, _ ->
+                                            categoryScope.launch {
+                                                try {
+                                                    dataHealthChecker.abandonRegistrationJournal(ctx.applicationContext,selected)
+                                                    if(view.isAttachedToWindow) Snackbar.make(view,"Obsolete adjustment abandoned; evidence preserved",Snackbar.LENGTH_LONG).show()
+                                                } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                                                catch(_:Exception) {
+                                                    if(view.isAttachedToWindow) Snackbar.make(view,"Resolution blocked; journal retained",Snackbar.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        }.show()
+                                }.setNegativeButton("Close",null).show()
+                        } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+                        catch(_:Exception) {
+                            if(view.isAttachedToWindow) Snackbar.make(view,"Journal review unavailable",Snackbar.LENGTH_LONG).show()
+                        } finally { button.isEnabled=true }
+                    }
+                }
+            })
+            deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Review orphan registration records"
                 setOnClickListener { button ->
                     button.isEnabled = false

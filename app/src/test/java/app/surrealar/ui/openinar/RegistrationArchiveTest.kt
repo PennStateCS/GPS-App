@@ -360,4 +360,33 @@ class RegistrationArchiveTest {
         assertTrue(RegistrationOrphanReview.list(root,emptySet()).isEmpty())
     }
 
+    @Test fun obsoleteJournalAbandonmentPreservesEvidenceAndNeverRestoresMove() = kotlinx.coroutines.runBlocking {
+        val ctx=ApplicationProvider.getApplicationContext<Application>()
+        val point=anchor.copy(id="obsolete-journal-test",updatedAt=42L)
+        val old=java.util.UUID.randomUUID().toString()
+        val current=java.util.UUID.randomUUID().toString()
+        val op=java.util.UUID.randomUUID().toString()
+        val state=RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),
+                RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state),op,old)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        assertTrue(RegistrationDraftStore.obsoleteJournals(ctx,old).none { it.anchorId==point.id })
+        val selected=RegistrationDraftStore.obsoleteJournals(ctx,current).single { it.anchorId==point.id }
+        assertTrue(RegistrationDraftStore.abandonObsolete(ctx,selected,{current}) {
+            assertEquals(op,it);false
+        })
+        val remaining=RegistrationDraftStore.load(ctx,point.id)
+        assertFalse(remaining.has("pendingSave"))
+        assertFalse(remaining.has("sessionPlacement"))
+        val evidence=java.io.File(ctx.noBackupFilesDir,"registration_abandoned/$op.json")
+        assertTrue(evidence.isFile)
+        assertEquals(op,JSONObject(evidence.readText()).getString("pendingSave"))
+        RegistrationDraftStore.withProtectedOperations(ctx) { assertTrue(op in it) }
+        assertTrue(RegistrationDraftStore.discard(ctx,point.id))
+        evidence.delete()
+    }
+
 }
