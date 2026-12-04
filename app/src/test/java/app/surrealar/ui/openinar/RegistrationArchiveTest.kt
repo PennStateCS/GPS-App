@@ -361,7 +361,7 @@ class RegistrationArchiveTest {
         assertTrue(RegistrationOrphanReview.list(root,emptySet()).isEmpty())
     }
 
-    @Test fun obsoleteJournalAbandonmentPreservesEvidenceAndNeverRestoresMove() = kotlinx.coroutines.runBlocking {
+    @Test fun obsoleteJournalAbandonmentPreservesEvidenceAndNeverRestoresMove() { kotlinx.coroutines.runBlocking {
         val ctx=ApplicationProvider.getApplicationContext<Application>()
         val point=anchor.copy(id="obsolete-journal-test",updatedAt=42L)
         val old=java.util.UUID.randomUUID().toString()
@@ -388,7 +388,7 @@ class RegistrationArchiveTest {
         RegistrationDraftStore.withProtectedOperations(ctx) { assertTrue(op in it) }
         assertTrue(RegistrationDraftStore.discard(ctx,point.id))
         evidence.delete()
-    }
+    } }
 
     @Test fun revisionAuditDetectsSameIdModelReplacementAndReferenceChanges() = kotlinx.coroutines.runBlocking {
         val root=tmp.newFolder("revision-audit").canonicalFile
