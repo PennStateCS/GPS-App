@@ -52,6 +52,8 @@ reimplement it:
 | F | `PolylineAlignment`: station and offset (right positive), end extrapolation flags, outside-corner handling, `pointAt` inverse | Phase 3 stakeout | Completed | Sign conventions, ends, corner; 200-point round trip to 1e-8 m on 4.4e6 m grid values | see git log |
 | E | `ProjectionDistortion`: point scale (k and h), conformality self-check, meridian convergence for any `SpcsProjection` including UTM | Phase 3 georeferenced models | Completed | UTM against Snyder series (k to 2e-9; γ to 1e-8° within 1° of the CM); exact 0.9996 and γ = 0 on the CM; LCC k = 1 on both standard parallels and γ linear in Δλ, independent of latitude | see git log |
 | E | `GridGroundScale`: elevation factor (Gaussian mean radius, ellipsoidal height), combined factor, grid ↔ ground distances, scaled site coordinates about a project origin | Phase 3 georeferenced models | Completed | Closed forms; 1 ppm per 6.4 m; round trips | see git log |
+| I | `PoseAveraging`: weighted chordal mean rotation (Markley), sign-invariant; rotation and translation spread; eigen-gap flag for ill-defined means | Phase 3 drift monitoring | Completed | Symmetric perturbations recover the centre; coaxial closed form to 1e-14; 180° tie gives gap 0; large-coordinate translations | see git log |
+| I | `PoseSmoother`: exponential smoothing on SO(3) × R³ with time constant, reset on relocalization jumps, time-order checks | Phase 3 drift monitoring | Completed | α = 1 − e^(−Δt/τ) exact; jump reset; convergence | see git log |
 
 ## Verification log
 
@@ -104,7 +106,7 @@ test covers unnormalized input.
 | F | Circular arcs and spirals in alignments; profile (vertical) alignment; along-track and cross-track on the ellipsoid | `PolylineAlignment` is chorded and grid-only |
 | G | Closest point on triangle and mesh; signed distance with caveats | Reuse `MeshSpatialIndex`, `MeshQueries` and `ModelDeviation` |
 | H | Spatial index benchmarks at 10k, 100k and 1M triangles | JVM microbenchmarks, not committed as CI gates |
-| I | Quaternion averaging (Markley), pose consistency, smoothing | Builds on `Rotation3` |
+| I | Drift detection over time (trend of anchor-to-control residuals), not just spread | Needs Phase 3 field logs to set expectations |
 | J | Reference datasets with published answers | Small synthetic files only; no private survey data |
 | K | Diagrams for frames and conventions | |
 | L | Format research: IFC, LandXML, LAS/LAZ, E57, OBJ, glTF, 3D Tiles, GeoJSON, GeoPackage | Research notes only |

@@ -193,38 +193,12 @@ public object SymmetricEigen3 {
     public fun decompose(m: DoubleArray): Pair<DoubleArray, Array<Vector3>> {
         require(m.size == 9 && m.all(Double::isFinite)) { "Expected 9 finite values" }
         for (i in 0..2) for (j in 0..2) {
-            require(abs(m[i * 3 + j] - m[j * 3 + i]) <= 1e-12 * (abs(m[i * 3 + j]) + abs(m[j * 3 + i])) + 0.0) {
+            require(abs(m[i * 3 + j] - m[j * 3 + i]) <= 1e-12 * (abs(m[i * 3 + j]) + abs(m[j * 3 + i]))) {
                 "Matrix is not symmetric"
             }
         }
-        val a = Array(3) { i -> DoubleArray(3) { j -> m[i * 3 + j] } }
-        val v = Array(3) { i -> DoubleArray(3) { j -> if (i == j) 1.0 else 0.0 } }
-        for (sweep in 0 until 64) {
-            val off = hypot(hypot(a[0][1], a[0][2]), a[1][2])
-            val diag = hypot(hypot(a[0][0], a[1][1]), a[2][2])
-            if (off <= 1e-17 * diag || off == 0.0) break
-            for ((p, q) in listOf(0 to 1, 0 to 2, 1 to 2)) {
-                if (a[p][q] == 0.0) continue
-                val theta = (a[q][q] - a[p][p]) / (2 * a[p][q])
-                val t = (if (theta >= 0) 1.0 else -1.0) / (abs(theta) + sqrt(theta * theta + 1))
-                val c = 1 / sqrt(t * t + 1); val s = t * c
-                for (k in 0..2) {
-                    val akp = a[k][p]; val akq = a[k][q]
-                    a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq
-                }
-                for (k in 0..2) {
-                    val apk = a[p][k]; val aqk = a[q][k]
-                    a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk
-                }
-                for (k in 0..2) {
-                    val vkp = v[k][p]; val vkq = v[k][q]
-                    v[k][p] = c * vkp - s * vkq; v[k][q] = s * vkp + c * vkq
-                }
-            }
-        }
-        val order = (0..2).sortedBy { a[it][it] }
-        val vals = DoubleArray(3) { a[order[it]][order[it]] }
-        val vecs = Array(3) { Vector3(v[0][order[it]], v[1][order[it]], v[2][order[it]]).unit() }
+        val (vals, rows) = jacobiEigen(m, 3)
+        val vecs = Array(3) { Vector3(rows[it][0], rows[it][1], rows[it][2]).unit() }
         if (((vecs[0] cross vecs[1]) dot vecs[2]) < 0) vecs[2] = -vecs[2]
         return vals to vecs
     }

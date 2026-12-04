@@ -1833,6 +1833,39 @@ public final class io/github/pennstatecs/geokit/geometry/Plane3$Companion {
 	public final fun throughPoints (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Plane3;
 }
 
+public final class io/github/pennstatecs/geokit/geometry/PoseAveraging {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/geometry/PoseAveraging;
+	public final fun meanRotation (Ljava/util/List;[D)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public static synthetic fun meanRotation$default (Lio/github/pennstatecs/geokit/geometry/PoseAveraging;Ljava/util/List;[DILjava/lang/Object;)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun poseSpread (Ljava/util/List;[D)Lio/github/pennstatecs/geokit/geometry/PoseSpread;
+	public static synthetic fun poseSpread$default (Lio/github/pennstatecs/geokit/geometry/PoseAveraging;Ljava/util/List;[DILjava/lang/Object;)Lio/github/pennstatecs/geokit/geometry/PoseSpread;
+	public final fun rotationSpread (Ljava/util/List;[D)Lio/github/pennstatecs/geokit/geometry/PoseSpread;
+	public static synthetic fun rotationSpread$default (Lio/github/pennstatecs/geokit/geometry/PoseAveraging;Ljava/util/List;[DILjava/lang/Object;)Lio/github/pennstatecs/geokit/geometry/PoseSpread;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/PoseSmoother {
+	public fun <init> (DDD)V
+	public synthetic fun <init> (DDDILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCurrent ()Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public final fun getLastUpdateWasReset ()Z
+	public final fun getResetAngleRad ()D
+	public final fun getResetDistance ()D
+	public final fun getTimeConstantS ()D
+	public final fun reset ()V
+	public final fun update (Lio/github/pennstatecs/geokit/geometry/RigidTransform3;D)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/PoseSpread {
+	public final fun getCount ()I
+	public final fun getEigenGap ()D
+	public final fun getMaxAngleRad ()D
+	public final fun getMaxTranslation ()Ljava/lang/Double;
+	public final fun getMeanRotation ()Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun getMeanTranslation ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getRmsAngleRad ()D
+	public final fun getRmsTranslation ()Ljava/lang/Double;
+}
+
 public final class io/github/pennstatecs/geokit/geometry/RigidTransform3 {
 	public static final field Companion Lio/github/pennstatecs/geokit/geometry/RigidTransform3$Companion;
 	public fun <init> (Lio/github/pennstatecs/geokit/geometry/Rotation3;Lio/github/pennstatecs/geokit/geometry/Vector3;)V
