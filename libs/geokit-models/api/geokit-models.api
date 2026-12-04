@@ -220,6 +220,49 @@ public final class io/github/pennstatecs/geokit/models/exchange/BoundedXml {
 	public static synthetic fun parse$default (Lio/github/pennstatecs/geokit/models/exchange/BoundedXml;Ljava/lang/String;Lio/github/pennstatecs/geokit/models/exchange/XmlLimits;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/exchange/XmlElement;
 }
 
+public final class io/github/pennstatecs/geokit/models/exchange/DetectedFormat : java/lang/Enum {
+	public static final field ASCII_STL Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field BINARY_STL Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field E57 Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field GEOJSON Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field GLB Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field GLTF_JSON Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field IFC_STEP Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field LANDXML Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field LAS Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field LAZ Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field OBJ Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field PLY Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static final field UNKNOWN Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getReadable ()Z
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/DetectionConfidence : java/lang/Enum {
+	public static final field CERTAIN Lio/github/pennstatecs/geokit/models/exchange/DetectionConfidence;
+	public static final field NONE Lio/github/pennstatecs/geokit/models/exchange/DetectionConfidence;
+	public static final field PROBABLE Lio/github/pennstatecs/geokit/models/exchange/DetectionConfidence;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/exchange/DetectionConfidence;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/exchange/DetectionConfidence;
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/FormatDetection {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/exchange/FormatDetection;
+	public static final field SNIFF_BYTES I
+	public final fun detect ([BJLjava/lang/String;)Lio/github/pennstatecs/geokit/models/exchange/FormatDetectionResult;
+	public static synthetic fun detect$default (Lio/github/pennstatecs/geokit/models/exchange/FormatDetection;[BJLjava/lang/String;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/exchange/FormatDetectionResult;
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/FormatDetectionResult {
+	public final fun getConfidence ()Lio/github/pennstatecs/geokit/models/exchange/DetectionConfidence;
+	public final fun getExtensionMismatch ()Z
+	public final fun getFormat ()Lio/github/pennstatecs/geokit/models/exchange/DetectedFormat;
+	public final fun getReason ()Ljava/lang/String;
+}
+
 public final class io/github/pennstatecs/geokit/models/exchange/GeoJson {
 	public static final field DEFAULT_MAX_CHARS I
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/exchange/GeoJson;
