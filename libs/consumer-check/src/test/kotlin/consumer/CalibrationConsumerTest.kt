@@ -64,4 +64,12 @@ class CalibrationConsumerTest {
         assertTrue(!rigid.solvable)
         assertTrue(rigid.recommendations.any{it.type==ControlGeometryAssessment.RecommendationType.ADD_CONTROL_OFF_LINE})
     }
+
+    @Test fun publishedTransformComparisonUsesRelativeRotation() {
+        val a=ComparableTransform.of(HeadingTransform(359.0,CalibrationPoint(0.0,0.0,0.0)))
+        val b=ComparableTransform.of(HeadingTransform(1.0,CalibrationPoint(0.0,0.0,0.0)))
+        val d=TransformComparison.compare(a,b,listOf(CalibrationPoint(0.0,100.0,0.0)))
+        assertEquals(2.0,d.headingDifferenceDeg!!,1e-12)
+        assertEquals(2.0,d.rotationAngleDeg,1e-12)
+    }
 }

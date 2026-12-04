@@ -73,6 +73,17 @@ public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationUncert
 	public final fun propagatedWithIndependentPoint (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 }
 
+public final class io/github/pennstatecs/geokit/ar/calibration/ComparableTransform {
+	public static final field Companion Lio/github/pennstatecs/geokit/ar/calibration/ComparableTransform$Companion;
+	public final fun getHeadingDeg ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/ComparableTransform$Companion {
+	public final fun of (Lio/github/pennstatecs/geokit/ar/calibration/HeadingTransform;)Lio/github/pennstatecs/geokit/ar/calibration/ComparableTransform;
+	public final fun of (Lio/github/pennstatecs/geokit/ar/calibration/RigidTransform3D;)Lio/github/pennstatecs/geokit/ar/calibration/ComparableTransform;
+	public final fun of (Lio/github/pennstatecs/geokit/ar/calibration/SimilarityTransform3D;)Lio/github/pennstatecs/geokit/ar/calibration/ComparableTransform;
+}
+
 public final class io/github/pennstatecs/geokit/ar/calibration/ControlGeometry {
 	public final fun getCount ()I
 	public final fun getMajorSpreadM ()D
@@ -638,6 +649,24 @@ public final class io/github/pennstatecs/geokit/ar/calibration/SimilarityTransfo
 	public final fun getTranslation ()Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
 	public final fun inverse (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;)Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;
 	public final fun rotation ()[D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/TransformComparison {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/TransformComparison;
+	public final fun compare (Lio/github/pennstatecs/geokit/ar/calibration/ComparableTransform;Lio/github/pennstatecs/geokit/ar/calibration/ComparableTransform;Ljava/util/List;)Lio/github/pennstatecs/geokit/ar/calibration/TransformComparison$Difference;
+	public final fun wrap (D)D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/TransformComparison$Difference {
+	public final fun getDisplacements ()Ljava/util/List;
+	public final fun getHeadingDifferenceDeg ()Ljava/lang/Double;
+	public final fun getMaxDisplacementIndex ()I
+	public final fun getMaxDisplacementM ()D
+	public final fun getRmsDisplacementM ()D
+	public final fun getRotationAngleDeg ()D
+	public final fun getScaleDifferencePpm ()D
+	public final fun getScaleRatio ()D
+	public final fun rotationAxis ()[D
 }
 
 public final class io/github/pennstatecs/geokit/ar/frame/ArFrames {
