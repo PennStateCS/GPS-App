@@ -7,6 +7,15 @@ public final class io/github/pennstatecs/geokit/models/analysis/ClosestFeature :
 	public static fun values ()[Lio/github/pennstatecs/geokit/models/analysis/ClosestFeature;
 }
 
+public final class io/github/pennstatecs/geokit/models/analysis/DirectedHausdorffBounds {
+	public final fun getCoveringRadiusM ()D
+	public final fun getLowerM ()Ljava/lang/Double;
+	public final fun getSampleCount ()I
+	public final fun getUnmatchedCount ()I
+	public final fun getUpperM ()Ljava/lang/Double;
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class io/github/pennstatecs/geokit/models/analysis/DirectedSurfaceDistances {
 	public final fun distances ()[D
 	public final fun getCoverage ()D
@@ -19,6 +28,22 @@ public final class io/github/pennstatecs/geokit/models/analysis/DirectedSurfaceD
 	public final fun getUnmatchedCount ()I
 	public final fun getWithinToleranceFraction ()D
 	public final fun percentile (D)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/HausdorffBounds {
+	public final fun getAToB ()Lio/github/pennstatecs/geokit/models/analysis/DirectedHausdorffBounds;
+	public final fun getBToA ()Lio/github/pennstatecs/geokit/models/analysis/DirectedHausdorffBounds;
+	public final fun getLowerM ()Ljava/lang/Double;
+	public final fun getUpperM ()Ljava/lang/Double;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/HausdorffBoundsEstimator {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/HausdorffBoundsEstimator;
+	public final fun directed (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;DDI)Lio/github/pennstatecs/geokit/models/analysis/DirectedHausdorffBounds;
+	public static synthetic fun directed$default (Lio/github/pennstatecs/geokit/models/analysis/HausdorffBoundsEstimator;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;DDIILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/analysis/DirectedHausdorffBounds;
+	public final fun symmetric (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DDI)Lio/github/pennstatecs/geokit/models/analysis/HausdorffBounds;
+	public static synthetic fun symmetric$default (Lio/github/pennstatecs/geokit/models/analysis/HausdorffBoundsEstimator;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DDIILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/analysis/HausdorffBounds;
 }
 
 public final class io/github/pennstatecs/geokit/models/analysis/MeshComparison {
