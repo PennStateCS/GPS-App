@@ -45,6 +45,11 @@ reimplement it:
 | C | `RobustLoss.Huber` (k = 1.345) and `RobustLoss.Tukey` (c = 4.685) weight functions | Phase 3 registration QA | Completed | Closed-form weights | see git log |
 | C | `RobustLeastSquares.fit`: IRLS over the existing QR solver; Tukey started from Huber; zero-weight rows keep residuals | Phase 3 registration QA | Completed | Three gross outliers on a 30-point line flagged exactly; ≥10× closer to truth than least squares; exact fits terminate | see git log |
 | C | `ResidualDiagnostics`: leverage, internally standardized and leave-one-out residuals | Phase 3 registration QA | Completed | Leave-one-out matches explicit refits to 1e-10; Σh = p; leverage-1 cases reported as unavailable | see git log |
+| F | `Geometry3`: closest point and distance on line, segment and triangle (all Voronoi regions, degenerate fallback); skew-line closest points | Phase 3 deviation, G | Completed | 300 random triangles checked against a dense barycentric search; degenerate cases | see git log |
+| F | `Plane3`: signed distance, projection, plane through points | Phase 3 | Completed | Hand-computed values | see git log |
+| F | `GeometricFit`: orthogonal-regression line and plane fits; flatness (RMS, max, peak-to-valley); conditioning; plumbness from vertical | Phase 3 as-built checks | Completed | Tilted plane at UTM magnitudes: RMS ≤ RMS about the true plane; 12 mm lean over 6 m gives 1:500 | see git log |
+| F | `SymmetricEigen3`: cyclic Jacobi eigen-decomposition (ascending values, right-handed vectors) | Support | Completed | 200 random spectra to 1e-12 | see git log |
+| F | `PolylineAlignment`: station and offset (right positive), end extrapolation flags, outside-corner handling, `pointAt` inverse | Phase 3 stakeout | Completed | Sign conventions, ends, corner; 200-point round trip to 1e-8 m on 4.4e6 m grid values | see git log |
 
 ## Verification log
 
@@ -53,6 +58,7 @@ reimplement it:
 | 2026-12-04 | `./gradlew -p libs :geokit-core:test --tests '*geometry*'` | 18 tests passed |
 | 2026-12-04 | `./gradlew -p libs :geokit-core:updateKotlinAbi :geokit-core:check` | Passed (includes the ABI check) |
 | 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream C | 582 tests, 0 failures, ABI check passed |
+| 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream F | 590 tests, 0 failures, ABI check passed |
 
 ### Defect found during testing
 
@@ -93,7 +99,7 @@ test covers unnormalized input.
 | C | RANSAC | Not implemented. Registration uses 3–20 controls, so exhaustive leave-one-out and robust IRLS cover the same need deterministically. Revisit for point-cloud plane fitting (F) where samples are large |
 | D | Control-network geometry extensions | Wait for Phase 2 `ControlGeometryAssessment` to merge |
 | E | Grid convergence and point scale factor from the existing projections; grid ↔ ground | Numerical derivatives of `Utm` and `LambertConformalConic`; no invented datum transforms |
-| F | Point–line, point–segment and point–plane distances; station/offset along polylines; line and plane fitting; plumbness and flatness | |
+| F | Circular arcs and spirals in alignments; profile (vertical) alignment; along-track and cross-track on the ellipsoid | `PolylineAlignment` is chorded and grid-only |
 | G | Closest point on triangle and mesh; signed distance with caveats | Reuse `MeshSpatialIndex`, `MeshQueries` and `ModelDeviation` |
 | H | Spatial index benchmarks at 10k, 100k and 1M triangles | JVM microbenchmarks, not committed as CI gates |
 | I | Quaternion averaging (Markley), pose consistency, smoothing | Builds on `Rotation3` |

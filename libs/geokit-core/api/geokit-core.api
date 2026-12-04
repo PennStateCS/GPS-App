@@ -1753,6 +1753,13 @@ public final class io/github/pennstatecs/geokit/geometry/Axis : java/lang/Enum {
 	public static fun values ()[Lio/github/pennstatecs/geokit/geometry/Axis;
 }
 
+public final class io/github/pennstatecs/geokit/geometry/ClosestPoint {
+	public final fun getBarycentric ()[D
+	public final fun getDistance ()D
+	public final fun getParameter ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+}
+
 public final class io/github/pennstatecs/geokit/geometry/EulerAngles {
 	public final fun getFirst ()D
 	public final fun getGimbalLock ()Z
@@ -1774,9 +1781,56 @@ public final class io/github/pennstatecs/geokit/geometry/EulerSequence$Companion
 	public final fun getYAW_PITCH_ROLL ()Lio/github/pennstatecs/geokit/geometry/EulerSequence;
 }
 
+public final class io/github/pennstatecs/geokit/geometry/GeometricFit {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/geometry/GeometricFit;
+	public final fun inclinationFromVertical (Lio/github/pennstatecs/geokit/geometry/GeometricFit$LineFit;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lkotlin/Pair;
+	public static synthetic fun inclinationFromVertical$default (Lio/github/pennstatecs/geokit/geometry/GeometricFit;Lio/github/pennstatecs/geokit/geometry/GeometricFit$LineFit;Lio/github/pennstatecs/geokit/geometry/Vector3;ILjava/lang/Object;)Lkotlin/Pair;
+	public final fun line (Ljava/util/List;)Lio/github/pennstatecs/geokit/geometry/GeometricFit$LineFit;
+	public final fun plane (Ljava/util/List;)Lio/github/pennstatecs/geokit/geometry/GeometricFit$PlaneFit;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/GeometricFit$LineFit {
+	public final fun getCentroid ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getDirection ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getMaxDistance ()D
+	public final fun getRmsDistance ()D
+}
+
+public final class io/github/pennstatecs/geokit/geometry/GeometricFit$PlaneFit {
+	public final fun getCentroid ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getConditioning ()D
+	public final fun getMaxDistance ()D
+	public final fun getPeakToValley ()D
+	public final fun getPlane ()Lio/github/pennstatecs/geokit/geometry/Plane3;
+	public final fun getRmsDistance ()D
+}
+
+public final class io/github/pennstatecs/geokit/geometry/Geometry3 {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/geometry/Geometry3;
+	public final fun closestOnLine (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/ClosestPoint;
+	public final fun closestOnSegment (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/ClosestPoint;
+	public final fun closestOnTriangle (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/ClosestPoint;
+	public final fun lineToLine (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lkotlin/Pair;
+}
+
 public final class io/github/pennstatecs/geokit/geometry/NormalTransform {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/geometry/NormalTransform;
 	public final fun apply ([DLio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/Plane3 {
+	public static final field Companion Lio/github/pennstatecs/geokit/geometry/Plane3$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/geometry/Vector3;D)V
+	public final fun getNormal ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getOffset ()D
+	public final fun project (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun signedDistance (Lio/github/pennstatecs/geokit/geometry/Vector3;)D
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/Plane3$Companion {
+	public final fun throughPoint (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Plane3;
+	public final fun throughPoints (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Plane3;
 }
 
 public final class io/github/pennstatecs/geokit/geometry/RigidTransform3 {
@@ -1859,6 +1913,11 @@ public final class io/github/pennstatecs/geokit/geometry/SimilarityTransform3 {
 
 public final class io/github/pennstatecs/geokit/geometry/SimilarityTransform3$Companion {
 	public final fun of (Lio/github/pennstatecs/geokit/geometry/RigidTransform3;)Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/SymmetricEigen3 {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/geometry/SymmetricEigen3;
+	public final fun decompose ([D)Lkotlin/Pair;
 }
 
 public final class io/github/pennstatecs/geokit/geometry/Vector3 {
@@ -2642,9 +2701,29 @@ public final class io/github/pennstatecs/geokit/survey/LevelSection {
 	public final fun getRouteLengthM ()D
 }
 
+public final class io/github/pennstatecs/geokit/survey/PolylineAlignment {
+	public fun <init> (Ljava/util/List;D)V
+	public synthetic fun <init> (Ljava/util/List;DILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEndStationM ()D
+	public final fun getLengthM ()D
+	public final fun getStartStationM ()D
+	public final fun pointAt (DD)Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
+	public static synthetic fun pointAt$default (Lio/github/pennstatecs/geokit/survey/PolylineAlignment;DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
+	public final fun stationOffset (DD)Lio/github/pennstatecs/geokit/survey/StationOffset;
+}
+
 public final class io/github/pennstatecs/geokit/survey/SlopeReduction {
 	public final fun getHorizontalM ()D
 	public final fun getRiseM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/StationOffset {
+	public final fun getBearingDeg ()D
+	public final fun getBeyondEnd ()Z
+	public final fun getBeyondStart ()Z
+	public final fun getOffsetM ()D
+	public final fun getSegmentIndex ()I
+	public final fun getStationM ()D
 }
 
 public final class io/github/pennstatecs/geokit/survey/SurveyGeometry {
