@@ -1346,6 +1346,26 @@ public final class io/github/pennstatecs/geokit/models/terrain/ProfileSample {
 	public final fun getSurface ()Lio/github/pennstatecs/geokit/models/terrain/SurfaceSample;
 }
 
+public final class io/github/pennstatecs/geokit/models/terrain/SurfaceEarthwork {
+	public final fun getCutAreaM2 ()D
+	public final fun getCutM3 ()D
+	public final fun getDesignOnlyAreaM2 ()D
+	public final fun getDesignValidation ()Lio/github/pennstatecs/geokit/models/terrain/TerrainValidation;
+	public final fun getExistingOnlyAreaM2 ()D
+	public final fun getExistingValidation ()Lio/github/pennstatecs/geokit/models/terrain/TerrainValidation;
+	public final fun getFillAreaM2 ()D
+	public final fun getFillM3 ()D
+	public final fun getNetM3 ()D
+	public final fun getOverlapAreaM2 ()D
+	public final fun getSurfacesSingleValued ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/SurfaceEarthworks {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/terrain/SurfaceEarthworks;
+	public final fun between (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;)Lio/github/pennstatecs/geokit/models/terrain/SurfaceEarthwork;
+}
+
 public final class io/github/pennstatecs/geokit/models/terrain/SurfaceSample {
 	public final fun getDownhillAspectDeg ()Ljava/lang/Double;
 	public final fun getElevationM ()D
@@ -1359,6 +1379,32 @@ public final class io/github/pennstatecs/geokit/models/terrain/TerrainCrossSecti
 	public final fun getLengthM ()D
 	public final fun getPointTouches ()I
 	public final fun getSegments ()Ljava/util/List;
+}
+
+public abstract class io/github/pennstatecs/geokit/models/terrain/TerrainElevation {
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainElevation$HitLimitExceeded : io/github/pennstatecs/geokit/models/terrain/TerrainElevation {
+	public final fun getMaxHits ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainElevation$Multiple : io/github/pennstatecs/geokit/models/terrain/TerrainElevation {
+	public final fun getHighest ()Lio/github/pennstatecs/geokit/models/terrain/SurfaceSample;
+	public final fun getLowest ()Lio/github/pennstatecs/geokit/models/terrain/SurfaceSample;
+	public final fun getSamples ()Ljava/util/List;
+	public final fun getSpreadM ()D
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainElevation$Outside : io/github/pennstatecs/geokit/models/terrain/TerrainElevation {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/terrain/TerrainElevation$Outside;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainElevation$Single : io/github/pennstatecs/geokit/models/terrain/TerrainElevation {
+	public final fun getSample ()Lio/github/pennstatecs/geokit/models/terrain/SurfaceSample;
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/models/terrain/TerrainMeasurements {
@@ -1384,7 +1430,25 @@ public final class io/github/pennstatecs/geokit/models/terrain/TerrainSections {
 public final class io/github/pennstatecs/geokit/models/terrain/TerrainSurface {
 	public fun <init> (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;I)V
 	public final fun elevation (DDZ)Lio/github/pennstatecs/geokit/models/terrain/SurfaceSample;
+	public final fun elevationAt (DDDI)Lio/github/pennstatecs/geokit/models/terrain/TerrainElevation;
+	public static synthetic fun elevationAt$default (Lio/github/pennstatecs/geokit/models/terrain/TerrainSurface;DDDIILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/terrain/TerrainElevation;
 	public final fun intersections (DDI)Ljava/util/List;
 	public final fun profile (DDDDIZ)Ljava/util/List;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainValidation {
+	public static final field Companion Lio/github/pennstatecs/geokit/models/terrain/TerrainValidation$Companion;
+	public final fun getBoundaryEdges ()I
+	public final fun getFoldedEdges ()I
+	public final fun getNonManifoldEdges ()I
+	public final fun getTriangleCount ()I
+	public final fun getVerticalFaces ()I
+	public final fun isSingleValuedByEdges ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/models/terrain/TerrainValidation$Companion {
+	public final fun of (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;D)Lio/github/pennstatecs/geokit/models/terrain/TerrainValidation;
+	public static synthetic fun of$default (Lio/github/pennstatecs/geokit/models/terrain/TerrainValidation$Companion;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/terrain/TerrainValidation;
 }
 
