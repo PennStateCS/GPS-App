@@ -17,7 +17,7 @@ claimed.
 | Review end | `d1a41c0` (last code/doc change verified by the full suite); this report is committed after it and changes documentation only |
 | Commits on the branch since `ef1a458` | 34 before this report (12 in this review) |
 | Diff against `ef1a458` at `d1a41c0` | 66 files, +9836 / −27 |
-| Repository instructions | No `CLAUDE.md` in the repository. `libs/ARCHITECTURE.md` and the module conventions apply: explicit API mode, committed ABI dumps, no logging, `IllegalArgumentException` for invalid arguments, typed results for unavailable data. |
+| Repository instructions | No repository-level instruction file. `libs/ARCHITECTURE.md` and the module conventions apply: explicit API mode, committed ABI dumps, no logging, `IllegalArgumentException` for invalid arguments, typed results for unavailable data. |
 | Android app, Room, Filament, ARCore, GNSS receiver code | Not modified |
 
 ## 2. Findings
