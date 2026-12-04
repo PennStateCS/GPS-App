@@ -58,6 +58,10 @@ reimplement it:
 | G | Closest point on triangle and mesh (existing `MeshTriangle.closestPoint`, `MeshSpatialIndex.nearestPoint`) | — | Already on `main` | Existing tests | baseline |
 | G | `SurfaceComparison`: point-to-surface distance with a sign only where it is well defined (face interior); summary with RMS, median, P95, max, within-tolerance count, unmatched count, mean signed offset | Phase 3 as-built comparison | Completed | Above, below, diagonal and outer-edge cases at projected coordinates; hand-computed statistics | see git log |
 | H | `SyntheticSpatialBenchmark`: generated terrain at 10k, 100k and 1M triangles; build, nearest point, first hit, 1 000-point comparison; brute-force cross-check | Phase 3 sizing | Completed | Run once locally (results below); skipped in CI unless `GEOKIT_SYNTHETIC_BENCH` is set | see git log |
+| J | Reference cases catalog: independent references used by the tests (see "Reference cases" below) | All phases | Completed | Each test cites its reference | see git log |
+| K | `docs/development/geokit-frames-and-conventions.md`: frame diagram, transform and grid/ground diagrams, conventions and statistics vocabulary | All phases | Completed | Reviewed against `ArFrames`, `LocalEnu` and the new KDoc | see git log |
+| L | `docs/development/geokit-format-research.md`: IFC, LandXML, LAS/LAZ, E57, OBJ, glTF, 3D Tiles, GeoJSON, GeoPackage | Phase 4 planning | Completed (research notes) | Not re-checked against specification texts in this session; marked as such | see git log |
+| M | Shared Jacobi eigen solver (3×3 and 4×4); explicit API and ABI dumps for every new type; no new dependencies | — | Completed | ABI checks pass | see git log |
 
 ## Verification log
 
@@ -70,6 +74,11 @@ reimplement it:
 | 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstreams E and I | 597 tests, 0 failures, ABI check passed |
 | 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream B | 600 tests, 0 failures, ABI check passed |
 | 2026-12-04 | `./gradlew -p libs :geokit-models:check` after Workstreams G and H | 269 tests, 0 failures, 5 skipped (benchmarks), ABI check passed |
+| 2026-12-04 | `./gradlew -p libs test checkKotlinAbi publishAllPublicationsToLocalTestRepository` (all modules) | Pass: core 600 (1 skipped), ar 215, gnss 564 (4 skipped), models 269 (5 skipped), emlid 268 (1 skipped), jvm-smoke 2; 0 failures |
+| 2026-12-04 | `./gradlew -p libs/consumer-check test` | Pass: 30 tests |
+
+The Android app was not built: this branch changes no app code, and the environment has no Android SDK. No pull
+request was opened, so no CI run exists for this branch; the results above are local.
 
 ### Defect found during testing
 
@@ -118,6 +127,29 @@ warm-up. A 1M-triangle index fits in a 512 MB heap. These are desktop numbers: A
 - Leave-one-out residuals use the closed form rᵢ / (1 − hᵢᵢ), which equals an explicit refit for linear least squares.
   Registration solvers that are nonlinear (rotation) should continue to refit explicitly, as Phase 2 does.
 
+## Reference cases (Workstream J)
+
+The tests compare against references that do not come from the code under test:
+
+| Capability | Reference |
+|---|---|
+| Rotation apply | Rodrigues' formula; explicit Rz·Ry·Rx matrix product |
+| Euler extraction | Round trip through independent construction, all 12 sequences |
+| Normal transform | Cross product of transformed triangle edges |
+| Quantiles | Hyndman–Fan type 7 (R and NumPy default) hand values |
+| MAD consistency | 1 / Φ⁻¹(0.75) and 200 000 normal samples |
+| Leave-one-out | Explicit refits without each observation |
+| Closest point on triangle | Dense barycentric brute-force search |
+| Plane fit | Least-squares optimality against the generating plane |
+| Eigen-decomposition | Random spectra with known eigenvalues |
+| TM scale and convergence | Snyder (1987), *Map Projections — A Working Manual*, USGS PP 1395, eqs. 8-11 and 8-13 series |
+| LCC scale and convergence | Exact properties: k = 1 on standard parallels; γ = n·Δλ |
+| Mean rotation | Closed form for coaxial rotations |
+| Transform uncertainty | Monte Carlo with correlated parameters |
+| Spatial index | Brute-force scan (`MeshQueries`) |
+
+No survey data, private or public, is committed on this branch. All fixtures are generated in the tests.
+
 ## Backlog
 
 | Workstream | Item | Notes |
@@ -130,10 +162,19 @@ warm-up. A 1M-triangle index fits in a 512 MB heap. These are desktop numbers: A
 | G | Signed distance by angle-weighted pseudo-normals (defined on edges and vertices for closed, consistently wound meshes); mesh-to-mesh comparison by sampling | Needs a winding/closure check first |
 | H | Benchmark on a mid-range Android tablet | The desktop JVM figures below do not transfer directly |
 | I | Drift detection over time (trend of anchor-to-control residuals), not just spread | Needs Phase 3 field logs to set expectations |
-| J | Reference datasets with published answers | Small synthetic files only; no private survey data |
-| K | Diagrams for frames and conventions | |
-| L | Format research: IFC, LandXML, LAS/LAZ, E57, OBJ, glTF, 3D Tiles, GeoJSON, GeoPackage | Research notes only |
-| M | Code quality: detekt-style cleanups in touched files only | |
+| J | Checks against public NGS datasheet values (SPCS convergence and scale published per mark) | Needs a few public datasheets copied as small fixtures, with source citation |
+| L | LandXML points, TIN and alignment reader; GeoJSON point and line reader; IFC georeference entities | See the format research recommendations |
+| M | Adopt `Rotation3` in `ArFrames` and the Phase 2 solvers behind equivalence tests | After Phase 2 merges |
+
+## Limitations
+
+- First-order uncertainty propagation only; no nonlinear or Monte Carlo propagation in the library.
+- `PolylineAlignment` is chorded and grid-only (no arcs, spirals or profiles).
+- Signed surface distance is withheld on edges and vertices; no pseudo-normal sign yet.
+- `ProjectionDistortion` uses finite differences (about 10⁻¹⁰ relative), not closed-form scale and convergence.
+- Benchmarks are from one desktop JVM run; no Android measurements.
+- Format research is unverified against specification texts and nothing is implemented.
+- None of the new APIs is used by the app yet. Adoption waits for Phase 2 verification.
 
 ## Integration sequence
 
