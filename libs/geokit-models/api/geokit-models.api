@@ -26,6 +26,36 @@ public final class io/github/pennstatecs/geokit/models/analysis/ModelResidual {
 	public final fun getVerticalM ()Ljava/lang/Double;
 }
 
+public final class io/github/pennstatecs/geokit/models/analysis/SurfaceComparison {
+	public static final field EDGE_TOLERANCE D
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/SurfaceComparison;
+	public final fun compare (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/util/List;DD)Lio/github/pennstatecs/geokit/models/analysis/SurfaceComparisonSummary;
+	public final fun distance (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/analysis/SurfaceDistance;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/SurfaceComparisonSummary {
+	public final fun getDistances ()Ljava/util/List;
+	public final fun getMatched ()I
+	public final fun getMax ()Ljava/lang/Double;
+	public final fun getMeanSigned ()Ljava/lang/Double;
+	public final fun getMedian ()Ljava/lang/Double;
+	public final fun getP95 ()Ljava/lang/Double;
+	public final fun getRms ()Ljava/lang/Double;
+	public final fun getSignedCount ()I
+	public final fun getTolerance ()D
+	public final fun getUnmatched ()I
+	public final fun getWithinTolerance ()I
+	public final fun percentile (D)Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/SurfaceDistance {
+	public final fun getClosest ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getDistance ()D
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getSignedDistance ()Ljava/lang/Double;
+	public final fun getTriangleIndex ()I
+}
+
 public final class io/github/pennstatecs/geokit/models/analysis/SurveyCheckPoint {
 	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;)V
 	public final fun getId ()Ljava/lang/String;

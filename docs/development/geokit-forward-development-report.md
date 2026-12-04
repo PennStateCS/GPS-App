@@ -54,6 +54,9 @@ reimplement it:
 | E | `GridGroundScale`: elevation factor (Gaussian mean radius, ellipsoidal height), combined factor, grid ↔ ground distances, scaled site coordinates about a project origin | Phase 3 georeferenced models | Completed | Closed forms; 1 ppm per 6.4 m; round trips | see git log |
 | I | `PoseAveraging`: weighted chordal mean rotation (Markley), sign-invariant; rotation and translation spread; eigen-gap flag for ill-defined means | Phase 3 drift monitoring | Completed | Symmetric perturbations recover the centre; coaxial closed form to 1e-14; 180° tie gives gap 0; large-coordinate translations | see git log |
 | I | `PoseSmoother`: exponential smoothing on SO(3) × R³ with time constant, reset on relocalization jumps, time-order checks | Phase 3 drift monitoring | Completed | α = 1 − e^(−Δt/τ) exact; jump reset; convergence | see git log |
+| G | Closest point on triangle and mesh (existing `MeshTriangle.closestPoint`, `MeshSpatialIndex.nearestPoint`) | — | Already on `main` | Existing tests | baseline |
+| G | `SurfaceComparison`: point-to-surface distance with a sign only where it is well defined (face interior); summary with RMS, median, P95, max, within-tolerance count, unmatched count, mean signed offset | Phase 3 as-built comparison | Completed | Above, below, diagonal and outer-edge cases at projected coordinates; hand-computed statistics | see git log |
+| H | `SyntheticSpatialBenchmark`: generated terrain at 10k, 100k and 1M triangles; build, nearest point, first hit, 1 000-point comparison; brute-force cross-check | Phase 3 sizing | Completed | Run once locally (results below); skipped in CI unless `GEOKIT_SYNTHETIC_BENCH` is set | see git log |
 
 ## Verification log
 
@@ -63,6 +66,8 @@ reimplement it:
 | 2026-12-04 | `./gradlew -p libs :geokit-core:updateKotlinAbi :geokit-core:check` | Passed (includes the ABI check) |
 | 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream C | 582 tests, 0 failures, ABI check passed |
 | 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream F | 590 tests, 0 failures, ABI check passed |
+| 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstreams E and I | 597 tests, 0 failures, ABI check passed |
+| 2026-12-04 | `./gradlew -p libs :geokit-models:check` after Workstreams G and H | 269 tests, 0 failures, 5 skipped (benchmarks), ABI check passed |
 
 ### Defect found during testing
 
@@ -86,6 +91,22 @@ test covers unnormalized input.
 - `rebased(sourceOrigin, targetOrigin)` re-expresses a transform about local origins so that large projected
   coordinates (10⁶ m) do not lose precision in the rotation term.
 
+## Spatial benchmark (Workstream H)
+
+One run, 2026-12-04, Linux container, JDK 21.0.13, 4 CPUs, 512 MB maximum heap, leaf size 8. Each query median is
+over 2 000 random queries after 2 000 warm-up queries. Terrain is a 0.5 m grid with gentle relief at UTM-like
+coordinates. Every size passed a brute-force cross-check of nearest-point results.
+
+| Triangles | Index build | Nearest point (median) | First ray hit (median) | Compare 1 000 points |
+|---|---|---|---|---|
+| 10 082 | 26 ms | 29.0 µs | 6.1 µs | 29.5 ms |
+| 100 352 | 94 ms | 20.3 µs | 7.0 µs | 25.0 ms |
+| 1 002 528 | 532 ms | 28.0 µs | 12.8 µs | 49.4 ms |
+
+Query cost is nearly flat with size, as expected for a bounding volume hierarchy; the 10k figure includes residual JIT
+warm-up. A 1M-triangle index fits in a 512 MB heap. These are desktop numbers: Android devices are typically
+3–10× slower, so measure on target hardware before setting interactive budgets.
+
 ## Robust statistics notes (Workstream C)
 
 - Robust weights are diagnostics. `RobustFit.downweighted()` lists observations that disagree with the majority; it
@@ -104,8 +125,8 @@ test covers unnormalized input.
 | D | Control-network geometry extensions | Wait for Phase 2 `ControlGeometryAssessment` to merge |
 | E | Model georeference descriptor (projected origin, ECEF/ENU origin, units, grid vs ground flag) tying `RigidTransform3` to `GridGroundScale` | Needs the Phase 3 model-placement design; no new datum transforms |
 | F | Circular arcs and spirals in alignments; profile (vertical) alignment; along-track and cross-track on the ellipsoid | `PolylineAlignment` is chorded and grid-only |
-| G | Closest point on triangle and mesh; signed distance with caveats | Reuse `MeshSpatialIndex`, `MeshQueries` and `ModelDeviation` |
-| H | Spatial index benchmarks at 10k, 100k and 1M triangles | JVM microbenchmarks, not committed as CI gates |
+| G | Signed distance by angle-weighted pseudo-normals (defined on edges and vertices for closed, consistently wound meshes); mesh-to-mesh comparison by sampling | Needs a winding/closure check first |
+| H | Benchmark on a mid-range Android tablet | The desktop JVM figures below do not transfer directly |
 | I | Drift detection over time (trend of anchor-to-control residuals), not just spread | Needs Phase 3 field logs to set expectations |
 | J | Reference datasets with published answers | Small synthetic files only; no private survey data |
 | K | Diagrams for frames and conventions | |
