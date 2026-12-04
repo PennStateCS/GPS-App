@@ -2012,6 +2012,14 @@ public final class io/github/pennstatecs/geokit/geometry/RobustGeometricFit {
 	public final fun rigid (Ljava/util/List;Ljava/util/List;Lio/github/pennstatecs/geokit/stats/RansacOptions;)Lio/github/pennstatecs/geokit/stats/RansacResult;
 }
 
+public final class io/github/pennstatecs/geokit/geometry/RobustPredicates {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/geometry/RobustPredicates;
+	public final fun incircle (DDDDDDDD)I
+	public final fun orient2d (DDDDDD)I
+	public final fun orient3d (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)I
+	public final fun segmentsIntersect (DDDDDDDD)Z
+}
+
 public final class io/github/pennstatecs/geokit/geometry/Rotation3 {
 	public static final field Companion Lio/github/pennstatecs/geokit/geometry/Rotation3$Companion;
 	public final fun angleTo (Lio/github/pennstatecs/geokit/geometry/Rotation3;)D
