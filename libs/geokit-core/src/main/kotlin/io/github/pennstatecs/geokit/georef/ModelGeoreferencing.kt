@@ -2,6 +2,7 @@ package io.github.pennstatecs.geokit.georef
 
 import io.github.pennstatecs.geokit.ellipsoid.Ellipsoid
 import io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition
+import io.github.pennstatecs.geokit.geometry.Affine3
 import io.github.pennstatecs.geokit.geometry.Rotation3
 import io.github.pennstatecs.geokit.geometry.SimilarityTransform3
 import io.github.pennstatecs.geokit.geometry.Vector3
@@ -183,6 +184,30 @@ public sealed class ModelGeoreferencing(
      */
     public fun localSimilarity(): SimilarityTransform3? =
         if (horizontalScale != 1.0) null else SimilarityTransform3(1.0, Rotation3.fromAxisAngle(Vector3.Z, rotationRad), Vector3.ZERO)
+
+    /** Steps 1–2 alone, as a linear map: model units and axes → metres in (x′ east, y′ north, z′ up). */
+    public fun unitsAndAxes(): Affine3 {
+        val m = DoubleArray(9)
+        for ((row, a) in listOf(model.axes.east, model.axes.north, model.axes.up).withIndex()) m[3 * row + a.index] = a.sign * model.unit.metres
+        return Affine3(m, Vector3.ZERO)
+    }
+
+    /**
+     * Step 3 and the origin offset as an affine map from (x′, y′, z′) metres to target coordinates RELATIVE TO
+     * [workingOrigin]: H·Rz(θ)·l + (origin − workingOrigin), with H = diag(s, s, 1). Not a similarity unless s = 1.
+     */
+    public fun horizontalPlacement(workingOrigin: TargetPosition): Affine3 {
+        val c = cos(rotationRad); val s = sin(rotationRad); val h = horizontalScale
+        return Affine3(doubleArrayOf(h * c, -h * s, 0.0, h * s, h * c, 0.0, 0.0, 0.0, 1.0),
+            Vector3(origin.x - workingOrigin.x, origin.y - workingOrigin.y, origin.z - workingOrigin.z))
+    }
+
+    /**
+     * The whole map as an affine transform to target coordinates relative to [workingOrigin]:
+     * `localAffine(w).applyPoint(p) == toTarget(p) − w` (to rounding). Keeping a working origin near the site keeps
+     * projected (10⁶ m) or ECEF magnitudes out of the composed matrix.
+     */
+    public fun localAffine(workingOrigin: TargetPosition): Affine3 = horizontalPlacement(workingOrigin) * unitsAndAxes()
 
     /** Geographic position of a model point, or the reason it cannot be given. */
     public abstract fun toGeodetic(modelPoint: Vector3): GeodeticResult
