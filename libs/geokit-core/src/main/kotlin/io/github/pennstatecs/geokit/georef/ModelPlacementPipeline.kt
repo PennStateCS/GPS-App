@@ -27,7 +27,12 @@ public enum class PlacementStageRole(public val kind: PlacementStageKind) {
     MODEL_ADJUSTMENT(PlacementStageKind.PHYSICAL_ADJUSTMENT),
     /** A correction to the believed relation between the target frame and the working frame (registration refinement). */
     REGISTRATION_CORRECTION(PlacementStageKind.COORDINATE_CONVERSION),
-    /** Final placement into a consumer frame (for example the target → device world transform). */
+    /**
+     * A final working frame → working frame map (for example a correction applied by the consumer). It must not leave the
+     * working frame: [ModelPlacementPipeline.toTarget] adds the working origin to its output, and
+     * [ModelPlacementPipeline.withWorkingOrigin] conjugates it by the origin shift. A map into another frame (device
+     * world) belongs after [ModelPlacementPipeline.toWorking], outside the pipeline.
+     */
     TARGET_PLACEMENT(PlacementStageKind.COORDINATE_CONVERSION),
 }
 
@@ -127,6 +132,10 @@ public class ModelPlacementPipeline(public val workingOrigin: TargetPosition, st
          * georeferencing relative to [workingOrigin] (default: the georeferencing origin), optional physical
          * [adjustment] (pivot and translation in the working frame), optional [registrationCorrection] and optional
          * [targetPlacement], both working frame → working frame.
+         *
+         * The result is in the georeferencing's TARGET frame (grid coordinates for a projected grid), not east/north/up,
+         * and no validation is done. For a validated placement in ENU use
+         * [GeoreferenceValidationResult.placementPipeline], which adds the grid → ENU map and refuses blocked plans.
          */
         public fun of(
             georeferencing: ModelGeoreferencing,
@@ -135,6 +144,19 @@ public class ModelPlacementPipeline(public val workingOrigin: TargetPosition, st
             adjustment: PivotAdjustment? = null,
             registrationCorrection: RigidTransform3? = null,
             targetPlacement: Affine3? = null,
+        ): ModelPlacementPipeline = build(georeferencing, "georeferencing", georeferencing.horizontalPlacement(workingOrigin), workingOrigin,
+            embedded, adjustment, registrationCorrection, targetPlacement)
+
+        /** Shared stage layout: [georeferencingMap] takes (x′ east, y′ north, z′ up) metres to the working frame. */
+        internal fun build(
+            georeferencing: ModelGeoreferencing,
+            georeferencingName: String,
+            georeferencingMap: Affine3,
+            workingOrigin: TargetPosition,
+            embedded: Affine3?,
+            adjustment: PivotAdjustment?,
+            registrationCorrection: RigidTransform3?,
+            targetPlacement: Affine3?,
         ): ModelPlacementPipeline {
             val m = georeferencing.model
             val axes = georeferencing.unitsAndAxes().let { ua -> Affine3(ua.linearRowMajor().map { it / m.unit.metres }.toDoubleArray(), Vector3.ZERO) }
@@ -142,7 +164,7 @@ public class ModelPlacementPipeline(public val workingOrigin: TargetPosition, st
                 embedded?.let { add(PlacementStage("embedded", PlacementStageRole.EMBEDDED_TRANSFORM, it)) }
                 add(PlacementStage("units ${m.unit}", PlacementStageRole.MODEL_UNITS, Affine3.diagonal(m.unit.metres, m.unit.metres, m.unit.metres)))
                 add(PlacementStage("axes ${m.axes}", PlacementStageRole.MODEL_AXES, axes))
-                add(PlacementStage("georeferencing", PlacementStageRole.GEOREFERENCING, georeferencing.horizontalPlacement(workingOrigin)))
+                add(PlacementStage(georeferencingName, PlacementStageRole.GEOREFERENCING, georeferencingMap))
                 adjustment?.let { add(PlacementStage("adjustment", PlacementStageRole.MODEL_ADJUSTMENT, it.toAffine())) }
                 registrationCorrection?.let { add(PlacementStage("registration correction", PlacementStageRole.REGISTRATION_CORRECTION, Affine3.of(it))) }
                 targetPlacement?.let { add(PlacementStage("target placement", PlacementStageRole.TARGET_PLACEMENT, it)) }

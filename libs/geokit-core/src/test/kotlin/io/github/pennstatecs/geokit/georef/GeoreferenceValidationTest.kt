@@ -31,7 +31,7 @@ class GeoreferenceValidationTest {
     @Test fun cleanSmallSiteGetsOneAffinePlacementThatMatchesTheExactMapToTolerance() {
         val g = grid()
         val box = Box3(Vector3(-60.0, -40.0, 0.0), Vector3(60.0, 40.0, 25.0))
-        val r = GeoreferenceValidation.validate(g, box, workingFrameId = "NAD83(2011)", toleranceM = 0.005)
+        val r = GeoreferenceValidation.validate(g, box, workingFrame = nad83, toleranceM = 0.005)
         assertFalse(r.toString(), r.hasErrors); assertTrue(r.issues.isEmpty())
         val plan = r.plan as PlacementPlan.LocalApproximation
         // Grid lengths: scaled by 1/c in plan, not vertically, so affine; the nearest similarity adds only (1/c − 1)·25 m.
@@ -61,10 +61,12 @@ class GeoreferenceValidationTest {
     }
 
     @Test fun frameMismatchIsAnErrorAndNothingIsTransformed() {
-        val r = GeoreferenceValidation.validate(grid(), workingFrameId = "WGS84(G2139)")
+        val r = GeoreferenceValidation.validate(grid(), workingFrame = FrameEpoch("WGS84(G2139)", 2026.5))
         assertTrue(r.has(GeoreferenceIssueCode.FRAME_MISMATCH)); assertTrue(r.hasErrors)
-        // The plan is still computed in the georeferencing's own frame; the caller must not combine it with WGS84 data.
-        assertTrue(r.plan is PlacementPlan.LocalApproximation)
+        // Fail-safe: the plan to act on is blocked. The calculation in the georeferencing's own frame is kept for
+        // diagnostics only (contract corrected: it used to be returned as the plan itself).
+        assertTrue(r.plan is PlacementPlan.Blocked); assertTrue(r.executablePlan == null)
+        assertTrue(r.diagnosticPlan is PlacementPlan.LocalApproximation)
     }
 
     @Test fun missingEpochAndNonAuthoritativeProvenanceAreWarnings() {
@@ -74,14 +76,16 @@ class GeoreferenceValidationTest {
 
     @Test fun orthometricHeightsBlockGeodeticPlanningWithoutInventingAGeoid() {
         val r = GeoreferenceValidation.validate(grid(vertical = VerticalReference.Orthometric("NAVD88", null)))
-        assertTrue(r.has(GeoreferenceIssueCode.ORTHOMETRIC_HEIGHTS))
-        assertTrue((r.plan as PlacementPlan.Unavailable).reason.contains("geoid"))
+        assertEquals(ValidationSeverity.ERROR, r.severityOf(GeoreferenceIssueCode.ORTHOMETRIC_HEIGHTS))
+        assertTrue(r.plan is PlacementPlan.Blocked)
+        assertTrue((r.diagnosticPlan as PlacementPlan.Unavailable).reason.contains("geoid"))
     }
 
     @Test fun missingProjectionIsAnError() {
         val g = ModelGeoreferencing.ProjectedGrid(cad, "EPSG:9999", null, nad83, origin, 0.0, 1.0, LengthInterpretation.GRID, ell, prov)
         val r = GeoreferenceValidation.validate(g)
-        assertTrue(r.has(GeoreferenceIssueCode.NO_PROJECTION)); assertTrue(r.plan is PlacementPlan.Unavailable)
+        assertTrue(r.has(GeoreferenceIssueCode.NO_PROJECTION)); assertTrue(r.plan is PlacementPlan.Blocked)
+        assertTrue(r.diagnosticPlan is PlacementPlan.Unavailable)
     }
 
     @Test fun zoneExtentAndCrsIdentityAreChecked() {
