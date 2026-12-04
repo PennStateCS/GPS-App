@@ -88,6 +88,24 @@ class DataHealthChecker @Inject constructor(
                 coordinateDao.readRegistrationGeneration()).format()
     }
 
+    internal suspend fun registrationOrphans(context: android.content.Context) = withContext(Dispatchers.IO) {
+        app.surrealar.ui.openinar.RegistrationOrphanReview.list(context.noBackupFilesDir,
+            coordinateDao.getAllCoordinatesList().mapTo(HashSet()) { it.id })
+    }
+
+    internal suspend fun discardRegistrationOrphan(context: android.content.Context,
+        selected: app.surrealar.ui.openinar.RegistrationOrphanReview.Candidate): Boolean = withContext(Dispatchers.IO) {
+        check(coordinateDao.getById(selected.anchorId) == null) { "Anchor exists again" }
+        when (selected.kind) {
+            app.surrealar.ui.openinar.RegistrationOrphanReview.Kind.DRAFT ->
+                app.surrealar.ui.openinar.RegistrationDraftStore.discardOrphan(context,selected) {
+                    coordinateDao.getById(selected.anchorId) == null
+                }
+            app.surrealar.ui.openinar.RegistrationOrphanReview.Kind.ARCHIVE ->
+                app.surrealar.ui.openinar.RegistrationArchive.discardOrphan(context,selected)
+        }
+    }
+
     /** Explicit maintenance; no current, legacy, or journal-referenced receipt is removed. */
     suspend fun retireRegistrationReceipts(context: android.content.Context): Int =
         app.surrealar.ui.openinar.RegistrationDraftStore.withProtectedOperations(context) { protected ->

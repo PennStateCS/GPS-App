@@ -441,6 +441,45 @@ class DevelopmentFragment : BaseTwoPaneFragment() {
             }
             deviceInfoTableContainer.addView(healthBtn)
             deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Review orphan registration records"
+                setOnClickListener { button ->
+                    button.isEnabled = false
+                    categoryScope.launch {
+                        try {
+                            val records = dataHealthChecker.registrationOrphans(ctx.applicationContext)
+                            if (!view.isAttachedToWindow) return@launch
+                            if (records.isEmpty()) {
+                                Snackbar.make(view,"No eligible orphan records found",Snackbar.LENGTH_LONG).show()
+                                return@launch
+                            }
+                            MaterialAlertDialogBuilder(ctx)
+                                .setTitle("Orphan records — select one")
+                                .setItems(records.map { it.label }.toTypedArray()) { _, index ->
+                                    val selected = records[index]
+                                    MaterialAlertDialogBuilder(ctx)
+                                        .setTitle("Delete selected orphan?")
+                                        .setMessage(selected.label+"\n\nThe original anchor is absent. The selected private record will be removed; history and exports are retained.")
+                                        .setNegativeButton(android.R.string.cancel,null)
+                                        .setPositiveButton("Delete") { _, _ ->
+                                            categoryScope.launch {
+                                                try {
+                                                    val removed = dataHealthChecker.discardRegistrationOrphan(ctx.applicationContext,selected)
+                                                    if (view.isAttachedToWindow) Snackbar.make(view,if (removed) "Orphan removed" else "Record no longer eligible",Snackbar.LENGTH_LONG).show()
+                                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                                catch (_: Exception) {
+                                                    if (view.isAttachedToWindow) Snackbar.make(view,"Deletion blocked; review again",Snackbar.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        }.show()
+                                }.setNegativeButton("Close",null).show()
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) {
+                            if (view.isAttachedToWindow) Snackbar.make(view,"Orphan review unavailable",Snackbar.LENGTH_LONG).show()
+                        } finally { button.isEnabled = true }
+                    }
+                }
+            })
+            deviceInfoTableContainer.addView(Button(ctx).apply {
                 text = "Retire historical registration receipts"
                 setOnClickListener {
                     MaterialAlertDialogBuilder(ctx)

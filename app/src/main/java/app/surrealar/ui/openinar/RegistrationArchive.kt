@@ -246,6 +246,11 @@ internal object RegistrationArchive {
         // an ambiguous record. Rejections surface as IllegalArgumentException, like the rest.
         return BoundedJson.parseObject(AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_BYTES.toInt())
     }
+    @Synchronized internal fun discardOrphan(context: Context, selected: RegistrationOrphanReview.Candidate): Boolean {
+        require(selected.kind == RegistrationOrphanReview.Kind.ARCHIVE)
+        return RegistrationOrphanReview.deleteUnchanged(context.noBackupFilesDir,selected)
+    }
+
     /** Remove the local calibration snapshot only; history and survey data are independent. */
     @Synchronized fun discard(context: Context, id: String): Boolean {
         val target = file(context,id)

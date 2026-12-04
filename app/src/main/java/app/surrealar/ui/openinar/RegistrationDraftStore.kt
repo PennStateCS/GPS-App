@@ -215,6 +215,19 @@ internal object RegistrationDraftStore {
         }
     }
 
+    suspend fun discardOrphan(context: Context, selected: RegistrationOrphanReview.Candidate,
+        ownerAbsent: suspend () -> Boolean): Boolean {
+        require(selected.kind == RegistrationOrphanReview.Kind.DRAFT)
+        check(claimSave(selected.anchorId)) { "Registration operation in progress" }
+        try {
+            return withContext(dispatcher) {
+                synchronized(lock) { pending.remove(selected.anchorId) }?.let(::writeOrThrow)
+                check(ownerAbsent()) { "Anchor exists again; review storage" }
+                RegistrationOrphanReview.deleteUnchanged(context.noBackupFilesDir,selected)
+            }
+        } finally { releaseSave(selected.anchorId) }
+    }
+
     /** Explicit deletion only. Pending or unreadable journals may contain the sole operation ID. */
     suspend fun discard(context: Context, id: String): Boolean {
         check(claimSave(id)) { "Placement save in progress" }
