@@ -119,4 +119,46 @@ class GeoJsonWriterTest {
         assertThrows(IllegalArgumentException::class.java) { GeoJsonFeature.of(null, id = "x", idIsNumber = true) }
         assertThrows(IllegalArgumentException::class.java) { GeoJsonWriteOptions(coordinateDecimals = 16) }
     }
+
+    private fun P(lon: Double, lat: Double) = GeoJsonPosition.of(lon, lat)
+
+    @Test fun roundingThatCollapsesGeometryIsRefusedNotWritten() {
+        val opts = GeoJsonWriteOptions(coordinateDecimals = 6)
+        // 1e-8° apart: one point at 6 decimals.
+        val line = GeoJsonFeature.of(GeoJsonGeometry.lineString(listOf(P(-77.0, 40.0), P(-77.00000001, 40.00000001))))
+        assertThrows(IllegalArgumentException::class.java) { GeoJsonWriter.write(listOf(line), opts) }
+        // A 1 mm triangle: zero area at 6 decimals.
+        val tiny = listOf(P(-77.0, 40.0), P(-77.00000001, 40.0), P(-77.0, 40.00000001), P(-77.0, 40.0))
+        assertThrows(IllegalArgumentException::class.java) { GeoJsonWriter.write(listOf(GeoJsonFeature.of(GeoJsonGeometry.polygon(listOf(tiny)))), opts) }
+        // At 9 decimals both survive and read back.
+        val out = GeoJsonWriter.write(listOf(line, GeoJsonFeature.of(GeoJsonGeometry.polygon(listOf(tiny)))))
+        assertEquals(2, GeoJson.read(out).features.size)
+    }
+
+    @Test fun windingIsDecidedOnTheRoundedRing() {
+        // Random triangles a few 1e-6° across, written at 6 decimals: rounding often flips or flattens them. Every ring
+        // written must read back without a right-hand-rule warning; flattened ones must be refused.
+        val rnd = Random(42); var written = 0; var refused = 0
+        repeat(3000) {
+            val pts = List(3) { P(rnd.nextDouble(-3e-6, 3e-6), rnd.nextDouble(-3e-6, 3e-6)) }
+            val f = GeoJsonFeature.of(GeoJsonGeometry.polygon(listOf(pts + pts[0])))
+            val out = runCatching { GeoJsonWriter.write(listOf(f), GeoJsonWriteOptions(coordinateDecimals = 6)) }.getOrNull()
+            if (out == null) { refused++; return@repeat }
+            written++
+            val doc = GeoJson.read(out)
+            assertTrue(doc.warnings.toString(), doc.warnings.none { it.contains("right-hand") })
+        }
+        assertTrue("written $written refused $refused", written > 500 && refused > 100)
+    }
+
+    @Test fun collectionBboxCrossesTheAntimeridianWhenThatIsSmaller() {
+        val pts = listOf(179.5, -179.8, 179.9, -179.2).map { GeoJsonFeature.of(GeoJsonGeometry.point(P(it, -17.0))) }
+        val b = GeoJson.read(GeoJsonWriter.write(pts, GeoJsonWriteOptions(writeBbox = true))).bbox()!!
+        assertEquals(179.5, b[0], 0.0); assertEquals(-179.2, b[2], 0.0)   // west > east: 0.7° wide, not 358.7°
+        val normal = listOf(-77.5, -76.0, -77.0).map { GeoJsonFeature.of(GeoJsonGeometry.point(P(it, 40.0))) }
+        val n = GeoJson.read(GeoJsonWriter.write(normal, GeoJsonWriteOptions(writeBbox = true))).bbox()!!
+        assertEquals(-77.5, n[0], 0.0); assertEquals(-76.0, n[2], 0.0)
+        assertEquals(Pair(10.0, 10.0), GeoJsonWriter.longitudeInterval(listOf(10.0)))
+        assertEquals(Pair(180.0, 180.0), GeoJsonWriter.longitudeInterval(listOf(180.0, -180.0))) // the same meridian
+    }
 }

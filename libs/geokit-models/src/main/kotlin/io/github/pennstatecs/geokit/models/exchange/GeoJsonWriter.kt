@@ -25,6 +25,13 @@ public class GeoJsonWriteOptions(
  * foreign members), numbers in plain decimal notation rounded half-even, so equal input gives byte-identical output.
  * Properties and foreign members are re-serialised from their parsed JSON (and so validated). Segments crossing the
  * antimeridian are written as given, not split; GeoJSON readers may draw them the long way round.
+ *
+ * Rounding is checked, not trusted: winding is decided on the ROUNDED coordinates, and a LineString whose positions
+ * round to fewer than two distinct points, or a ring that rounds to fewer than three distinct points or to zero area,
+ * is refused with [IllegalArgumentException] rather than written degenerate. Use more [GeoJsonWriteOptions.coordinateDecimals].
+ *
+ * The collection `bbox` ([GeoJsonWriteOptions.writeBbox]) is the smallest longitude interval holding every position: when
+ * that interval crosses the antimeridian, west > east, as RFC 7946 §5.2 specifies.
  */
 public object GeoJsonWriter {
     public fun write(features: List<GeoJsonFeature>, options: GeoJsonWriteOptions = GeoJsonWriteOptions(), foreignMembersJson: String? = null): String {
@@ -64,26 +71,33 @@ public object GeoJsonWriter {
     }
 
     private fun geometry(sb: StringBuilder, g: GeoJsonGeometry, o: GeoJsonWriteOptions) {
+        fun r(p: GeoJsonPosition) = GeoJsonPosition(num(p.lonDeg, o.coordinateDecimals).toDouble(), num(p.latDeg, o.coordinateDecimals).toDouble(), p.heightM)
+        fun distinct(ps: List<GeoJsonPosition>) = ps.map { r(it).let { q -> q.lonDeg to q.latDeg } }.toSet().size
         fun pos(p: GeoJsonPosition) {
             sb.append('[').append(num(p.lonDeg, o.coordinateDecimals)).append(',').append(num(p.latDeg, o.coordinateDecimals))
             p.heightM?.let { sb.append(',').append(num(it, o.heightDecimals)) }
             sb.append(']')
         }
         fun line(ps: List<GeoJsonPosition>) { sb.append('['); ps.forEachIndexed { i, p -> if (i > 0) sb.append(','); pos(p) }; sb.append(']') }
+        fun lineString(ps: List<GeoJsonPosition>) {
+            require(distinct(ps) >= 2) { "LineString collapses to one point at ${o.coordinateDecimals} decimals" }
+            line(ps)
+        }
         fun rings(rs: List<List<GeoJsonPosition>>) {
             sb.append('[')
-            rs.forEachIndexed { k, r ->
+            rs.forEachIndexed { k, ring ->
                 if (k > 0) sb.append(',')
-                val ccw = signedArea(r) > 0
-                line(if (o.enforceRightHandRule && ((k == 0) != ccw) && signedArea(r) != 0.0) r.reversed() else r)
+                val area = signedArea(ring.map(::r))
+                require(distinct(ring) >= 3 && area != 0.0) { "Polygon ring ${k} collapses (zero area) at ${o.coordinateDecimals} decimals" }
+                line(if (o.enforceRightHandRule && ((k == 0) != (area > 0))) ring.reversed() else ring)
             }
             sb.append(']')
         }
         when (g) {
             is GeoJsonGeometry.Point -> { sb.append("{\"type\":\"Point\",\"coordinates\":"); pos(g.position) }
             is GeoJsonGeometry.MultiPoint -> { sb.append("{\"type\":\"MultiPoint\",\"coordinates\":"); line(g.positions) }
-            is GeoJsonGeometry.LineString -> { sb.append("{\"type\":\"LineString\",\"coordinates\":"); line(g.positions) }
-            is GeoJsonGeometry.MultiLineString -> { sb.append("{\"type\":\"MultiLineString\",\"coordinates\":["); g.lines.forEachIndexed { i, l -> if (i > 0) sb.append(','); line(l) }; sb.append(']') }
+            is GeoJsonGeometry.LineString -> { sb.append("{\"type\":\"LineString\",\"coordinates\":"); lineString(g.positions) }
+            is GeoJsonGeometry.MultiLineString -> { sb.append("{\"type\":\"MultiLineString\",\"coordinates\":["); g.lines.forEachIndexed { i, l -> if (i > 0) sb.append(','); lineString(l) }; sb.append(']') }
             is GeoJsonGeometry.Polygon -> { sb.append("{\"type\":\"Polygon\",\"coordinates\":"); rings(g.rings) }
             is GeoJsonGeometry.MultiPolygon -> { sb.append("{\"type\":\"MultiPolygon\",\"coordinates\":["); g.polygons.forEachIndexed { i, p -> if (i > 0) sb.append(','); rings(p) }; sb.append(']') }
             is GeoJsonGeometry.GeometryCollection -> {
@@ -104,7 +118,10 @@ public object GeoJsonWriter {
         return if (s.signum() == 0) "0" else s.toPlainString()
     }
 
-    /** [west, south, east, north] (and heights when every position has one), no antimeridian handling; null if empty. */
+    /**
+     * [west, south, east, north] (and heights when every position has one); null if empty. Longitudes: the complement of
+     * the largest gap between sorted longitudes, the wrap-around gap included, so a set straddling ±180° gives west > east.
+     */
     private fun bbox(features: List<GeoJsonFeature>): DoubleArray? {
         val ps = ArrayList<GeoJsonPosition>()
         fun collect(g: GeoJsonGeometry) {
@@ -121,7 +138,20 @@ public object GeoJsonWriter {
         features.forEach { it.geometry?.let(::collect) }
         if (ps.isEmpty()) return null
         val withH = ps.all { it.heightM != null }
-        return if (withH) doubleArrayOf(ps.minOf { it.lonDeg }, ps.minOf { it.latDeg }, ps.minOf { it.heightM!! }, ps.maxOf { it.lonDeg }, ps.maxOf { it.latDeg }, ps.maxOf { it.heightM!! })
-        else doubleArrayOf(ps.minOf { it.lonDeg }, ps.minOf { it.latDeg }, ps.maxOf { it.lonDeg }, ps.maxOf { it.latDeg })
+        val (west, east) = longitudeInterval(ps.map { it.lonDeg })
+        return if (withH) doubleArrayOf(west, ps.minOf { it.latDeg }, ps.minOf { it.heightM!! }, east, ps.maxOf { it.latDeg }, ps.maxOf { it.heightM!! })
+        else doubleArrayOf(west, ps.minOf { it.latDeg }, east, ps.maxOf { it.latDeg })
+    }
+
+    /** Smallest arc of longitudes holding all of [lons]: (west, east), west > east when it crosses ±180°. */
+    internal fun longitudeInterval(lons: List<Double>): Pair<Double, Double> {
+        val l = lons.map { if (it == 180.0) -180.0 else it }.distinct().sorted()
+        if (l.size == 1) return lons.first() to lons.first()
+        var gap = l.first() + 360.0 - l.last(); var west = l.first(); var east = l.last()   // wrap-around gap: no crossing
+        for (i in 1 until l.size) {
+            val g = l[i] - l[i - 1]
+            if (g > gap) { gap = g; west = l[i]; east = l[i - 1] }
+        }
+        return west to east
     }
 }
