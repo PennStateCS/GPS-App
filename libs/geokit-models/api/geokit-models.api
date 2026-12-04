@@ -269,6 +269,7 @@ public final class io/github/pennstatecs/geokit/models/exchange/LandXmlDocument 
 	public final fun getCoordinateSystem ()Ljava/util/Map;
 	public final fun getPoints ()Ljava/util/List;
 	public final fun getSourceUnit ()Lio/github/pennstatecs/geokit/georef/ModelLengthUnit;
+	public final fun getSurfaces ()Ljava/util/List;
 	public final fun getVersion ()Ljava/lang/String;
 	public final fun getWarnings ()Ljava/util/List;
 }
@@ -281,10 +282,35 @@ public final class io/github/pennstatecs/geokit/models/exchange/LandXmlPoint {
 	public final fun getNorthM ()D
 }
 
+public final class io/github/pennstatecs/geokit/models/exchange/LandXmlSurface {
+	public final fun getFlippedFaceCount ()I
+	public final fun getMesh ()Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getValidation ()Lio/github/pennstatecs/geokit/models/exchange/TinValidation;
+	public final fun pointIds ()[I
+}
+
 public final class io/github/pennstatecs/geokit/models/exchange/ObjMesh {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/exchange/ObjMesh;
 	public final fun read (Ljava/io/Reader;II)Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;
 	public final fun write (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Ljava/io/Writer;)V
+}
+
+public final class io/github/pennstatecs/geokit/models/exchange/TinValidation {
+	public final fun getBoundaryEdges ()I
+	public final fun getDegenerateFaces ()I
+	public final fun getDuplicateFaces ()I
+	public final fun getFaceCount ()I
+	public final fun getFlippedFaces ()I
+	public final fun getFoldedEdges ()I
+	public final fun getInvisibleFaces ()I
+	public final fun getKeptFaces ()I
+	public final fun getNonManifoldEdges ()I
+	public final fun getPointCount ()I
+	public final fun getUnreferencedPoints ()I
+	public final fun getWarnings ()Ljava/util/List;
+	public final fun isUsableAsTerrain ()Z
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/models/exchange/XmlElement {

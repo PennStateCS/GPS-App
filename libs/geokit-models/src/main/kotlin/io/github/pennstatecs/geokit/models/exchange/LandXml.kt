@@ -44,7 +44,10 @@ public class LandXmlDocument internal constructor(
     points: List<LandXmlPoint>,
     alignments: List<LandXmlAlignment>,
     warnings: List<String>,
+    surfaces: List<LandXmlSurface> = emptyList(),
 ) {
+    /** TIN surfaces (`Surfaces/Surface`), as meshes in (east, north, elevation) metres. */
+    public val surfaces: List<LandXmlSurface> = java.util.Collections.unmodifiableList(ArrayList(surfaces))
     public val coordinateSystem: Map<String, String> = java.util.Collections.unmodifiableMap(LinkedHashMap(coordinateSystem))
     public val points: List<LandXmlPoint> = java.util.Collections.unmodifiableList(ArrayList(points))
     public val alignments: List<LandXmlAlignment> = java.util.Collections.unmodifiableList(ArrayList(alignments))
@@ -52,8 +55,8 @@ public class LandXmlDocument internal constructor(
 }
 
 /**
- * Reader for a LandXML 1.x subset: units, coordinate system attributes, `CgPoints`, and `Alignments` with `Line` and
- * `Curve` horizontal elements and `ProfAlign` profiles of `PVI` and `ParaCurve` (symmetric parabolas).
+ * Reader for a LandXML 1.x subset: units, coordinate system attributes, `CgPoints`, TIN `Surfaces` ([LandXmlSurface]),
+ * and `Alignments` with `Line` and `Curve` horizontal elements and `ProfAlign` profiles of `PVI` and `ParaCurve` (symmetric parabolas).
  *
  * LandXML writes coordinates NORTHING first ("N E [Z]"); this reader returns named fields so the order cannot be
  * confused. Curves are read from Start, Center, End and `rot` (cw/ccw); a stated radius or length that disagrees with
@@ -76,7 +79,8 @@ public object LandXml {
             LandXmlPoint(p.attribute("name") ?: p.attribute("oID") ?: "#$k", c[0] * m, c[1] * m, c.getOrNull(2)?.times(m), p.attribute("code"))
         }
         val alignments = root.children("Alignments").flatMap { it.children("Alignment") }.mapIndexed { k, a -> alignment(a, k, m, geometryToleranceM) }
-        return LandXmlDocument(root.attribute("version"), unit, root.child("CoordinateSystem")?.attributes ?: emptyMap(), points, alignments, warnings)
+        val surfaces = root.children("Surfaces").flatMap { it.children("Surface") }.mapIndexedNotNull { k, s -> LandXmlTin.read(s, k, m, ::numbers, warnings) }
+        return LandXmlDocument(root.attribute("version"), unit, root.child("CoordinateSystem")?.attributes ?: emptyMap(), points, alignments, warnings, surfaces)
     }
 
     private fun unit(root: XmlElement, warnings: MutableList<String>): ModelLengthUnit {
