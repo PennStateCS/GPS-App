@@ -17,8 +17,9 @@ import kotlin.math.abs
  *
  * Observed (2026-12-04): convergence agrees within 0.0050″ at all 953 points, which also confirms the sign convention.
  * Point scale agrees within 5.4 × 10⁻¹⁰ at 952 points; zone 492020 (TM, k ≈ 1.00038, about 370 km from its central
- * meridian) differs by 2.0 × 10⁻⁹ (0.002 ppm). The cause is not established (series truncation on either side is
- * possible). The tests pin that distribution rather than widening every row to the outlier's level.
+ * meridian) differs by 2.0 × 10⁻⁹ (0.002 ppm). [NgsPointScaleSeriesTest] shows the NGS values for all TM points are
+ * consistent with a point-scale series truncated after the A⁴ term, whose omitted term is −2.0 × 10⁻⁹ only there.
+ * The tests pin that distribution rather than widening every row to the outlier's level.
  */
 class NgsDistortionReferenceTest {
     private val byCode = CrsCatalogCsv.fromClasspath(CrsRegistry.SPCS2022_RESOURCE, CrsCatalogId.SPCS2022).entries.associateBy { it.zoneCode!! }
