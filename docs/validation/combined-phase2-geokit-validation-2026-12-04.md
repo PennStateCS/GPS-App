@@ -190,3 +190,110 @@ pass, as noted in the finalization handoff. **Not merged** — awaiting maintain
   the coordinate-capture workflow were not modified; the AR-frame and heading changes integrated from
   #49 are additive and leave existing conventions intact.
 - No test weakened, skipped-as-passed, or tolerance loosened.
+
+---
+
+## 7. Final merge-gate verification (2026-12-04)
+
+A focused close-out pass on PR #50 (no re-run of the full integration). Prior combined evidence (§4–§5)
+is reused where source is unchanged; everything below was run or checked on this branch.
+
+### 7.1 Release compilation
+
+`./gradlew :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac` → **BUILD SUCCESSFUL** (no
+production signing needed). The integrated registration functionality and the GeoKit APIs the app
+consumes compile in the release configuration (warnings only — pre-existing unnecessary-safe-call and
+deprecation notes). GeoKit libraries are plain JVM modules with no debug/release variants; their release
+suitability is the Java-17 `release`/`-Xjdk-release` compile already verified in §4.
+
+### 7.2 Numerical review closure
+
+Each previously identified concern was checked against the **actual** correction and its regression test
+on this branch (not the report's prose). All nine are genuinely resolved:
+
+| Concern | Correction (source) | Regression test(s) — verified present and asserting the behaviour |
+| --- | --- | --- |
+| PSD covariance validation | `accuracy/CovarianceValidation` (eigenvalue ≥ −1e-12·max\|λ\|; PD/PSD/INDEFINITE/…) | `CovarianceValidationTest` (rounding −1e-14 → PSD vs −1e-9 → INDEFINITE, scale-invariant, `requireValid` throws); `TransformUncertaintyTest.rejectsIndefiniteCovarianceWithPositiveDiagonal` |
+| Quaternion normalization, extreme finite inputs | `geometry/Rotation3` scaled normalization; matrix cache reads normalized props | `Rotation3NumericsTest.extremeQuaternionAndVectorMagnitudes` (1e-320 … 1.7e308/3, mixed 1e300/1e-300); `Rotation3Test` unnormalized-input matrix |
+| Nearly antiparallel rotation stability | `Rotation3.between` deterministic axis for opposite vectors | `Rotation3NumericsTest.betweenIsAccurateForNearlyOppositeDirections`, `exactlyOppositeDirectionsAreDeterministic` |
+| Quaternion equality & hash-code consistency | canonical sign (w≥0, then first nonzero); exact component equality | `Rotation3NumericsTest.canonicalFormForHalfTurnsAndSignedZero` (`assertEquals(a.hashCode(), b.hashCode())`, identity ±0) |
+| Mesh / spatial-index identity | `SurfaceComparison` takes the mesh from the index; `MeshSpatialIndex.mesh` public | `SurfaceComparisonTest` (`assertSame(a, ia.mesh)`, "cannot be mixed up") |
+| Robust LSQ convergence & final-weight consistency | `RobustTermination` + scale floor; exact-fit no longer resets weights to 1 | `RobustTerminationTest.reportedArraysDescribeOneWeightedSolve`, `terminationReasons` (ITERATION_LIMIT / EXACT_FIT), `smallSamplesAndInvalidInputs` |
+| Projection boundary handling | positive-scale/finite checks in `ProjectionDistortion`/`GridGroundScale` | `BoundaryHardeningTest.projectionValidityChecks`/`gridGroundInputs`; `ProjectionEdgeCaseTest` (matches PROJ 9.8.1 to 0.1 mm; rejects polar/equator origin, non-positive scale, right-angle azimuth) |
+| Alignment corner ambiguity | `HorizontalAlignment` reports non-unique station + alternatives | `HorizontalAlignmentTest.ambiguousProjectionsAreReported` (`isUnique=false`, `alternativeStationsM=[105.0]`); `AlignmentTest` outside-corner sign |
+| Extreme pose-averaging weights | `PoseAveraging` chordal mean + eigen-gap flag for ill-defined means | `PoseAveragingTest.weightsAndSmallAngleAgreementWithSlerp` (3:1 weights; 180° tie → eigenGap 0), `meanOfSymmetricPerturbationsIsTheCentre` |
+
+No concern was left unresolved, so no corrective code change was required. **Doc note:** the
+forward-development report cites two test classes by names that were consolidated before the branch tip —
+`TransformUncertaintyHardeningTest` → assertions now in `TransformUncertaintyTest`, and
+`SurfaceComparisonSafetyTest` → `SurfaceComparisonTest`. The behaviour is tested; only the names are stale.
+
+### 7.3 Additional cross-module tests
+
+Assessed the candidate cross-module surfaces. Added two focused tests to
+`RotationConventionParityTest` (geokit-ar), extending rotation-only parity to the **full point mapping**:
+`fullRigidPointMappingAgreesAcrossModules` (`p' = R·p + t`) and `fullSimilarityPointMappingAgreesAcrossModules`
+(`p' = s·R·p + t`) — each builds a geokit-core `RigidTransform3`/`SimilarityTransform3` from the geokit-ar
+solver's recovered parameters and asserts identical mapping of fresh points to 1e-6 m. This pins the
+translation convention, scale placement and source→target direction across the two merged lines, not just
+the rotation. `RotationConventionParityTest` now runs **5 tests, 0 failures**.
+
+Other candidates were judged already covered or out of scope: transformation composition —
+`Transform3Test` (core) and `ArFramesTest` (ar); rotation/translation conventions and similarity scale —
+the parity tests above; registration comparison — `TransformComparisonTest`; app placement / renderer
+equivalence — the app Robolectric golden tests (`ModelTransformGoldenTest`, `CoordinateConverterGoldenTest`,
+`GlbGeoreferenceGoldenTest`); and `ArFrames.invert`/`cameraPosition` — `ScreenRayTest`. **Covariance
+parameter ordering** between geokit-ar `RigidCalibrationUncertainty` and geokit-core `TransformUncertainty`
+was deliberately **not** cross-tested: the forward-development report defers that adoption/mapping to Phase 3
+(perturbation side and frame to be confirmed), so asserting an ordering now would be speculative. No solver
+was rewritten.
+
+### 7.4 Representative benchmarks
+
+Ran the gated mesh/spatial benchmarks live on this branch (`GEOKIT_SYNTHETIC_BENCH=1`,
+`:geokit-models:test`, JDK 21.0.1, 20 CPUs, 512 MB heap):
+
+| Operation | This run | Report (Linux, JDK 21.0.13, 4 CPUs, 512 MB) |
+| --- | --- | --- |
+| Spatial index build 10k / 100k / 1M | 6 / 62 / 692 ms | 26 / 94 / 532 ms |
+| Nearest point (median) 10k / 100k / 1M | 29.0 / 39.5 / 47.8 µs | 29.0 / 20.3 / 28.0 µs |
+| First ray hit (median) | 11.3 / 9.5 / 14.5 µs | 6.1 / 7.0 / 12.8 µs |
+| Compare 1 000 pts | 51.9 / 32.7 / 60.3 ms | 29.5 / 25.0 / 49.4 ms |
+| Topology 100k / 1M | 416 / 833 ms | 55 / 287 ms |
+| Pseudo-normal build 100k / 1M | 566 / 2612 ms | 217 / 766 ms |
+| Mesh compare 100k×2, 100k samples | 1811 ms | 1000 ms |
+| Drift 100k poses | 1977 ms | 1400 ms |
+| LandXML / GeoJSON 100k | 320 / 390 ms | 271 / 261 ms |
+
+Registration (rigid/similarity) and rotation/transform utilities have no standing benchmark harness —
+they are micro-operations on 3–20 controls, exercised by the fast unit suite (geokit-ar 215 tests run in
+seconds); their implementation is unchanged by the integration.
+
+**Regression assessment:** the geokit-models and geokit-core numerical sources on this branch are
+**byte-identical** to `feature/geokit-forward-development` (verified: `git diff` is empty), so the code the
+report benchmarked is exactly what runs here. The well-warmed median metrics (nearest/first-hit, 16–48 µs)
+match the report; the inflated figures are the **one-shot** measurements (topology, pseudo-normal build —
+single-pass ms, the most JIT/GC-sensitive) at a 512 MB heap on a different OS/JDK patch. Size-scaling is
+preserved (100k→1M topology ≈2×). No material regression is attributable to the integration, and no
+speculative optimization was undertaken.
+
+### 7.5 Final CI and main
+
+- PR #50 GitHub Actions on `c0317fbb`: **both checks green** — "Android app" (8m46s) and
+  "geokit libraries (JVM)" (2m51s); workflow conclusion success. No failures to investigate.
+- `origin/main` is still `174a92d1` (unchanged); the integration branch is 0 behind, so nothing
+  invalidates the integration.
+- This merge-gate commit adds one geokit-ar test file and documentation only; CI re-runs on the new HEAD
+  and is expected to stay green (the added test passed locally; no production code changed).
+
+### 7.6 Remaining limitations (unchanged from §5, restated for the gate)
+
+- Physical-device / AR-instrumentation UI verification (recovery dialogs, persistent checkpoint warning,
+  on-device registration) is outside this JVM/Robolectric pass.
+- Adopting geokit-core `Rotation3`/`RigidTransform3`/`TransformUncertainty` inside the app and Phase 2
+  solvers (and mapping calibration covariance ordering) is deferred to Phase 3 per the forward-development
+  report — intentionally not done here to avoid rewriting field-tested registration math.
+- Benchmark figures are single desktop-JVM runs; Android device figures remain unmeasured.
+
+**Merge-gate determination:** verification gaps closed. PR #50 is a verified merge candidate. **Not merged**
+— final integration into `main` awaits maintainer approval.

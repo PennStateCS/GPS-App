@@ -1,6 +1,8 @@
 package io.github.pennstatecs.geokit.ar.calibration
 
+import io.github.pennstatecs.geokit.geometry.RigidTransform3
 import io.github.pennstatecs.geokit.geometry.Rotation3
+import io.github.pennstatecs.geokit.geometry.SimilarityTransform3
 import io.github.pennstatecs.geokit.geometry.Vector3
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -67,5 +69,53 @@ class RotationConventionParityTest {
             assertEquals("scaled-similarity rotation element $k must agree with core", expected[k], recovered[k], 1e-9)
         }
         assertTrue("a determined 3D similarity resolves handedness", fit.handednessResolved)
+    }
+
+    // Fresh points, not in the control set, to exercise the whole mapping rather than the fitted controls.
+    private val probes = listOf(Vector3(2.0, -3.0, 4.0), Vector3(0.5, 0.5, 0.5), Vector3(-10.0, 7.0, 1.0))
+
+    /**
+     * Full rigid point mapping `p' = R·p + t` must agree between the geokit-ar solver's transform and the
+     * geokit-core `RigidTransform3` built from the same recovered parameters — pinning the translation
+     * convention and the source→target direction across the two modules, not just the rotation.
+     */
+    @Test fun fullRigidPointMappingAgreesAcrossModules() {
+        val core = Rotation3.fromAxisAngle(Vector3(0.4, 0.2, -0.9), 1.1)
+        val arFit = RigidCalibration.fit(controlsFor(core, scale = 1.0, tx = 12.0, ty = -8.0, tz = 5.0)).transform
+        val coreT = RigidTransform3(
+            rotation = Rotation3.fromMatrixRowMajor(arFit.rotation()),
+            translation = Vector3(arFit.translation.eastM, arFit.translation.northM, arFit.translation.upM),
+        )
+        for (p in probes) {
+            val a = arFit.apply(CalibrationPoint(p.x, p.y, p.z))
+            val c = coreT.applyPoint(p)
+            assertEquals("rigid east @ $p", c.x, a.eastM, 1e-6)
+            assertEquals("rigid north @ $p", c.y, a.northM, 1e-6)
+            assertEquals("rigid up @ $p", c.z, a.upM, 1e-6)
+        }
+    }
+
+    /**
+     * Full similarity point mapping `p' = s·R·p + t` must agree across modules: pins the scale placement
+     * (scale multiplies the rotated source before translation), the translation convention and the frame
+     * direction together, so the two merged lines cannot disagree on any part of the similarity transform.
+     */
+    @Test fun fullSimilarityPointMappingAgreesAcrossModules() {
+        val core = Rotation3.fromAxisAngle(Vector3(-0.3, 0.8, 0.5), -1.7)
+        val arFit = SimilarityCalibration.fit(
+            controlsFor(core, scale = 1.42, tx = -6.0, ty = 9.0, tz = -2.0), minScale = 0.5, maxScale = 2.0,
+        ).transform
+        val coreT = SimilarityTransform3(
+            scale = arFit.scale,
+            rotation = Rotation3.fromMatrixRowMajor(arFit.rotation()),
+            translation = Vector3(arFit.translation.eastM, arFit.translation.northM, arFit.translation.upM),
+        )
+        for (p in probes) {
+            val a = arFit.apply(CalibrationPoint(p.x, p.y, p.z))
+            val c = coreT.applyPoint(p)
+            assertEquals("similarity east @ $p", c.x, a.eastM, 1e-6)
+            assertEquals("similarity north @ $p", c.y, a.northM, 1e-6)
+            assertEquals("similarity up @ $p", c.z, a.upM, 1e-6)
+        }
     }
 }
