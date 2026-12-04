@@ -37,6 +37,11 @@ interface CoordinateRepository {
         error("Placement receipts unsupported")
     suspend fun commitPlacement(operationId:String,id:String,transform:(Coordinate)->Coordinate):PlacementReceipt =
         error("Placement receipts unsupported")
+    suspend fun registrationGeneration(): String = error("Registration generation unsupported")
+    suspend fun commitPlacementInGeneration(operationId: String, id: String, generation: String,
+        transform: (Coordinate) -> Coordinate): PlacementReceipt = error("Registration generation unsupported")
+    /** Import matching identities atomically with invalidation of earlier registration generations. */
+    suspend fun mergeBackup(coordinates: List<Coordinate>) = insertAll(coordinates)
     suspend fun deleteById(id: String)
     suspend fun deleteAll()
     /** Deletes every coordinate and inserts [coordinates] atomically (all or nothing). */

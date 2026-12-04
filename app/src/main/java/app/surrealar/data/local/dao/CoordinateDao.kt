@@ -29,11 +29,36 @@ interface CoordinateDao {
     @Query("DELETE FROM coordinates")
     suspend fun deleteAll()
 
+    @Query("SELECT token FROM registration_generation WHERE id = 1")
+    suspend fun readRegistrationGeneration(): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun writeRegistrationGeneration(row: app.surrealar.data.local.entity.RegistrationGeneration)
+
+    /** Lazy initialization also works for new databases and migrated v16 databases. */
+    @Transaction
+    suspend fun registrationGeneration(): String {
+        val existing = readRegistrationGeneration()
+        if (existing != null) return existing
+        val token = java.util.UUID.randomUUID().toString()
+        writeRegistrationGeneration(app.surrealar.data.local.entity.RegistrationGeneration(1, token))
+        return token
+    }
+
+    /** Backup merge is a replacement of matching identities, not an ordinary point edit. */
+    @Transaction
+    suspend fun mergeBackup(coordinates: List<CoordinateEntity>) {
+        if (coordinates.isEmpty()) return
+        insertAll(coordinates)
+        writeRegistrationGeneration(app.surrealar.data.local.entity.RegistrationGeneration(1, java.util.UUID.randomUUID().toString()))
+    }
+
     /** Replaces the whole table in one transaction: if any insert fails, the old rows stay. */
     @Transaction
     suspend fun replaceAll(coordinates: List<CoordinateEntity>) {
         deleteAll()
         insertAll(coordinates)
+        writeRegistrationGeneration(app.surrealar.data.local.entity.RegistrationGeneration(1, java.util.UUID.randomUUID().toString()))
     }
 
     @Query("DELETE FROM coordinates WHERE id = :id")
@@ -69,7 +94,11 @@ interface CoordinateDao {
      */
     @Transaction
     suspend fun commitPlacementSave(operationId: String, id: String,
+        expectedGeneration: String? = null,
         transform: (CoordinateEntity) -> CoordinateEntity): PlacementSaveReceipt {
+        if (expectedGeneration != null) check(registrationGeneration() == expectedGeneration) {
+            "Coordinate database generation changed"
+        }
         require(java.util.UUID.fromString(operationId).toString() == operationId)
         placementSaveReceipt(operationId)?.let {
             require(it.coordinateId == id) { "Operation belongs to another coordinate" }

@@ -109,7 +109,7 @@ class ImportCoordinateBackupUseCase @Inject constructor(
         if (!plan.isNoOp) {
             // Replace is one transaction: a failed write leaves the existing points untouched.
             if (plan.mode == ImportMode.REPLACE) coordinateRepository.replaceAll(plan.toInsert)
-            else coordinateRepository.insertAll(plan.toInsert)
+            else coordinateRepository.mergeBackup(plan.toInsert)
         }
         plan
     }

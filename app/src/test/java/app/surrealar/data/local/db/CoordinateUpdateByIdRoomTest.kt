@@ -146,4 +146,37 @@ class CoordinateUpdateByIdRoomTest {
         assertEquals(before,dao.getById("p"))
         assertNull(dao.placementSaveReceipt(operation))
     }
+    @Test
+    fun backupMergeAndReplaceInvalidateGenerationEvenForIdenticalRows() = runBlocking {
+        repo.insert(point)
+        val before = requireNotNull(repo.getById("p"))
+        val original = repo.registrationGeneration()
+        assertEquals(original, repo.registrationGeneration())
+        repo.mergeBackup(listOf(before))
+        val merged = repo.registrationGeneration()
+        assertTrue(original != merged)
+        assertTrue(runCatching {
+            repo.commitPlacementInGeneration(java.util.UUID.randomUUID().toString(),"p",original) {
+                it.copy(updatedAt = it.updatedAt + 1)
+            }
+        }.isFailure)
+        assertEquals(before, repo.getById("p"))
+        repo.replaceAll(listOf(before))
+        assertTrue(merged != repo.registrationGeneration())
+        assertEquals(before, repo.getById("p"))
+    }
+
+    @Test
+    fun failedBackupMergeKeepsGenerationAndRows() = runBlocking {
+        repo.insert(point)
+        val before = requireNotNull(repo.getById("p"))
+        val generation = repo.registrationGeneration()
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TEMP TRIGGER fail_import BEFORE INSERT ON coordinates BEGIN SELECT RAISE(ABORT, 'boom'); END"
+        )
+        assertTrue(runCatching { repo.mergeBackup(listOf(before.copy(name = "changed"))) }.isFailure)
+        assertEquals(generation, repo.registrationGeneration())
+        assertEquals(before, repo.getById("p"))
+    }
+
 }

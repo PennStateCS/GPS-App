@@ -46,6 +46,18 @@ class FakeCoordinateRepository(initial: List<Coordinate> = emptyList()) : Coordi
             receipts[operationId]=it
         }
     }
+    private var generation = java.util.UUID.randomUUID().toString()
+    override suspend fun registrationGeneration(): String = generation
+    override suspend fun commitPlacementInGeneration(operationId: String, id: String, generation: String,
+        transform: (Coordinate) -> Coordinate): CoordinateRepository.PlacementReceipt {
+        check(this.generation == generation)
+        return commitPlacement(operationId,id,transform)
+    }
+    override suspend fun mergeBackup(coordinates: List<Coordinate>) {
+        if (coordinates.isEmpty()) return
+        insertAll(coordinates)
+        generation = java.util.UUID.randomUUID().toString()
+    }
     override suspend fun deleteById(id: String) { store.removeAll { it.id == id } }
     override suspend fun deleteAll() { deleteAllCount++; store.clear() }
     var replaceAllCount = 0
@@ -57,6 +69,7 @@ class FakeCoordinateRepository(initial: List<Coordinate> = emptyList()) : Coordi
         deleteAllCount++
         store.clear()
         insertAll(coordinates)
+        generation = java.util.UUID.randomUUID().toString()
     }
     override suspend fun getAllCoordinatesList(): List<Coordinate> = store.toList()
     override suspend fun getById(id: String): Coordinate? = store.firstOrNull { it.id == id }

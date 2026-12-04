@@ -51,6 +51,18 @@ class CoordinateRepositoryImpl @javax.inject.Inject constructor(
             CoordinateRepository.PlacementReceipt(it.operationId,it.coordinateId,it.committedRevision)
         }
 
+    override suspend fun registrationGeneration(): String = coordinateDao.registrationGeneration()
+
+    override suspend fun commitPlacementInGeneration(operationId: String, id: String, generation: String,
+        transform: (Coordinate) -> Coordinate): CoordinateRepository.PlacementReceipt =
+        coordinateDao.commitPlacementSave(operationId,id,generation) { transform(it.toDomain()).toEntity() }.let {
+            CoordinateRepository.PlacementReceipt(it.operationId,it.coordinateId,it.committedRevision)
+        }
+
+    override suspend fun mergeBackup(coordinates: List<Coordinate>) {
+        coordinateDao.mergeBackup(coordinates.map { it.toEntity() })
+    }
+
     override suspend fun deleteById(id: String) {
         coordinateDao.deleteById(id)
     }
