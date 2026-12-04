@@ -11,12 +11,25 @@ import kotlin.math.abs
  * degenerate ones (collinear survey points, coplanar faces) take the exact path, which is slower but bounded.
  *
  * Inputs must be finite. Signs: +1, 0, −1.
+ *
+ * The stage-A bounds assume no underflow. Overflow is safe (an infinite or NaN determinant or bound fails the test and
+ * falls through to the exact path), and orient2d is safe under underflow (its determinant is one exact subtraction of two
+ * monotonically rounded products). orient3d and incircle are not: with coordinate differences near 10⁻¹⁰⁸ their
+ * products underflow and the fast path returned wrong signs (207 of 114 230 random cases for orient3d). They therefore
+ * take the exact path whenever a nonzero coordinate difference is smaller than 2⁻³⁰⁰ (orient3d) or 2⁻²²⁵ (incircle),
+ * which keeps every nonzero intermediate product a normal double.
  */
 public object RobustPredicates {
     private const val EPS = 1.1102230246251565e-16                 // 2⁻⁵³, unit roundoff
     private const val CCW_BOUND = (3.0 + 16.0 * EPS) * EPS
     private const val O3D_BOUND = (7.0 + 56.0 * EPS) * EPS
     private const val ICC_BOUND = (10.0 + 96.0 * EPS) * EPS
+    /** 2⁻³⁰⁰: nonzero differences ≥ this keep orient3d's 3-products ≥ 2⁻⁹⁵² (normal). */
+    private val O3D_TINY = Math.scalb(1.0, -300)
+    /** 2⁻²²⁵: nonzero differences ≥ this keep incircle's 4-products ≥ 2⁻⁹⁵² (normal). */
+    private val ICC_TINY = Math.scalb(1.0, -225)
+
+    private fun tiny(t: Double, vararg d: Double): Boolean { for (x in d) if (x != 0.0 && abs(x) < t) return true; return false }
 
     /** +1 when a, b, c turn counter-clockwise (c left of a→b), −1 clockwise, 0 collinear. */
     public fun orient2d(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double): Int {
@@ -35,6 +48,7 @@ public object RobustPredicates {
         val adx = a.x - d.x; val ady = a.y - d.y; val adz = a.z - d.z
         val bdx = b.x - d.x; val bdy = b.y - d.y; val bdz = b.z - d.z
         val cdx = c.x - d.x; val cdy = c.y - d.y; val cdz = c.z - d.z
+        if (tiny(O3D_TINY, adx, ady, adz, bdx, bdy, bdz, cdx, cdy, cdz)) return exactOrient3d(a, b, c, d)
         val bdxcdy = bdx * cdy; val cdxbdy = cdx * bdy
         val cdxady = cdx * ady; val adxcdy = adx * cdy
         val adxbdy = adx * bdy; val bdxady = bdx * ady
@@ -48,6 +62,7 @@ public object RobustPredicates {
     /** For counter-clockwise a, b, c: +1 when d is strictly inside their circumcircle, −1 outside, 0 on it (sign flips for clockwise). */
     public fun incircle(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double, dx: Double, dy: Double): Int {
         val adx = ax - dx; val ady = ay - dy; val bdx = bx - dx; val bdy = by - dy; val cdx = cx - dx; val cdy = cy - dy
+        if (tiny(ICC_TINY, adx, ady, bdx, bdy, cdx, cdy)) return exactIncircle(ax, ay, bx, by, cx, cy, dx, dy)
         val bdxcdy = bdx * cdy; val cdxbdy = cdx * bdy; val alift = adx * adx + ady * ady
         val cdxady = cdx * ady; val adxcdy = adx * cdy; val blift = bdx * bdx + bdy * bdy
         val adxbdy = adx * bdy; val bdxady = bdx * ady; val clift = cdx * cdx + cdy * cdy

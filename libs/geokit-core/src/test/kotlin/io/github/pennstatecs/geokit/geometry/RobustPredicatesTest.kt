@@ -69,4 +69,22 @@ class RobustPredicatesTest {
         assertFalse(RobustPredicates.segmentsIntersect(0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.4, 0.6 + 1e-15))
         assertThrows(IllegalArgumentException::class.java) { RobustPredicates.orient2d(Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0) }
     }
+
+    @Test fun underflowingAndOverflowingInputStillGivesExactSigns() {
+        val rnd = Random(1)
+        // Coordinates where products underflow (≈1e-108 for orient3d's cubes, ≈1e-80 for incircle's quartics), and where
+        // differences overflow. The fast path returned wrong orient3d signs here before the guard.
+        for (s in listOf(1e-108, 5e-108, 1e-80, 3e-81, 1e-160, 1e300)) repeat(5_000) {
+            fun u() = rnd.nextDouble(-s, s)
+            val a = Vector3(u(), u(), u()); val b = Vector3(u(), u(), u()); val c = Vector3(u(), u(), u()); val d = Vector3(u(), u(), u())
+            assertEquals(RobustPredicates.exactOrient3d(a, b, c, d), RobustPredicates.orient3d(a, b, c, d))
+            assertEquals(RobustPredicates.exactIncircle(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y), RobustPredicates.incircle(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y))
+            assertEquals(RobustPredicates.exactOrient2d(a.x, a.y, b.x, b.y, c.x, c.y), RobustPredicates.orient2d(a.x, a.y, b.x, b.y, c.x, c.y))
+        }
+        // Subnormal coordinates.
+        assertEquals(1, RobustPredicates.orient2d(0.0, 0.0, Double.MIN_VALUE, 0.0, 0.0, Double.MIN_VALUE))
+        assertEquals(0, RobustPredicates.orient2d(0.0, 0.0, Double.MIN_VALUE, Double.MIN_VALUE, 2 * Double.MIN_VALUE, 2 * Double.MIN_VALUE))
+        // Differences that overflow: 1.5e308 − (−1.5e308).
+        assertEquals(1, RobustPredicates.orient2d(-1.5e308, -1.5e308, 1.5e308, -1.5e308, 0.0, 1.5e308))
+    }
 }
