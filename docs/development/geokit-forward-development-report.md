@@ -1,0 +1,97 @@
+# GeoKit forward development report
+
+Branch: `feature/geokit-forward-development`, started from `main` at `174a92d`.
+
+This branch is independent of the AR Phase 2 verification branches (PR #48, PR #49). It does not change those
+branches, the Room schema, the placement transaction or the app UI. Everything here is library mechanism in GeoKit,
+with tests, so that later phases can adopt it once Phase 2 is verified.
+
+## Scope and principles
+
+- **Mechanism only.** Wording, thresholds and policy stay in the app (see `libs/ARCHITECTURE.md`). Library results
+  carry their values; the caller decides what they mean.
+- **Explicit conventions.** Every API states its units, frames, rotation direction, matrix layout and angle order.
+- **Double precision throughout.** Non-finite inputs are rejected with `IllegalArgumentException` or reported as
+  "not available". They are never silently propagated.
+- **Scale-aware tolerances.** Singularity and degeneracy tests are relative to the magnitude of the input.
+- **Fit is not accuracy.** A small residual describes internal consistency only. It is never reported as positional
+  accuracy, and nothing here claims survey-grade results.
+
+## Overlap with Phase 2 work awaiting verification
+
+Phase 2 (PR #48, PR #49) adds code that does not exist on `main`. To avoid two diverging copies, this branch does not
+reimplement it:
+
+| Phase 2 item | Location in Phase 2 | Treatment here |
+|---|---|---|
+| Control geometry assessment and candidate assistance | `geokit-ar/calibration` | Not duplicated. Workstream D builds on it only after merge. |
+| Similarity calibration and scale review | `geokit-ar/calibration` | Not duplicated. `SimilarityTransform3` here is the generic transform type; a later change can route the solver output into it. |
+| `ArFrames.invert`, `ScreenRay`, `CameraOptics`, `HeadingMath.normalize180` | `geokit-ar`, `geokit-core` | Not duplicated. Rebase this branch after Phase 2 merges and drop any overlap at that point. |
+
+## Capability table
+
+| Workstream | Capability | Intended future phase | Status | Verification | Commit |
+|---|---|---|---|---|---|
+| A | `Vector3`: finite double 3-vector with overflow-safe norm | Phase 3 foundations | Completed | `Transform3Test.vectorBasics` | see git log |
+| A | `Rotation3`: unit quaternion (w ≥ 0), active, right-handed; compose, inverse, apply | Phase 3 foundations | Completed | `Rotation3Test` (200 Rodrigues cross-checks, associativity) | see git log |
+| A | Row- and column-major 3×3 matrices; Shepperd matrix → quaternion with orthonormality and det check | Phase 3 foundations | Completed | All four Shepperd branches, half turns, 1e-12 rad; reflections and scaled matrices rejected | see git log |
+| A | Axis-angle and rotation vector, accurate near 0 and π | Phase 3 foundations | Completed | Angles 1e-15 … π | see git log |
+| A | Euler angles: all 12 Tait–Bryan sequences, intrinsic and extrinsic, explicit gimbal-lock flag | Phase 3 foundations | Completed | 1 200 round trips; ±90° lock; yaw-pitch-roll against explicit Rz·Ry·Rx | see git log |
+| A | Angular distance, slerp (shortest path), `between(from, to)` including opposite vectors | Phase 3, drift (I) | Completed | Interpolated angles exact to 1e-12 | see git log |
+| A | `RigidTransform3`, `SimilarityTransform3`: apply point, vector, normal; inverse; compose; relative; rebase about local origins | Phase 3 foundations | Completed | Round trips; UTM-magnitude rebasing to 1e-8 m | see git log |
+| A | 4×4 homogeneous matrices, row- and column-major, with projective-row validation | Phase 3 foundations | Completed | Layout and translation positions checked | see git log |
+| A | `NormalTransform`: cofactor normal transform for general linear maps (non-uniform scale, reflection) | Model import (G) | Completed | Matches transformed triangle normals; singular → null | see git log |
+
+## Verification log
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-04 | `./gradlew -p libs :geokit-core:test --tests '*geometry*'` | 18 tests passed |
+| 2026-12-04 | `./gradlew -p libs :geokit-core:updateKotlinAbi :geokit-core:check` | Passed (includes the ABI check) |
+
+### Defect found during testing
+
+`Rotation3` cached its matrix from the constructor parameters rather than the normalized properties. In Kotlin,
+property initializers see constructor parameters under the same names. Quaternions built by `between()` (not
+pre-normalized) therefore produced a non-orthogonal matrix. The cache now reads the properties explicitly, and a
+test covers unnormalized input.
+
+## Conventions (Workstream A)
+
+- Rotations are **active**: `apply(v)` rotates the vector, it does not re-express it in a rotated frame. For a frame
+  change from frame A to frame B, use the rotation that takes A's axes onto B's, inverted.
+- Column vectors; the row-major matrix `m` satisfies `v' = m·v`, and the column-major array is its transpose layout
+  (as used by OpenGL and ARCore).
+- Composition `(a * b).apply(v) == a.apply(b.apply(v))`: the right operand applies first.
+- An intrinsic Euler sequence (i, j, k) with angles (a, b, c) is `R = Ri(a)·Rj(b)·Rk(c)`. Extrinsic (i, j, k) with
+  (a1, a2, a3) equals intrinsic (k, j, i) with (a3, a2, a1). `EulerSequence.YAW_PITCH_ROLL` is intrinsic Z-Y-X.
+- At gimbal lock (|second angle| = 90°), the third angle is set to 0 and `gimbalLock = true`; the rotation is still
+  reproduced exactly.
+- `RigidTransform3.relative(aToWorld, bToWorld)` maps frame-A coordinates to frame-B coordinates.
+- `rebased(sourceOrigin, targetOrigin)` re-expresses a transform about local origins so that large projected
+  coordinates (10⁶ m) do not lose precision in the rotation term.
+
+## Backlog
+
+| Workstream | Item | Notes |
+|---|---|---|
+| B | Registration covariance propagation into transformed points | Needs the Phase 2 solver outputs; prepare the generic propagation only |
+| C | Robust statistics: median, MAD, Huber and Tukey weights, IRLS, standardized residuals, leave-one-out | `geokit-core/stats` has none today |
+| D | Control-network geometry extensions | Wait for Phase 2 `ControlGeometryAssessment` to merge |
+| E | Grid convergence and point scale factor from the existing projections; grid ↔ ground | Numerical derivatives of `Utm` and `LambertConformalConic`; no invented datum transforms |
+| F | Point–line, point–segment and point–plane distances; station/offset along polylines; line and plane fitting; plumbness and flatness | |
+| G | Closest point on triangle and mesh; signed distance with caveats | Reuse `MeshSpatialIndex`, `MeshQueries` and `ModelDeviation` |
+| H | Spatial index benchmarks at 10k, 100k and 1M triangles | JVM microbenchmarks, not committed as CI gates |
+| I | Quaternion averaging (Markley), pose consistency, smoothing | Builds on `Rotation3` |
+| J | Reference datasets with published answers | Small synthetic files only; no private survey data |
+| K | Diagrams for frames and conventions | |
+| L | Format research: IFC, LandXML, LAS/LAZ, E57, OBJ, glTF, 3D Tiles, GeoJSON, GeoPackage | Research notes only |
+| M | Code quality: detekt-style cleanups in touched files only | |
+
+## Integration sequence
+
+1. Verify and merge Phase 2 (PR #48, then PR #49).
+2. Rebase this branch onto `main`, and remove any overlap listed above.
+3. Adopt `Rotation3` and `RigidTransform3` behind existing APIs (for example, `ArFrames`), one call site at a time,
+   with equivalence tests.
+4. Add the later workstreams as separate reviewable changes.

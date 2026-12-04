@@ -1744,6 +1744,154 @@ public final class io/github/pennstatecs/geokit/geoid/TimeDependentGeoidKt {
 	public static final fun geoid2022EpochDay (D)J
 }
 
+public final class io/github/pennstatecs/geokit/geometry/Axis : java/lang/Enum {
+	public static final field X Lio/github/pennstatecs/geokit/geometry/Axis;
+	public static final field Y Lio/github/pennstatecs/geokit/geometry/Axis;
+	public static final field Z Lio/github/pennstatecs/geokit/geometry/Axis;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/geometry/Axis;
+	public static fun values ()[Lio/github/pennstatecs/geokit/geometry/Axis;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/EulerAngles {
+	public final fun getFirst ()D
+	public final fun getGimbalLock ()Z
+	public final fun getSecond ()D
+	public final fun getThird ()D
+}
+
+public final class io/github/pennstatecs/geokit/geometry/EulerSequence {
+	public static final field Companion Lio/github/pennstatecs/geokit/geometry/EulerSequence$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/geometry/Axis;Lio/github/pennstatecs/geokit/geometry/Axis;Lio/github/pennstatecs/geokit/geometry/Axis;Z)V
+	public final fun getFirst ()Lio/github/pennstatecs/geokit/geometry/Axis;
+	public final fun getIntrinsic ()Z
+	public final fun getSecond ()Lio/github/pennstatecs/geokit/geometry/Axis;
+	public final fun getThird ()Lio/github/pennstatecs/geokit/geometry/Axis;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/EulerSequence$Companion {
+	public final fun getYAW_PITCH_ROLL ()Lio/github/pennstatecs/geokit/geometry/EulerSequence;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/NormalTransform {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/geometry/NormalTransform;
+	public final fun apply ([DLio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/RigidTransform3 {
+	public static final field Companion Lio/github/pennstatecs/geokit/geometry/RigidTransform3$Companion;
+	public fun <init> (Lio/github/pennstatecs/geokit/geometry/Rotation3;Lio/github/pennstatecs/geokit/geometry/Vector3;)V
+	public final fun applyNormal (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun applyPoint (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun applyVector (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getRotation ()Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun getTranslation ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun homogeneousColumnMajor ()[D
+	public final fun homogeneousRowMajor ()[D
+	public final fun inverse ()Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public final fun rebased (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public final fun times (Lio/github/pennstatecs/geokit/geometry/RigidTransform3;)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/RigidTransform3$Companion {
+	public final fun fromHomogeneousColumnMajor ([DD)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public static synthetic fun fromHomogeneousColumnMajor$default (Lio/github/pennstatecs/geokit/geometry/RigidTransform3$Companion;[DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public final fun fromHomogeneousRowMajor ([DD)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public static synthetic fun fromHomogeneousRowMajor$default (Lio/github/pennstatecs/geokit/geometry/RigidTransform3$Companion;[DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public final fun getIDENTITY ()Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public final fun relative (Lio/github/pennstatecs/geokit/geometry/RigidTransform3;Lio/github/pennstatecs/geokit/geometry/RigidTransform3;)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/Rotation3 {
+	public static final field Companion Lio/github/pennstatecs/geokit/geometry/Rotation3$Companion;
+	public final fun angleTo (Lio/github/pennstatecs/geokit/geometry/Rotation3;)D
+	public final fun apply (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun axis ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAngle ()D
+	public final fun getW ()D
+	public final fun getX ()D
+	public final fun getY ()D
+	public final fun getZ ()D
+	public fun hashCode ()I
+	public final fun inverse ()Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun isClose (Lio/github/pennstatecs/geokit/geometry/Rotation3;D)Z
+	public final fun matrixColumnMajor ()[D
+	public final fun matrixRowMajor ()[D
+	public final fun rotationVector ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun slerp (Lio/github/pennstatecs/geokit/geometry/Rotation3;D)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun times (Lio/github/pennstatecs/geokit/geometry/Rotation3;)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun toEuler (Lio/github/pennstatecs/geokit/geometry/EulerSequence;)Lio/github/pennstatecs/geokit/geometry/EulerAngles;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/Rotation3$Companion {
+	public final fun about (Lio/github/pennstatecs/geokit/geometry/Axis;D)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun between (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun fromAxisAngle (Lio/github/pennstatecs/geokit/geometry/Vector3;D)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun fromEuler (Lio/github/pennstatecs/geokit/geometry/EulerSequence;DDD)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun fromMatrixColumnMajor ([DD)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public static synthetic fun fromMatrixColumnMajor$default (Lio/github/pennstatecs/geokit/geometry/Rotation3$Companion;[DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun fromMatrixRowMajor ([DD)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public static synthetic fun fromMatrixRowMajor$default (Lio/github/pennstatecs/geokit/geometry/Rotation3$Companion;[DDILjava/lang/Object;)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun fromQuaternion (DDDD)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun fromRotationVector (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun getIDENTITY ()Lio/github/pennstatecs/geokit/geometry/Rotation3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/SimilarityTransform3 {
+	public static final field Companion Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3$Companion;
+	public fun <init> (DLio/github/pennstatecs/geokit/geometry/Rotation3;Lio/github/pennstatecs/geokit/geometry/Vector3;)V
+	public final fun applyNormal (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun applyPoint (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun applyVector (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getRotation ()Lio/github/pennstatecs/geokit/geometry/Rotation3;
+	public final fun getScale ()D
+	public final fun getScalePpm ()D
+	public final fun getTranslation ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun homogeneousColumnMajor ()[D
+	public final fun homogeneousRowMajor ()[D
+	public final fun inverse ()Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;
+	public final fun times (Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;)Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/SimilarityTransform3$Companion {
+	public final fun of (Lio/github/pennstatecs/geokit/geometry/RigidTransform3;)Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/Vector3 {
+	public static final field Companion Lio/github/pennstatecs/geokit/geometry/Vector3$Companion;
+	public fun <init> (DDD)V
+	public final fun component1 ()D
+	public final fun component2 ()D
+	public final fun component3 ()D
+	public final fun copy (DDD)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public static synthetic fun copy$default (Lio/github/pennstatecs/geokit/geometry/Vector3;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun cross (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun dot (Lio/github/pennstatecs/geokit/geometry/Vector3;)D
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNorm ()D
+	public final fun getX ()D
+	public final fun getY ()D
+	public final fun getZ ()D
+	public fun hashCode ()I
+	public final fun minus (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun plus (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun times (D)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public fun toString ()Ljava/lang/String;
+	public final fun unaryMinus ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun unit ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+}
+
+public final class io/github/pennstatecs/geokit/geometry/Vector3$Companion {
+	public final fun getX ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getY ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getZ ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getZERO ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+}
+
 public final class io/github/pennstatecs/geokit/grid/FrameAwareProjectedGrid {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/grid/FrameAwareProjectedGrid;
 	public final fun generate-vOhPnVA (Lio/github/pennstatecs/geokit/grid/GridRequest;Lio/github/pennstatecs/geokit/crs/CrsDefinition;Lio/github/pennstatecs/geokit/datum/ReferenceFrame;DDLio/github/pennstatecs/geokit/datum/FrameTransformationRegistry;)Lio/github/pennstatecs/geokit/grid/GridResult;
