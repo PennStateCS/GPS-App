@@ -41,3 +41,18 @@ specification before implementing.
    matches the existing OBJ and STL readers.
 4. **Point clouds** belong in a separate module if added. They should stream and subsample, and should not be loaded
    into `TriangleMesh`.
+
+## Iteration 2 status (2026-12-04)
+
+Recommendation 2 is now implemented as `ModelGeoreferencing`. Foundations for three formats were added on this branch.
+None of them are integrated into the app. The specification texts were still not consulted: no network access to the
+publishers was available in this session.
+
+| Format | Implemented | Not implemented | Assumptions to confirm against the specification |
+|---|---|---|---|
+| LandXML 1.x | `LandXml`: units (meter, millimeter, centimeter, foot, USSurveyFoot), `CoordinateSystem` attributes (reported, not interpreted), `CgPoints`, `Alignment` with `Line` and `Curve` (Start/Center/End, `rot`), `ProfAlign` with `PVI` and symmetric `ParaCurve`. Stated radius and length are checked against the geometry | Spirals, `CircCurve`, unsymmetric parabolas, `Surface` (TIN), parcels, `Station` equations | "N E Z" coordinate order; `ParaCurve` text is the PVI and `length` the curve length; unit names as listed |
+| GeoJSON (RFC 7946) | `GeoJson` reader: all geometry types, Feature, FeatureCollection, range and ring checks, right-hand-rule and antimeridian warnings, legacy `crs` rejection unless CRS84 | Writing anything other than points (`GeoJsonPoints`); `bbox` validation; foreign members other than `crs` are ignored | Legacy CRS84 URN spellings accepted |
+| IFC4 georeference entities | `IfcGeoreferencing`: `IfcMapConversion` + `IfcProjectedCRS` values to `ProjectedGrid`, separating unit ratio from grid factor | Reading IFC files (STEP or XML); `IfcMapConversionScaled` (IFC4.3); `IfcSite` lat/lon | Omitted `MapUnit` = project unit; Eastings/Northings/OrthogonalHeight in map units; Scale defined for units only in IFC4 |
+
+Both XML and JSON input pass through bounded parsers: `BoundedXml` rejects any DOCTYPE, and `BoundedJson` is strict
+RFC 8259. See [geokit-architecture.md](geokit-architecture.md).
