@@ -1,61 +1,162 @@
 # Phase 2 advanced registration development
 
-## Starting state
+Living report for the Phase 2 advanced registration work. Another engineer should be able to resume from
+[Remaining work](#remaining-work).
 
-PR [#47](https://github.com/PennStateCS/GPS-App/pull/47) merged. Its last head was
-`2d8d460651449909fd1f7e7aab3eb7916319d5f3`. The starting branch and baseline are
-`main` at `174a92d1cc1df5197b417cd504cea0a4bd62d849`.
-The development branch is `feature/ar-phase2-advanced-registration`.
-The earlier registration-quality and finalization branches still existed at checkout.
-No other open PR was returned. No CLAUDE.md or AGENTS.md was present in the checkout.
-The tracked module ownership guide places alignment math in geokit-ar.
+## Repository state
 
-## Feature inventory and backlog
+| Item | Value |
+|---|---|
+| Baseline `main` | `174a92d1cc1df5197b417cd504cea0a4bd62d849` (merge of PR #47; PR #47's last head `2d8d4606`) |
+| Session 1 branch | `feature/ar-phase2-advanced-registration`, head `898598fd`, draft PR [#48](https://github.com/PennStateCS/GPS-App/pull/48) → `main` |
+| Session 2 branch | Stacked development branch of draft PR #49, a strict fast-forward of `898598fd`, draft PR [#49](https://github.com/PennStateCS/GPS-App/pull/49) → `feature/ar-phase2-advanced-registration` (stacked) |
+| Other branches | `feature/ar-phase2-registration-finalization`, `feature/ar-phase2-registration-quality` (merged history; untouched) |
+
+Session 2 work is stacked on #48 in a separate branch instead of being appended to #48's branch. Because it is a fast-forward, a maintainer can fast-forward `feature/ar-phase2-advanced-registration`
+to it, or merge #49 into #48's branch. Nothing was merged into `main`. No branch was force-pushed or deleted.
+
+`libs/ARCHITECTURE.md` governs module ownership: alignment mathematics belongs in
+`geokit-ar`, while wording, thresholds tuned in the field, persistence and UI stay in the app.
+
+## Feature inventory
+
+Based on source and tests as of session 2, not only on earlier reports.
+
+| Capability | Status | Where | Verification |
+|---|---|---|---|
+| Translation, heading, vertical, robust registration, independent checks, residuals | Implemented and verified | `RegistrationAssessment`, `RegistrationQuality`, `RegistrationVerticalAlignment` | PR #47 CI and official report; GeoKit tests rerun in session 2 |
+| Recovery drafts, undo/redo, journaled placement transactions, receipts, generation-scoped ids, history events | Implemented and verified (host) | `RegistrationPlacementDraft`, `RegistrationHistory`, Room v17 | PR #47 CI; physical interruption tests outstanding |
+| Full 3D rigid solver (weighted Horn + Gauss–Newton polish), uncertainty, rotational observability | Implemented and verified | `RigidCalibration`, `RigidCalibrationDiagnostics` | 30-case weighted Kabsch fixture (`rigid.txt`): identity, axes, near/exact 180°, random quaternions, noisy, weighted, ECEF offset, planar, nearly collinear, collinear, coincident, reflected, ambiguous; Monte Carlo |
+| 3D similarity solver (positive scale, proper rotation, explicit scale range, planar handedness flag) | Implemented and verified | `SimilarityCalibration` | 10 SVD fixtures, 80 seeded rotations with holdouts |
+| Control geometry assessment per model | Implemented and verified (GeoKit) | `ControlGeometryAssessment` (session 2) | 13 tests incl. independent hat-matrix reference |
+| Geometry guidance in existing workflow | Implemented, CI pending | `RegistrationAssessment.Result.geometry`, `RegistrationGeometryGuidance`, diagnostic report, archive field | GeoKit local; app via PR #49 CI |
+| Transform comparison | Implemented and verified (GeoKit) | `TransformComparison`, `ComparableTransform` (session 2) | 7 tests |
+| History record comparison (read-only) | Implemented, CI pending | `RegistrationRecordComparison`, history dialog "Compare…" | 7 Robolectric tests via PR #49 CI |
+| Rigid/similarity registration modes in the app | Not implemented (deliberately) | — | See [Advanced placement](#advanced-placement-integration) |
+| Scale correction with operator acknowledgement | Not implemented | — | Depends on advanced placement |
+| Candidate control assistance | See task table | — | — |
+| Physical AR tracking, field repeatability, interrupted saves on device | Blocked by hardware | Production paths exist | Tablet, ARCore, GNSS receiver |
+
+The unchecked 2B3–2B5 boxes in `ar-phase2-precision-registration.md` predate the merged recovery, history and
+storage work. The source and `docs/validation/ar-phase2-finalization-official-validation.md` supersede them.
+
+## Task table
 
 | Task | Priority | Status | Implementation | Verification | Commit |
 |---|---|---|---|---|---|
-| Existing translation, heading, vertical, robust registration and independent checks | 1 | Completed and verified | RegistrationCalculation, RegistrationAssessment, RegistrationVerticalAlignment | PR #47 CI and earlier official report | baseline |
-| Recovery, undo, redo, placement saves and history events | 1 | Completed and verified | RegistrationPlacementDraft, RegistrationHistory, Room generation and receipts | PR #47 CI and earlier Robolectric tests | baseline |
-| Physical AR tracking, field repeatability, interrupted saves and release recovery dialogs | 1 | Blocked | Production paths exist | Tablet, ARCore, instrumentation and field controls outstanding | baseline |
-| Full 3D rigid solver | 2 | Completed and verified | RigidCalibration, RigidCalibrationDiagnostics, RigidTransform3D | Existing weighted Kabsch fixtures, uncertainty/observability tests, PR #47 JVM CI | baseline |
-| Explicit positive-scale similarity solver | 3 | Completed and verified | New opt-in SimilarityCalibration.fit and evaluate | 10 weighted SVD fixtures, 80 seeded rotations, holdouts and invalid-input tests | — |
-| Geometry | 4 | In progress | Existing rotation lever arms, horizontal coverage, held-out sensitivity and radial trends | Existing JVM tests; extend for advanced fits | baseline |
-| Advanced placement and scale approval | 5 | Deferred | ModelPlacement stores scale, pitch and roll, but ModelMove and its recovery and transaction payload encode ENU plus yaw only | Requires composition, undo/redo, receipt replay and renderer tests | — |
-| Verification report | 6 | In progress | JSON already records fit/check vectors, RMS, weights, model hash, placement and app version | Audit missing version/provenance fields and CSV | baseline |
-| History comparison | 7 | Not started | Rows support individual inspection, controls-only restore and edit events | Verify compatibility and read-only behavior | — |
-| Identity and provenance | 8 | In progress | Model-byte fingerprints, reference frame, epoch and vertical policy already checked | Review historical measurement provenance and legacy archives | baseline |
-| Candidate assistance | 9 | Not started | Manual pairing exists | Only advisory proposals are in scope | — |
-| Performance | 10 | Deferred | Existing bounds on history, archive bytes and held-out calculations | Require evidence of cost before tuning | baseline |
+| Phase 2 inventory | 1 | Completed and verified | This report | Source review | `f0ac5b0`, this update |
+| Full 3D rigid registration | 2 | Completed and verified | Pre-existing `RigidCalibration` | Fixture suite rerun locally | baseline |
+| Similarity registration | 3 | Completed and verified | `SimilarityCalibration` | Local GeoKit + PR #48 CI | `2d5c8f9` |
+| Control geometry assessment | 4 | Completed and verified | `ControlGeometryAssessment` | Local GeoKit, ABI, consumer | `ac6f463` |
+| Geometry guidance in app (existing modes) | 4/6 | Implemented, verification pending | Report section + archive field | PR #49 CI | `89fba31` |
+| Advanced modes in app | 5 | Deferred | Architecture review below | — | — |
+| Verification report expansion | 6 | In progress | Geometry diagnostics and version field archived; algorithm/provenance audit below | — | `89fba31` |
+| Transform comparison (GeoKit) | 7 | Completed and verified | `TransformComparison` | Local GeoKit, consumer | `ba5ac0a` |
+| History comparison (app) | 7 | Implemented, verification pending | `RegistrationRecordComparison` | PR #49 CI | `b9149d8` |
+| Provenance auditing | 8 | Not started in session 2 | — | — | — |
+| Candidate assistance | 9 | In progress | — | — | — |
+| Performance review | 10 | Deferred | No measured hotspot | — | — |
 
-The original roadmap's unchecked 2B3–2B5 entries predate the merged recovery, history
-and storage work. The source and the finalization validation report supersede those interim entries.
-The official report's 2,463 passing app tests and four skips are historical Windows results.
+## Engineering decisions
 
-## Verification environment
+### Geometry assessment: information matrix in centred, normalized parameters
 
-Local command `./gradlew -p libs :geokit-ar:test --console=plain` could not download Gradle
-9.6.0 (network unreachable). There is a Java runtime, no Kotlin compiler or Android SDK.
-Use the draft PR's existing CI for compiled JVM tests, public ABI, published-artifact consumer,
-Android unit/Robolectric tests, lint and debug assembly. Release compilation and connected
-instrumentation are separate tasks. The field checklist is in the
-[official validation report](../validation/ar-phase2-finalization-official-validation.md).
+Alternatives considered: (a) heuristic scores from spreads and counts; (b) per-model leave-one-out solves;
+(c) the linearized least-squares information matrix. Option (c) was chosen because it is the quantity that determines
+both identifiability and the propagated parameter variance. It differs per model automatically: collinear controls
+identify heading but not a full rotation, and vertical-only separation identifies translation but not heading. It
+also yields reliability measures that surveyors already use.
 
+Around the weighted source centroid, with coordinates divided by the weighted RMS radius ρ, the normal matrix is
+block-diagonal. Σωu = 0 removes the translation coupling, and [u]×ᵀu = 0 removes the rotation–scale coupling. The
+translation block is I₃, and the heading and scale entries are 1. The rotation block is T/ρ², with eigenvalues
+1 − λₖ/ρ², where λₖ are the principal second moments. So relative conditioning is 2/3 for an isotropic network, ½ for a
+square and 0 for collinear controls, which makes the reported numbers interpretable.
 
-## Similarity and rigid verification
+- *Local redundancy* is the smallest eigenvalue of I₃ − ωᵢAᵢN⁻¹Aᵢᵀ (Baarda reliability). Zero marks a critical control:
+  removing it makes the model unidentifiable, and its errors cannot appear in residuals.
+- *Prediction amplification* is √(tr(A(x)N⁻¹A(x)ᵀ)/3), a geometry-only dilution relative to the centroid. For heading
+  it is √(1 + r²/(3ρₕ²)).
+- Defaults are policy, not standards: conditioning 0.01, local redundancy 0.3 (geodetic rule of thumb), footprint
+  amplification 2 (about 3ρₕ for heading), azimuth gap 180°, clustering 5 % of extent. The app passes defaults today.
+- Planar networks are not rejected for rigid fits. For similarity fits they are flagged only because handedness
+  becomes unobservable.
 
-The existing rigid Horn solver and its Kabsch fixture suite remain the proper-rotation reference.
-Both estimators now share centered, radius-normalized cross moments and the existing Horn/QR
-rotation kernel. The similarity solver estimates positive scale by weighted cross trace divided
-by source inertia. See [Umeyama (1991)](https://doi.org/10.1109/34.88573) for the proper
-least-squares similarity objective. Each caller supplies the expected scale range. The fit
-reports excursions and rejects resolved reflections. Planar networks can determine a proper
-rotation while leaving handedness unresolved. The transform evaluates around the site centroids.
-Incoming source and target frames must be compatible right-handed Cartesian metre frames.
+### Transform comparison
 
-The original download failure was recovered using the workspace proxy, Gradle 9.6.0 and JDK 21.
-`:geokit-ar:test :geokit-ar:updateKotlinAbi` passed locally. The ten deterministic NumPy/SVD
-fixtures include scale 0.3048, 1, 1.00002 and 1000, site coordinates of six million metres,
-noise, low-weight outlier, duplicate coordinates, and planar controls. Assertions compare scale
-within 5e-12 relative, rotation within 1e-12 per matrix element, and metric quantities within
-max(5e-10 m, 16 coordinate ULPs). The 80 seed-471 Rodrigues cases each withhold an eighth
-point and require its error below 1e-10 m. These tolerances measure implementation agreement.
+Rotations are compared via the geodesic angle of R_B R_Aᵀ, computed as atan2(‖vee(R−Rᵀ)‖, tr R − 1). This is accurate
+near 0° and 180°. Near 180° the axis comes from the dominant column of R + I. Euler angles are never subtracted.
+Positional differences are reported as displacements of the same source points, b(x) − a(x). These do not depend on
+the origin; rotation and translation components alone do.
+
+### History comparison without placement reconstruction
+
+Archived records do not store the renderer's auto-normalized bounds, so rebuilding a full model-to-ENU matrix from an
+archive would be speculative. Each archived residual is target − predicted, so predicted = target − residual. The
+displacement of the same model point between two registrations is therefore computable exactly from archived data,
+for controls whose reference id and model-local point agree. Records are not compared numerically when the following
+differ: model id or SHA-256, anchor provenance (exact value comparison already used by restore), frame description or
+epoch policy. Scale, pitch/roll, origin preset, criteria and app-version differences are reported as notes.
+
+### Advanced placement integration
+
+`ModelPlacement` has scale, yaw, pitch and roll fields. However, `ModelMove`, its recovery draft and the journaled
+placement transaction payload encode only an ENU translation plus yaw. `RegistrationComposition.delta` composes only a
+`HeadingTransform`. Applying a rigid or similarity solution therefore requires these changes:
+
+1. A move representation carrying a proper rotation (quaternion) and an explicit, acknowledged scale.
+2. Room schema and transaction-receipt changes, with a migration test.
+3. Renderer composition and verification for tilt.
+4. Undo/redo and draft replay for the new payload.
+
+Rotation must not be stored as Euler deltas. This is a data-integrity-sensitive change that cannot be validated
+without Android builds here and would need device checks. It was deferred rather than shipped as a partial mode. The
+GeoKit solvers, geometry assessment and comparison are ready for it.
+
+## Numerical verification
+
+| Algorithm | Configuration | Expected | Observed / tolerance | Result |
+|---|---|---|---|---|
+| Geometry: conditioning | Square (planar), octahedron | ½, 2/3 | within 1e-14 | Pass |
+| Geometry: leverage | 40 seeded weighted networks × 4 models | Σ leverage = parameter count | within 1e-9 | Pass |
+| Geometry: vs independent reference | 25 networks, half at 4e6 m offsets, uncentred Gauss–Jordan hat matrix | leverage and local redundancy | within 1e-8 (dimensionless) | Pass |
+| Geometry: invariance | 6e6 m translation, rotation, weights × 1e-30; full 3D rotation for rigid | unchanged | 1e-9 / 1e-10 | Pass |
+| Geometry: amplification | Heading, square at corners and 20× corners | √(1 + r²/(3ρₕ²)) | 1e-12 / 1e-10 | Pass |
+| Transform comparison | Arbitrary axes, 1e-9° to 180°, ×8 each | angle | 1e-12 + 1e-12·θ deg | Pass |
+| Transform comparison: axis | as above | axis | 1e-15/sinθ + 1e-12 (input roundoff/sinθ); 1e-6 near 180° | Pass |
+| Transform comparison: pivot | 3° about a pivot, r = 10, 30 m | 2r sin(1.5°) | 1e-9 m | Pass |
+
+Rigid and similarity verification from session 1 remains valid (see git history of this file at `898598f`).
+
+## Build and test results
+
+Environment: Linux, JDK 21, Gradle 9.6.0 wrapper. Maven Central returned intermittent HTTP 429. Builds were retried
+until dependencies were cached; no failure was caused by code. There is no Android SDK (`dl.google.com` is blocked by
+the environment's network policy), so app compilation and tests rely on PR CI.
+
+| Command | Result |
+|---|---|
+| `./gradlew -p libs test checkKotlinAbi publishAllPublicationsToLocalTestRepository` (head `89fba31`) | Pass. core 561 (1 skipped), ar 240, gnss 564 (4 skipped), models 266 (4 skipped), emlid 268 (1 skipped), jvm-smoke 2 |
+| `./gradlew -p libs/consumer-check test` | Pass, 33 tests |
+| PR #49 CI (Android unit/Robolectric, lint, debug assembly) | Pending at time of writing |
+
+Release compilation, Room migration instrumentation and connected tests were not run in session 2.
+
+## Known issues
+
+- PR #48's head lacks session 2 work. Fast-forward or merge #49 first.
+- The geometry assessment uses the model-frame sources of controls already paired. A model footprint is not yet
+  passed from the app, so footprint extrapolation findings are not shown in the app.
+- `RegistrationRecordComparison` compares records only with the same archive `VERSION` (1).
+
+## Remaining work
+
+1. Confirm PR #49 CI. Fix any compile or lint issue in the app changes.
+2. Pass the model footprint (bounding-box corners in the resolved source frame) to the geometry assessment so that
+   extrapolation and one-sided findings reach operators.
+3. Candidate assistance (advisory ranking of existing survey points by geometry gain; never auto-pair).
+4. Provenance audit (Priority 8): classify which changes invalidate a solution and which only require recomputation,
+   such as model bytes, antenna height, frame and epoch. Extend `RegistrationRevisionAudit` rather than adding a
+   parallel system.
+5. Advanced placement (Priority 5), following the four steps above. Physical-device validation is required.
+6. Field validation from the official validation report's checklist (tablet, ARCore, GNSS).
