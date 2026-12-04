@@ -41,6 +41,7 @@ reimplement it:
 | A | `RigidTransform3`, `SimilarityTransform3`: apply point, vector, normal; inverse; compose; relative; rebase about local origins | Phase 3 foundations | Completed | Round trips; UTM-magnitude rebasing to 1e-8 m | see git log |
 | A | 4×4 homogeneous matrices, row- and column-major, with projective-row validation | Phase 3 foundations | Completed | Layout and translation positions checked | see git log |
 | A | `NormalTransform`: cofactor normal transform for general linear maps (non-uniform scale, reflection) | Model import (G) | Completed | Matches transformed triangle normals; singular → null | see git log |
+| B | `TransformUncertainty`: first-order propagation of 6×6 rigid or 7×7 similarity parameter covariance (target-frame perturbations) plus independent point covariance to a transformed point | Phase 3 registration uncertainty | Completed | Yaw lever-arm closed form; 200 000-sample Monte Carlo with correlated parameters within 2 % | see git log |
 | C | `RobustStatistics`: median, type-7 quantile, MAD, normal-consistent MAD σ, robust z-scores | Phase 3 registration QA | Completed | Hand-computed values; σ recovered to 1 % from 200 000 normal samples; 4.5e6-offset data | see git log |
 | C | `RobustLoss.Huber` (k = 1.345) and `RobustLoss.Tukey` (c = 4.685) weight functions | Phase 3 registration QA | Completed | Closed-form weights | see git log |
 | C | `RobustLeastSquares.fit`: IRLS over the existing QR solver; Tukey started from Huber; zero-weight rows keep residuals | Phase 3 registration QA | Completed | Three gross outliers on a 30-point line flagged exactly; ≥10× closer to truth than least squares; exact fits terminate | see git log |
@@ -67,6 +68,7 @@ reimplement it:
 | 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream C | 582 tests, 0 failures, ABI check passed |
 | 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream F | 590 tests, 0 failures, ABI check passed |
 | 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstreams E and I | 597 tests, 0 failures, ABI check passed |
+| 2026-12-04 | `./gradlew -p libs :geokit-core:check` after Workstream B | 600 tests, 0 failures, ABI check passed |
 | 2026-12-04 | `./gradlew -p libs :geokit-models:check` after Workstreams G and H | 269 tests, 0 failures, 5 skipped (benchmarks), ABI check passed |
 
 ### Defect found during testing
@@ -120,7 +122,7 @@ warm-up. A 1M-triangle index fits in a 512 MB heap. These are desktop numbers: A
 
 | Workstream | Item | Notes |
 |---|---|---|
-| B | Registration covariance propagation into transformed points | Needs the Phase 2 solver outputs; prepare the generic propagation only |
+| B | Map Phase 2 `RigidCalibrationUncertainty` output into the `TransformUncertainty` parameter convention (confirm frame and perturbation side) | After Phase 2 merges |
 | C | RANSAC | Not implemented. Registration uses 3–20 controls, so exhaustive leave-one-out and robust IRLS cover the same need deterministically. Revisit for point-cloud plane fitting (F) where samples are large |
 | D | Control-network geometry extensions | Wait for Phase 2 `ControlGeometryAssessment` to merge |
 | E | Model georeference descriptor (projected origin, ECEF/ENU origin, units, grid vs ground flag) tying `RigidTransform3` to `GridGroundScale` | Needs the Phase 3 model-placement design; no new datum transforms |

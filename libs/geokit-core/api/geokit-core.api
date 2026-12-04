@@ -1953,6 +1953,14 @@ public final class io/github/pennstatecs/geokit/geometry/SymmetricEigen3 {
 	public final fun decompose ([D)Lkotlin/Pair;
 }
 
+public final class io/github/pennstatecs/geokit/geometry/TransformUncertainty {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/geometry/TransformUncertainty;
+	public final fun propagate (Lio/github/pennstatecs/geokit/geometry/RigidTransform3;[DLio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public final fun propagate (Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;[DLio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public static synthetic fun propagate$default (Lio/github/pennstatecs/geokit/geometry/TransformUncertainty;Lio/github/pennstatecs/geokit/geometry/RigidTransform3;[DLio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public static synthetic fun propagate$default (Lio/github/pennstatecs/geokit/geometry/TransformUncertainty;Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;[DLio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+}
+
 public final class io/github/pennstatecs/geokit/geometry/Vector3 {
 	public static final field Companion Lio/github/pennstatecs/geokit/geometry/Vector3$Companion;
 	public fun <init> (DDD)V
