@@ -1,7 +1,6 @@
 package io.github.pennstatecs.geokit.models.analysis
 
 import io.github.pennstatecs.geokit.models.mesh.TriangleMesh
-import kotlin.math.abs
 import kotlin.math.floor
 
 /**
@@ -58,16 +57,22 @@ public class MeshTopologyReport internal constructor(
 }
 
 public object MeshTopologyAnalysis {
-    /** Analyse [mesh]. [weldToleranceM] null analyses by index; otherwise vertices within that distance are merged for analysis. */
+    /**
+     * Analyse [mesh]. [weldToleranceM] null analyses by index; otherwise vertices within that distance are merged for
+     * analysis. Index analysis uses primitive arrays only (about 60 bytes per triangle); welding adds a hash grid.
+     */
     public fun analyze(mesh: TriangleMesh, weldToleranceM: Double? = null): MeshTopologyReport =
         Analysis(mesh, weldToleranceM).report
 
-    /** Welded representative for each vertex index (identity when [weldToleranceM] is null). Exposed for signed distance. */
+    /** Full analysis including the per-face-edge neighbour table, for [PseudoNormalSignedDistance]. */
+    internal fun analysis(mesh: TriangleMesh, weldToleranceM: Double?): Analysis = Analysis(mesh, weldToleranceM)
+
+    /** Welded representative for each vertex index (identity when [weldToleranceM] is null). */
     internal fun representatives(mesh: TriangleMesh, weldToleranceM: Double?): IntArray {
         val n = mesh.vertexCount
-        val v = mesh.vertices()
         if (weldToleranceM == null) return IntArray(n) { it }
         require(weldToleranceM.isFinite() && weldToleranceM > 0.0) { "Weld tolerance must be finite and positive" }
+        val v = mesh.vertices()
         val cell = weldToleranceM
         val grid = HashMap<Triple<Long, Long, Long>, MutableList<Int>>()
         val rep = IntArray(n)
@@ -88,80 +93,142 @@ public object MeshTopologyAnalysis {
         return rep
     }
 
-    /** Undirected edge key for welded vertex indices. */
-    internal fun edgeKey(a: Int, b: Int): Long = if (a < b) (a.toLong() shl 32) or b.toLong() else (b.toLong() shl 32) or a.toLong()
-
-    private class Analysis(val mesh: TriangleMesh, weld: Double?) {
+    internal class Analysis(mesh: TriangleMesh, weld: Double?) {
         val report: MeshTopologyReport
+        /** Welded representative per vertex. */
+        val rep: IntArray
+        /** Face indices (a private copy, so per-query users need not copy). */
+        val faces: IntArray
+        /** False for degenerate and duplicate faces, which are excluded from edge analysis. */
+        val valid: BooleanArray
+        /** neighbour[3t + k]: the face across edge k (vertex k → k + 1) of face t on a manifold edge, else −1. */
+        val neighbour: IntArray
 
         init {
-            val v = mesh.vertices(); val f = mesh.indices()
+            val v = mesh.vertices(); val f = mesh.indices(); faces = f
             val tCount = mesh.triangleCount; val vCount = mesh.vertexCount
-            val rep = representatives(mesh, weld)
-            // Exact coincident vertices (index-based analysis would treat these as separate).
-            val seen = HashSet<Triple<Double, Double, Double>>()
-            var coincident = 0
-            for (i in 0 until vCount) if (!seen.add(Triple(v[3 * i] + 0.0, v[3 * i + 1] + 0.0, v[3 * i + 2] + 0.0))) coincident++
+            rep = representatives(mesh, weld)
+            val coincident = coincidentCount(v, vCount)
+            valid = BooleanArray(tCount)
             val degenerate = ArrayList<Int>(); var degCount = 0
-            val duplicate = ArrayList<Int>(); var dupCount = 0
-            val faceKeys = HashSet<List<Int>>()
-            val valid = BooleanArray(tCount)
             for (t in 0 until tCount) {
                 val a = rep[f[3 * t]]; val b = rep[f[3 * t + 1]]; val c = rep[f[3 * t + 2]]
-                if (a == b || b == c || a == c || zeroArea(v, a, b, c)) { degCount++; if (degenerate.size < MeshTopologyReport.MAX_LISTED) degenerate.add(t); continue }
-                if (!faceKeys.add(listOf(a, b, c).sorted())) { dupCount++; if (duplicate.size < MeshTopologyReport.MAX_LISTED) duplicate.add(t); continue }
-                valid[t] = true
+                if (a == b || b == c || a == c || zeroArea(v, a, b, c)) { degCount++; if (degenerate.size < MeshTopologyReport.MAX_LISTED) degenerate.add(t) }
+                else valid[t] = true
             }
-            // Edge → faces using it, with direction (+1 when the face traverses low → high).
-            val edges = HashMap<Long, MutableList<Int>>()
+            val duplicate = ArrayList<Int>()
+            val dupCount = markDuplicates(f, rep, valid, vCount, duplicate)
+            // Half-edges bucketed by their lower vertex (CSR): code = (3t + k) * 2 + (1 when traversed low → high).
+            val start = IntArray(vCount + 1)
+            for (t in 0 until tCount) if (valid[t]) for (k in 0..2) start[minOf(rep[f[3 * t + k]], rep[f[3 * t + (k + 1) % 3]]) + 1]++
+            for (i in 0 until vCount) start[i + 1] += start[i]
+            val fill = start.copyOf(vCount)
+            val other = IntArray(start[vCount]); val code = IntArray(start[vCount])
             for (t in 0 until tCount) if (valid[t]) for (k in 0..2) {
                 val a = rep[f[3 * t + k]]; val b = rep[f[3 * t + (k + 1) % 3]]
-                edges.getOrPut(edgeKey(a, b)) { ArrayList(2) }.add(if (a < b) t + 1 else -(t + 1))
+                val lo = minOf(a, b); val slot = fill[lo]++
+                other[slot] = maxOf(a, b); code[slot] = (3 * t + k) * 2 + (if (a < b) 1 else 0)
             }
-            var boundary = 0; var manifold = 0; var nonManifold = 0; var inconsistent = 0
+            neighbour = IntArray(3 * tCount) { -1 }
+            val sameDir = BooleanArray(3 * tCount)
             val parent = IntArray(tCount) { it }
             fun find(x: Int): Int { var r = x; while (parent[r] != r) { parent[r] = parent[parent[r]]; r = parent[r] }; return r }
-            // Adjacency with "same direction" flags, for orientation propagation.
-            val adj = HashMap<Int, MutableList<Pair<Int, Boolean>>>()
-            for (uses in edges.values) {
-                when (uses.size) { 1 -> boundary++; 2 -> manifold++; else -> nonManifold++ }
-                for (i in 1 until uses.size) {
-                    val p = abs(uses[0]) - 1; val q = abs(uses[i]) - 1
-                    val rp = find(p); val rq = find(q); if (rp != rq) parent[rp] = rq
+            var boundary = 0; var manifold = 0; var nonManifold = 0; var inconsistent = 0
+            for (lo in 0 until vCount) {
+                val s0 = start[lo]; val s1 = start[lo + 1]
+                // Insertion sort by the other vertex (buckets hold a vertex's few incident edges).
+                for (i in s0 + 1 until s1) {
+                    val o = other[i]; val c = code[i]; var j = i - 1
+                    while (j >= s0 && other[j] > o) { other[j + 1] = other[j]; code[j + 1] = code[j]; j-- }
+                    other[j + 1] = o; code[j + 1] = c
                 }
-                if (uses.size == 2) {
-                    val same = (uses[0] > 0) == (uses[1] > 0)
-                    if (same) inconsistent++
-                    val p = abs(uses[0]) - 1; val q = abs(uses[1]) - 1
-                    adj.getOrPut(p) { ArrayList() }.add(q to same); adj.getOrPut(q) { ArrayList() }.add(p to same)
-                }
-            }
-            val components = (0 until tCount).filter { valid[it] }.map { find(it) }.toSet().size
-            // Orientability: try to flip faces so every manifold edge is traversed oppositely.
-            val orientable: Boolean? = if (nonManifold > 0) null else {
-                val flip = IntArray(tCount) { -1 }; var ok = true
-                for (s in 0 until tCount) {
-                    if (!valid[s] || flip[s] >= 0) continue
-                    flip[s] = 0
-                    val stack = ArrayDeque<Int>().apply { add(s) }
-                    while (stack.isNotEmpty() && ok) {
-                        val x = stack.removeLast()
-                        for ((y, same) in adj[x].orEmpty()) {
-                            val want = if (same) 1 - flip[x] else flip[x]
-                            if (flip[y] < 0) { flip[y] = want; stack.add(y) } else if (flip[y] != want) { ok = false; break }
-                        }
+                var i = s0
+                while (i < s1) {
+                    var j = i + 1
+                    while (j < s1 && other[j] == other[i]) j++
+                    when (j - i) { 1 -> boundary++; 2 -> manifold++; else -> nonManifold++ }
+                    val t0 = code[i] / 6
+                    for (u in i + 1 until j) { val ra = find(t0); val rb = find(code[u] / 6); if (ra != rb) parent[ra] = rb }
+                    if (j - i == 2) {
+                        val p = code[i] / 2; val q = code[i + 1] / 2
+                        val same = (code[i] and 1) == (code[i + 1] and 1)
+                        if (same) inconsistent++
+                        neighbour[p] = q / 3; neighbour[q] = p / 3; sameDir[p] = same; sameDir[q] = same
                     }
-                    if (!ok) break
+                    i = j
                 }
-                ok
             }
+            val roots = BooleanArray(tCount)
+            var components = 0
+            for (t in 0 until tCount) if (valid[t]) { val r = find(t); if (!roots[r]) { roots[r] = true; components++ } }
+            val orientable: Boolean? = if (nonManifold > 0) null else orientable(tCount, valid, neighbour, sameDir)
             val closedConsistent = boundary == 0 && nonManifold == 0 && inconsistent == 0 && components > 0 && degCount == 0 && dupCount == 0
             val volume = if (closedConsistent) signedVolume(v, f, rep, valid) else null
             val used = BooleanArray(vCount)
             for (t in 0 until tCount) for (k in 0..2) used[rep[f[3 * t + k]]] = true
-            val isolated = (0 until vCount).count { rep[it] == it && !used[it] }
+            var isolated = 0
+            for (i in 0 until vCount) if (rep[i] == i && !used[i]) isolated++
             report = MeshTopologyReport(tCount, vCount, weld, coincident, isolated, degenerate, degCount, duplicate, dupCount,
                 boundary, manifold, nonManifold, inconsistent, components, orientable, volume)
+        }
+
+        /** Flip propagation over manifold edges: false when some component admits no consistent orientation. */
+        private fun orientable(tCount: Int, valid: BooleanArray, nb: IntArray, same: BooleanArray): Boolean {
+            val flip = ByteArray(tCount) { -1 }
+            val stack = IntArray(tCount)
+            for (s in 0 until tCount) {
+                if (!valid[s] || flip[s] >= 0) continue
+                flip[s] = 0; var top = 0; stack[top++] = s
+                while (top > 0) {
+                    val x = stack[--top]
+                    for (k in 0..2) {
+                        val y = nb[3 * x + k]; if (y < 0) continue
+                        val want = (if (same[3 * x + k]) 1 - flip[x] else flip[x].toInt()).toByte()
+                        if (flip[y] < 0) { flip[y] = want; stack[top++] = y } else if (flip[y] != want) return false
+                    }
+                }
+            }
+            return true
+        }
+
+        /** Vertices whose coordinates exactly equal a lower-indexed vertex's (−0.0 equals +0.0). */
+        private fun coincidentCount(v: DoubleArray, n: Int): Int {
+            if (n < 2) return 0
+            val order = (0 until n).sortedWith { a, b ->
+                var c = (v[3 * a] + 0.0).compareTo(v[3 * b] + 0.0)
+                if (c == 0) c = (v[3 * a + 1] + 0.0).compareTo(v[3 * b + 1] + 0.0)
+                if (c == 0) c = (v[3 * a + 2] + 0.0).compareTo(v[3 * b + 2] + 0.0)
+                c
+            }
+            var count = 0
+            for (i in 1 until n) {
+                val a = order[i - 1]; val b = order[i]
+                if (v[3 * a] + 0.0 == v[3 * b] + 0.0 && v[3 * a + 1] + 0.0 == v[3 * b + 1] + 0.0 && v[3 * a + 2] + 0.0 == v[3 * b + 2] + 0.0) count++
+            }
+            return count
+        }
+
+        /** Marks later faces with the same (welded) vertex set as an earlier valid face invalid; returns their count. */
+        private fun markDuplicates(f: IntArray, rep: IntArray, valid: BooleanArray, vCount: Int, listed: MutableList<Int>): Int {
+            val tCount = valid.size
+            val start = IntArray(vCount + 1)
+            fun sorted(t: Int): IntArray { val x = intArrayOf(rep[f[3 * t]], rep[f[3 * t + 1]], rep[f[3 * t + 2]]); x.sort(); return x }
+            for (t in 0 until tCount) if (valid[t]) start[sorted(t)[0] + 1]++
+            for (i in 0 until vCount) start[i + 1] += start[i]
+            val fill = start.copyOf(vCount); val byMin = IntArray(start[vCount])
+            for (t in 0 until tCount) if (valid[t]) byMin[fill[sorted(t)[0]]++] = t   // ascending t within each bucket
+            var count = 0
+            for (lo in 0 until vCount) for (i in start[lo] until start[lo + 1]) {
+                val t = byMin[i]; if (!valid[t]) continue
+                val a = sorted(t)
+                for (j in start[lo] until i) {
+                    val u = byMin[j]; if (!valid[u]) continue
+                    val b = sorted(u)
+                    if (a[1] == b[1] && a[2] == b[2]) { valid[t] = false; count++; if (listed.size < MeshTopologyReport.MAX_LISTED) listed.add(t); break }
+                }
+            }
+            listed.sort()
+            return count
         }
 
         /** Zero area relative to the triangle's own edge lengths (|e₁ × e₂| ≤ 10⁻¹² · |e₁|·|e₂|). */

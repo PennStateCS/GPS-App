@@ -48,30 +48,29 @@ public class SignedSurfaceDistance internal constructor(
  * Immutable and thread-safe after construction. [weldToleranceM] has the same meaning as in [MeshTopologyAnalysis.analyze].
  */
 public class PseudoNormalSignedDistance(public val index: MeshSpatialIndex, public val weldToleranceM: Double? = null) {
-    public val report: MeshTopologyReport = MeshTopologyAnalysis.analyze(index.mesh, weldToleranceM)
-    private val rep = MeshTopologyAnalysis.representatives(index.mesh, weldToleranceM)
-    private val faceN: Array<MeshPoint?>
-    private val edgeN = HashMap<Long, MeshPoint>()
-    private val vertexN = HashMap<Int, MeshPoint>()
+    private val analysis = MeshTopologyAnalysis.analysis(index.mesh, weldToleranceM)
+    public val report: MeshTopologyReport = analysis.report
+    private val faces = analysis.faces
+    private val rep = analysis.rep
+    /** Unit face normals, xyz per face; NaN for degenerate faces. */
+    private val faceN: DoubleArray
+    /** Angle-weighted vertex pseudo-normals, xyz per (representative) vertex. */
+    private val vertexN: DoubleArray
 
     public val isSupported: Boolean get() = report.supportsInsideOutside
 
     init {
         val mesh = index.mesh
-        val f = mesh.indices()
-        faceN = Array(mesh.triangleCount) { mesh.triangle(it).normal() }
+        val t = mesh.triangleCount
+        faceN = DoubleArray(3 * t) { Double.NaN }
+        for (i in 0 until t) mesh.triangle(i).normal()?.let { faceN[3 * i] = it.x; faceN[3 * i + 1] = it.y; faceN[3 * i + 2] = it.z }
+        vertexN = DoubleArray(if (isSupported) 3 * mesh.vertexCount else 0)
         if (isSupported) {
-            for (t in 0 until mesh.triangleCount) {
-                val n = faceN[t] ?: continue
-                val ids = IntArray(3) { rep[f[3 * t + it]] }
-                for (k in 0..2) {
-                    val key = MeshTopologyAnalysis.edgeKey(ids[k], ids[(k + 1) % 3])
-                    edgeN[key] = (edgeN[key] ?: MeshPoint(0.0, 0.0, 0.0)) + n
-                    // Angle of this face at vertex k.
-                    val p = mesh.vertex(ids[k]); val a = mesh.vertex(ids[(k + 1) % 3]) - p; val b = mesh.vertex(ids[(k + 2) % 3]) - p
-                    val angle = acos((a.dot(b) / (a.norm() * b.norm())).coerceIn(-1.0, 1.0))
-                    vertexN[ids[k]] = (vertexN[ids[k]] ?: MeshPoint(0.0, 0.0, 0.0)) + n * angle
-                }
+            for (i in 0 until t) for (k in 0..2) {
+                val id = rep[faces[3 * i + k]]
+                val p = mesh.vertex(id); val a = mesh.vertex(rep[faces[3 * i + (k + 1) % 3]]) - p; val b = mesh.vertex(rep[faces[3 * i + (k + 2) % 3]]) - p
+                val angle = acos((a.dot(b) / (a.norm() * b.norm())).coerceIn(-1.0, 1.0))
+                for (c in 0..2) vertexN[3 * id + c] += faceN[3 * i + c] * angle
             }
         }
     }
@@ -80,27 +79,35 @@ public class PseudoNormalSignedDistance(public val index: MeshSpatialIndex, publ
     public fun distance(point: MeshPoint, maxDistance: Double): SignedSurfaceDistance? {
         require(maxDistance.isFinite() && maxDistance >= 0.0) { "Search distance must be finite and non-negative" }
         val near = index.nearestPoint(point, maxDistance) ?: return null
-        val mesh = index.mesh
         val t = near.triangleIndex
-        val f = mesh.indices()
-        val ids = IntArray(3) { rep[f[3 * t + it]] }
-        val bary = mesh.triangle(t).barycentric(near.point)
+        val bary = index.mesh.triangle(t).barycentric(near.point)
         val w = if (bary == null) doubleArrayOf(1.0, 0.0, 0.0) else doubleArrayOf(bary.a, bary.b, bary.c)
-        val small = w.map { it <= EPS }
-        val feature = when (small.count { it }) { 0 -> ClosestFeature.FACE; 1 -> ClosestFeature.EDGE; else -> ClosestFeature.VERTEX }
+        var smallCount = 0; var firstSmall = -1
+        for (k in 0..2) if (w[k] <= EPS) { smallCount++; if (firstSmall < 0) firstSmall = k }
+        val feature = when (smallCount) { 0 -> ClosestFeature.FACE; 1 -> ClosestFeature.EDGE; else -> ClosestFeature.VERTEX }
         fun result(signed: Double?, reason: SignUnavailableReason?) =
             SignedSurfaceDistance(point, near.point, t, near.distance, feature, signed, reason)
         if (!isSupported) return result(null, SignUnavailableReason.UNSUPPORTED_TOPOLOGY)
         if (near.distance == 0.0) return result(null, SignUnavailableReason.ON_SURFACE)
-        val normal: MeshPoint? = when (feature) {
-            ClosestFeature.FACE -> faceN[t]
-            ClosestFeature.EDGE -> { val k = small.indexOf(true); edgeN[MeshTopologyAnalysis.edgeKey(ids[(k + 1) % 3], ids[(k + 2) % 3])] }
-            ClosestFeature.VERTEX -> vertexN[ids[w.indices.maxBy { w[it] }]]
+        val n = DoubleArray(3)
+        when (feature) {
+            ClosestFeature.FACE -> for (c in 0..2) n[c] = faceN[3 * t + c]
+            ClosestFeature.EDGE -> {
+                // Barycentric weight k is zero on the edge opposite vertex k, which is edge (k + 1 → k + 2), slot (k + 1) % 3.
+                val slot = (firstSmall + 1) % 3
+                val other = analysis.neighbour[3 * t + slot]
+                for (c in 0..2) n[c] = faceN[3 * t + c] + (if (other >= 0) faceN[3 * other + c] else 0.0)
+            }
+            ClosestFeature.VERTEX -> {
+                var best = 0; for (k in 1..2) if (w[k] > w[best]) best = k
+                val id = rep[faces[3 * t + best]]
+                for (c in 0..2) n[c] = vertexN[3 * id + c]
+            }
         }
-        val d = point - near.point
-        val s = normal?.let { d.dot(it) } ?: 0.0
-        val scale = d.norm() * (normal?.norm() ?: 0.0)
-        if (normal == null || kotlin.math.abs(s) <= 1e-12 * scale) return result(null, SignUnavailableReason.TANGENTIAL)
+        val dx = point.x - near.point.x; val dy = point.y - near.point.y; val dz = point.z - near.point.z
+        val s = dx * n[0] + dy * n[1] + dz * n[2]
+        val scale = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) * kotlin.math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
+        if (!(scale > 0.0) || kotlin.math.abs(s) <= 1e-12 * scale) return result(null, SignUnavailableReason.TANGENTIAL)
         return result(if (s > 0) near.distance else -near.distance, null)
     }
 
