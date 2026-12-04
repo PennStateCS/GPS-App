@@ -108,7 +108,121 @@ public class MeshSpatialIndex(mesh:TriangleMesh,leafSize:Int) {
         return java.util.Collections.unmodifiableList(hits)
     }
 
-    /** Closest surface point, including degenerate triangles. */
+    /** Best-first single nearest search (binary heap of nodes by box lower bound). Same results as [nearestPoint];
+     * measured 5–15 % slower than the ordered depth-first search for a single nearest point (see the Phase 3–6 report),
+     * so it is kept only as a reference for tests and benchmarks.
+     */
+    internal fun nearestPointBestFirst(point:MeshPoint,maxDistance:Double):NearestMeshPoint? {
+        require(!maxDistance.isNaN()&&maxDistance>=0)
+        val start=root?:return null
+        var best:NearestMeshPoint?=null;var limit=maxDistance
+        val pointMagnitude=maxOf(abs(point.x),abs(point.y),abs(point.z))
+        fun lower(b:MeshBox):Double {
+            fun gap(v:Double,lo:Double,hi:Double)=when{v<lo->lo-v;v>hi->v-hi;else->0.0}
+            return hypot(hypot(gap(point.x,b.min.x,b.max.x),gap(point.y,b.min.y,b.max.y)),gap(point.z,b.min.z,b.max.z))
+        }
+        fun slack(b:MeshBox):Double {
+            val mag=maxOf(maxOf(abs(b.min.x),abs(b.min.y),abs(b.min.z)),maxOf(abs(b.max.x),abs(b.max.y),abs(b.max.z)))
+            val ext=b.size().let{maxOf(it.x,it.y,it.z)}
+            return 4*MeshQueries.HIT_TOLERANCE*(mag+ext+pointMagnitude+limit)
+        }
+        // Every node's box lies inside the root's, so the root's slack bounds every node's: once the smallest key
+        // exceeds limit by more than that, no remaining node can pass its own test and the search is complete.
+        val heap=NodeHeap()
+        heap.push(start,lower(start.box))
+        while(heap.size>0){
+            val key=heap.peekKey();val n=heap.pop()
+            if(key-limit>slack(start.box))break
+            if(key-limit>slack(n.box))continue
+            val l=n.left;val r=n.right
+            if(l==null||r==null){
+                for(i in n.start until n.end){
+                    val id=order[i];val p=mesh.triangle(id).closestPoint(point);val d=(p-point).norm()
+                    val old=best
+                    if(d<=limit&&(old==null||d<limit||id<old.triangleIndex)){
+                        best=NearestMeshPoint(id,p,d);limit=d
+                    }
+                }
+            }else{
+                val kl=lower(l.box);val kr=lower(r.box)
+                if(kl-limit<=slack(l.box))heap.push(l,kl)
+                if(kr-limit<=slack(r.box))heap.push(r,kr)
+            }
+        }
+        return best
+    }
+
+    /**
+     * The [k] closest triangles within [maxDistance], nearest first (ties by lowest triangle index), each with its
+     * closest point. Best-first over the hierarchy: nodes are expanded in order of their box lower bound and the search
+     * stops when the nearest unexpanded box is farther than the current k-th distance (plus the same rounding slack as
+     * [nearestPoint]). Equal to sorting every triangle by distance and taking the first k; see
+     * MeshSpatialIndexBestFirstTest.
+     */
+    public fun nearestPoints(point:MeshPoint,k:Int,maxDistance:Double):List<NearestMeshPoint> {
+        require(k in 1..1_000_000&&!maxDistance.isNaN()&&maxDistance>=0)
+        val start=root?:return emptyList()
+        val pointMagnitude=maxOf(abs(point.x),abs(point.y),abs(point.z))
+        // Max-heap of the best k so far: worst (largest distance, then largest index) at the top.
+        val best=java.util.PriorityQueue<NearestMeshPoint>(k+1,compareByDescending<NearestMeshPoint>{it.distance}.thenByDescending{it.triangleIndex})
+        fun limit()=if(best.size<k)maxDistance else best.peek().distance
+        fun lower(b:MeshBox):Double {
+            fun gap(v:Double,lo:Double,hi:Double)=when{v<lo->lo-v;v>hi->v-hi;else->0.0}
+            return hypot(hypot(gap(point.x,b.min.x,b.max.x),gap(point.y,b.min.y,b.max.y)),gap(point.z,b.min.z,b.max.z))
+        }
+        fun slack(b:MeshBox,lim:Double):Double {
+            val mag=maxOf(maxOf(abs(b.min.x),abs(b.min.y),abs(b.min.z)),maxOf(abs(b.max.x),abs(b.max.y),abs(b.max.z)))
+            val ext=b.size().let{maxOf(it.x,it.y,it.z)}
+            return 4*MeshQueries.HIT_TOLERANCE*(mag+ext+pointMagnitude+lim)
+        }
+        val heap=NodeHeap()
+        heap.push(start,lower(start.box))
+        while(heap.size>0){
+            val key=heap.peekKey();val n=heap.pop();val lim=limit()
+            if(key-lim>slack(start.box,lim))break
+            if(key-lim>slack(n.box,lim))continue
+            val l=n.left;val r=n.right
+            if(l==null||r==null){
+                for(i in n.start until n.end){
+                    val id=order[i];val p=mesh.triangle(id).closestPoint(point);val d=(p-point).norm()
+                    if(d>maxDistance)continue
+                    if(best.size<k){best.add(NearestMeshPoint(id,p,d));continue}
+                    val w=best.peek()
+                    if(d<w.distance||(d==w.distance&&id<w.triangleIndex)){best.poll();best.add(NearestMeshPoint(id,p,d))}
+                }
+            }else{
+                heap.push(l,lower(l.box));heap.push(r,lower(r.box))
+            }
+        }
+        return best.sortedWith(compareBy<NearestMeshPoint>{it.distance}.thenBy{it.triangleIndex})
+    }
+
+    /** Binary min-heap of nodes by lower-bound distance; ties by insertion order are irrelevant to the result. */
+    private class NodeHeap {
+        private var keys=DoubleArray(64);private var nodes=arrayOfNulls<Node>(64);var size=0
+        fun push(n:Node,k:Double){
+            if(size==keys.size){keys=keys.copyOf(size*2);nodes=nodes.copyOf(size*2)}
+            var i=size++;keys[i]=k;nodes[i]=n
+            while(i>0){val p=(i-1)/2;if(keys[p]<=keys[i])break;swap(i,p);i=p}
+        }
+        fun peekKey():Double=keys[0]
+        fun pop():Node{
+            val top=nodes[0]!!;size--
+            keys[0]=keys[size];nodes[0]=nodes[size];nodes[size]=null
+            var i=0
+            while(true){
+                val a=2*i+1;val b=a+1;var m=i
+                if(a<size&&keys[a]<keys[m])m=a
+                if(b<size&&keys[b]<keys[m])m=b
+                if(m==i)break;swap(i,m);i=m
+            }
+            return top
+        }
+        private fun swap(i:Int,j:Int){val k=keys[i];keys[i]=keys[j];keys[j]=k;val n=nodes[i];nodes[i]=nodes[j];nodes[j]=n}
+    }
+
+    /** Closest surface point, including degenerate triangles. Depth-first, children ordered by box lower bound, with
+     * conservative pruning. */
     public fun nearestPoint(point:MeshPoint,maxDistance:Double):NearestMeshPoint? {
         require(!maxDistance.isNaN()&&maxDistance>=0)
         var best:NearestMeshPoint?=null;var limit=maxDistance
