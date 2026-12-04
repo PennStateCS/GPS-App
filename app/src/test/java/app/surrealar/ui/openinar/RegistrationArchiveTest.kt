@@ -413,6 +413,63 @@ class RegistrationArchiveTest {
         assertEquals(1,findings(listOf(linked,reference))[RegistrationRevisionAudit.Finding.CHANGED_MODEL_BYTES])
     }
 
+    @Test fun provenanceImpactSeparatesMetadataFromPositionAndPlacementChanges() {
+        val saved=record()
+        val refs=mapOf(reference.id to reference)
+        fun of(a:CoordinateEntity=anchor,points:Map<String,CoordinateEntity> = refs,p:ModelPlacement=ModelPlacement()) =
+            RegistrationRevisionAudit.impactOf(saved,a,p,points)
+        assertEquals(RegistrationProvenanceImpact.Impact.NONE,of())
+        assertEquals(RegistrationProvenanceImpact.Impact.METADATA_ONLY,of(anchor.copy(timestamp=anchor.timestamp+1000)))
+        assertEquals(RegistrationProvenanceImpact.Impact.METADATA_ONLY,
+            of(points=mapOf(reference.id to reference.copy(horizontalAccuracyM=0.5))))
+        assertEquals(RegistrationProvenanceImpact.Impact.RECALCULATE,of(anchor.copy(latitude=40.0001)))
+        assertEquals(RegistrationProvenanceImpact.Impact.RECALCULATE,of(p=ModelPlacement(yawDeg=5f)))
+        assertEquals(RegistrationProvenanceImpact.Impact.RECONFIRM_CONTROLS,
+            of(points=mapOf(reference.id to reference.copy(altitude=303.0))))
+        assertEquals(RegistrationProvenanceImpact.Impact.RECONFIRM_CONTROLS,of(points=emptyMap()))
+        // The worst impact wins: a moved control outranks a moved anchor.
+        assertEquals(RegistrationProvenanceImpact.Impact.RECONFIRM_CONTROLS,
+            of(anchor.copy(latitude=40.0001),mapOf(reference.id to reference.copy(longitude=-76.0001))))
+        assertEquals(setOf(RegistrationProvenanceImpact.Field.EPOCH,RegistrationProvenanceImpact.Field.ACCURACY_METADATA),
+            RegistrationProvenanceImpact.changedFields(RegistrationArchive.provenance(anchor),
+                RegistrationArchive.provenance(anchor.copy(coordinateEpoch=2025.5,verticalAccuracyM=0.02))))
+    }
+
+    @Test fun revisionAuditReportsImpactWithoutChangingFindings() = kotlinx.coroutines.runBlocking {
+        val root=tmp.newFolder("revision-impact").canonicalFile
+        val modelFile=java.io.File(root,"model.glb").apply { writeText("model bytes") }
+        val model=app.surrealar.data.local.entity.ModelEntity("model","Model","model.glb",
+            modelFile.absolutePath,modelFile.length(),1L)
+        val linked=anchor.copy(modelId="model")
+        val saved=record().put("modelSha256",RegistrationArchive.sha256(modelFile))
+        val dir=java.io.File(root,"registration_archives").apply { mkdirs() }
+        val file=java.io.File(dir,RegistrationStorageInventory.ownerKey(anchor.id)+".json")
+        // Record the placement the database currently resolves to, so only the intended change differs.
+        val placement=ModelPlacement.resolve(linked,model)
+        saved.getJSONObject("placement").put("scale",placement.scale.toDouble()).put("yaw",placement.yawDeg.toDouble())
+            .put("pitch",placement.pitchDeg.toDouble()).put("roll",placement.rollDeg.toDouble())
+            .put("verticalOffsetM",placement.verticalOffsetM.toDouble()).put("origin",placement.placementOrigin.name)
+            .put("originOffset",org.json.JSONArray().put(placement.originOffsetXM.toDouble())
+                .put(placement.originOffsetYM.toDouble()).put(placement.originOffsetZM.toDouble()))
+            .put("moveEnu",org.json.JSONArray().put(placement.moveEastM.toDouble())
+                .put(placement.moveNorthM.toDouble()).put(placement.moveUpM.toDouble()))
+        file.writeText(saved.toString())
+        suspend fun scan(points:List<CoordinateEntity>) = RegistrationRevisionAudit.scan(root,points,listOf(model),null)
+        val current=scan(listOf(linked,reference))
+        assertEquals(1,current.counts[RegistrationRevisionAudit.Finding.CURRENT])
+        assertEquals(1,current.impacts[RegistrationProvenanceImpact.Impact.NONE])
+        val metadata=scan(listOf(linked.copy(timestamp=linked.timestamp+1),reference))
+        assertEquals(1,metadata.counts[RegistrationRevisionAudit.Finding.CHANGED_ANCHOR])
+        assertEquals(1,metadata.impacts[RegistrationProvenanceImpact.Impact.METADATA_ONLY])
+        assertTrue(metadata.format().contains("metadata only: 1"))
+        assertTrue(metadata.format().contains("restore still requires matching provenance"))
+        val moved=scan(listOf(linked.copy(modelMoveEastM=2.0),reference))
+        assertEquals(1,moved.counts[RegistrationRevisionAudit.Finding.CURRENT])
+        assertEquals(1,moved.impacts[RegistrationProvenanceImpact.Impact.RECALCULATE])
+        modelFile.writeText("replaced bytes")
+        assertEquals(1,scan(listOf(linked,reference)).impacts[RegistrationProvenanceImpact.Impact.NOT_APPLICABLE])
+    }
+
     @Test fun revisionAuditReportsAmbiguousSidecarsWithoutRepairingThem() = kotlinx.coroutines.runBlocking {
         val root=tmp.newFolder("revision-sidecar").canonicalFile
         val dir=java.io.File(root,"registration_drafts").apply { mkdirs() }

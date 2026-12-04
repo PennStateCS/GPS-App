@@ -62,7 +62,7 @@ internal object RegistrationArchive {
         return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
     }
     private fun point(e:Double,n:Double,u:Double)=JSONArray().put(e).put(n).put(u)
-    private fun provenance(c:CoordinateEntity)=JSONObject().apply {
+    internal fun provenance(c:CoordinateEntity)=JSONObject().apply {
         put("id",c.id);put("latitude",c.latitude);put("longitude",c.longitude);put("ellipsoidalHeightM",c.altitude)
         put("crs",c.crsEpsg ?: JSONObject.NULL);put("frame",c.sourceFrame ?: JSONObject.NULL)
         put("epoch",c.coordinateEpoch ?: JSONObject.NULL);put("receiverFrame",c.receiverFrame ?: JSONObject.NULL)

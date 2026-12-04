@@ -53,8 +53,9 @@ storage work. The source and `docs/validation/ar-phase2-finalization-official-va
 | Verification report expansion | 6 | In progress | Geometry diagnostics and version field archived; algorithm/provenance audit below | — | `89fba31` |
 | Transform comparison (GeoKit) | 7 | Completed and verified | `TransformComparison` | Local GeoKit, consumer | `ba5ac0a` |
 | History comparison (app) | 7 | Completed and verified | `RegistrationRecordComparison` | PR #49 CI | `b9149d8` |
-| Provenance auditing | 8 | Not started in session 2 | — | — | — |
+| Provenance auditing | 8 | Implemented, awaiting CI | `RegistrationProvenanceImpact` in the revision audit | App via PR #49 CI | this update |
 | Candidate assistance | 9 | Completed and verified | GeoKit ranking + app suggestions dialog | GeoKit local; app via PR #49 CI | `60fec5c`, `d1ef86b` |
+| Model footprint in diagnostics and suggestions | 4/9 | Completed and verified | Bounding-box corners from `ModelCoordinateResolution` | GeoKit local (ar 250, consumer 34); PR #49 CI | `c0087b6` |
 | Performance review | 10 | Deferred | No measured hotspot | — | — |
 
 ## Engineering decisions
@@ -124,6 +125,25 @@ The app ranks for the heading model and only considers points that:
 
 The suggestions dialog states that proximity is not a correspondence. Nothing is paired.
 
+### Provenance impact classification
+
+The revision audit (`RegistrationRevisionAudit`) already reported *whether* a saved draft or snapshot still matches
+the database. It did not say what a mismatch means, so a timestamp-only re-save and a moved anchor looked the same.
+`RegistrationProvenanceImpact` now classifies each inspected record, most severe first:
+
+| Impact | Cause | What remains usable |
+|---|---|---|
+| Not applicable | Model bytes or model link changed; model or anchor missing | Nothing: archived model-local points may not lie on the same geometry |
+| Re-confirm controls | A reference was deleted, or its position, antenna height, frame, epoch or method changed | All other controls |
+| Recalculate | Anchor position or basis changed, or the saved placement differs from the one the solution used | Model-point correspondences; the solution is obsolete |
+| Metadata only | Accuracy, RTK status or capture time changed | Positions and residuals; relative weights may deserve review |
+| None | No relevant change | Everything |
+
+Provenance fields are compared one at a time with the same exact value comparison that restore uses. Drafts with an
+unknown or stale database generation are at least "recalculate", because their session placement may rest on values
+that have since changed. The audit's findings and their counts are unchanged, and restore policy is not relaxed:
+restore still refuses any provenance change. The classification only explains the findings in the storage report.
+
 ### Advanced placement integration
 
 `ModelPlacement` has scale, yaw, pitch and roll fields. However, `ModelMove`, its recovery draft and the journaled
@@ -166,22 +186,18 @@ the environment's network policy), so app compilation and tests rely on PR CI.
 | `./gradlew -p libs/consumer-check test` | Pass, 34 tests |
 | PR #49 CI run [47280331142](https://github.com/PennStateCS/GPS-App/actions/runs/47280331142) on `29ba081` | Pass: Android unit/Robolectric tests, lint, debug assembly; GeoKit JVM, ABI, consumer |
 | PR #49 CI run [47281681828](https://github.com/PennStateCS/GPS-App/actions/runs/47281681828) on `1c05a67` (adds candidate assistance) | Pass: same jobs |
+| PR #49 CI run [47284155101](https://github.com/PennStateCS/GPS-App/actions/runs/47284155101) on `c0087b6` (adds model footprint) | Pass: same jobs |
 
 Release compilation, Room migration instrumentation and connected tests were not run in session 2.
 
 ## Known issues
 
 - PR #48's head lacks session 2 work. Fast-forward or merge #49 first.
-- The geometry assessment uses the model-frame sources of controls already paired. A model footprint is not yet
-  passed from the app, so footprint extrapolation findings are not shown in the app.
+- The model footprint is the mesh's axis-aligned bounding box (8 corners), not its hull. It overstates the extent of
+  irregular models, so footprint findings are conservative.
 - `RegistrationRecordComparison` compares records only with the same archive `VERSION` (1).
 
 ## Remaining work
 
-1. Pass the model footprint (bounding-box corners in the resolved source frame) to the geometry assessment and the
-   candidate ranking, so that extrapolation and one-sided findings reach operators.
-2. Provenance audit (Priority 8): classify which changes invalidate a solution and which only require recomputation,
-   such as model bytes, antenna height, frame and epoch. Extend `RegistrationRevisionAudit` rather than adding a
-   parallel system.
-3. Advanced placement (Priority 5), following the four steps above. Physical-device validation is required.
-4. Field validation from the official validation report's checklist (tablet, ARCore, GNSS).
+1. Advanced placement (Priority 5), following the four steps above. Physical-device validation is required.
+2. Field validation from the official validation report's checklist (tablet, ARCore, GNSS).
