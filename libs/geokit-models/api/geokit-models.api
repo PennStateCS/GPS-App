@@ -1,3 +1,46 @@
+public final class io/github/pennstatecs/geokit/models/analysis/ClosestFeature : java/lang/Enum {
+	public static final field EDGE Lio/github/pennstatecs/geokit/models/analysis/ClosestFeature;
+	public static final field FACE Lio/github/pennstatecs/geokit/models/analysis/ClosestFeature;
+	public static final field VERTEX Lio/github/pennstatecs/geokit/models/analysis/ClosestFeature;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/analysis/ClosestFeature;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/analysis/ClosestFeature;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/MeshTopology {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/MeshTopology;
+	public final fun analyze (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Ljava/lang/Double;)Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyReport;
+	public static synthetic fun analyze$default (Lio/github/pennstatecs/geokit/models/analysis/MeshTopology;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;Ljava/lang/Double;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyReport;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/MeshTopologyReport {
+	public static final field Companion Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyReport$Companion;
+	public static final field MAX_LISTED I
+	public final fun getBoundaryEdgeCount ()I
+	public final fun getCoincidentVertexCount ()I
+	public final fun getComponentCount ()I
+	public final fun getDegenerateFaceCount ()I
+	public final fun getDegenerateFaces ()Ljava/util/List;
+	public final fun getDuplicateFaceCount ()I
+	public final fun getDuplicateFaces ()Ljava/util/List;
+	public final fun getInconsistentEdgeCount ()I
+	public final fun getIsolatedVertexCount ()I
+	public final fun getManifoldEdgeCount ()I
+	public final fun getNonManifoldEdgeCount ()I
+	public final fun getOrientable ()Ljava/lang/Boolean;
+	public final fun getSignedVolume ()Ljava/lang/Double;
+	public final fun getSupportsInsideOutside ()Z
+	public final fun getTriangleCount ()I
+	public final fun getVertexCount ()I
+	public final fun getWeldToleranceM ()Ljava/lang/Double;
+	public final fun isClosed ()Z
+	public final fun isConsistentlyWound ()Z
+	public final fun isManifold ()Z
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/MeshTopologyReport$Companion {
+}
+
 public final class io/github/pennstatecs/geokit/models/analysis/ModelDeviation {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/models/analysis/ModelDeviation;
 	public final fun nearest (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/util/List;D)Lio/github/pennstatecs/geokit/models/analysis/ModelDeviationReport;
@@ -24,6 +67,35 @@ public final class io/github/pennstatecs/geokit/models/analysis/ModelResidual {
 	public final fun getObserved ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
 	public final fun getTriangleIndex ()Ljava/lang/Integer;
 	public final fun getVerticalM ()Ljava/lang/Double;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/PseudoNormalSignedDistance {
+	public fun <init> (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/lang/Double;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;Ljava/lang/Double;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun distance (Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;D)Lio/github/pennstatecs/geokit/models/analysis/SignedSurfaceDistance;
+	public final fun getIndex ()Lio/github/pennstatecs/geokit/models/spatial/MeshSpatialIndex;
+	public final fun getReport ()Lio/github/pennstatecs/geokit/models/analysis/MeshTopologyReport;
+	public final fun getWeldToleranceM ()Ljava/lang/Double;
+	public final fun isSupported ()Z
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/SignUnavailableReason : java/lang/Enum {
+	public static final field ON_SURFACE Lio/github/pennstatecs/geokit/models/analysis/SignUnavailableReason;
+	public static final field TANGENTIAL Lio/github/pennstatecs/geokit/models/analysis/SignUnavailableReason;
+	public static final field UNSUPPORTED_TOPOLOGY Lio/github/pennstatecs/geokit/models/analysis/SignUnavailableReason;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/models/analysis/SignUnavailableReason;
+	public static fun values ()[Lio/github/pennstatecs/geokit/models/analysis/SignUnavailableReason;
+}
+
+public final class io/github/pennstatecs/geokit/models/analysis/SignedSurfaceDistance {
+	public final fun getClosest ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getDistance ()D
+	public final fun getFeature ()Lio/github/pennstatecs/geokit/models/analysis/ClosestFeature;
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/models/mesh/MeshPoint;
+	public final fun getSignedDistance ()Ljava/lang/Double;
+	public final fun getTriangleIndex ()I
+	public final fun getUnavailable ()Lio/github/pennstatecs/geokit/models/analysis/SignUnavailableReason;
 }
 
 public final class io/github/pennstatecs/geokit/models/analysis/SurfaceComparison {
