@@ -218,14 +218,7 @@ public object ControlGeometryAssessment {
         val vertical = sqrt(max(0.0, cov[8]))
 
         // Nearest neighbours, duplicates and clusters (unweighted spatial description).
-        val nearest = DoubleArray(fit.size) { Double.POSITIVE_INFINITY }
-        var extent = 0.0
-        for (i in fit.indices) for (j in i + 1 until fit.size) {
-            val d = distance(centred[i], centred[j])
-            if (d < nearest[i]) nearest[i] = d
-            if (d < nearest[j]) nearest[j] = d
-            if (d > extent) extent = d
-        }
+        val (nearest, extent) = neighbours(centred)
         val duplicates = fit.indices.filter { nearest[it] == 0.0 }.map { fit[it].id }
         if (duplicates.isNotEmpty()) findings += Finding(FindingType.DUPLICATE_COORDINATES, duplicates)
         val clustered = if (extent > 0.0)
@@ -238,22 +231,9 @@ public object ControlGeometryAssessment {
         val enough = fit.size >= model.minimumControls
         val redundancy = 3 * fit.size - p
         val scaleH = if (rhoH > 0.0) rho / rhoH else 0.0
-        fun design(u: DoubleArray): Array<DoubleArray> = Array(3) { row ->
-            DoubleArray(p) { col ->
-                when {
-                    col < 3 -> if (col == row) 1.0 else 0.0
-                    model == Model.HEADING -> when (row) { 0 -> -u[1] * scaleH; 1 -> u[0] * scaleH; else -> 0.0 }
-                    col < 6 -> skewColumn(u, row, col - 3)
-                    else -> u[row]
-                }
-            }
-        }
+        fun design(u: DoubleArray) = design(model, u, scaleH)
         val units = if (rho > 0.0) centred.map { c -> DoubleArray(3) { c[it] / rho } } else centred.map { DoubleArray(3) }
-        val n = DoubleArray(p * p)
-        for (i in fit.indices) {
-            val a = design(units[i])
-            for (r in 0 until p) for (s in 0 until p) n[r * p + s] += omega[i] * (0..2).sumOf { a[it][r] * a[it][s] }
-        }
+        val n = information(model, units, omega, scaleH)
         val (eigenvalues, vectors) = symmetricEigen(n, p)
         val lmax = eigenvalues.first()
         val lmin = eigenvalues.last()
@@ -266,10 +246,7 @@ public object ControlGeometryAssessment {
             val r = k / p; val s = k % p
             (0 until p).sumOf { e -> vectors[r * p + e] * vectors[s * p + e] / eigenvalues[e] }
         }
-        fun projected(a: Array<DoubleArray>, inv: DoubleArray) = DoubleArray(9) { k ->
-            val r = k / 3; val s = k % 3
-            (0 until p).sumOf { x -> (0 until p).sumOf { y -> a[r][x] * inv[x * p + y] * a[s][y] } }
-        }
+        fun projected(a: Array<DoubleArray>, inv: DoubleArray) = projected(a, inv, p)
         fun amplification(point: CalibrationPoint): Double? {
             val inv = inverse ?: return null
             if (!(rho > 0.0)) return 1.0
@@ -397,6 +374,73 @@ public object ControlGeometryAssessment {
             findings, advice.map { (type, ids) -> Recommendation(type, ids) })
     }
 
+    // Kept out of [assess] so that each piece stays small enough for the JIT to compile: one large method containing
+    // all of them ran interpreted on HotSpot (measured 4-7x slower).
+
+    /** Nearest-neighbour distance per point and the largest pairwise distance. O(n²): squared distances on primitive
+     * arrays with one sqrt per point; a pair whose squared distance overflows or underflows is measured exactly. */
+    private fun neighbours(centred: List<DoubleArray>): Pair<DoubleArray, Double> {
+        val size = centred.size
+        val xs = DoubleArray(size) { centred[it][0] }
+        val ys = DoubleArray(size) { centred[it][1] }
+        val zs = DoubleArray(size) { centred[it][2] }
+        val nearestSq = DoubleArray(size) { Double.POSITIVE_INFINITY }
+        val nearestExact = DoubleArray(size) { Double.POSITIVE_INFINITY }
+        var extentSq = 0.0
+        var extentExact = 0.0
+        for (i in 0 until size) {
+            val xi = xs[i]; val yi = ys[i]; val zi = zs[i]
+            for (j in i + 1 until size) {
+                val dx = xi - xs[j]; val dy = yi - ys[j]; val dz = zi - zs[j]
+                val d2 = dx * dx + dy * dy + dz * dz
+                if (d2 >= 1e-280 && d2 < Double.POSITIVE_INFINITY) {
+                    if (d2 < nearestSq[i]) nearestSq[i] = d2
+                    if (d2 < nearestSq[j]) nearestSq[j] = d2
+                    if (d2 > extentSq) extentSq = d2
+                } else {
+                    val d = euclidean(dx, dy, dz)
+                    if (d < nearestExact[i]) nearestExact[i] = d
+                    if (d < nearestExact[j]) nearestExact[j] = d
+                    if (d > extentExact) extentExact = d
+                }
+            }
+        }
+        val nearest = DoubleArray(size) { minOf(nearestExact[it], sqrt(nearestSq[it])) }
+        return nearest to max(extentExact, sqrt(extentSq))
+    }
+
+    private fun design(model: Model, u: DoubleArray, scaleH: Double): Array<DoubleArray> {
+        val p = model.parameterCount
+        return Array(3) { row ->
+            DoubleArray(p) { col ->
+                when {
+                    col < 3 -> if (col == row) 1.0 else 0.0
+                    model == Model.HEADING -> when (row) { 0 -> -u[1] * scaleH; 1 -> u[0] * scaleH; else -> 0.0 }
+                    col < 6 -> skewColumn(u, row, col - 3)
+                    else -> u[row]
+                }
+            }
+        }
+    }
+
+    private fun information(model: Model, units: List<DoubleArray>, omega: DoubleArray, scaleH: Double): DoubleArray {
+        val p = model.parameterCount
+        val n = DoubleArray(p * p)
+        for (i in units.indices) {
+            val a = design(model, units[i], scaleH)
+            for (r in 0 until p) for (s in 0 until p) n[r * p + s] += omega[i] * (a[0][r] * a[0][s] + a[1][r] * a[1][s] + a[2][r] * a[2][s])
+        }
+        return n
+    }
+
+    /** A N⁻¹ Aᵀ (3×3, row-major) for a 3×p design block. */
+    private fun projected(a: Array<DoubleArray>, inv: DoubleArray, p: Int) = DoubleArray(9) { k ->
+        val r = k / 3; val s = k % 3
+        var sum = 0.0
+        for (x in 0 until p) for (y in 0 until p) sum += a[r][x] * inv[x * p + y] * a[s][y]
+        sum
+    }
+
     /** Column c of −[u]×, row r. −[u]× δθ = δθ × u gives the displacement of u under a small rotation δθ. */
     private fun skewColumn(u: DoubleArray, r: Int, c: Int): Double {
         // [u]× = [[0,-u2,u1],[u2,0,-u0],[-u1,u0,0]]
@@ -406,13 +450,21 @@ public object ControlGeometryAssessment {
         return -m
     }
 
-    private fun distance(a: DoubleArray, b: DoubleArray) = hypot(hypot(a[0] - b[0], a[1] - b[1]), a[2] - b[2])
     private fun magnitude(points: List<ControlPoint>) =
         max(1.0, points.maxOf { maxOf(abs(it.source.eastM), abs(it.source.northM), abs(it.source.upM)) }) * 1e-4
 }
 
 /** Cyclic Jacobi eigen-decomposition of a small symmetric row-major n×n matrix. Eigenvalues descending; eigenvector e
  * is column e of the returned row-major matrix. Deterministic. */
+/**
+ * Euclidean norm. Plain sqrt of the sum of squares is several times faster than nested [hypot] on the JVM and matters in
+ * O(n²) neighbour searches; it can lose accuracy only when squares overflow or underflow, where [hypot] is used instead.
+ */
+internal fun euclidean(dx: Double, dy: Double, dz: Double): Double {
+    val squares = dx * dx + dy * dy + dz * dz
+    return if (squares.isFinite() && squares > 1e-280) sqrt(squares) else hypot(hypot(dx, dy), dz)
+}
+
 internal fun symmetricEigen(input: DoubleArray, n: Int): Pair<DoubleArray, DoubleArray> {
     require(input.size == n * n && input.all(Double::isFinite))
     val scale = input.maxOf { abs(it) }

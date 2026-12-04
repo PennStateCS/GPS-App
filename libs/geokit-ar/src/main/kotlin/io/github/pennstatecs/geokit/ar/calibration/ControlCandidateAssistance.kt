@@ -1,6 +1,5 @@
 package io.github.pennstatecs.geokit.ar.calibration
 
-import kotlin.math.hypot
 import kotlin.math.ln
 
 /**
@@ -141,5 +140,5 @@ public object ControlCandidateAssistance {
     }
 
     private fun distance(a: CalibrationPoint, b: CalibrationPoint) =
-        hypot(hypot(a.eastM - b.eastM, a.northM - b.northM), a.upM - b.upM)
+        euclidean(a.eastM - b.eastM, a.northM - b.northM, a.upM - b.upM)
 }

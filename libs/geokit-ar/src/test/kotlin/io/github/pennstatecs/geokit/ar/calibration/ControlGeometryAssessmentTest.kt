@@ -257,6 +257,24 @@ class ControlGeometryAssessmentTest {
 
     /** Uncentred, unnormalized reference: rotation about the first control, translation at that control, explicit
      * 3n × p design and Gauss–Jordan inverse of AᵀWA. Returns ωᵢ-weighted diagonal hat blocks Aᵢ (AᵀWA)⁻¹ Aᵢᵀ wᵢ. */
+    @Test fun `neighbour distances match an exact reference at ordinary and underflowing scales`() {
+        // At 1e-150 m the squared distances underflow, which exercises the exact fallback path.
+        for (scale in listOf(1.0, 1e-150)) {
+            val r = Random(11)
+            val pts = (0 until 60).map {
+                p(r.nextDouble(-40.0, 40.0) * scale, r.nextDouble(-40.0, 40.0) * scale, r.nextDouble(-2.0, 2.0) * scale)
+            } + listOf(p(3.0 * scale, 4.0 * scale), p(3.0 * scale, 4.0 * scale))
+            val a = ControlGeometryAssessment.assess(Model.TRANSLATION, controls(*pts.toTypedArray()))
+            for ((i, q) in pts.withIndex()) {
+                val expected = pts.indices.filter { it != i }.minOf { j ->
+                    val o = pts[j]; Math.hypot(Math.hypot(q.eastM - o.eastM, q.northM - o.northM), q.upM - o.upM) }
+                val got = a.influence[i].nearestNeighbourM!!
+                if (expected == 0.0) assertEquals(0.0, got, 0.0) else assertEquals(1.0, got / expected, 1e-12)
+            }
+            assertEquals(listOf("f60", "f61"), a.findings.single { it.type == FindingType.DUPLICATE_COORDINATES }.ids)
+        }
+    }
+
     private fun referenceHatBlocks(model: Model, pts: List<ControlPoint>): List<DoubleArray> {
         val o = pts.first().source
         val pc = model.parameterCount

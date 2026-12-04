@@ -56,7 +56,7 @@ storage work. The source and `docs/validation/ar-phase2-finalization-official-va
 | Provenance auditing | 8 | Completed and verified | `RegistrationProvenanceImpact` in the revision audit | PR #49 CI | `5093555` |
 | Candidate assistance | 9 | Completed and verified | GeoKit ranking + app suggestions dialog | GeoKit local; app via PR #49 CI | `60fec5c`, `d1ef86b` |
 | Model footprint in diagnostics and suggestions | 4/9 | Completed and verified | Bounding-box corners from `ModelCoordinateResolution` | GeoKit local (ar 250, consumer 34); PR #49 CI | `c0087b6` |
-| Performance review | 10 | Deferred | No measured hotspot | — | — |
+| Performance review | 10 | Completed and verified | `ControlGeometryAssessment` split for JIT compilation; faster neighbour search | Local GeoKit, ABI, consumer; timings below | this update |
 
 ## Engineering decisions
 
@@ -158,6 +158,30 @@ placement transaction payload encode only an ENU translation plus yaw. `Registra
 Rotation must not be stored as Euler deltas. This is a data-integrity-sensitive change that cannot be validated
 without Android builds here and would need device checks. It was deferred rather than shipped as a partial mode. The
 GeoKit solvers, geometry assessment and comparison are ready for it.
+
+### Performance of geometry assessment and candidate ranking
+
+Candidate ranking re-runs the full geometry assessment once per candidate, on a background dispatcher in the app.
+It was measured on desktop HotSpot (JDK 21, same container), heading model with an 8-corner footprint and 3 checks,
+random controls in a 100 m square. The figures are medians of three runs after two warm-up runs. These are
+desktop-JVM timings, not device measurements; a tablet will be slower.
+
+| Fit controls | Candidates | Rank before | Rank after | One assessment before | After |
+|---|---|---|---|---|---|
+| 5 | 200 | 41 ms | 22 ms | 0.24 ms | 0.12 ms |
+| 20 | 200 | 68 ms | 38 ms | 0.30 ms | 0.15 ms |
+| 100 | 200 | 358 ms | 102 ms | 1.5 ms | 0.73 ms |
+| 500 | 200 | 3.45 s | 0.57 s | 18 ms | 2.8 ms |
+| 500 | 1000 | 16.2 s | 2.4 s | — | — |
+
+A stack-sampling profile put 75 % of the time in the O(n²) nearest-neighbour loop. Replacing nested `hypot` with a
+square root of summed squares gained only about 20 %. A run with HotSpot's huge-method limit disabled was 4–7×
+faster, which showed that most of `assess` was not being compiled: it inlined every local helper into one very
+large method. The neighbour search, information matrix, design block and projection are now private functions. The
+neighbour search compares squared distances on primitive arrays, takes one square root per point, and falls back to
+an exact distance for any pair whose squared distance overflows or underflows. Results are unchanged: all existing
+tests pass, and a new test compares neighbour distances with an exact reference at 1 m and 1e-150 m scales. ART also
+declines to optimize very large methods, so the split should help on devices; that has not been measured.
 
 ## Numerical verification
 
