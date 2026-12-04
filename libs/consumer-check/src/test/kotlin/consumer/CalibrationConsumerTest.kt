@@ -45,4 +45,14 @@ class CalibrationConsumerTest {
         val line=(0..3).map{ControlPoint("l$it",CalibrationPoint(it*10.0,0.0,0.0),CalibrationPoint(it*10.0,1.0,0.0))}
         assertTrue(RigidCalibrationDiagnostics.rotationObservability(line).rankDeficient)
     }
+    @Test fun publishedSimilarityKeepsScaleExplicitAndEvaluatesSeparateChecks() {
+        fun pair(id: String, x: Double, y: Double, z: Double) = ControlPoint(id,
+            CalibrationPoint(x, y, z), CalibrationPoint(5.0 - 2.0*y, 7.0 + 2.0*x, 2.0*z))
+        val fit = SimilarityCalibration.fit(listOf(pair("a",0.0,0.0,0.0),
+            pair("b",2.0,0.0,0.0), pair("c",0.0,3.0,0.0)), .95, 1.05)
+        assertTrue(fit.scaleOutsideRange)
+        assertEquals(2.0, fit.transform.scale, 1e-12)
+        assertEquals(0.0, SimilarityCalibration.evaluate(fit.transform,
+            listOf(pair("check",3.0,2.0,8.0))).maxSpatialM, 1e-11)
+    }
 }
