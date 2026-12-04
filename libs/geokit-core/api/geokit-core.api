@@ -2991,6 +2991,36 @@ public final class io/github/pennstatecs/geokit/survey/AlignmentStationOffset {
 	public final fun isUnique ()Z
 }
 
+public final class io/github/pennstatecs/geokit/survey/AngularDeviation {
+	public final fun getDeviationDeg ()D
+	public final fun getLinearDeviationM ()D
+	public final fun getOverLengthM ()D
+	public final fun within (D)Z
+}
+
+public final class io/github/pennstatecs/geokit/survey/ConstructionChecks {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/ConstructionChecks;
+	public final fun horizontality (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;D)Lio/github/pennstatecs/geokit/survey/AngularDeviation;
+	public static synthetic fun horizontality$default (Lio/github/pennstatecs/geokit/survey/ConstructionChecks;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/AngularDeviation;
+	public final fun levelness (Ljava/util/List;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/survey/Levelness;
+	public static synthetic fun levelness$default (Lio/github/pennstatecs/geokit/survey/ConstructionChecks;Ljava/util/List;Lio/github/pennstatecs/geokit/geometry/Vector3;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/Levelness;
+	public final fun parallelism (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;D)Lio/github/pennstatecs/geokit/survey/AngularDeviation;
+	public static synthetic fun parallelism$default (Lio/github/pennstatecs/geokit/survey/ConstructionChecks;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/AngularDeviation;
+	public final fun perpendicularity (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;D)Lio/github/pennstatecs/geokit/survey/AngularDeviation;
+	public static synthetic fun perpendicularity$default (Lio/github/pennstatecs/geokit/survey/ConstructionChecks;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/AngularDeviation;
+	public final fun plumbness (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;D)Lio/github/pennstatecs/geokit/survey/AngularDeviation;
+	public static synthetic fun plumbness$default (Lio/github/pennstatecs/geokit/survey/ConstructionChecks;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/geometry/Vector3;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/AngularDeviation;
+}
+
+public final class io/github/pennstatecs/geokit/survey/Containment : java/lang/Enum {
+	public static final field BOUNDARY Lio/github/pennstatecs/geokit/survey/Containment;
+	public static final field INSIDE Lio/github/pennstatecs/geokit/survey/Containment;
+	public static final field OUTSIDE Lio/github/pennstatecs/geokit/survey/Containment;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/survey/Containment;
+	public static fun values ()[Lio/github/pennstatecs/geokit/survey/Containment;
+}
+
 public final class io/github/pennstatecs/geokit/survey/DifferentialLeveling {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/DifferentialLeveling;
 	public final fun adjust (DDLjava/util/List;Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;)Lio/github/pennstatecs/geokit/survey/LevelAdjustment;
@@ -3072,6 +3102,27 @@ public final class io/github/pennstatecs/geokit/survey/HorizontalElement$Line : 
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/pennstatecs/geokit/survey/IntersectionPoint {
+	public final fun getParameterA ()Ljava/lang/Double;
+	public final fun getParameterB ()Ljava/lang/Double;
+	public final fun getPoint ()Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
+}
+
+public final class io/github/pennstatecs/geokit/survey/IntersectionResult {
+	public final fun getPoints ()Ljava/util/List;
+	public final fun getTangent ()Z
+}
+
+public final class io/github/pennstatecs/geokit/survey/Intersections {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/Intersections;
+	public static final field RELATIVE_TOLERANCE D
+	public final fun bearingBearing (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;DLio/github/pennstatecs/geokit/survey/SurveyPoint2D;D)Lio/github/pennstatecs/geokit/survey/IntersectionResult;
+	public final fun bearingDistance (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;DLio/github/pennstatecs/geokit/survey/SurveyPoint2D;D)Lio/github/pennstatecs/geokit/survey/IntersectionResult;
+	public final fun distanceDistance (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;DLio/github/pennstatecs/geokit/survey/SurveyPoint2D;D)Lio/github/pennstatecs/geokit/survey/IntersectionResult;
+	public final fun fromPolar (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;DD)Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
+	public final fun toPolar (Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;)Lkotlin/Pair;
+}
+
 public final class io/github/pennstatecs/geokit/survey/LevelAdjustment {
 	public final fun getClosure ()Lio/github/pennstatecs/geokit/survey/LevelClosure;
 	public final fun getMethod ()Lio/github/pennstatecs/geokit/survey/LevelAdjustmentMethod;
@@ -3099,6 +3150,23 @@ public final class io/github/pennstatecs/geokit/survey/LevelSection {
 	public final fun getForesightM ()D
 	public final fun getObservedRiseM ()D
 	public final fun getRouteLengthM ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/Levelness {
+	public final fun getDownhillBearingDeg ()Ljava/lang/Double;
+	public final fun getFlatnessMaxM ()D
+	public final fun getFlatnessRmsM ()D
+	public final fun getHeightRangeM ()D
+	public final fun getTiltDeg ()D
+}
+
+public final class io/github/pennstatecs/geokit/survey/PlanarPolygons {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/survey/PlanarPolygons;
+	public final fun centroid (Ljava/util/List;)Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;
+	public final fun contains (Ljava/util/List;Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;D)Lio/github/pennstatecs/geokit/survey/Containment;
+	public static synthetic fun contains$default (Lio/github/pennstatecs/geokit/survey/PlanarPolygons;Ljava/util/List;Lio/github/pennstatecs/geokit/survey/SurveyPoint2D;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/survey/Containment;
+	public final fun convexHull (Ljava/util/List;)Ljava/util/List;
+	public final fun isSimple (Ljava/util/List;)Z
 }
 
 public final class io/github/pennstatecs/geokit/survey/PolylineAlignment {
