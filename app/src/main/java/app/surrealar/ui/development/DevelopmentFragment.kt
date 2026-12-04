@@ -440,6 +440,23 @@ class DevelopmentFragment : BaseTwoPaneFragment() {
                 }
             }
             deviceInfoTableContainer.addView(healthBtn)
+            deviceInfoTableContainer.addView(Button(ctx).apply {
+                text = "Inspect Registration Storage"
+                setOnClickListener { button ->
+                    button.isEnabled = false
+                    categoryScope.launch {
+                        try {
+                            val report = dataHealthChecker.registrationStorage(ctx.applicationContext)
+                            if (view.isAttachedToWindow) MaterialAlertDialogBuilder(ctx)
+                                .setTitle("Registration storage")
+                                .setMessage(report).setPositiveButton("Close",null).show()
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) {
+                            if (view.isAttachedToWindow) Snackbar.make(view,"Registration inventory unavailable",Snackbar.LENGTH_SHORT).show()
+                        } finally { button.isEnabled = true }
+                    }
+                }
+            })
         }
 
         return view

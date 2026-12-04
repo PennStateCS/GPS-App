@@ -73,6 +73,18 @@ class DataHealthChecker @Inject constructor(
         analyze(coordinateDao.getAllCoordinatesList(), modelDao.getAllModelsList())
     }
 
+    /** Read-only advisory inventory; absent ownership is not permission to delete audit evidence. */
+    suspend fun registrationStorage(context: android.content.Context): String = withContext(Dispatchers.IO) {
+        val points = coordinateDao.getAllCoordinatesList()
+        val modelIds = modelDao.getAllModelsList().mapTo(HashSet()) { it.id }
+        val owners = points.associate { point ->
+            app.surrealar.ui.openinar.RegistrationStorageInventory.ownerKey(point.id) to
+                (CoordinateModelLink.resolveModelId(point.modelId,point.icon)?.let { it in modelIds } == true)
+        }
+        app.surrealar.ui.openinar.RegistrationStorageInventory.scan(context.noBackupFilesDir,owners)
+            .format(coordinateDao.countPlacementSaveReceipts())
+    }
+
     /**
      * Pure, read-only analysis over already-loaded records. Extracted from [check] so it can be
      * unit-tested without DAOs. Touches the filesystem only to check model file/thumbnail existence.

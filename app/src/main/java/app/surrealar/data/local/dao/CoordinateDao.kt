@@ -56,6 +56,9 @@ interface CoordinateDao {
     @Query("SELECT * FROM placement_save_receipts WHERE operationId = :operationId LIMIT 1")
     suspend fun placementSaveReceipt(operationId: String): PlacementSaveReceipt?
 
+    @Query("SELECT COUNT(*) FROM placement_save_receipts")
+    suspend fun countPlacementSaveReceipts(): Long
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPlacementSaveReceipt(receipt: PlacementSaveReceipt)
 
