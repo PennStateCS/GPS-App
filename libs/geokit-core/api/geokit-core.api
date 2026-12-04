@@ -2130,10 +2130,53 @@ public final class io/github/pennstatecs/geokit/georef/GeoreferenceAuthority : j
 	public static fun values ()[Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;
 }
 
+public final class io/github/pennstatecs/geokit/georef/GeoreferenceIssue {
+	public fun <init> (Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;Lio/github/pennstatecs/geokit/georef/ValidationSeverity;Ljava/lang/String;)V
+	public final fun getCode ()Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getSeverity ()Lio/github/pennstatecs/geokit/georef/ValidationSeverity;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/GeoreferenceIssueCode : java/lang/Enum {
+	public static final field EPOCH_MISSING Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field EXTENT_EXCEEDS_LOCAL_APPROXIMATION Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field FRAME_MISMATCH Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field GRID_MODEL_SCALED Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field GROUND_SCALE_INCONSISTENT Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field LOCAL_VERTICAL_DATUM Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field NOT_AUTHORITATIVE Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field NO_GEODETIC_RELATION Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field NO_PROJECTION Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field NO_PROJECTION_INVERSE Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field ORIGIN_OUTSIDE_ZONE Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field ORTHOMETRIC_HEIGHTS Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field PROJECTION_INVALID_AT_ORIGIN Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static final field UNKNOWN_CRS Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+	public static fun values ()[Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;
+}
+
 public final class io/github/pennstatecs/geokit/georef/GeoreferenceProvenance {
 	public fun <init> (Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;Ljava/lang/String;)V
 	public final fun getAuthority ()Lio/github/pennstatecs/geokit/georef/GeoreferenceAuthority;
 	public final fun getSource ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/GeoreferenceValidation {
+	public static final field GROUND_SCALE_TOLERANCE D
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/georef/GeoreferenceValidation;
+	public final fun validate (Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing;Lio/github/pennstatecs/geokit/geometry/Box3;Ljava/lang/String;DLio/github/pennstatecs/geokit/projection/ElevationScaling;)Lio/github/pennstatecs/geokit/georef/GeoreferenceValidationResult;
+	public static synthetic fun validate$default (Lio/github/pennstatecs/geokit/georef/GeoreferenceValidation;Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing;Lio/github/pennstatecs/geokit/geometry/Box3;Ljava/lang/String;DLio/github/pennstatecs/geokit/projection/ElevationScaling;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/georef/GeoreferenceValidationResult;
+}
+
+public final class io/github/pennstatecs/geokit/georef/GeoreferenceValidationResult {
+	public final fun getHasErrors ()Z
+	public final fun getIssues ()Ljava/util/List;
+	public final fun getPlan ()Lio/github/pennstatecs/geokit/georef/PlacementPlan;
+	public final fun has (Lio/github/pennstatecs/geokit/georef/GeoreferenceIssueCode;)Z
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/pennstatecs/geokit/georef/IfcGeoreferenceMapping {
@@ -2297,6 +2340,43 @@ public final class io/github/pennstatecs/geokit/georef/ModelPlacementPipeline$Co
 	public static synthetic fun of$default (Lio/github/pennstatecs/geokit/georef/ModelPlacementPipeline$Companion;Lio/github/pennstatecs/geokit/georef/ModelGeoreferencing;Lio/github/pennstatecs/geokit/georef/TargetPosition;Lio/github/pennstatecs/geokit/geometry/Affine3;Lio/github/pennstatecs/geokit/geometry/PivotAdjustment;Lio/github/pennstatecs/geokit/geometry/RigidTransform3;Lio/github/pennstatecs/geokit/geometry/Affine3;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/georef/ModelPlacementPipeline;
 }
 
+public abstract class io/github/pennstatecs/geokit/georef/PlacementPlan {
+}
+
+public final class io/github/pennstatecs/geokit/georef/PlacementPlan$ControlRegistrationRequired : io/github/pennstatecs/geokit/georef/PlacementPlan {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getReason ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/PlacementPlan$LocalApproximation : io/github/pennstatecs/geokit/georef/PlacementPlan {
+	public final fun getApproximation ()Lio/github/pennstatecs/geokit/projection/GridLocalApproximation;
+	public final fun getDistortion ()Lio/github/pennstatecs/geokit/projection/ExtentDistortionReport;
+	public final fun getModelToEnu ()Lio/github/pennstatecs/geokit/geometry/Affine3;
+	public final fun getReference ()Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun getSimilarity ()Lio/github/pennstatecs/geokit/geometry/SimilarityTransform3;
+	public final fun getSimilarityExtraErrorM ()D
+	public final fun getToleranceM ()D
+	public final fun isSimilarity ()Z
+}
+
+public final class io/github/pennstatecs/geokit/georef/PlacementPlan$PerPointProjection : io/github/pennstatecs/geokit/georef/PlacementPlan {
+	public fun <init> (Lio/github/pennstatecs/geokit/projection/GridLocalApproximation;Lio/github/pennstatecs/geokit/projection/ExtentDistortionReport;D)V
+	public final fun getApproximation ()Lio/github/pennstatecs/geokit/projection/GridLocalApproximation;
+	public final fun getDistortion ()Lio/github/pennstatecs/geokit/projection/ExtentDistortionReport;
+	public final fun getToleranceM ()D
+}
+
+public final class io/github/pennstatecs/geokit/georef/PlacementPlan$TangentPlane : io/github/pennstatecs/geokit/georef/PlacementPlan {
+	public fun <init> (Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;Lio/github/pennstatecs/geokit/geometry/Affine3;)V
+	public final fun getModelToEnu ()Lio/github/pennstatecs/geokit/geometry/Affine3;
+	public final fun getOrigin ()Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+}
+
+public final class io/github/pennstatecs/geokit/georef/PlacementPlan$Unavailable : io/github/pennstatecs/geokit/georef/PlacementPlan {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun getReason ()Ljava/lang/String;
+}
+
 public final class io/github/pennstatecs/geokit/georef/PlacementStage {
 	public fun <init> (Ljava/lang/String;Lio/github/pennstatecs/geokit/georef/PlacementStageRole;Lio/github/pennstatecs/geokit/geometry/Affine3;)V
 	public final fun getKind ()Lio/github/pennstatecs/geokit/georef/PlacementStageKind;
@@ -2346,6 +2426,15 @@ public final class io/github/pennstatecs/geokit/georef/TargetPosition {
 	public final fun getY ()D
 	public final fun getZ ()D
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/georef/ValidationSeverity : java/lang/Enum {
+	public static final field ERROR Lio/github/pennstatecs/geokit/georef/ValidationSeverity;
+	public static final field INFO Lio/github/pennstatecs/geokit/georef/ValidationSeverity;
+	public static final field WARNING Lio/github/pennstatecs/geokit/georef/ValidationSeverity;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/georef/ValidationSeverity;
+	public static fun values ()[Lio/github/pennstatecs/geokit/georef/ValidationSeverity;
 }
 
 public abstract class io/github/pennstatecs/geokit/georef/VerticalReference {
@@ -2631,6 +2720,37 @@ public final class io/github/pennstatecs/geokit/local/LocalEnu {
 	public static synthetic fun toGeodetic$default (Lio/github/pennstatecs/geokit/local/LocalEnu;DDDILjava/lang/Object;)Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
 }
 
+public final class io/github/pennstatecs/geokit/projection/ElevationScaling : java/lang/Enum {
+	public static final field ANISOTROPIC Lio/github/pennstatecs/geokit/projection/ElevationScaling;
+	public static final field GAUSSIAN_MEAN_RADIUS Lio/github/pennstatecs/geokit/projection/ElevationScaling;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/projection/ElevationScaling;
+	public static fun values ()[Lio/github/pennstatecs/geokit/projection/ElevationScaling;
+}
+
+public final class io/github/pennstatecs/geokit/projection/ExtentDistortion {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/projection/ExtentDistortion;
+	public final fun analyse (Lio/github/pennstatecs/geokit/projection/GridLocalApproximation;Ljava/util/List;)Lio/github/pennstatecs/geokit/projection/ExtentDistortionReport;
+	public final fun analyseSquare (Lio/github/pennstatecs/geokit/projection/GridLocalApproximation;DILjava/util/List;)Lio/github/pennstatecs/geokit/projection/ExtentDistortionReport;
+	public static synthetic fun analyseSquare$default (Lio/github/pennstatecs/geokit/projection/ExtentDistortion;Lio/github/pennstatecs/geokit/projection/GridLocalApproximation;DILjava/util/List;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/projection/ExtentDistortionReport;
+}
+
+public final class io/github/pennstatecs/geokit/projection/ExtentDistortionReport {
+	public final fun getConvergenceRangeDeg ()D
+	public final fun getCurvatureDropEstimateM ()D
+	public final fun getElevationFactorRangePpm ()D
+	public final fun getMaxErrorM ()D
+	public final fun getMaxHorizontalErrorM ()D
+	public final fun getMaxRadiusM ()D
+	public final fun getMaxVerticalErrorM ()D
+	public final fun getPointScaleRangePpm ()D
+	public final fun getRmsHorizontalErrorM ()D
+	public final fun getSampleCount ()I
+	public final fun getWorstPoint ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun localApproximationSufficient (D)Z
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class io/github/pennstatecs/geokit/projection/GridGroundScale {
 	public static final field Companion Lio/github/pennstatecs/geokit/projection/GridGroundScale$Companion;
 	public fun <init> (DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)V
@@ -2649,6 +2769,25 @@ public final class io/github/pennstatecs/geokit/projection/GridGroundScale {
 public final class io/github/pennstatecs/geokit/projection/GridGroundScale$Companion {
 	public final fun at (Lio/github/pennstatecs/geokit/projection/SpcsProjection;DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;)Lio/github/pennstatecs/geokit/projection/GridGroundScale;
 	public static synthetic fun at$default (Lio/github/pennstatecs/geokit/projection/GridGroundScale$Companion;Lio/github/pennstatecs/geokit/projection/SpcsProjection;DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/projection/GridGroundScale;
+}
+
+public final class io/github/pennstatecs/geokit/projection/GridLocalApproximation {
+	public fun <init> (Lio/github/pennstatecs/geokit/projection/SpcsProjection;DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/projection/ElevationScaling;)V
+	public synthetic fun <init> (Lio/github/pennstatecs/geokit/projection/SpcsProjection;DDDLio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;Lio/github/pennstatecs/geokit/projection/ElevationScaling;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun approximateEnu (DDD)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun error (DDD)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun exactEnu (DDD)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getConvergenceRad ()D
+	public final fun getDistortion ()Lio/github/pennstatecs/geokit/projection/ProjectionDistortion;
+	public final fun getElevationScaling ()Lio/github/pennstatecs/geokit/projection/ElevationScaling;
+	public final fun getEllipsoid ()Lio/github/pennstatecs/geokit/ellipsoid/Ellipsoid;
+	public final fun getProjection ()Lio/github/pennstatecs/geokit/projection/SpcsProjection;
+	public final fun getReference ()Lio/github/pennstatecs/geokit/ellipsoid/GeodeticPosition;
+	public final fun getReferenceEastM ()D
+	public final fun getReferenceHeightM ()D
+	public final fun getReferenceNorthM ()D
+	public final fun getScale ()Lio/github/pennstatecs/geokit/projection/GridGroundScale;
+	public final fun localAffine ()Lio/github/pennstatecs/geokit/geometry/Affine3;
 }
 
 public final class io/github/pennstatecs/geokit/projection/HomA : io/github/pennstatecs/geokit/projection/SpcsProjection {
