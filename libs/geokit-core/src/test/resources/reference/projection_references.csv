@@ -1,0 +1,12 @@
+# Projection and geocentric reference values with provenance. One row per check.
+# source_kind: AUTHORITATIVE_SERVICE (agency tool output), AUTHORITATIVE_PUBLISHED (agency-published table),
+#   INDEPENDENT_IMPLEMENTATION (another library; agreement shows consistency, not authority).
+# access: when and how the value was obtained. "not re-accessed" means the value was copied from earlier recorded
+#   work in this repository and was not fetched again; Iteration 2 (2026-12-04) could not reach geodesy.noaa.gov.
+# Inputs are NAD83(2011) geodetic latitude/longitude in decimal degrees and ellipsoid height in metres.
+# Outputs: kind=grid gives easting,northing (metres); kind=ecef gives X,Y,Z (metres). Tolerance is per component.
+id,source,source_kind,access,crs,ellipsoid,method,lat,lon,h_m,kind,out1,out2,out3,tolerance_m,notes
+NCAT-SPCS83-3701,NGS NCAT,AUTHORITATIVE_SERVICE,captured 2026-11-19 (recorded in repository tests); not re-accessed,EPSG:6562 SPCS83 Pennsylvania North (m),GRS80,LCC 2SP,41.3477,-76.0226,390,grid,744552.966,132599.685,,0.001,NCAT prints mm; also ftUS 2442754.191/435037.467
+NCAT-SPCS83-3702,NGS NCAT,AUTHORITATIVE_SERVICE,captured 2026-11-19 (recorded in repository tests); not re-accessed,EPSG:6564 SPCS83 Pennsylvania South (m),GRS80,LCC 2SP,39.9526,-75.1652,0,grid,820846.396,71992.354,,0.001,
+NCAT-UTM18N,NGS NCAT,AUTHORITATIVE_SERVICE,captured 2026-11-19 (recorded in repository tests); not re-accessed,UTM zone 18N on NAD83(2011),GRS80,TM (UTM),41.3477,-76.0226,390,grid,414450.726,4577860.600,,0.002,tolerance as recorded by the original test
+NCAT-ECEF,NGS NCAT,AUTHORITATIVE_SERVICE,captured 2026-11-19 (recorded in repository tests); not re-accessed,NAD83(2011) geocentric,GRS80,geodetic to ECEF,41.3477,-76.0226,390,ecef,1158291.825,-4653473.583,4191746.616,0.001,

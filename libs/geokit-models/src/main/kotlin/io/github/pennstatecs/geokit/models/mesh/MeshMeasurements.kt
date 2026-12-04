@@ -2,7 +2,8 @@ package io.github.pennstatecs.geokit.models.mesh
 
 import kotlin.math.*
 
-/** Index-based topology diagnostics. Coincident vertices with different indices are not welded.
+/** Index-based topology diagnostics. Coincident vertices with different indices are not welded; see
+ * [io.github.pennstatecs.geokit.models.analysis.MeshTopologyAnalysis] for optional welding, components and orientability.
  * Closed and consistently oriented is necessary, not sufficient, for a physical solid:
  * self-intersection, nested shells and vertex-manifoldness are not tested.
  */
