@@ -69,9 +69,10 @@ public class MeshTiling internal constructor(
 
     public companion object {
         public fun build(mesh: TriangleMesh, tileSizeM: Double, mode: TilingMode, gridOriginX: Double = 0.0, gridOriginY: Double = 0.0,
-                         maxTiles: Int = 1_000_000): MeshTiling {
+                         maxTiles: Int = 1_000_000, maxCellVisits: Long = 100_000_000L): MeshTiling {
             require(tileSizeM.isFinite() && tileSizeM > 0) { "Tile size must be positive" }
-            require(gridOriginX.isFinite() && gridOriginY.isFinite() && maxTiles > 0)
+            require(gridOriginX.isFinite() && gridOriginY.isFinite() && maxTiles > 0 && maxCellVisits > 0)
+            var visits = 0L
             val v = mesh.vertices(); val f = mesh.indices()
             fun cx(x: Double) = floor((x - gridOriginX) / tileSizeM)
             fun cy(y: Double) = floor((y - gridOriginY) / tileSizeM)
@@ -93,6 +94,10 @@ public class MeshTiling internal constructor(
                 val lx = minOf(v[3 * a], v[3 * b], v[3 * c]); val hx = maxOf(v[3 * a], v[3 * b], v[3 * c])
                 val ly = minOf(v[3 * a + 1], v[3 * b + 1], v[3 * c + 1]); val hy = maxOf(v[3 * a + 1], v[3 * b + 1], v[3 * c + 1])
                 val i0 = checkedInt(cx(lx)); val i1 = checkedInt(cx(hx)); val j0 = checkedInt(cy(ly)); val j1 = checkedInt(cy(hy))
+                // Every cell of the triangle's bounding box is clipped, even the empty ones of a long diagonal sliver, so
+                // bound the work before starting rather than relying on maxTiles (empty cells create no tile).
+                visits += (i1.toLong() - i0 + 1) * (j1.toLong() - j0 + 1)
+                require(visits <= maxCellVisits) { "Clipping would visit more than $maxCellVisits tile cells at tile size $tileSizeM m" }
                 for (i in i0..i1) for (j in j0..j1) {
                     var n = 3
                     for ((k, idx) in intArrayOf(a, b, c).withIndex()) { px[k] = v[3 * idx]; py[k] = v[3 * idx + 1]; pz[k] = v[3 * idx + 2] }

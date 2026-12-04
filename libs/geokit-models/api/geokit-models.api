@@ -1435,8 +1435,8 @@ public final class io/github/pennstatecs/geokit/models/spatial/MeshTiling {
 }
 
 public final class io/github/pennstatecs/geokit/models/spatial/MeshTiling$Companion {
-	public final fun build (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DLio/github/pennstatecs/geokit/models/spatial/TilingMode;DDI)Lio/github/pennstatecs/geokit/models/spatial/MeshTiling;
-	public static synthetic fun build$default (Lio/github/pennstatecs/geokit/models/spatial/MeshTiling$Companion;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DLio/github/pennstatecs/geokit/models/spatial/TilingMode;DDIILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/spatial/MeshTiling;
+	public final fun build (Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DLio/github/pennstatecs/geokit/models/spatial/TilingMode;DDIJ)Lio/github/pennstatecs/geokit/models/spatial/MeshTiling;
+	public static synthetic fun build$default (Lio/github/pennstatecs/geokit/models/spatial/MeshTiling$Companion;Lio/github/pennstatecs/geokit/models/mesh/TriangleMesh;DLio/github/pennstatecs/geokit/models/spatial/TilingMode;DDIJILjava/lang/Object;)Lio/github/pennstatecs/geokit/models/spatial/MeshTiling;
 }
 
 public final class io/github/pennstatecs/geokit/models/spatial/NearestMeshPoint {

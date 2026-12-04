@@ -79,4 +79,17 @@ class MeshTilingTest {
         assertThrows(IllegalArgumentException::class.java) { MeshTiling.build(mesh, 0.01, TilingMode.CLIP, maxTiles = 100) }
         assertThrows(IllegalArgumentException::class.java) { MeshTiling.build(mesh, 0.0, TilingMode.CLIP) }
     }
+
+    @Test fun clippingWorkIsBoundedForALongDiagonalSliver() {
+        // A 100 km diagonal sliver: its bounding box spans 10¹⁰ cells of 1 m but it touches only about 2·10⁵ of them.
+        // Without a work bound every empty box cell would be clipped (no tile is created, so maxTiles never triggers).
+        val sliver = TriangleMesh(doubleArrayOf(0.0, 0.0, 0.0, 100_000.0, 100_000.0, 0.0, 100_000.0, 100_000.001, 0.0), intArrayOf(0, 1, 2))
+        val start = System.nanoTime()
+        val e = assertThrows(IllegalArgumentException::class.java) { MeshTiling.build(sliver, 1.0, TilingMode.CLIP) }
+        assertTrue(e.message!!.contains("visit"))
+        assertTrue("took ${(System.nanoTime() - start) / 1e6} ms", System.nanoTime() - start < 5_000_000_000L)
+        // Centroid mode does no clipping and is unaffected; a coarse grid clips within budget.
+        assertEquals(1, MeshTiling.build(sliver, 1.0, TilingMode.BY_CENTROID).tiles.size)
+        assertTrue(MeshTiling.build(sliver, 1_000.0, TilingMode.CLIP).tiles.size in 100..300)
+    }
 }
