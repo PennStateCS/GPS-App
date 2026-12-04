@@ -50,13 +50,14 @@ storage work. The source and `docs/validation/ar-phase2-finalization-official-va
 | Control geometry assessment | 4 | Completed and verified | `ControlGeometryAssessment` | Local GeoKit, ABI, consumer | `ac6f463` |
 | Geometry guidance in app (existing modes) | 4/6 | Completed and verified | Report section + archive field | PR #49 CI | `89fba31` |
 | Advanced modes in app | 5 | Deferred | Architecture review below | — | — |
-| Verification report expansion | 6 | Implemented, awaiting CI | `RegistrationVerificationReport` over the archive record; algorithm version and build revision archived | App via PR #49 CI | `89fba31`, this update |
+| Verification report expansion | 6 | Completed and verified | `RegistrationVerificationReport` over the archive record; algorithm version and build revision archived | 5 Robolectric tests via PR #49 CI | `d65ce73`, `62d9451`, `5aa2888` |
 | Transform comparison (GeoKit) | 7 | Completed and verified | `TransformComparison` | Local GeoKit, consumer | `ba5ac0a` |
 | History comparison (app) | 7 | Completed and verified | `RegistrationRecordComparison` | PR #49 CI | `b9149d8` |
 | Provenance auditing | 8 | Completed and verified | `RegistrationProvenanceImpact` in the revision audit | PR #49 CI | `5093555` |
 | Candidate assistance | 9 | Completed and verified | GeoKit ranking + app suggestions dialog | GeoKit local; app via PR #49 CI | `60fec5c`, `d1ef86b` |
 | Model footprint in diagnostics and suggestions | 4/9 | Completed and verified | Bounding-box corners from `ModelCoordinateResolution` | GeoKit local (ar 250, consumer 34); PR #49 CI | `c0087b6` |
 | Performance review | 10 | Completed and verified | `ControlGeometryAssessment` split for JIT compilation; faster neighbour search | Local GeoKit, ABI, consumer; timings below; PR #49 CI | `adf8e05` |
+| GeoKit helper review (move reusable AR maths out of the app) | 10 | Completed and verified | `ScreenRay`, `CameraOptics`, `ArFrames.invert`/`cameraPosition`, `ControlPointCalibration.fitVertical`, `HeadingMath.normalize180` | GeoKit local, ABI, consumer; PR #49 CI | `13b275e` |
 
 ## Engineering decisions
 
@@ -259,6 +260,9 @@ the environment's network policy), so app compilation and tests rely on PR CI.
 | PR #49 CI run [47284155101](https://github.com/PennStateCS/GPS-App/actions/runs/47284155101) on `c0087b6` (adds model footprint) | Pass: same jobs |
 | PR #49 CI run [47285524166](https://github.com/PennStateCS/GPS-App/actions/runs/47285524166) on `5093555` (adds provenance impact) | Pass: same jobs |
 | PR #49 CI run [47289014155](https://github.com/PennStateCS/GPS-App/actions/runs/47289014155) on `35b5cdd` (adds performance changes) | Pass: same jobs |
+| PR #49 CI run [47349532813](https://github.com/PennStateCS/GPS-App/actions/runs/47349532813) on `d65ce73` (adds verification report) | Fail: Android app compile error (nullable call); fixed in `62d9451` |
+| PR #49 CI run [47350067132](https://github.com/PennStateCS/GPS-App/actions/runs/47350067132) on `62d9451` | Fail: one report test expected the wrong check-control label; test corrected in `5aa2888` |
+| PR #49 CI run [47351585011](https://github.com/PennStateCS/GPS-App/actions/runs/47351585011) on `13b275e` (adds report fixes and GeoKit helper moves) | Pass: same jobs |
 
 Release compilation, Room migration instrumentation and connected tests were not run in session 2.
 
