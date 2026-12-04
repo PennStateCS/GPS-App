@@ -23,6 +23,40 @@ public final class io/github/pennstatecs/geokit/accuracy/ConfidenceEllipsoidKt {
 	public static final fun confidenceEllipsoid (Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;D)Lio/github/pennstatecs/geokit/accuracy/ConfidenceEllipsoid;
 }
 
+public final class io/github/pennstatecs/geokit/accuracy/CovarianceAssessment {
+	public final fun eigenvalues ()[D
+	public final fun getDimension ()I
+	public final fun getRank ()Ljava/lang/Integer;
+	public final fun getReason ()Ljava/lang/String;
+	public final fun getRoundingNegative ()Z
+	public final fun getStatus ()Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public final fun getTolerance ()Ljava/lang/Double;
+	public final fun isValid ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/pennstatecs/geokit/accuracy/CovarianceStatus : java/lang/Enum {
+	public static final field INDEFINITE Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public static final field NON_FINITE Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public static final field NOT_SYMMETRIC Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public static final field POSITIVE_DEFINITE Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public static final field POSITIVE_SEMIDEFINITE Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public static final field UNDETERMINED Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public static final field WRONG_DIMENSION Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+	public static fun values ()[Lio/github/pennstatecs/geokit/accuracy/CovarianceStatus;
+}
+
+public final class io/github/pennstatecs/geokit/accuracy/CovarianceValidation {
+	public static final field DEFAULT_RELATIVE_TOLERANCE D
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/CovarianceValidation;
+	public final fun assess ([DID)Lio/github/pennstatecs/geokit/accuracy/CovarianceAssessment;
+	public static synthetic fun assess$default (Lio/github/pennstatecs/geokit/accuracy/CovarianceValidation;[DIDILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CovarianceAssessment;
+	public final fun requireValid ([DID)Lio/github/pennstatecs/geokit/accuracy/CovarianceAssessment;
+	public static synthetic fun requireValid$default (Lio/github/pennstatecs/geokit/accuracy/CovarianceValidation;[DIDILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CovarianceAssessment;
+}
+
 public final class io/github/pennstatecs/geokit/accuracy/HorizontalAccuracy {
 	public static final field INSTANCE Lio/github/pennstatecs/geokit/accuracy/HorizontalAccuracy;
 	public static final field R68_PER_SIGMA D

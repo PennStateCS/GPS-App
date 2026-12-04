@@ -70,7 +70,9 @@ public object PoseAveraging {
             val q = doubleArrayOf(r.w, r.x, r.y, r.z)
             for (a in 0..3) for (b in 0..3) m[a * 4 + b] += w[i] * q[a] * q[b]
         }
-        val (vals, vecs) = jacobiEigen(m, 4)
+        val eig = symmetricEigen(m, 4)
+        check(eig.converged) { "Eigen-decomposition did not converge" }
+        val vals = eig.values; val vecs = eig.vectors
         val top = vecs[3]
         val gap = (vals[3] - vals[2]) / w.sum()
         return Rotation3.fromQuaternion(top[0], top[1], top[2], top[3]) to gap
@@ -124,26 +126,4 @@ public class PoseSmoother(
     }
 
     public fun reset() { estimate = null; lastTimeS = Double.NaN; lastUpdateWasReset = false }
-}
-
-/** Ascending eigenvalues and matching eigenvectors (as rows) of a symmetric n×n matrix, row-major, by cyclic Jacobi. */
-internal fun jacobiEigen(m: DoubleArray, n: Int): Pair<DoubleArray, Array<DoubleArray>> {
-    val a = Array(n) { i -> DoubleArray(n) { j -> m[i * n + j] } }
-    val v = Array(n) { i -> DoubleArray(n) { j -> if (i == j) 1.0 else 0.0 } }
-    for (sweep in 0 until 100) {
-        var off = 0.0; var diag = 0.0
-        for (i in 0 until n) { diag += a[i][i] * a[i][i]; for (j in i + 1 until n) off += a[i][j] * a[i][j] }
-        if (off <= 1e-34 * diag || off == 0.0) break
-        for (p in 0 until n) for (q in p + 1 until n) {
-            if (a[p][q] == 0.0) continue
-            val theta = (a[q][q] - a[p][p]) / (2 * a[p][q])
-            val t = (if (theta >= 0) 1.0 else -1.0) / (abs(theta) + sqrt(theta * theta + 1))
-            val c = 1 / sqrt(t * t + 1); val s = t * c
-            for (k in 0 until n) { val x = a[k][p]; val y = a[k][q]; a[k][p] = c * x - s * y; a[k][q] = s * x + c * y }
-            for (k in 0 until n) { val x = a[p][k]; val y = a[q][k]; a[p][k] = c * x - s * y; a[q][k] = s * x + c * y }
-            for (k in 0 until n) { val x = v[k][p]; val y = v[k][q]; v[k][p] = c * x - s * y; v[k][q] = s * x + c * y }
-        }
-    }
-    val order = (0 until n).sortedBy { a[it][it] }
-    return DoubleArray(n) { a[order[it]][order[it]] } to Array(n) { i -> DoubleArray(n) { k -> v[k][order[i]] } }
 }

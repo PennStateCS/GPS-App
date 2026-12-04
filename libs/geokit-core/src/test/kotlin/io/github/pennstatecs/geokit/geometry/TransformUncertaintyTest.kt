@@ -3,6 +3,7 @@ package io.github.pennstatecs.geokit.geometry
 import io.github.pennstatecs.geokit.accuracy.CartesianCovariance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
 
@@ -69,5 +70,76 @@ class TransformUncertaintyTest {
         assertThrows(IllegalArgumentException::class.java) { TransformUncertainty.propagate(t, asym, Vector3.X) }
         val neg = DoubleArray(36).also { it[0] = -1.0 }
         assertThrows(IllegalArgumentException::class.java) { TransformUncertainty.propagate(t, neg, Vector3.X) }
+    }
+}
+
+class TransformUncertaintyHardeningTest {
+    private val t = SimilarityTransform3(1.0003, Rotation3.fromAxisAngle(Vector3(1.0, -2.0, 0.5), 0.8), Vector3(3.0, 4.0, -1.0))
+
+    /** Perturbation model, independently of the Jacobian: R' = Exp(δθ)·R, t' = t + δt, s' = s(1 + δs). */
+    private fun perturbed(p: Vector3, d: DoubleArray): Vector3 {
+        val r = Rotation3.fromRotationVector(Vector3(d[0], d[1], d[2])) * t.rotation
+        return r.apply(p) * (t.scale * (1 + d[6])) + t.translation + Vector3(d[3], d[4], d[5])
+    }
+
+    @Test fun jacobianMatchesCentralDifferences() {
+        for (p in listOf(Vector3(1.0, 2.0, 3.0), Vector3(-400.0, 250.0, 10.0), Vector3.ZERO)) {
+            val j = TransformUncertainty.jacobian(t, p, withScale = true)
+            for (k in 0 until 7) {
+                val h = 1e-6
+                val plus = DoubleArray(7).also { it[k] = h }; val minus = DoubleArray(7).also { it[k] = -h }
+                val fd = (perturbed(p, plus) - perturbed(p, minus)) * (1 / (2 * h))
+                val scale = 1.0 + p.norm
+                assertEquals("x/$k", fd.x, j[0][k], 1e-8 * scale)
+                assertEquals("y/$k", fd.y, j[1][k], 1e-8 * scale)
+                assertEquals("z/$k", fd.z, j[2][k], 1e-8 * scale)
+            }
+        }
+    }
+
+    @Test fun rejectsIndefiniteCovarianceWithPositiveDiagonal() {
+        val c = DoubleArray(36).also { for (k in 0..5) it[k * 6 + k] = 1e-4; it[2 * 6 + 3] = 2e-4; it[3 * 6 + 2] = 2e-4 }
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            TransformUncertainty.propagate(RigidTransform3.IDENTITY, c, Vector3(10.0, 0.0, 0.0))
+        }
+        assertTrue(e.message!!.contains("INDEFINITE"))
+    }
+
+    @Test fun acceptsRankDeficientCovariance() {
+        // Scale fixed (zero variance) and yaw perfectly correlated with east translation.
+        val c = DoubleArray(49)
+        c[2 * 7 + 2] = 1e-6; c[3 * 7 + 3] = 1e-4; c[2 * 7 + 3] = 1e-5; c[3 * 7 + 2] = 1e-5
+        c[4 * 7 + 4] = 1e-4; c[5 * 7 + 5] = 4e-4
+        val cov = TransformUncertainty.propagate(t, c, Vector3(20.0, 5.0, 0.0))
+        assertTrue(cov.xx > 0 && cov.yy > 0 && cov.zz > 0)
+    }
+
+    @Test fun leverArmGrowthAndCorrelatedRotationTranslation() {
+        val c = DoubleArray(36).also { it[14] = 1e-8; it[21] = 1e-4; it[28] = 1e-4; it[35] = 1e-4 }
+        val rigid = RigidTransform3(Rotation3.IDENTITY, Vector3.ZERO)
+        var previous = 0.0
+        for (d in doubleArrayOf(0.0, 10.0, 100.0, 1000.0)) {
+            val v = TransformUncertainty.propagate(rigid, c, Vector3(d, 0.0, 0.0)).yy
+            assertEquals(1e-4 + 1e-8 * d * d, v, 1e-15 * (1 + d * d))
+            assertTrue(v >= previous); previous = v
+        }
+        // Yaw and north translation anti-correlated so that, at 100 m east, the errors cancel exactly.
+        // y' = δt_y + 100 δθ_z: Var = σt² + 1e4 σθ² + 2·100·cov. With σθ = 1e-4, σt = 1e-2, cov = −1e-6: Var = 0.
+        val cc = DoubleArray(36).also { it[14] = 1e-8; it[28] = 1e-4; it[2 * 6 + 4] = -1e-6; it[4 * 6 + 2] = -1e-6; it[21] = 1e-4; it[35] = 1e-4 }
+        assertEquals(0.0, TransformUncertainty.propagate(rigid, cc, Vector3(100.0, 0.0, 0.0)).yy, 1e-16)
+        assertEquals(4e-4, TransformUncertainty.propagate(rigid, cc, Vector3(-100.0, 0.0, 0.0)).yy, 1e-16)
+    }
+
+    @Test fun magnitudesAndZeroCovariance() {
+        val zero = TransformUncertainty.propagate(t, DoubleArray(49), Vector3(5.0, 5.0, 5.0))
+        assertEquals(0.0, zero.xx, 0.0); assertEquals(0.0, zero.zz, 0.0)
+        for (s in doubleArrayOf(1e-30, 1.0, 1e30)) {
+            val c = DoubleArray(36) { if (it % 7 == 0) s else 0.0 }
+            val cov = TransformUncertainty.propagate(RigidTransform3.IDENTITY, c, Vector3(3.0, 0.0, 0.0))
+            assertEquals(s * 10.0, cov.yy, s * 1e-12)  // 1 (translation) + 9 (yaw lever arm)
+        }
+        val nan = DoubleArray(36).also { it[0] = Double.NaN }
+        assertThrows(IllegalArgumentException::class.java) { TransformUncertainty.propagate(RigidTransform3.IDENTITY, nan, Vector3.X) }
+        assertThrows(IllegalArgumentException::class.java) { TransformUncertainty.propagate(t, DoubleArray(36), Vector3.X) }
     }
 }

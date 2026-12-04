@@ -197,7 +197,9 @@ public object SymmetricEigen3 {
                 "Matrix is not symmetric"
             }
         }
-        val (vals, rows) = jacobiEigen(m, 3)
+        val eig = symmetricEigen(m, 3)
+        check(eig.converged) { "Eigen-decomposition did not converge" }
+        val vals = eig.values; val rows = eig.vectors
         val vecs = Array(3) { Vector3(rows[it][0], rows[it][1], rows[it][2]).unit() }
         if (((vecs[0] cross vecs[1]) dot vecs[2]) < 0) vecs[2] = -vecs[2]
         return vals to vecs
