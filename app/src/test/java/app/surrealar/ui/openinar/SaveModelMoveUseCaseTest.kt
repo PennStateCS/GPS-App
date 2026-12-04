@@ -17,9 +17,20 @@ class SaveModelMoveUseCaseTest {
         altitudeMsl = 333.3, easting = 400_000.0, northing = 4_500_000.0, horizontalAccuracyM = 0.012,
     )
 
+    // Exercise the same receipt-backed transaction used by production. Each new adjustment
+    // has a fresh operation ID and an expected snapshot captured before the write.
+    private suspend fun SaveModelMoveUseCase.saveNew(repo: FakeCoordinateRepository, id: String,
+        move: ModelMove, fallbackYawDeg: Float, nowMs: Long = System.currentTimeMillis()): Coordinate {
+        val expected = requireNotNull(repo.getById(id))
+        val operation = java.util.UUID.randomUUID().toString()
+        val committed = saveJournaled(operation, expected, move, fallbackYawDeg, nowMs)
+        assertEquals(committed, receipt(operation))
+        return requireNotNull(repo.getById(id)).also { assertEquals(it.updatedAt, committed.committedRevision) }
+    }
+
     @Test fun `a move adds to the saved offset and never moves the point`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point(east = 1.0)))
-        SaveModelMoveUseCase(repo)("p1", ModelMove(eastM = 0.5f, northM = -2f, upM = 0.25f), fallbackYawDeg = 0f, nowMs = 9L)
+        SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(eastM = 0.5f, northM = -2f, upM = 0.25f), fallbackYawDeg = 0f, nowMs = 9L)
         val c = repo.store.single()
         assertEquals(1.5, c.modelMoveEastM!!, 1e-9)
         assertEquals(-2.0, c.modelMoveNorthM!!, 1e-9)
@@ -33,7 +44,7 @@ class SaveModelMoveUseCaseTest {
     @Test fun `surveyed values are identical after a save`() = runTest {
         val before = point(east = 0.3, yaw = 10.0)
         val repo = FakeCoordinateRepository(listOf(before))
-        val saved = SaveModelMoveUseCase(repo)("p1", ModelMove(1f, 2f, 3f, 45f), fallbackYawDeg = 0f, nowMs = 5L)
+        val saved = SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(1f, 2f, 3f, 45f), fallbackYawDeg = 0f, nowMs = 5L)
         for (c in listOf(saved, repo.store.single())) {
             // Bit-for-bit: the point's position and survey metadata are copied, never recomputed.
             assertEquals(before.latitude.toRawBits(), c.latitude.toRawBits())
@@ -47,7 +58,7 @@ class SaveModelMoveUseCaseTest {
 
     @Test fun `a reset back to the surveyed point stores no offset`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point(east = 1.25)))
-        SaveModelMoveUseCase(repo)("p1", ModelMove(eastM = -1.25f), fallbackYawDeg = 0f)
+        SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(eastM = -1.25f), fallbackYawDeg = 0f)
         assertNull(repo.store.single().modelMoveEastM)
     }
 
@@ -57,22 +68,22 @@ class SaveModelMoveUseCaseTest {
             modelPitchDeg = 4.25, modelRollDeg = -2.75, modelScale = 1.25,
         )
         val repo = FakeCoordinateRepository(listOf(before))
-        SaveModelMoveUseCase(repo)("p1", ModelMove(upM = 0.125f), fallbackYawDeg = 0f, nowMs = 9L)
+        SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(upM = 0.125f), fallbackYawDeg = 0f, nowMs = 9L)
 
         assertEquals(before.copy(modelMoveUpM = 1.125, updatedAt = 9L), repo.store.single())
     }
 
     @Test fun `a twist is saved relative to the yaw the model showed`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point(yaw = null)))
-        SaveModelMoveUseCase(repo)("p1", ModelMove(yawDeg = -30f), fallbackYawDeg = 170f)
+        SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(yawDeg = -30f), fallbackYawDeg = 170f)
         assertEquals(140.0, repo.store.single().modelYawDeg!!, 1e-9)
-        SaveModelMoveUseCase(repo)("p1", ModelMove(yawDeg = 50f), fallbackYawDeg = 140f)
+        SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(yawDeg = 50f), fallbackYawDeg = 140f)
         assertEquals(-170.0, repo.store.single().modelYawDeg!!, 1e-9)   // wrapped
     }
 
     @Test fun `a twist adds to the point's stored yaw, not a stale fallback`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point(yaw = 20.0)))
-        SaveModelMoveUseCase(repo)("p1", ModelMove(yawDeg = 5f), fallbackYawDeg = 999f)
+        SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(yawDeg = 5f), fallbackYawDeg = 999f)
         assertEquals(25.0, repo.store.single().modelYawDeg!!, 1e-9)
     }
 
@@ -80,9 +91,9 @@ class SaveModelMoveUseCaseTest {
         val before = point(yaw = 27.04321)
         val repo = FakeCoordinateRepository(listOf(before))
         val save = SaveModelMoveUseCase(repo)
-        save("p1", ModelMove(yawDeg = 0.004f), fallbackYawDeg = 0f)
+        save.saveNew(repo, "p1", ModelMove(yawDeg = 0.004f), fallbackYawDeg = 0f)
         assertEquals(27.04721000019, repo.store.single().modelYawDeg!!, 1e-9)
-        save("p1", ModelMove(yawDeg = -0.004f), fallbackYawDeg = 0f)
+        save.saveNew(repo, "p1", ModelMove(yawDeg = -0.004f), fallbackYawDeg = 0f)
         assertEquals(before.modelYawDeg!!, repo.store.single().modelYawDeg!!, 1e-12)
     }
 
@@ -96,11 +107,11 @@ class SaveModelMoveUseCaseTest {
     @Test fun `invalid stored heading falls back and nonfinite edits fail closed`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point(yaw = Double.NaN)))
         val save = SaveModelMoveUseCase(repo)
-        save("p1", ModelMove(yawDeg = 0.125f), fallbackYawDeg = 12.5f)
+        save.saveNew(repo, "p1", ModelMove(yawDeg = 0.125f), fallbackYawDeg = 12.5f)
         assertEquals(12.625, repo.store.single().modelYawDeg!!, 0.0)
         val before = repo.store.single()
         for (bad in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
-            assertTrue(runCatching { save("p1", ModelMove(yawDeg = bad), 0f) }.isFailure)
+            assertTrue(runCatching { save.saveNew(repo, "p1", ModelMove(yawDeg = bad), 0f) }.isFailure)
             assertEquals(before, repo.store.single())
         }
     }
@@ -123,22 +134,25 @@ class SaveModelMoveUseCaseTest {
     @Test fun `two saves both count`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point()))
         val save = SaveModelMoveUseCase(repo)
-        save("p1", ModelMove(eastM = 0.4f), 0f)
-        save("p1", ModelMove(eastM = 0.6f), 0f)
+        save.saveNew(repo, "p1", ModelMove(eastM = 0.4f), 0f)
+        save.saveNew(repo, "p1", ModelMove(eastM = 0.6f), 0f)
         assertEquals(1.0, repo.store.single().modelMoveEastM!!, 1e-9)
     }
 
     @Test fun `a failed save leaves the stored point unchanged`() = runTest {
         val before = point(east = 0.7)
         val repo = FakeCoordinateRepository(listOf(before)).apply { failUpdate = IllegalStateException("disk full") }
-        val r = runCatching { SaveModelMoveUseCase(repo)("p1", ModelMove(eastM = 1f), 0f) }
+        val r = runCatching { SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(eastM = 1f), 0f) }
         assertTrue(r.isFailure)
         assertEquals(before, repo.store.single())
     }
 
     @Test fun `a missing point fails without writing`() = runTest {
         val repo = FakeCoordinateRepository()
-        assertTrue(runCatching { SaveModelMoveUseCase(repo)("nope", ModelMove(eastM = 1f), 0f) }.isFailure)
+        val operation = java.util.UUID.randomUUID().toString()
+        val save = SaveModelMoveUseCase(repo)
+        assertTrue(runCatching { save.saveJournaled(operation, point().copy(id = "nope"), ModelMove(eastM = 1f), 0f, 9L) }.isFailure)
+        assertNull(save.receipt(operation))
         assertTrue(repo.store.isEmpty())
     }
 
@@ -151,10 +165,13 @@ class SaveModelMoveUseCaseTest {
         val repo=FakeCoordinateRepository(listOf(before))
         val save=SaveModelMoveUseCase(repo)
         val move=ModelMove(eastM=.5f)
-        val saved=save.saveIfUnchanged(before,move,0f,42L)
+        val operation = java.util.UUID.randomUUID().toString()
+        val receipt = save.saveJournaled(operation,before,move,0f,42L)
+        val saved = repo.store.single()
+        assertEquals(43L, receipt.committedRevision)
         assertEquals(43L,saved.updatedAt)
         assertEquals(1.5,saved.modelMoveEastM!!,0.0)
-        assertTrue(runCatching { save.saveIfUnchanged(before,move,0f,42L) }.isFailure)
+        assertTrue(runCatching { save.saveJournaled(java.util.UUID.randomUUID().toString(),before,move,0f,42L) }.isFailure)
         assertEquals(saved,repo.store.single())
     }
 
@@ -163,7 +180,7 @@ class SaveModelMoveUseCaseTest {
         for(changed in listOf(before.copy(latitude=42.0),before.copy(modelYawDeg=5.0))) {
             val repo=FakeCoordinateRepository(listOf(changed))
             assertTrue(runCatching {
-                SaveModelMoveUseCase(repo).saveIfUnchanged(before,ModelMove(eastM=1f),0f,9L)
+                SaveModelMoveUseCase(repo).saveJournaled(java.util.UUID.randomUUID().toString(),before,ModelMove(eastM=1f),0f,9L)
             }.isFailure)
             assertEquals(changed,repo.store.single())
         }

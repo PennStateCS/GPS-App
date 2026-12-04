@@ -207,7 +207,9 @@ class MoveSessionControllerTest {
     }
 
     private suspend fun save(repo: FakeCoordinateRepository, req: MoveSessionController.SaveRequest): Long =
-        SaveModelMoveUseCase(repo)(req.id, req.move, fallbackYawDeg = 0f, nowMs = req.startedAtMs).updatedAt
+        SaveModelMoveUseCase(repo).saveJournaled(java.util.UUID.randomUUID().toString(),
+            requireNotNull(repo.getById(req.id)), req.move, fallbackYawDeg = 0f,
+            nowMs = req.startedAtMs).committedRevision
 
     @Test fun `save, Room emission, reopen and save again stores each move once`() = runTest {
         val repo = FakeCoordinateRepository(listOf(point()))

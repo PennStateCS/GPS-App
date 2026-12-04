@@ -91,16 +91,6 @@ internal object RegistrationDraftStore {
             }
     }
 
-    /** Durable barrier before a database save: replace any recoverable move with pairs only.
-     * Failure propagates to the caller; the database save must not start in that case.
-     * Callers must block new placement checkpoints for this anchor until the save settles.
-     */
-    suspend fun invalidatePlacementBeforeSave(context:Context,anchor:CoordinateEntity,modelId:String,
-        hash:String,pairs:List<RegistrationArchive.CapturedPair>) = withContext(dispatcher) {
-        synchronized(lock) { pending.remove(anchor.id) }
-        writeOrThrow(Checkpoint(context.applicationContext,anchor.copy(),modelId,hash,pairs.toList(),null))
-    }
-
     private fun writeRecord(target:AtomicFile,record:JSONObject) {
         val bytes=record.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size<=MAX_BYTES)
@@ -111,27 +101,6 @@ internal object RegistrationDraftStore {
         catch(e:Exception) { target.failWrite(stream);throw e }
         check(target.baseFile.length()==bytes.size.toLong() && target.readFully().contentEquals(bytes)) {
             "Registration draft write could not be verified"
-        }
-    }
-
-    /** Works even when the renderer or control session has already been detached. */
-    suspend fun invalidateExistingPlacementBeforeSave(context:Context,id:String) = withContext(dispatcher) {
-        synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
-        val target=file(context,id)
-        if(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
-            !File(target.baseFile.path+".new").exists()) return@withContext
-        val record=read(context,id)
-        check(!record.has("pendingSave")) { "Save journal requires reconciliation" }
-        if(record.has("sessionPlacement")) {
-            record.remove("sessionPlacement")
-            if(record.getJSONArray("pairs").length()==0) {
-                target.delete()
-                check(!target.baseFile.exists() && !File(target.baseFile.path+".bak").exists() &&
-                    !File(target.baseFile.path+".new").exists())
-            } else {
-                writeRecord(target,record)
-                check(!read(context,id).has("sessionPlacement")) { "Placement draft invalidation failed" }
-            }
         }
     }
 

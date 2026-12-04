@@ -47,12 +47,16 @@ class CoordinateUpdateByIdRoomTest {
     fun saveMove_changesOnlyTheModelOffsets() = runBlocking {
         repo.insert(point)
         val before = repo.getById("p")!!   // as stored (the mapper fills createdAt/updatedAt)
-        SaveModelMoveUseCase(repo)("p", ModelMove(eastM = 1f, northM = -0.25f, yawDeg = 15f), fallbackYawDeg = 0f, nowMs = 5_000L)
+        val operation = java.util.UUID.randomUUID().toString()
+        val receipt = SaveModelMoveUseCase(repo).saveJournaled(operation, before,
+            ModelMove(eastM = 1f, northM = -0.25f, yawDeg = 15f), fallbackYawDeg = 0f, nowMs = 5_000L)
+        assertEquals(receipt, repo.placementReceipt(operation))
         val c = repo.getById("p")!!
         assertEquals(1.5, c.modelMoveEastM!!, 1e-9)
         assertEquals(-0.25, c.modelMoveNorthM!!, 1e-9)
         assertEquals(15.0, c.modelYawDeg!!, 1e-9)
-        assertEquals(5_000L, c.updatedAt)
+        assertEquals(maxOf(5_000L, before.updatedAt + 1), c.updatedAt)
+        assertEquals(c.updatedAt, receipt.committedRevision)
         assertEquals(point.latitude.toRawBits(), c.latitude.toRawBits())
         assertEquals(point.longitude.toRawBits(), c.longitude.toRawBits())
         assertEquals(point.altitude.toRawBits(), c.altitude.toRawBits())
@@ -62,21 +66,34 @@ class CoordinateUpdateByIdRoomTest {
     @Test
     fun fractionalYaw_survivesRoomRoundTrip() = runBlocking {
         repo.insert(point.copy(modelYawDeg = 179.998))
-        val saved = SaveModelMoveUseCase(repo)("p", ModelMove(yawDeg = 0.004f), fallbackYawDeg = 0f)
+        val before = requireNotNull(repo.getById("p"))
+        val receipt = SaveModelMoveUseCase(repo).saveJournaled(java.util.UUID.randomUUID().toString(),
+            before, ModelMove(yawDeg = 0.004f), fallbackYawDeg = 0f, nowMs = before.updatedAt)
         val reopened = repo.getById("p")!!
         assertEquals(-179.998, reopened.modelYawDeg!!, 1e-9)
-        assertEquals(saved.modelYawDeg!!.toRawBits(), reopened.modelYawDeg!!.toRawBits())
+        assertEquals(receipt.committedRevision, reopened.updatedAt)
         assertEquals(point.latitude.toRawBits(), reopened.latitude.toRawBits())
         assertEquals(point.longitude.toRawBits(), reopened.longitude.toRawBits())
         assertEquals(point.modelMoveEastM, reopened.modelMoveEastM)
     }
 
     @Test
-    fun concurrentSaves_noneAreLost() = runBlocking {
+    fun concurrentJournaledSaves_sameBaseCommitsOnlyOnce() = runBlocking {
         repo.insert(point.copy(modelMoveEastM = null))
         val save = SaveModelMoveUseCase(repo)
-        (1..20).map { async(Dispatchers.IO) { save("p", ModelMove(eastM = 0.1f), fallbackYawDeg = 0f) } }.awaitAll()
-        assertEquals(2.0, repo.getById("p")!!.modelMoveEastM!!, 1e-9)
+        val before = requireNotNull(repo.getById("p"))
+        val operations = (1..20).map { java.util.UUID.randomUUID().toString() }
+        val results = operations.map { operation ->
+            async(Dispatchers.IO) { runCatching {
+                save.saveJournaled(operation, before, ModelMove(eastM = 0.1f), 0f, before.updatedAt)
+            } }
+        }.awaitAll()
+        assertEquals(1, results.count { it.isSuccess })
+        assertEquals(0.1, repo.getById("p")!!.modelMoveEastM!!, 1e-9)
+        assertEquals(1, operations.map { repo.placementReceipt(it) }.count { it != null })
+        val next = requireNotNull(repo.getById("p"))
+        save.saveJournaled(java.util.UUID.randomUUID().toString(), next, ModelMove(eastM = 0.1f), 0f, next.updatedAt)
+        assertEquals(0.2, repo.getById("p")!!.modelMoveEastM!!, 1e-9)
     }
 
     @Test
@@ -86,7 +103,10 @@ class CoordinateUpdateByIdRoomTest {
         db.openHelper.writableDatabase.execSQL(
             "CREATE TEMP TRIGGER fail_update BEFORE UPDATE ON coordinates BEGIN SELECT RAISE(ABORT, 'boom'); END"
         )
-        val r = runCatching { SaveModelMoveUseCase(repo)("p", ModelMove(eastM = 1f), fallbackYawDeg = 0f) }
+        val operation = java.util.UUID.randomUUID().toString()
+        val r = runCatching { SaveModelMoveUseCase(repo).saveJournaled(operation, requireNotNull(before),
+            ModelMove(eastM = 1f), fallbackYawDeg = 0f, nowMs = 5_000L) }
+        assertNull(repo.placementReceipt(operation))
         assertTrue(r.isFailure)
         assertEquals(before, repo.getById("p"))
     }

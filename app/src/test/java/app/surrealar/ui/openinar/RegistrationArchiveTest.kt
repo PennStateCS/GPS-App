@@ -181,7 +181,7 @@ class RegistrationArchiveTest {
         RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList())
         assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
     }
-    @Test fun saveBarrierRemovesQueuedPlacementBeforeDatabaseWrite() = kotlinx.coroutines.runBlocking {
+    @Test fun committedJournalRemovesQueuedPlacementAndPreservesControls() = kotlinx.coroutines.runBlocking {
         val ctx=ApplicationProvider.getApplicationContext<Application>()
         val point=anchor.copy(id="save-barrier",updatedAt=42L)
         val controller=SurveyReferenceController(point,"v1",AltitudePolicy.STORED)
@@ -193,12 +193,23 @@ class RegistrationArchiveTest {
             PrecisionMoveEditor.History(emptyList(),emptyList()))
         RegistrationDraftStore.checkpoint(ctx,point,"model",hash,pairs,
             RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state))
-        RegistrationDraftStore.invalidatePlacementBeforeSave(ctx,point,"model",hash,pairs)
-        val saved=RegistrationDraftStore.load(ctx,point.id)
+        val operation = java.util.UUID.randomUUID().toString()
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,pairs,
+                RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state),operation)
+            assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
+            val saved = requireNotNull(RegistrationDraftStore.reconcileClaimedSave(ctx,point.id) {
+                assertEquals(operation,it)
+                true
+            })
+            assertFalse(saved.has("sessionPlacement"))
+            assertFalse(saved.has("pendingSave"))
+            assertEquals(1,saved.getJSONArray("pairs").length())
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        val saved = RegistrationDraftStore.load(ctx,point.id)
         assertFalse(saved.has("sessionPlacement"))
         assertEquals(1,saved.getJSONArray("pairs").length())
-        RegistrationDraftStore.invalidatePlacementBeforeSave(ctx,point,"model",hash,emptyList())
-        assertTrue(runCatching { RegistrationDraftStore.load(ctx,point.id) }.isFailure)
     }
     @Test fun interruptedJournalWithoutReceiptRetainsAdjustmentAndReleasesClaim() = kotlinx.coroutines.runBlocking {
         val ctx=ApplicationProvider.getApplicationContext<Application>()

@@ -139,40 +139,6 @@ class OpenInARViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, "📏 <50m")
 
-    /** Advance to the next distance-filter step (wraps around). */
-    /**
-     * Saves an AR move onto the point (see [SaveModelMoveUseCase]); [onResult] gets the stored point's
-     * updatedAt on success, or the error (main thread). The point is stamped no earlier than
-     * [MoveSessionController.SaveRequest.startedAtMs], which is how the AR screen tells when the
-     * database shows the save. The write is NonCancellable, so leaving AR right after Done still
-     * saves; [onResult] is skipped once this ViewModel is cleared. [provenance] goes to the
-     * diagnostics log (never the point's position).
-     */
-    fun saveModelMove(
-        request: MoveSessionController.SaveRequest,
-        fallbackYawDeg: Float,
-        provenance: MoveSaveProvenance,
-        beforeSave: suspend () -> Unit = {},
-        onResult: (Result<Long>) -> Unit,
-    ) =
-        viewModelScope.launch {
-            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                try {
-                    beforeSave()
-                    val nowMs = maxOf(System.currentTimeMillis(), request.startedAtMs)
-                    val saved = saveModelMoveUseCase(request.id, request.move, fallbackYawDeg, nowMs)
-                    val storedHorizM = kotlin.math.hypot(saved.modelMoveEastM ?: 0.0, saved.modelMoveNorthM ?: 0.0)
-                    DiagnosticsLogger.i(DIAG_MOVE, provenance.logLine(request.id, request.move, storedHorizM))
-                    Result.success(saved.updatedAt)
-                } catch (e: Exception) {
-                    DiagnosticsLogger.e(DIAG_MOVE, "AR model move save failed coordinateId=${request.id} " +
-                        "(stored point unchanged, move kept for this session)", e)
-                    Result.failure(e)
-                }
-            }
-            if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == true) onResult(result)
-        }
-
     internal class PlacementSaveOutcomeUnknown(cause:Throwable):IllegalStateException("Save outcome unknown; reopen AR and resume draft",cause)
 
     internal suspend fun reconcilePlacementDraft(context:android.content.Context,id:String):org.json.JSONObject? =
