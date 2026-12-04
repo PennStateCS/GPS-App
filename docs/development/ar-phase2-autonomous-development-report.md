@@ -163,7 +163,7 @@ GeoKit solvers, geometry assessment and comparison are ready for it.
 
 Candidate ranking re-runs the full geometry assessment once per candidate, on a background dispatcher in the app.
 It was measured on desktop HotSpot (JDK 21, same container), heading model with an 8-corner footprint and 3 checks,
-random controls in a 100 m square. The figures are medians of three runs after two warm-up runs. These are
+random controls in a 100 m square. Each figure is the mean of three repetitions after two warm-up repetitions, from one run per configuration. These are
 desktop-JVM timings, not device measurements; a tablet will be slower.
 
 | Fit controls | Candidates | Rank before | Rank after | One assessment before | After |
