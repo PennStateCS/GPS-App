@@ -29,13 +29,30 @@ public object RobustStatistics {
         val lo = h.toInt()
         val hi = minOf(lo + 1, s.size - 1)
         // Interpolate as lo + f·(hi − lo) so equal neighbours return exactly that value.
-        return s[lo] + (h - lo) * (s[hi] - s[lo])
+        val f = h - lo
+        val d = s[hi] - s[lo]
+        // The difference overflows only for values of opposite sign near ±MAX_VALUE; the weighted form is then safe.
+        return if (d.isFinite()) s[lo] + f * d else (1 - f) * s[lo] + f * s[hi]
     }
 
     /** Median absolute deviation from the median, in the units of the values (not scaled to σ). */
     public fun mad(values: DoubleArray): Double {
         val m = median(values)
-        return median(DoubleArray(values.size) { abs(values[it] - m) })
+        val dev = DoubleArray(values.size) { abs(values[it] - m) }
+        require(dev.all(Double::isFinite)) { "Deviations from the median overflow" }
+        return median(dev)
+    }
+
+    /**
+     * Root mean square without intermediate overflow or underflow (values are scaled by the largest |value| first).
+     * Empty input is rejected.
+     */
+    public fun rms(values: DoubleArray): Double {
+        require(values.isNotEmpty()) { "No values" }
+        require(values.all(Double::isFinite)) { "Values must be finite" }
+        val m = values.maxOf { abs(it) }
+        if (m == 0.0) return 0.0
+        return m * sqrt(values.sumOf { (it / m) * (it / m) } / values.size)
     }
 
     /** MAD × [MAD_NORMAL_CONSISTENCY]: a robust estimate of σ under a normal model. */

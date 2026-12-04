@@ -4,7 +4,6 @@ import io.github.pennstatecs.geokit.models.mesh.MeshPoint
 import io.github.pennstatecs.geokit.models.spatial.MeshSpatialIndex
 import io.github.pennstatecs.geokit.stats.RobustStatistics
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * Distance from one point to a reference surface.
@@ -41,7 +40,7 @@ public class SurfaceComparisonSummary internal constructor(
     public val distances: List<SurfaceDistance> = java.util.Collections.unmodifiableList(ArrayList(distances))
     public val matched: Int get() = distances.size
     public val withinTolerance: Int = distances.count { it.distance <= tolerance }
-    public val rms: Double? = if (distances.isEmpty()) null else sqrt(distances.sumOf { it.distance * it.distance } / distances.size)
+    public val rms: Double? = if (distances.isEmpty()) null else RobustStatistics.rms(DoubleArray(distances.size) { distances[it].distance })
     public val max: Double? = distances.maxOfOrNull { it.distance }
     public val median: Double? = percentile(0.5)
     public val p95: Double? = percentile(0.95)

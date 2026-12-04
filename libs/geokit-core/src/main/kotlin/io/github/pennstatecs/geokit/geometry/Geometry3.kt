@@ -1,9 +1,9 @@
 package io.github.pennstatecs.geokit.geometry
 
+import io.github.pennstatecs.geokit.stats.RobustStatistics
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
-import kotlin.math.sqrt
 
 /**
  * A plane n·p = d with unit normal [normal]. [offset] is d, the signed distance of the frame origin from the plane
@@ -149,7 +149,7 @@ public object GeometricFit {
         require(vals[2] > 0.0) { "Points coincide" }
         val dir = vecs[2]
         val d = points.map { val q = it - c; (q - dir * (q dot dir)).norm }
-        return LineFit(c, dir, sqrt(d.sumOf { it * it } / d.size), d.maxOrNull()!!)
+        return LineFit(c, dir, RobustStatistics.rms(d.toDoubleArray()), d.maxOrNull()!!)
     }
 
     public fun plane(points: List<Vector3>): PlaneFit {
@@ -158,7 +158,7 @@ public object GeometricFit {
         require(vals[1] > 1e-24 * vals[2]) { "Points are collinear" }
         val plane = Plane3.throughPoint(c, vecs[0])
         val d = points.map { plane.normal dot (it - c) }  // centred: no large-coordinate cancellation
-        return PlaneFit(plane, c, sqrt(d.sumOf { it * it } / d.size), d.maxOf { abs(it) },
+        return PlaneFit(plane, c, RobustStatistics.rms(d.toDoubleArray()), d.maxOf { abs(it) },
             d.maxOrNull()!! - d.minOrNull()!!, vals[0] / vals[1])
     }
 
@@ -176,7 +176,10 @@ public object GeometricFit {
     /** Centroid, ascending eigenvalues and matching unit eigenvectors of the centred scatter matrix. */
     private fun scatter(points: List<Vector3>): Triple<Vector3, DoubleArray, Array<Vector3>> {
         val n = points.size
-        val c = Vector3(points.sumOf { it.x } / n, points.sumOf { it.y } / n, points.sumOf { it.z } / n)
+        // Two-pass mean: a first estimate, then the mean of the (small) deviations from it, so large common offsets
+        // do not cost precision.
+        val c0 = Vector3(points.sumOf { it.x } / n, points.sumOf { it.y } / n, points.sumOf { it.z } / n)
+        val c = c0 + Vector3(points.sumOf { it.x - c0.x } / n, points.sumOf { it.y - c0.y } / n, points.sumOf { it.z - c0.z } / n)
         val s = DoubleArray(9)
         for (p in points) {
             val q = doubleArrayOf(p.x - c.x, p.y - c.y, p.z - c.z)

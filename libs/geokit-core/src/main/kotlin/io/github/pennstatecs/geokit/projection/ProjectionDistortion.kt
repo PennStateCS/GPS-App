@@ -33,6 +33,15 @@ public class ProjectionDistortion internal constructor(
     public val pointScale: Double get() = sqrt(scaleAlongParallel * scaleAlongMeridian)
     public val conformalityError: Double get() = abs(scaleAlongParallel - scaleAlongMeridian) / scaleAlongParallel
 
+    /**
+     * True when k and h agree to [tolerance] (default 10⁻⁷, a thousand times the numerical noise). A larger
+     * disagreement means the finite-difference stencil straddled a discontinuity (such as a zone edge or the
+     * antimeridian) or the position is outside the area where the projection is well behaved; the values should then
+     * not be used. This is a numerical self-check only: it does NOT establish that the position lies inside the
+     * projection's intended zone, which callers must check separately (for example with the SPCS zone boundaries).
+     */
+    public fun isConformal(tolerance: Double = 1e-7): Boolean = conformalityError <= tolerance
+
     /** Scale error in parts per million, (k − 1) × 10⁶. */
     public val scalePpm: Double get() = (pointScale - 1.0) * 1e6
 
@@ -61,6 +70,7 @@ public class ProjectionDistortion internal constructor(
             // Grid bearing of the local true-north direction is atan2(∂E/∂φ, ∂N/∂φ) = −γ.
             val gamma = -Math.toDegrees(atan2(dEdPhi, dNdPhi))
             require(listOf(k, h, gamma).all(Double::isFinite)) { "Projection is not differentiable here" }
+            require(k > 0.0 && h > 0.0) { "Point scale is not positive: the projection is degenerate here" }
             return ProjectionDistortion(latDeg, lonDeg, k, h, gamma)
         }
     }
@@ -94,21 +104,32 @@ public class GridGroundScale(
         val r = sqrt(ellipsoid.meridianRadiusM(latDeg) * ellipsoid.primeVerticalRadiusM(latDeg))
         elevationFactor = r / (r + ellipsoidHeightM)
         combinedFactor = pointScale * elevationFactor
+        check(combinedFactor.isFinite() && combinedFactor > 0.0) { "Combined factor is not finite and positive" }
     }
 
-    public fun groundDistance(gridDistanceM: Double): Double = gridDistanceM / combinedFactor
-    public fun gridDistance(groundDistanceM: Double): Double = groundDistanceM * combinedFactor
+    public fun groundDistance(gridDistanceM: Double): Double {
+        require(gridDistanceM.isFinite()) { "Distance must be finite" }
+        return gridDistanceM / combinedFactor
+    }
+    public fun gridDistance(groundDistanceM: Double): Double {
+        require(groundDistanceM.isFinite()) { "Distance must be finite" }
+        return groundDistanceM * combinedFactor
+    }
 
     /**
      * Scales grid coordinates about a project origin to ground coordinates (the usual "modified grid" or low-distortion
      * site grid): ground = origin + (grid − origin) / combined factor. Bearings are unchanged. The inverse is [toGrid].
      * These are local engineering coordinates, not a CRS: label them as such wherever they are exported.
      */
-    public fun toGround(originEastM: Double, originNorthM: Double, eastM: Double, northM: Double): Pair<Double, Double> =
-        (originEastM + (eastM - originEastM) / combinedFactor) to (originNorthM + (northM - originNorthM) / combinedFactor)
+    public fun toGround(originEastM: Double, originNorthM: Double, eastM: Double, northM: Double): Pair<Double, Double> {
+        require(originEastM.isFinite() && originNorthM.isFinite() && eastM.isFinite() && northM.isFinite()) { "Coordinates must be finite" }
+        return (originEastM + (eastM - originEastM) / combinedFactor) to (originNorthM + (northM - originNorthM) / combinedFactor)
+    }
 
-    public fun toGrid(originEastM: Double, originNorthM: Double, groundEastM: Double, groundNorthM: Double): Pair<Double, Double> =
-        (originEastM + (groundEastM - originEastM) * combinedFactor) to (originNorthM + (groundNorthM - originNorthM) * combinedFactor)
+    public fun toGrid(originEastM: Double, originNorthM: Double, groundEastM: Double, groundNorthM: Double): Pair<Double, Double> {
+        require(originEastM.isFinite() && originNorthM.isFinite() && groundEastM.isFinite() && groundNorthM.isFinite()) { "Coordinates must be finite" }
+        return (originEastM + (groundEastM - originEastM) * combinedFactor) to (originNorthM + (groundNorthM - originNorthM) * combinedFactor)
+    }
 
     public companion object {
         /** Factor for [projection] at a reference position. */

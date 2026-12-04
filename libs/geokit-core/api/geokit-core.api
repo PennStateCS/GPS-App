@@ -2334,6 +2334,8 @@ public final class io/github/pennstatecs/geokit/projection/ProjectionDistortion 
 	public final fun getScaleAlongMeridian ()D
 	public final fun getScaleAlongParallel ()D
 	public final fun getScalePpm ()D
+	public final fun isConformal (D)Z
+	public static synthetic fun isConformal$default (Lio/github/pennstatecs/geokit/projection/ProjectionDistortion;DILjava/lang/Object;)Z
 }
 
 public final class io/github/pennstatecs/geokit/projection/ProjectionDistortion$Companion {
@@ -2709,6 +2711,7 @@ public final class io/github/pennstatecs/geokit/stats/RobustStatistics {
 	public final fun madSigma ([D)D
 	public final fun median ([D)D
 	public final fun quantile ([DD)D
+	public final fun rms ([D)D
 	public final fun robustZScores ([D)[D
 }
 

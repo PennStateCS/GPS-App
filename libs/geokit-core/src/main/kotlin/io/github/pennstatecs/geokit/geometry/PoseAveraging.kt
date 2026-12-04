@@ -44,7 +44,7 @@ public object PoseAveraging {
 
     private fun spread(rotations: List<Rotation3>, translations: List<Vector3>?, weights: DoubleArray?): PoseSpread {
         val (mean, gap) = markley(rotations, weights)
-        val w = weights ?: DoubleArray(rotations.size) { 1.0 }
+        val w = (weights ?: DoubleArray(rotations.size) { 1.0 }).let { raw -> val k = raw.max(); DoubleArray(raw.size) { raw[it] / k } }
         val sw = w.sum()
         val angles = rotations.map { mean.angleTo(it) }
         val rmsA = sqrt(angles.indices.sumOf { w[it] * angles[it] * angles[it] } / sw)
@@ -56,15 +56,21 @@ public object PoseAveraging {
             translations.forEachIndexed { i, t -> acc += (t - ref) * w[i] }
             val m = ref + acc * (1.0 / sw)
             val d = translations.map { (it - m).norm }
-            mt = m; rmsT = sqrt(d.indices.sumOf { w[it] * d[it] * d[it] } / sw); maxT = d.maxOrNull()
+            val dMax = d.max()
+            // Scaled by the largest distance so squares cannot overflow.
+            rmsT = if (dMax == 0.0) 0.0 else dMax * sqrt(d.indices.sumOf { w[it] * (d[it] / dMax) * (d[it] / dMax) } / sw)
+            mt = m; maxT = dMax
         }
         return PoseSpread(mean, rmsA, angles.maxOrNull()!!, mt, rmsT, maxT, gap, rotations.size)
     }
 
     private fun markley(rotations: List<Rotation3>, weights: DoubleArray?): Pair<Rotation3, Double> {
         require(rotations.isNotEmpty()) { "No rotations" }
-        val w = weights ?: DoubleArray(rotations.size) { 1.0 }
-        require(w.size == rotations.size && w.all { it.isFinite() && it > 0.0 }) { "Weights must be positive and finite" }
+        val raw = weights ?: DoubleArray(rotations.size) { 1.0 }
+        require(raw.size == rotations.size && raw.all { it.isFinite() && it > 0.0 }) { "Weights must be positive and finite" }
+        // Normalize by the largest weight: the mean is invariant to a common factor, and sums cannot overflow.
+        val wMax = raw.max()
+        val w = DoubleArray(raw.size) { raw[it] / wMax }
         val m = DoubleArray(16)
         rotations.forEachIndexed { i, r ->
             val q = doubleArrayOf(r.w, r.x, r.y, r.z)
