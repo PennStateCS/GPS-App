@@ -3375,7 +3375,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         val labels=arrayOf("Translation: 1 mm","Translation: 1 cm","Translation: 10 cm","Translation: 1 m",
             "Turn: 0.1°","Turn: 1°","Turn: 10°","Nudges: camera / geographic",
             "Lock East","Lock North","Lock Up","Lock heading","Enable / disable gestures",
-            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history","Resume registration draft","Verify saved placement")
+            "Set rotation pivot","Clear rotation pivot","Align two directed baselines","Select model reference","Cancel reference selection","Manage control points","Calculate registration","Registration overlay","Save / export calibration","Restore calibration","Registration quality criteria","Calibration history","Resume registration draft","Verify saved placement","Manage saved registration records")
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Precision placement")
             .setItems(labels){_,which->
@@ -3403,6 +3403,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     24 -> showRegistrationHistory()
                     25 -> restoreRegistrationArchive(draft = true)
                     26 -> showSavedPlacementVerification()
+                    27 -> showRegistrationStorageOptions(id)
                 }
                 updateMovePanel()
             }.show()
@@ -3703,6 +3704,45 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 RegistrationDraftStore.PlacementCheckpoint(item.placement,arModelScale,
                     RegistrationPlacementDraft.State(moveSession.sessionMove(id),precisionMove.snapshotHistory()))
             } else null)
+    }
+
+    private fun showRegistrationStorageOptions(id: String) {
+        val ctx = context ?: return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+            .setTitle("Saved registration records")
+            .setItems(arrayOf("Discard recovery draft", "Delete local calibration snapshot")) { _, choice ->
+                if (moveTargetId != id || _binding == null) return@setItems
+                val draft = choice == 0
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                    .setTitle(if (draft) "Discard saved draft?" else "Delete saved calibration?")
+                    .setMessage(if (draft)
+                        "Removes the saved recovery copy only. Active edits are unchanged and may be checkpointed again. An unresolved save cannot be discarded."
+                    else "Removes the local calibration snapshot only. History, exported files, and surveyed coordinates are unchanged.")
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton("Delete") { _, _ ->
+                        if (moveTargetId != id || _binding == null) return@setPositiveButton
+                        if (moveSession.isConfirming || precisionMove.gestureInProgress ||
+                            moveSession.hasPendingSave(id) || RegistrationDraftStore.saveInProgress(id) ||
+                            registrationRestoreInFlight || registrationArchiveInFlight) {
+                            showMoveMessage("Finish the current registration operation first")
+                            return@setPositiveButton
+                        }
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                val removed = withContext(Dispatchers.IO) {
+                                    if (draft) RegistrationDraftStore.discard(ctx.applicationContext,id)
+                                    else RegistrationArchive.discard(ctx.applicationContext,id)
+                                }
+                                if (_binding != null && moveTargetId == id)
+                                    showMoveMessage(if (removed) "Saved record removed" else "No saved record")
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (_: Exception) {
+                                if (_binding != null && moveTargetId == id)
+                                    showMoveMessage("Could not remove record; resolve any pending save first")
+                            }
+                        }
+                    }.show()
+            }.show()
     }
 
     private fun restoreRegistrationArchive(historyRecord: org.json.JSONObject? = null, draft: Boolean = false) {

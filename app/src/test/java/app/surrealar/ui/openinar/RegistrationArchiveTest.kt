@@ -258,4 +258,40 @@ class RegistrationArchiveTest {
         assertFalse(record.has("sessionPlacement"))
         assertEquals(1,record.getJSONArray("pairs").length())
     }
+    @Test fun explicitDiscardRefusesUnresolvedSave() = kotlinx.coroutines.runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val point = anchor.copy(id="explicit-discard",updatedAt=42L)
+        val state = RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        val operation = java.util.UUID.randomUUID().toString()
+        assertTrue(RegistrationDraftStore.claimSave(point.id))
+        try {
+            RegistrationDraftStore.prepareSave(ctx,point,"model",hash,emptyList(),
+                RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state),operation)
+            assertTrue(runCatching { RegistrationDraftStore.discard(ctx,point.id) }.isFailure)
+        } finally { RegistrationDraftStore.releaseSave(point.id) }
+        assertTrue(runCatching { RegistrationDraftStore.discard(ctx,point.id) }.isFailure)
+        val record = requireNotNull(RegistrationDraftStore.reconcileSave(ctx,point.id) {
+            assertEquals(operation,it)
+            false
+        })
+        assertTrue(record.has("sessionPlacement"))
+        assertTrue(RegistrationDraftStore.discard(ctx,point.id))
+        assertFalse(RegistrationDraftStore.discard(ctx,point.id))
+    }
+
+    @Test fun discardArchiveDoesNotDeleteDraft() = kotlinx.coroutines.runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val point = anchor.copy(id="discard-archive")
+        val state = RegistrationPlacementDraft.State(io.github.pennstatecs.geokit.ar.model.ModelMove(eastM=1f),
+            PrecisionMoveEditor.History(emptyList(),emptyList()))
+        RegistrationArchive.save(ctx,point.id,RegistrationArchive.draft(point,"model",hash,emptyList()))
+        RegistrationDraftStore.checkpoint(ctx,point,"model",hash,emptyList(),
+            RegistrationDraftStore.PlacementCheckpoint(ModelPlacement(),1f,state))
+        assertTrue(RegistrationArchive.discard(ctx,point.id))
+        assertFalse(RegistrationArchive.discard(ctx,point.id))
+        assertTrue(RegistrationDraftStore.load(ctx,point.id).has("sessionPlacement"))
+        assertTrue(RegistrationDraftStore.discard(ctx,point.id))
+    }
+
 }

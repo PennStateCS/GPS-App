@@ -172,6 +172,22 @@ internal object RegistrationDraftStore {
             }
     }
 
+    /** Explicit deletion only. Pending or unreadable journals may contain the sole operation ID. */
+    suspend fun discard(context: Context, id: String): Boolean {
+        check(claimSave(id)) { "Placement save in progress" }
+        try {
+            return withContext(dispatcher) {
+                synchronized(lock) { pending.remove(id) }?.let(::writeOrThrow)
+                val target = file(context,id)
+                if (!exists(target)) return@withContext false
+                check(!read(context,id).has("pendingSave")) { "Resolve the pending placement save first" }
+                target.delete()
+                check(!exists(target)) { "Could not delete registration draft" }
+                true
+            }
+        } finally { releaseSave(id) }
+    }
+
     suspend fun load(context: Context, id: String): JSONObject = withContext(dispatcher) {
         // If a checkpoint was enqueued while load was being dispatched, observe the
         // latest queued value for this anchor before reading disk. The worker can

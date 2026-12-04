@@ -230,18 +230,28 @@ internal object RegistrationArchive {
         val key=MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
         return File(File(context.noBackupFilesDir,"registration_archives").apply{mkdirs()},"$key.json")
     }
-    fun save(context:Context,id:String,record:JSONObject) {
+    @Synchronized fun save(context:Context,id:String,record:JSONObject) {
         val bytes=record.toString(2).toByteArray(Charsets.UTF_8);require(bytes.size.toLong()<=MAX_BYTES)
         val atomic=AtomicFile(file(context,id));val out=atomic.startWrite()
         try{out.write(bytes);atomic.finishWrite(out)}catch(e:Exception){atomic.failWrite(out);throw e}
     }
-    fun load(context:Context,id:String):JSONObject {
+    @Synchronized fun load(context:Context,id:String):JSONObject {
         val f=file(context,id);require(f.isFile && f.length() in 1..MAX_BYTES) { "No valid saved calibration" }
         // Strict, bounded, non-recursive parse: an archive is an external file that a deeply
         // nested or duplicate-keyed payload could otherwise turn into a StackOverflowError or
         // an ambiguous record. Rejections surface as IllegalArgumentException, like the rest.
         return BoundedJson.parseObject(AtomicFile(f).readFully().toString(Charsets.UTF_8),MAX_BYTES.toInt())
     }
+    /** Remove the local calibration snapshot only; history and survey data are independent. */
+    @Synchronized fun discard(context: Context, id: String): Boolean {
+        val target = file(context,id)
+        fun exists() = target.exists() || File(target.path+".bak").exists() || File(target.path+".new").exists()
+        if (!exists()) return false
+        AtomicFile(target).delete()
+        check(!exists()) { "Could not delete calibration archive" }
+        return true
+    }
+
     fun csv(record:JSONObject,checkpoint:()->Unit = {}):String=buildString {
         appendLine("reference_id,role,stage,east_m,north_m,up_m,spatial_m")
         val pairs=record.getJSONArray("pairs")
