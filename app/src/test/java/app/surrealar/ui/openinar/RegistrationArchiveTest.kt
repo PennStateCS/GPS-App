@@ -50,6 +50,10 @@ class RegistrationArchiveTest {
         assertEquals(2.0,restored.manager.snapshot().single().target.upM,1e-6)
         assertTrue(RegistrationArchive.csv(loaded).contains("translation_fit"))
         assertTrue(RegistrationArchive.csv(loaded).contains("before_fit"))
+        val geometry=loaded.getJSONArray("geometryAssessment")
+        assertEquals(RegistrationArchive.GEOMETRY_ASSESSMENT_VERSION,loaded.getInt("geometryAssessmentVersion"))
+        assertEquals(listOf("TRANSLATION","HEADING"),(0 until geometry.length()).map { geometry.getJSONObject(it).getString("model") })
+        assertEquals("UNSOLVABLE",geometry.getJSONObject(1).getString("classification"))
     }
     @Test fun privateDraftRestoresRolesAndCanBeCleared() = kotlinx.coroutines.runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Application>()

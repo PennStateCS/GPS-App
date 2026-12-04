@@ -18,6 +18,8 @@ import java.security.MessageDigest
 /** Explicitly saved local archive; contains private survey coordinates. Never add to ordinary diagnostics. */
 internal object RegistrationArchive {
     const val VERSION = 1
+    /** Version of the additive `geometryAssessment` field (GeoKit ControlGeometryAssessment, translation + heading). */
+    const val GEOMETRY_ASSESSMENT_VERSION = 1
     private const val MAX_BYTES = 8L*1024*1024
     internal data class CapturedPair(
         val pairing:ControlPointCorrespondenceManager.Pairing,
@@ -124,6 +126,10 @@ internal object RegistrationArchive {
         fun geometry(g:ControlGeometry?):Any=g?.let { checkpoint();JSONObject().put("rmsRadiusM",it.rmsRadiusM)
             .put("majorSpreadM",it.majorSpreadM).put("minorSpreadM",it.minorSpreadM) } ?: JSONObject.NULL
         put("sourceGeometry",geometry(result.sourceGeometry));put("targetGeometry",geometry(result.targetGeometry))
+        // Additive (archive VERSION unchanged): per-model pre-solve geometry; readers use optional access.
+        checkpoint()
+        put("geometryAssessmentVersion",GEOMETRY_ASSESSMENT_VERSION)
+        put("geometryAssessment",RegistrationGeometryGuidance.json(result.geometry))
         put("minimumHeadingRadiusM",result.minimumHeadingRadiusM)
         put("horizontalScaleDiscrepancyPpm",result.horizontalScaleDiscrepancyPpm ?: JSONObject.NULL)
         put("scaleDisplacementAt100SourceM",result.scaleDisplacementM(100.0) ?: JSONObject.NULL)

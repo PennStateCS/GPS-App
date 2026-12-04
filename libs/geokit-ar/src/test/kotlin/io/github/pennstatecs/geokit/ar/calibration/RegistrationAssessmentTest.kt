@@ -187,4 +187,14 @@ class RegistrationAssessmentTest {
         assertNull(result.horizontalScaleDiscrepancyPpm)
         assertNull(result.scaleDisplacementM(100.0))
     }
+
+    @Test fun geometryAssessmentCoversTheSolvedModelsOnly() {
+        fun c(id:String,e:Double,n:Double)=CalibrationPoint(e,n,0.0).let{ControlPoint(id,it,it)}
+        val fit=listOf(c("a",0.0,0.0),c("b",10.0,0.0),c("c",20.0,0.0))
+        val r=RegistrationAssessment.calculate(fit,emptyList(),.1,RegistrationQuality.Criteria())
+        org.junit.Assert.assertEquals(listOf(ControlGeometryAssessment.Model.TRANSLATION,ControlGeometryAssessment.Model.HEADING),
+            r.geometry.map{it.model})
+        org.junit.Assert.assertTrue(r.geometry.all{it.solvable && it.has(ControlGeometryAssessment.FindingType.NO_CHECK_CONTROLS)})
+        org.junit.Assert.assertTrue(RegistrationAssessment.calculate(emptyList(),fit,.1,RegistrationQuality.Criteria()).geometry.isEmpty())
+    }
 }
