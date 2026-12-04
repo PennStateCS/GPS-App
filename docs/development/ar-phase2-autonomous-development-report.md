@@ -50,7 +50,7 @@ storage work. The source and `docs/validation/ar-phase2-finalization-official-va
 | Control geometry assessment | 4 | Completed and verified | `ControlGeometryAssessment` | Local GeoKit, ABI, consumer | `ac6f463` |
 | Geometry guidance in app (existing modes) | 4/6 | Completed and verified | Report section + archive field | PR #49 CI | `89fba31` |
 | Advanced modes in app | 5 | Deferred | Architecture review below | — | — |
-| Verification report expansion | 6 | In progress | Geometry diagnostics and version field archived; algorithm/provenance audit below | — | `89fba31` |
+| Verification report expansion | 6 | Implemented, awaiting CI | `RegistrationVerificationReport` over the archive record; algorithm version and build revision archived | App via PR #49 CI | `89fba31`, this update |
 | Transform comparison (GeoKit) | 7 | Completed and verified | `TransformComparison` | Local GeoKit, consumer | `ba5ac0a` |
 | History comparison (app) | 7 | Completed and verified | `RegistrationRecordComparison` | PR #49 CI | `b9149d8` |
 | Provenance auditing | 8 | Completed and verified | `RegistrationProvenanceImpact` in the revision audit | PR #49 CI | `5093555` |
@@ -124,6 +124,33 @@ The app ranks for the heading model and only considers points that:
 - are not the anchor itself.
 
 The suggestions dialog states that proximity is not a correspondence. Nothing is paired.
+
+### Verification report
+
+The archive record is the report model. The JSON export is the record itself, the residual CSV is derived from it,
+and `RegistrationVerificationReport` now renders it as a human-readable report. Saved archives and history records
+can therefore be reported later, and the three formats cannot disagree. The report covers:
+
+- status (calculated, not applied), calculation time, methods, registration algorithm version, archive and geometry
+  assessment versions, app version and build revision;
+- model id and SHA-256 fingerprint, anchor identity and provenance, coordinate frame and epoch policy, and the
+  placement the solution was calculated against;
+- each control's identity, role, relative weight, snap, epoch gap and observation provenance;
+- residuals before registration, then for each solution its parameters and per-point residual vectors, under
+  separate headings for calculated fit quality and independent validation (a solution without checks is stated to be
+  unvalidated), conditional uncertainty, leave-one-out results and acceptance-criteria outcomes;
+- network geometry, scale discrepancy and the per-model conditioning assessment, verbatim diagnostics, the configured
+  criteria and fixed limitations.
+
+Two additive archive fields were added without changing the archive version: `registrationAlgorithmVersion` (an app
+constant, incremented when a change can alter results for the same inputs) and `buildRevision`. GeoKit is an included
+build of this repository, so the build revision identifies the GeoKit code too. History comparison notes differing
+algorithm versions. The residual CSV gained a trailing `relative_weight` column; columns are only appended. Every field
+is read optionally, so older archives produce a report with missing items marked "not recorded", and unknown future
+finding types are shown verbatim.
+
+The report is available from "Share verification report" in the calibration archive menu and from "Report" in a
+calibration history entry. Both warn that it contains precise surveyed coordinates. No PDF generator was added.
 
 ### Provenance impact classification
 

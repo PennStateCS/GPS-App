@@ -3634,7 +3634,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
             .setTitle("Calibration archive")
             .setMessage("Full exports contain precise surveyed coordinates and point identifiers. Share only with trusted recipients. Saving replaces the last archive for this anchor.")
-            .setItems(arrayOf("Save calibration locally","Share JSON","Share residual CSV")) { _,which ->
+            .setItems(arrayOf("Save calibration locally","Share JSON","Share residual CSV","Share verification report")) { _,which ->
                 archiveRegistration(id,which)
             }.setNegativeButton(android.R.string.cancel,null).show()
     }
@@ -3683,11 +3683,14 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     if(action==0){RegistrationArchive.save(ctx,id,record);null}
                     else {
                         RegistrationExports.prune(ctx.cacheDir)
-                        RegistrationExports.create(ctx.cacheDir, if (action == 1) ".json" else ".csv")
+                        RegistrationExports.create(ctx.cacheDir, when (action) { 1 -> ".json"; 2 -> ".csv"; else -> ".txt" })
                             .also { export ->
                                 unsharedExport = export
-                                export.writeText(if (action == 1) record.toString(2)
-                                    else RegistrationArchive.csv(record) { operationJob?.ensureActive() })
+                                export.writeText(when (action) {
+                                    1 -> record.toString(2)
+                                    2 -> RegistrationArchive.csv(record) { operationJob?.ensureActive() }
+                                    else -> RegistrationVerificationReport.text(record) { operationJob?.ensureActive() }
+                                })
                             }
                     }
                 }
@@ -3703,7 +3706,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                     }
                     val uri=androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName+".fileprovider",file)
                     val send=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
-                        type=if(action==1)"application/json" else "text/csv"
+                        type=when(action){1->"application/json";2->"text/csv";else->"text/plain"}
                         putExtra(android.content.Intent.EXTRA_STREAM,uri)
                         clipData=android.content.ClipData.newRawUri("Registration export",uri)
                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -3961,8 +3964,15 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             .setTitle(e.solution)
                             .setMessage(detail)
                             .apply {
-                                if(record!=null && RegistrationRecordComparison.isSolutionRecord(record) && others.isNotEmpty())
-                                    setNegativeButton("Compare…"){_,_->compareRegistrationHistory(id,record,others)}
+                                if(record!=null && RegistrationRecordComparison.isSolutionRecord(record))
+                                    setNegativeButton(if(others.isNotEmpty()) "Report / compare…" else "Report"){_,_->
+                                        if(others.isEmpty()) showRegistrationVerificationReport(record)
+                                        else com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                                            .setItems(arrayOf("Verification report","Compare with another record…")){_,which->
+                                                if(which==0) showRegistrationVerificationReport(record)
+                                                else compareRegistrationHistory(id,record,others)
+                                            }.setNegativeButton(android.R.string.cancel,null).show()
+                                    }
                             }
                             .setNeutralButton("Delete"){_,_->
                                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
@@ -3981,6 +3991,53 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             }.show()
                     }
                 }.show()
+        }
+    }
+
+    /** Read-only view of [RegistrationVerificationReport] for an archived record. Never restores or applies. */
+    private fun showRegistrationVerificationReport(record:org.json.JSONObject) {
+        val ctx=context ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val job=coroutineContext[Job]
+            val text=try { withContext(Dispatchers.Default){RegistrationVerificationReport.text(record){job?.ensureActive()}} }
+                catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                catch(_:Exception){showMoveMessage("Verification report unavailable for this record");return@launch}
+            if(_binding==null)return@launch
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle("Verification report").setMessage(text)
+                .setNeutralButton("Share"){_,_->
+                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx).setTitle("Share verification report?")
+                        .setMessage("The report contains precise surveyed coordinates and point identifiers. Share only with trusted recipients.")
+                        .setNegativeButton(android.R.string.cancel,null)
+                        .setPositiveButton("Share"){_,_->shareRegistrationReport(text)}.show()
+                }
+                .setPositiveButton("Close",null).show()
+        }
+    }
+
+    /** Shares report text through the share sheet. The report contains precise surveyed coordinates. */
+    private fun shareRegistrationReport(text:String) {
+        val ctx=context?.applicationContext ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            var unshared:File?=null
+            try {
+                val file=withContext(Dispatchers.IO){
+                    RegistrationExports.prune(ctx.cacheDir)
+                    RegistrationExports.create(ctx.cacheDir,".txt").also { unshared=it;it.writeText(text) }
+                }
+                if(_binding==null)return@launch
+                val uri=androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName+".fileprovider",file)
+                val send=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
+                    type="text/plain"
+                    putExtra(android.content.Intent.EXTRA_STREAM,uri)
+                    clipData=android.content.ClipData.newRawUri("Registration verification report",uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(android.content.Intent.createChooser(send,"Share verification report"))
+                unshared=null
+            } catch(e:kotlinx.coroutines.CancellationException){throw e}
+            catch(_:Exception){showMoveMessage("Verification report export failed")}
+            finally { unshared?.let { f -> withContext(NonCancellable+Dispatchers.IO){f.delete()} } }
         }
     }
 

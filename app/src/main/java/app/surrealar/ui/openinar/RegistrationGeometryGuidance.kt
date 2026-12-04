@@ -26,9 +26,11 @@ internal object RegistrationGeometryGuidance {
         ControlGeometryAssessment.Classification.ADEQUATE -> "no geometry findings"
     }
 
-    fun finding(f: ControlGeometryAssessment.Finding): String {
-        val ids = if (f.ids.isEmpty()) "" else " (" + f.ids.joinToString(", ") + ")"
-        return when (f.type) {
+    fun finding(f: ControlGeometryAssessment.Finding): String = finding(f.type, f.ids)
+
+    fun finding(type: FindingType, idList: List<String>): String {
+        val ids = if (idList.isEmpty()) "" else " (" + idList.joinToString(", ") + ")"
+        return when (type) {
             FindingType.TOO_FEW_CONTROLS -> "Too few fit controls for this model"
             FindingType.UNIDENTIFIABLE -> "Control positions cannot determine this model (coincident, collinear, or no horizontal separation)"
             FindingType.POOR_CONDITIONING -> "Rotation is weakly determined about at least one axis"
@@ -46,9 +48,11 @@ internal object RegistrationGeometryGuidance {
         }
     }
 
-    fun recommendation(r: ControlGeometryAssessment.Recommendation): String {
-        val ids = if (r.ids.isEmpty()) "" else " (" + r.ids.joinToString(", ") + ")"
-        return when (r.type) {
+    fun recommendation(r: ControlGeometryAssessment.Recommendation): String = recommendation(r.type, r.ids)
+
+    fun recommendation(type: RecommendationType, idList: List<String>): String {
+        val ids = if (idList.isEmpty()) "" else " (" + idList.joinToString(", ") + ")"
+        return when (type) {
             RecommendationType.ADD_FIT_CONTROL -> "Add another fit control"
             RecommendationType.ADD_CONTROL_OFF_LINE -> "Add a control well away from the line of existing controls"
             RecommendationType.INCREASE_HORIZONTAL_SEPARATION -> "Increase horizontal separation between controls"

@@ -93,6 +93,8 @@ internal object RegistrationRecordComparison {
             b.optJSONObject("quality")?.optJSONObject("criteria")?.toString())
             notes += "Quality criteria differ; pass/fail outcomes are not directly comparable"
         if (a.optString("appVersion") != b.optString("appVersion")) notes += "Calculated by different app versions"
+        if (a.optInt("registrationAlgorithmVersion", 0) != b.optInt("registrationAlgorithmVersion", 0))
+            notes += "Calculated by different registration algorithm versions (0 = not recorded)"
 
         val pairsA = pairs(a, checkpoint); val pairsB = pairs(b, checkpoint)
         val changes = ArrayList<PairDifference>()
