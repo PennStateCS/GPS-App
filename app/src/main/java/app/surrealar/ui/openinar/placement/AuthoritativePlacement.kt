@@ -2,7 +2,6 @@ package app.surrealar.ui.openinar.placement
 
 import io.github.pennstatecs.geokit.ar.frame.ArFrames
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
-import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 import io.github.pennstatecs.geokit.ar.model.ModelTransform
 import io.github.pennstatecs.geokit.ar.model.Vec3
@@ -187,64 +186,20 @@ class AuthoritativePlacement private constructor(
             )
 
         /**
-         * Build the authoritative placement from a legacy scalar [ModelPlacement] plus the model
-         * [bounds] and the renderer's [globalScale], reproducing the pre-canonical renderer composition
-         * exactly (see [rendererColumnMajor]).
-         *
-         * **Not a production path** (B5.6): no production code builds a placement from scalar Euler fields
-         * anymore — the renderer consumes the canonical quaternion via [fromCanonical]. This is retained
-         * `internal` only as the parity oracle that pins [fromCanonical] bit-for-bit to the historical
-         * composition (CanonicalPlacementParityTest / AuthoritativePlacementParityTest), so a future change
-         * to the derived base cannot silently move a model. The legacy resolution helpers
-         * ([ModelBounds.resolveOffsets], [ModelTransform.nudge], [ModelTransform.normalizationScale]) are
-         * reused verbatim so there is no divergence.
-         */
-        internal fun fromLegacy(
-            placement: ModelPlacement,
-            bounds: ModelBounds,
-            globalScale: Float,
-            maxHalfExtent: Float = maxOf(bounds.size.x, bounds.size.y, bounds.size.z) / 2f,
-        ): AuthoritativePlacement {
-            val ns = ModelTransform.normalizationScale(maxHalfExtent)
-            val eff = (ns * placement.scale * globalScale).toDouble()
-            val offsets = bounds.resolveOffsets(
-                placement.placementOrigin,
-                Vec3(placement.originOffsetXM, placement.originOffsetYM, placement.originOffsetZM),
-                placement.verticalOffsetM,
-            )
-            val ap = offsets.anchorPoint
-            // cm = diag(-eff, eff, -eff) · T(-anchorPoint) = R(180°Up) · S(eff) · T(-anchorPoint).
-            val base = Affine3(
-                doubleArrayOf(-eff, 0.0, 0.0, 0.0, eff, 0.0, 0.0, 0.0, -eff),
-                Vector3(eff * ap.x, -eff * ap.y, eff * ap.z),
-            )
-            val nudge = ModelTransform.nudge(offsets, placement)
-            val rotation = fromDisplayEulerDeg(
-                placement.yawDeg.toDouble(), placement.pitchDeg.toDouble(), placement.rollDeg.toDouble(),
-            )
-            val adjustment = PivotAdjustment(
-                pivot = Vector3.ZERO,
-                rotation = rotation,
-                scale = 1.0,
-                translation = Vector3(nudge.x.toDouble(), nudge.y.toDouble(), nudge.z.toDouble()),
-            )
-            return AuthoritativePlacement(base, adjustment, RigidTransform3.IDENTITY, ANCHOR_WORKING_ORIGIN)
-        }
-
-        /**
          * Build the authoritative placement from the durable [CanonicalPlacement] (Milestone B — the
          * production path) plus the model [bounds], the renderer's [globalScale] and the retained origin
-         * metadata. Unlike [fromLegacy] this takes the physical adjustment (quaternion, scale, translation)
-         * **directly** from the canonical state — never from accumulated Euler fields — and reconstructs
-         * only the derived base and origin nudge from metadata:
+         * metadata. It takes the physical adjustment (quaternion, scale, translation) **directly** from the
+         * canonical state — never from accumulated Euler fields — and reconstructs only the derived base and
+         * origin nudge from metadata:
          *  - base uses the effective scale `normalisation × globalScale` (the operator scale lives in the
          *    canonical adjustment, not in normalisation — [this is the separation item 22 requires]);
          *  - the origin nudge (vertical offset and the custom offset for non-CUSTOM presets) is folded into
          *    the adjustment's outermost translation, exactly where the renderer applies it.
          *
-         * For any placement this produces the identical renderer matrix to [fromLegacy] applied to the
-         * equivalent scalar placement (pinned bit-for-bit by CanonicalPlacementParityTest over the golden
-         * grid): `fromCanonical(CanonicalPlacement.fromResolved(p), …) == fromLegacy(p, …)`.
+         * For any placement this produces the renderer matrix the historical scalar renderer produced
+         * ([io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform.correctionMatrix], itself pinned to
+         * android.opengl.Matrix by ModelTransformGoldenTest), over the golden grid (CanonicalPlacementTest):
+         * `fromCanonical(CanonicalPlacement.fromResolved(p), …) == ResolvedModelTransform(…, p, …).correctionMatrix()`.
          */
         fun fromCanonical(
             canonical: CanonicalPlacement,

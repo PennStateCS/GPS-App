@@ -22,7 +22,7 @@
 | D | Renderer composition + model coordinate mapping | **Device-verified** | `ArFilamentRenderer` correction + picking via `AuthoritativePlacement`; verified on SM-X940 (place-cube AR): place/move/rotate/scale/pick unchanged |
 | E | Full rigid registration | **Calculation (diagnostic)** | `AdvancedRegistration` full-3D `RigidCalibration` fit + ENU→EUS bridge; unit-tested; apply stays yaw-only (maintainer decision 2026-12-04) |
 | F | Similarity registration + scale acknowledgement | **Calculation (diagnostic)** | `AdvancedRegistration` `SimilarityCalibration` scale in ppm + range + handedness; reported, never applied |
-| G | Remove superseded code + docs | **Done** | report finalized; no superseded code removable yet (legacy `ModelPlacement` still the stored/bridge source; `ResolvedModelTransform` kept as a pure diagnostic helper) |
+| G | Remove superseded code + docs | **Done** | scalar placement columns dropped (B5.3, DB v19); the legacy scalar factory `AuthoritativePlacement.fromLegacy` removed (B5.6); `ResolvedModelTransform` retained only as the pure diagnostic helper + golden parity oracle (frozen geokit-ar, off the behaviour-critical path) |
 
 State vocabulary: *Not started* · *In progress* · *Calculation* (math layer done + unit-tested) ·
 *Calculation (diagnostic)* (computed and surfaced for judgement, deliberately not applied) ·
@@ -242,14 +242,17 @@ Milestone B's placement-storage cleanup is **complete** (B5, DB v19, §12.3):
 - the **stored source of truth is `CanonicalPlacement`** (DB v18, §11): `resolve` reads it and the save
   composes onto it. The seven legacy scalar columns were **dropped in B5 (DB v19)** after freezing any
   remaining model-linked placement into canonical — there is no transitional mirror left.
-- `AuthoritativePlacement.fromLegacy` is now `internal`: off the production read path, used only as the
-  parity oracle (`ResolvedPlacementTest.cutover_matrixEqualsLegacyPath`) and behind the `MIGRATION_17_18`
-  /`MIGRATION_18_19` freeze. The render path consumes `CanonicalPlacement` directly (B5.1), so its
-  quaternion→Euler→quaternion round-trip is gone. Fully removing `fromLegacy` and retiring
-  `ResolvedModelTransform` where unused is the remaining B5.6 slice (§29–31).
-- `ResolvedModelTransform` is reduced to a **pure diagnostic helper** for the renderer's log fields
-  (`anchorPoint` / `effScale` / `nudge`); the behaviour-critical transform is single-sourced through
-  `AuthoritativePlacement`, so this is not a parallel placement path.
+- `AuthoritativePlacement.fromLegacy` has been **removed** (B5.6): no production code built a placement
+  from scalar Euler fields (the render path consumes `CanonicalPlacement` directly since B5.1) and the
+  migrations freeze via `PlacementResolution.resolve → CanonicalPlacement.fromResolved`, not `fromLegacy`,
+  so it was already test-only. The two tests that used it as a convenience oracle (`ResolvedPlacementTest`,
+  `AuthoritativePlacementTest`) now anchor on the retained golden oracle
+  `ResolvedModelTransform.correctionMatrix` (production path) or build through `fromCanonical` directly.
+- `ResolvedModelTransform` stays as a **pure diagnostic helper** for the renderer's log fields
+  (`anchorPoint` / `effScale` / `nudge`, via `ArPlacementPreview`) and as the golden parity oracle pinned
+  to `android.opengl.Matrix` by `ModelTransformGoldenTest`. It is a frozen geokit-ar public type off the
+  behaviour-critical path (single-sourced through `AuthoritativePlacement`), so "retire where unused" is
+  satisfied — it is not a parallel placement path and is deliberately kept.
 
 Final verification: the full `:app:testDebugUnitTest` suite is green on the branch (the pre-existing
 `ModelTransformGoldenTest`, `CoordinateConverterGoldenTest` and all other tests pass unchanged),
@@ -341,10 +344,10 @@ archive and coordinate backup working unchanged. It is a derived view, not a sec
   snapshots `CoordinateEntity` anchors — which already carry the canonical columns — plus the
   registration-input placement; and the save receipt (`PlacementSaveReceipt`) is commit-audit metadata
   with no placement payload.
-- **B5:** drop the scalar columns (DB v19 — freezing any remaining model-linked row that
-  has no canonical columns first, and writing canonical on model assignment so no un-mirrored row is
-  created), remove `fromLegacy` from the production read path (migration-only), and retire the scalar
-  placement fields. This completes Milestone G for placement storage.
+- **B5 (landed):** dropped the scalar columns (DB v19 — freezing any remaining model-linked row that
+  had no canonical columns first, and writing canonical on model assignment so no un-mirrored row is
+  created), and removed the legacy scalar factory `AuthoritativePlacement.fromLegacy` (B5.6). This
+  completes Milestone G for placement storage.
 
 Device verification of the canonical save/render path on the SM-X940 (place / move / save / reopen a
 coordinate-linked model and confirm the stored placement reloads identically) is a pending on-tablet
@@ -368,8 +371,9 @@ classifies a row's eight columns into a typed `ColumnState` — `Present` / `Abs
 `Invalid(reason)` — so a torn or corrupt record is surfaced (`statusReason`, renderer skips the model)
 and can never silently become a made-up placement (§9). `ArFilamentRenderer` keeps `ModelPlacement` only
 as a non-authoritative change-detection/preload key. The decisive guard is
-`ResolvedPlacementTest.cutover_matrixEqualsLegacyPath`: the canonical render matrix is bit-for-bit the old
-`fromLegacy(scalar)` matrix across a fixture grid, so no model point moves.
+`ResolvedPlacementTest.cutover_matrixEqualsHistoricalRenderer`: the canonical render matrix matches the
+historical renderer matrix (`ResolvedModelTransform.correctionMatrix`, pinned to `android.opengl.Matrix`
+by `ModelTransformGoldenTest`) across a fixture grid, so no model point moves.
 
 ### 12.2 B5.2 — every write path writes canonical as authority (landed)
 
@@ -446,6 +450,24 @@ durable placement; there is no transitional mirror left. Delivered as one atomic
 chain and passed. Before upgrading the maintainer's installed field DB to v19, take a recoverable backup
 (Settings → export) and restore-verify it; do not uninstall or clear app data.
 
-**Not done (future slices, unchanged):** B5.6 — make `AuthoritativePlacement.fromLegacy` migration/test-only
-(it is already `internal`, used only as the parity oracle and the migration freeze) and retire
-`ResolvedModelTransform` where unused (§29–31). The registration-apply policy stays yaw-only (§8).
+### 12.4 B5.6 — remove `fromLegacy`, confirm `ResolvedModelTransform` scope (landed, 2026-12-05)
+
+`AuthoritativePlacement.fromLegacy` is **removed**. It was already `internal` with no production caller
+(the render path consumes `CanonicalPlacement` directly since B5.1, and the v17→18 / v18→19 freeze resolves
+via `PlacementResolution.resolve → CanonicalPlacement.fromResolved`), so it was purely a test oracle. The
+two tests that used it now anchor on the retained golden oracle `ResolvedModelTransform.correctionMatrix`:
+`ResolvedPlacementTest`'s end-to-end cutover guard (renamed `cutover_matrixEqualsHistoricalRenderer`, at the
+float-vs-double bound `CanonicalPlacementTest` already uses against that oracle) and `absentCanonical…`; the
+remaining `AuthoritativePlacementTest` cases build through the production `fromCanonical` path. The redundant
+`fromLegacy` grid parity test was dropped — its production equivalent
+`CanonicalPlacementTest.fromCanonical_reproducesTheRendererCorrection` survives and pins the same grid.
+
+`ResolvedModelTransform` is kept deliberately: a frozen geokit-ar public type serving as the renderer's
+diagnostic helper (`ArPlacementPreview`) and the golden parity oracle, off the behaviour-critical placement
+path — so "retire where unused" is satisfied without removing it. No `libs/` source changed, so no GeoKit
+library run was required. Verified: `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:compileReleaseKotlin`,
+`:app:lintDebug`.
+
+**Not done (future slices, unchanged):** none for placement storage — Milestone G is complete. Device
+verification of the canonical save/render path and the v18→v19 migration on the SM-X940 remain (§7, §12.3).
+The registration-apply policy stays yaw-only (§8).

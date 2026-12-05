@@ -2,8 +2,7 @@ package app.surrealar.ui.openinar.placement
 
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
-import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
-import io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform
+import io.github.pennstatecs.geokit.ar.model.Vec3
 import io.github.pennstatecs.geokit.geometry.PivotAdjustment
 import io.github.pennstatecs.geokit.geometry.RigidTransform3
 import io.github.pennstatecs.geokit.geometry.Vector3
@@ -11,87 +10,35 @@ import io.github.pennstatecs.geokit.georef.TargetPosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
 /**
- * Milestone A: pins the authoritative placement representation. The parity test proves
- * [AuthoritativePlacement.fromLegacy] reproduces the live renderer composition
- * ([ResolvedModelTransform.correctionMatrix]) over the same fixture grid as ModelTransformGoldenTest,
- * so migrating callers onto the GeoKit-backed representation is provably behaviour-preserving. The
- * remaining tests exercise the operations Milestone A requires: proper 3D rotation, uniform scale,
- * pivot rotation/scaling, 3D translation, absolute + incremental composition, exact inversion,
- * working-origin rebasing, and Euler only for display.
+ * Milestone A: pins the authoritative placement representation and the operations Milestone A requires:
+ * proper 3D rotation, uniform scale, pivot rotation/scaling, 3D translation, absolute + incremental
+ * composition, exact inversion, working-origin rebasing, and Euler only for display. The bit-for-bit
+ * reproduction of the historical renderer composition ([ResolvedModelTransform.correctionMatrix], pinned
+ * to android.opengl.Matrix by ModelTransformGoldenTest) is pinned on the production path by
+ * [CanonicalPlacementTest]; placements here are built through the same production entry point
+ * [AuthoritativePlacement.fromCanonical] ∘ [CanonicalPlacement.fromResolved] (see [apFrom]).
  *
- * Pure JVM: [ResolvedModelTransform.correctionMatrix] and the GeoKit maths are Android-free.
+ * Pure JVM: the GeoKit maths is Android-free.
  */
 class AuthoritativePlacementTest {
 
-    private class Model(val bounds: ModelBounds) {
-        val maxHalfExtent: Float = maxOf(bounds.size.x, bounds.size.y, bounds.size.z) / 2f
-    }
-
-    private val models = listOf(
-        Model(ModelBounds.fromCenterHalfExtent(0f, 0.5f, 0f, 0.5f, 0.5f, 0.5f)),              // 1 m cube
-        Model(ModelBounds.fromMinMax(43.56f, 132.13f, -72.29f, 52.74f, 137.16f, -64.15f)),   // structure far from origin
-        Model(ModelBounds.fromCenterHalfExtent(-1200f, 30f, 850f, 300f, 40f, 250f)),          // large site
-        Model(ModelBounds.fromCenterHalfExtent(5000f, 100f, -3000f, 2500f, 100f, 2400f)),     // normalised (mm units)
-    )
-
     private val angles = listOf(0f, 90f, 180f, -90f, 270f, 37.25f, -127.9f)
 
-    private val placements: List<Pair<ModelPlacement, Float>> = buildList {
-        for (origin in ModelPlacementOrigin.entries) for (yaw in angles) for (pitch in listOf(0f, 90f, -12.5f))
-            for (roll in listOf(0f, 180f, 4.75f)) {
-                add(ModelPlacement(yawDeg = yaw, pitchDeg = pitch, rollDeg = roll, placementOrigin = origin) to 1f)
-                add(
-                    ModelPlacement(
-                        scale = 2.5f, yawDeg = yaw, pitchDeg = pitch, rollDeg = roll, verticalOffsetM = -0.35f,
-                        originOffsetXM = 1.25f, originOffsetYM = -0.5f, originOffsetZM = 3f, placementOrigin = origin,
-                        moveEastM = 0.8f, moveNorthM = -2.2f, moveUpM = 0.15f,
-                    ) to 0.5f,
-                )
-                add(
-                    ModelPlacement(
-                        scale = 0.001f, yawDeg = yaw, pitchDeg = pitch, rollDeg = roll,
-                        originOffsetXM = -150f, originOffsetYM = 20f, originOffsetZM = 75f, placementOrigin = origin,
-                        moveNorthM = 12f,
-                    ) to 3f,
-                )
-            }
-        add(ModelPlacement(verticalOffsetM = 1f) to 1f)
-        add(ModelPlacement(moveEastM = 5f, moveNorthM = 5f) to 1f)
-        add(ModelPlacement(placementOrigin = ModelPlacementOrigin.BOTTOM_CENTER) to 1f)
-        add(ModelPlacement() to 2f)
-    }
-
-    @Test
-    fun fromLegacy_reproducesTheRendererCorrection() {
-        var compared = 0
-        var maxRelErr = 0.0
-        for (model in models) for ((placement, coordScale) in placements) {
-            val expected = ResolvedModelTransform(model.bounds, placement, coordScale, model.maxHalfExtent).correctionMatrix()
-            val actual = AuthoritativePlacement.fromLegacy(placement, model.bounds, coordScale, model.maxHalfExtent).rendererColumnMajor()
-            for (i in 0 until 16) {
-                val scale = maxOf(1.0, abs(expected[i].toDouble()))
-                val rel = abs(expected[i].toDouble() - actual[i].toDouble()) / scale
-                maxRelErr = maxOf(maxRelErr, rel)
-                assertTrue(
-                    "element $i of $placement on ${model.bounds}: expected=${expected[i]} actual=${actual[i]}",
-                    rel <= 1e-3,
-                )
-            }
-            compared++
-        }
-        assertTrue(compared > 1000)
-        println("AuthoritativePlacement parity: $compared placements, max relative error = $maxRelErr")
-    }
+    /** A placement built through the production canonical path from a scalar [ModelPlacement] fixture. */
+    private fun apFrom(p: ModelPlacement, bounds: ModelBounds, globalScale: Float = 1f): AuthoritativePlacement =
+        AuthoritativePlacement.fromCanonical(
+            CanonicalPlacement.fromResolved(p), bounds, globalScale,
+            p.placementOrigin, Vec3(p.originOffsetXM, p.originOffsetYM, p.originOffsetZM), p.verticalOffsetM,
+        )
 
     @Test
     fun displayEuler_roundTripsThroughTheQuaternion() {
-        val bounds = ModelBounds.fromCenterHalfExtent(0f, 0.5f, 0f, 0.5f, 0.5f, 0.5f)
         for (yaw in angles) for (pitch in listOf(0f, 33f, -57f)) for (roll in listOf(0f, 12f, -80f)) {
-            val placement = ModelPlacement(yawDeg = yaw, pitchDeg = pitch, rollDeg = roll)
-            val ap = AuthoritativePlacement.fromLegacy(placement, bounds, 1f)
+            val rotation = AuthoritativePlacement.fromDisplayEulerDeg(yaw.toDouble(), pitch.toDouble(), roll.toDouble())
+            val ap = AuthoritativePlacement.ofBase(io.github.pennstatecs.geokit.geometry.Affine3.IDENTITY)
+                .rotatedAboutPivot(Vector3.ZERO, rotation)
             val (y, p, r) = ap.displayEulerDeg()
             val rebuilt = AuthoritativePlacement.fromDisplayEulerDeg(y, p, r)
             assertTrue("yaw=$yaw pitch=$pitch roll=$roll", ap.adjustment.rotation.isClose(rebuilt, 1e-9))
@@ -154,7 +101,7 @@ class AuthoritativePlacementTest {
     fun withWorkingOrigin_preservesAbsoluteTargetPositions() {
         val bounds = ModelBounds.fromMinMax(43.56f, 132.13f, -72.29f, 52.74f, 137.16f, -64.15f)
         val placement = ModelPlacement(scale = 1.5f, yawDeg = 42f, pitchDeg = 8f, rollDeg = -3f, moveEastM = 2f, moveUpM = 0.5f)
-        val original = AuthoritativePlacement.fromLegacy(placement, bounds, 1f)
+        val original = apFrom(placement, bounds, 1f)
         val shifted = original.withWorkingOrigin(TargetPosition(1000.0, -2000.0, 55.0))
         for (local in listOf(Vector3(45.0, 133.0, -70.0), Vector3(50.0, 136.0, -66.0))) {
             val a = original.pipeline.toTarget(local)
@@ -197,7 +144,7 @@ class AuthoritativePlacementTest {
     fun physicalComposite_isTheAdjustmentAlone() {
         val bounds = ModelBounds.fromCenterHalfExtent(0f, 0.5f, 0f, 0.5f, 0.5f, 0.5f)
         val placement = ModelPlacement(scale = 2f, yawDeg = 30f, moveEastM = 1f, moveNorthM = -2f)
-        val ap = AuthoritativePlacement.fromLegacy(placement, bounds, 1f)
+        val ap = apFrom(placement, bounds, 1f)
         val physical = ap.physicalComposite
         val expected = ap.adjustment.toAffine()
         val (linDiff, transDiff) = physical.maxDifference(expected)
@@ -208,7 +155,7 @@ class AuthoritativePlacementTest {
     @Test
     fun registrationCorrection_isAppliedAsAFrameRefinement() {
         val bounds = ModelBounds.fromCenterHalfExtent(0f, 0.5f, 0f, 0.5f, 0.5f, 0.5f)
-        val ap = AuthoritativePlacement.fromLegacy(ModelPlacement(), bounds, 1f)
+        val ap = apFrom(ModelPlacement(), bounds, 1f)
         val correction = RigidTransform3(
             AuthoritativePlacement.fromDisplayEulerDeg(5.0, 0.0, 0.0), Vector3(0.1, 0.0, -0.2),
         )

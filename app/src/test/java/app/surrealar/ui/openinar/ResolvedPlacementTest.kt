@@ -2,12 +2,12 @@ package app.surrealar.ui.openinar
 
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.ModelEntity
-import app.surrealar.ui.openinar.placement.AuthoritativePlacement
 import app.surrealar.ui.openinar.placement.CanonicalPlacement
 import app.surrealar.ui.openinar.placement.ResolvedPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelMove
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
+import io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,12 +19,13 @@ import kotlin.math.abs
  * Milestone B5: the render-path [ResolvedPlacement.resolve] and the renderer's direct canonical
  * consumption.
  *
- * The decisive regression guard is [cutover_matrixEqualsLegacyPath]: the correction matrix built from the
- * canonical placement ([ResolvedPlacement.correctionMatrix] → [AuthoritativePlacement.fromCanonical]) is
- * bit-for-bit the matrix the old path produced from the scalar [ModelPlacement] via
- * [AuthoritativePlacement.fromLegacy], over the whole fixture grid — so removing the quaternion→Euler→
- * quaternion round-trip changes nothing a model-point lands on. The remaining tests pin the §9 states
- * (absent → model default, torn/invalid → not renderable).
+ * The decisive regression guard is [cutover_matrixEqualsHistoricalRenderer]: the correction matrix the
+ * production path builds for a canonical-stored entity ([ResolvedPlacement.resolve] →
+ * [ResolvedPlacement.correctionMatrix]) lands every model point on the historical renderer matrix
+ * ([ResolvedModelTransform.correctionMatrix], itself pinned to android.opengl.Matrix by
+ * ModelTransformGoldenTest), over the whole fixture grid — so the canonical-only storage changes nothing
+ * a model-point lands on. The remaining tests pin the §9 states (absent → model default, torn/invalid →
+ * not renderable).
  */
 class ResolvedPlacementTest {
 
@@ -64,7 +65,7 @@ class ResolvedPlacementTest {
         for (i in 0 until 16) {
             val scale = maxOf(1.0, abs(expected[i].toDouble()))
             assertTrue("$msg element $i: expected=${expected[i]} actual=${actual[i]}",
-                abs(expected[i].toDouble() - actual[i].toDouble()) / scale <= 1e-6)
+                abs(expected[i].toDouble() - actual[i].toDouble()) / scale <= 1e-3)
         }
     }
 
@@ -76,9 +77,13 @@ class ResolvedPlacementTest {
     }
 
     @Test
-    fun cutover_matrixEqualsLegacyPath() {
-        // Over a grid of placements (present canonical) and models: the canonical render matrix equals the
-        // legacy fromLegacy(scalar) matrix. Removing the Euler round-trip lands every point identically.
+    fun cutover_matrixEqualsHistoricalRenderer() {
+        // Over a grid of placements (present canonical) and models: the production render matrix for a
+        // canonical-stored entity equals the historical renderer matrix (ResolvedModelTransform, itself
+        // pinned to android.opengl.Matrix by ModelTransformGoldenTest). Canonical-only storage lands every
+        // point identically. The tolerance is the independent float-vs-double bound CanonicalPlacementTest
+        // uses against the same oracle (the removed fromLegacy shared the Double pipeline, hence its tighter
+        // bound; the golden oracle is Float, so the honest end-to-end bound is 1e-3).
         val samples = listOf(
             ModelPlacement(scale = 2.5f, yawDeg = 37.25f, pitchDeg = -12.5f, rollDeg = 4.75f,
                 verticalOffsetM = -0.35f, originOffsetXM = 1.25f, originOffsetYM = -0.5f, originOffsetZM = 3f,
@@ -94,10 +99,10 @@ class ResolvedPlacementTest {
                 modelVerticalOffsetM = s.verticalOffsetM.toDouble(),
                 originX = s.originOffsetXM.toDouble(), originY = s.originOffsetYM.toDouble(), originZ = s.originOffsetZM.toDouble(),
             ).withCanonical(CanonicalPlacement.fromResolved(s))
-            val legacy = AuthoritativePlacement.fromLegacy(
-                ModelPlacement.resolve(entity, model()), b, 1.5f, mhe).rendererColumnMajor()
+            val expected = ResolvedModelTransform(
+                b, ModelPlacement.resolve(entity, model()), 1.5f, mhe).correctionMatrix()
             val canonical = ResolvedPlacement.resolve(entity, model()).correctionMatrix(b, 1.5f, mhe)!!
-            assertMatrixEquals(legacy, canonical, "cutover $s")
+            assertMatrixEquals(expected, canonical, "cutover $s")
             compared++
         }
         assertTrue(compared >= 12)
@@ -111,9 +116,9 @@ class ResolvedPlacementTest {
         val r = ResolvedPlacement.resolve(entity, model(defaultScale = 2.0, defaultYawDeg = 45.0))
         assertTrue(r.renderable)
         val b = bounds[1]; val mhe = maxOf(b.size.x, b.size.y, b.size.z) / 2f
-        val legacy = AuthoritativePlacement.fromLegacy(
-            ModelPlacement.resolve(entity, model(defaultScale = 2.0, defaultYawDeg = 45.0)), b, 1f, mhe).rendererColumnMajor()
-        assertMatrixEquals(legacy, r.correctionMatrix(b, 1f, mhe)!!, "absent→default")
+        val expected = ResolvedModelTransform(
+            b, ModelPlacement.resolve(entity, model(defaultScale = 2.0, defaultYawDeg = 45.0)), 1f, mhe).correctionMatrix()
+        assertMatrixEquals(expected, r.correctionMatrix(b, 1f, mhe)!!, "absent→default")
     }
 
     @Test
