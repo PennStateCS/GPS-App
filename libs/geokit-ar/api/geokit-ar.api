@@ -73,6 +73,15 @@ public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationUncert
 	public final fun propagatedWithIndependentPoint (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationPoint;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
 }
 
+public final class io/github/pennstatecs/geokit/ar/calibration/CalibrationUncertaintyBridge {
+	public static final field INSTANCE Lio/github/pennstatecs/geokit/ar/calibration/CalibrationUncertaintyBridge;
+	public final fun fromCore (Lio/github/pennstatecs/geokit/geometry/RigidTransform3;)Lio/github/pennstatecs/geokit/ar/calibration/RigidTransform3D;
+	public final fun jacobian (Lio/github/pennstatecs/geokit/ar/calibration/RigidCalibrationUncertainty;Lio/github/pennstatecs/geokit/geometry/Vector3;)[D
+	public final fun toCore (Lio/github/pennstatecs/geokit/ar/calibration/RigidCalibrationUncertainty;Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/ar/calibration/CoreRigidUncertainty;
+	public final fun toCore (Lio/github/pennstatecs/geokit/ar/calibration/RigidTransform3D;)Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public static synthetic fun toCore$default (Lio/github/pennstatecs/geokit/ar/calibration/CalibrationUncertaintyBridge;Lio/github/pennstatecs/geokit/ar/calibration/RigidCalibrationUncertainty;Lio/github/pennstatecs/geokit/geometry/Vector3;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/CoreRigidUncertainty;
+}
+
 public final class io/github/pennstatecs/geokit/ar/calibration/ComparableTransform {
 	public static final field Companion Lio/github/pennstatecs/geokit/ar/calibration/ComparableTransform$Companion;
 	public final fun getHeadingDeg ()Ljava/lang/Double;
@@ -291,6 +300,27 @@ public final class io/github/pennstatecs/geokit/ar/calibration/ControlResidual {
 	public final fun getHorizontalM ()D
 	public final fun getId ()Ljava/lang/String;
 	public final fun getSpatialM ()D
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/CoreRigidUncertainty {
+	public final fun apply (Lio/github/pennstatecs/geokit/geometry/Vector3;)Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun covariance ()[D
+	public final fun footprint (Ljava/util/List;D)Lio/github/pennstatecs/geokit/ar/calibration/FootprintUncertainty;
+	public static synthetic fun footprint$default (Lio/github/pennstatecs/geokit/ar/calibration/CoreRigidUncertainty;Ljava/util/List;DILjava/lang/Object;)Lio/github/pennstatecs/geokit/ar/calibration/FootprintUncertainty;
+	public final fun getSourceOrigin ()Lio/github/pennstatecs/geokit/geometry/Vector3;
+	public final fun getTransform ()Lio/github/pennstatecs/geokit/geometry/RigidTransform3;
+	public final fun propagate (Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+	public static synthetic fun propagate$default (Lio/github/pennstatecs/geokit/ar/calibration/CoreRigidUncertainty;Lio/github/pennstatecs/geokit/geometry/Vector3;Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;ILjava/lang/Object;)Lio/github/pennstatecs/geokit/accuracy/CartesianCovariance;
+}
+
+public final class io/github/pennstatecs/geokit/ar/calibration/FootprintUncertainty {
+	public final fun getCovariances ()Ljava/util/List;
+	public final fun getHorizontalSemiMajorM ()Ljava/util/List;
+	public final fun getMaxHorizontalSemiMajorM ()D
+	public final fun getMaxVerticalSigmaM ()D
+	public final fun getProbability ()D
+	public final fun getVertices ()Ljava/util/List;
+	public final fun getWorstVertex ()I
 }
 
 public final class io/github/pennstatecs/geokit/ar/calibration/HeadingTransform {

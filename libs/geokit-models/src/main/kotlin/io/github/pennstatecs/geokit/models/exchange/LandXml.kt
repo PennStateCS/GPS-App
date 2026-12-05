@@ -28,6 +28,15 @@ public class LandXmlAlignment internal constructor(
 ) {
     public val unsupported: List<String> = java.util.Collections.unmodifiableList(ArrayList(unsupported))
     public val isComplete: Boolean get() = unsupported.isEmpty() && horizontal != null
+
+    /**
+     * Horizontal and profile combined, or null when either is missing or the profile lies outside the horizontal
+     * stations. Built only from what was read: check [isComplete] first if skipped elements matter.
+     */
+    public fun toAlignment3D(): io.github.pennstatecs.geokit.survey.Alignment3D? {
+        val h = horizontal ?: return null; val p = profile ?: return null
+        return runCatching { io.github.pennstatecs.geokit.survey.Alignment3D(h, p) }.getOrNull()
+    }
 }
 
 /**
@@ -44,7 +53,10 @@ public class LandXmlDocument internal constructor(
     points: List<LandXmlPoint>,
     alignments: List<LandXmlAlignment>,
     warnings: List<String>,
+    surfaces: List<LandXmlSurface> = emptyList(),
 ) {
+    /** TIN surfaces (`Surfaces/Surface`), as meshes in (east, north, elevation) metres. */
+    public val surfaces: List<LandXmlSurface> = java.util.Collections.unmodifiableList(ArrayList(surfaces))
     public val coordinateSystem: Map<String, String> = java.util.Collections.unmodifiableMap(LinkedHashMap(coordinateSystem))
     public val points: List<LandXmlPoint> = java.util.Collections.unmodifiableList(ArrayList(points))
     public val alignments: List<LandXmlAlignment> = java.util.Collections.unmodifiableList(ArrayList(alignments))
@@ -52,12 +64,13 @@ public class LandXmlDocument internal constructor(
 }
 
 /**
- * Reader for a LandXML 1.x subset: units, coordinate system attributes, `CgPoints`, and `Alignments` with `Line` and
- * `Curve` horizontal elements and `ProfAlign` profiles of `PVI` and `ParaCurve` (symmetric parabolas).
+ * Reader for a LandXML 1.x subset: units, coordinate system attributes, `CgPoints`, TIN `Surfaces` ([LandXmlSurface]),
+ * and `Alignments` with `Line` and `Curve` horizontal elements and `ProfAlign` profiles of `PVI` and `ParaCurve` (symmetric parabolas).
  *
  * LandXML writes coordinates NORTHING first ("N E [Z]"); this reader returns named fields so the order cannot be
  * confused. Curves are read from Start, Center, End and `rot` (cw/ccw); a stated radius or length that disagrees with
- * the geometry beyond [geometryToleranceM] is an error rather than silently preferred. Spirals, `CircCurve` and
+ * the geometry beyond [geometryToleranceM] is an error rather than silently preferred. Clothoid `Spiral`s are read
+ * from Start, PI, length, radiusStart/radiusEnd and rot and checked against End. Other spiral types, `CircCurve` and
  * unsymmetric parabolas are not supported and are listed in [LandXmlAlignment.unsupported]. Anything else in the file
  * is ignored. Parsing uses [BoundedXml] (no DTDs or entities; bounded size and depth). Every rejection is an
  * [IllegalArgumentException].
@@ -76,7 +89,8 @@ public object LandXml {
             LandXmlPoint(p.attribute("name") ?: p.attribute("oID") ?: "#$k", c[0] * m, c[1] * m, c.getOrNull(2)?.times(m), p.attribute("code"))
         }
         val alignments = root.children("Alignments").flatMap { it.children("Alignment") }.mapIndexed { k, a -> alignment(a, k, m, geometryToleranceM) }
-        return LandXmlDocument(root.attribute("version"), unit, root.child("CoordinateSystem")?.attributes ?: emptyMap(), points, alignments, warnings)
+        val surfaces = root.children("Surfaces").flatMap { it.children("Surface") }.mapIndexedNotNull { k, s -> LandXmlTin.read(s, k, m, ::numbers, warnings) }
+        return LandXmlDocument(root.attribute("version"), unit, root.child("CoordinateSystem")?.attributes ?: emptyMap(), points, alignments, warnings, surfaces)
     }
 
     private fun unit(root: XmlElement, warnings: MutableList<String>): ModelLengthUnit {
@@ -113,6 +127,15 @@ public object LandXml {
                     e.attribute("length")?.let { checkLength(decimal(it), m, arc.lengthM, tol, "$name Curve") }
                     elements.add(arc)
                 }
+                "Spiral" -> {
+                    val type = e.attribute("spiType")
+                    if (type != null && type != "clothoid") { unsupported.add("Spiral(spiType=$type)"); continue }
+                    // Without its defining points and attributes a spiral cannot be built: listed, as before spirals were read.
+                    val complete = listOf("Start", "PI", "End").all { e.child(it) != null } &&
+                        listOf("length", "radiusStart", "radiusEnd", "rot").all { e.attribute(it) != null }
+                    if (!complete) { unsupported.add("Spiral"); continue }
+                    elements.add(spiral(e, name, m, tol))
+                }
                 else -> unsupported.add(e.name)
             }
         }
@@ -136,6 +159,39 @@ public object LandXml {
             if (ok && profile == null && pvis.size >= 2) profile = VerticalProfile(pvis)
         }
         return LandXmlAlignment(name, horizontal, profile, unsupported)
+    }
+
+    /**
+     * A clothoid `Spiral`: Start, PI and End points, `length`, `radiusStart`/`radiusEnd` ("INF" for a tangent) and `rot`.
+     * The start tangent is the Start → PI direction (the PI is the intersection of the end tangents). The End point is
+     * not used to build the element but must agree with the computed end within the tolerance, as must the End tangent
+     * with the PI → End direction.
+     */
+    private fun spiral(e: XmlElement, name: String, m: Double, tol: Double): HorizontalElement.Spiral {
+        val s = pair(e, "Start", name, m); val pi = pair(e, "PI", name, m); val t = pair(e, "End", name, m)
+        val rot = e.attribute("rot")
+        require(rot == "cw" || rot == "ccw") { "$name Spiral needs rot=\"cw\" or \"ccw\"" }
+        val len = e.attribute("length")?.let { decimal(it) } ?: throw IllegalArgumentException("$name Spiral needs a length")
+        require(len > 0) { "$name Spiral length must be positive" }
+        fun curvature(attr: String): Double {
+            val r = e.attribute(attr) ?: throw IllegalArgumentException("$name Spiral needs $attr")
+            if (r.trim().equals("INF", ignoreCase = true)) return 0.0
+            val v = decimal(r) ?: throw IllegalArgumentException("$name Spiral $attr \"$r\" is not a number or INF")
+            require(v > 0) { "$name Spiral $attr must be positive" }
+            return (if (rot == "ccw") 1.0 else -1.0) / (v * m)
+        }
+        val de = pi.second - s.second; val dn = pi.first - s.first
+        require(kotlin.math.hypot(de, dn) > tol) { "$name Spiral PI coincides with its Start" }
+        val bearing = Math.toDegrees(kotlin.math.atan2(de, dn)).let { if (it < 0) it + 360 else it }
+        val sp = HorizontalElement.Spiral(s.second, s.first, bearing, len * m, curvature("radiusStart"), curvature("radiusEnd"))
+        val end = sp.end
+        val gap = kotlin.math.hypot(end.eastM - t.second, end.northM - t.first)
+        require(gap <= tol) { "$name Spiral End disagrees with its geometry by $gap m" }
+        // End tangent must pass through the PI: perpendicular distance of the PI from it.
+        val b = Math.toRadians(end.bearingDeg)
+        val miss = kotlin.math.abs((pi.second - end.eastM) * kotlin.math.cos(b) - (pi.first - end.northM) * kotlin.math.sin(b))
+        require(miss <= tol) { "$name Spiral end tangent misses its PI by $miss m" }
+        return sp
     }
 
     private fun checkLength(stated: Double?, m: Double, actual: Double, tol: Double, what: String) {

@@ -36,6 +36,23 @@ public class TerrainSurface(private val mesh:TriangleMesh,leafSize:Int) {
         return index.firstHit(ray,Double.POSITIVE_INFINITY)?.let{sample(it)}
     }
 
+    /**
+     * The height at (east, north) with ambiguity made explicit: hits within [mergeToleranceM] of each other (a shared
+     * edge or vertex hit twice) are one height; distinct heights give [TerrainElevation.Multiple] rather than a guess.
+     * At most [maxHits] raw face hits are accepted (shared edges count once per face); beyond that the result is
+     * [TerrainElevation.HitLimitExceeded], never a truncated list.
+     */
+    public fun elevationAt(eastM:Double,northM:Double,mergeToleranceM:Double=1e-6,maxHits:Int=256):TerrainElevation {
+        require(eastM.isFinite()&&northM.isFinite()&&mergeToleranceM.isFinite()&&mergeToleranceM>=0&&maxHits>0)
+        // Arguments are valid, so the only IllegalArgumentException the index can raise here is its hit budget.
+        val hits=try{intersections(eastM,northM,maxHits)}catch(e:IllegalArgumentException){return TerrainElevation.HitLimitExceeded(maxHits)}
+        if(hits.isEmpty())return TerrainElevation.Outside
+        val distinct=ArrayList<SurfaceSample>()
+        for(h in hits.sortedByDescending{it.elevationM})
+            if(distinct.isEmpty()||distinct.last().elevationM-h.elevationM>mergeToleranceM)distinct.add(h)
+        return if(distinct.size==1)TerrainElevation.Single(distinct[0]) else TerrainElevation.Multiple(distinct)
+    }
+
     /** Uniformly sampled profile including both endpoints. Missing surface samples remain
      * null; this is sampling, not an exact mesh/plane cross-section.
      */

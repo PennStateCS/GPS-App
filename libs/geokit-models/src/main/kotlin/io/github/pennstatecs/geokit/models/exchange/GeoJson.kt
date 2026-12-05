@@ -5,7 +5,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** An RFC 7946 position: WGS 84 longitude and latitude in degrees, optional height in metres above the ellipsoid. */
-public class GeoJsonPosition internal constructor(public val lonDeg: Double, public val latDeg: Double, public val heightM: Double?)
+public class GeoJsonPosition internal constructor(public val lonDeg: Double, public val latDeg: Double, public val heightM: Double?) {
+    public companion object {
+        /** Validated position for writing: longitude in [−180, 180], latitude in [−90, 90], finite height. */
+        public fun of(lonDeg: Double, latDeg: Double, heightM: Double? = null): GeoJsonPosition {
+            require(lonDeg in -180.0..180.0 && latDeg in -90.0..90.0) { "($lonDeg, $latDeg) is not WGS 84 longitude/latitude" }
+            require(heightM == null || heightM.isFinite()) { "Height must be finite" }
+            return GeoJsonPosition(lonDeg, latDeg, heightM)
+        }
+    }
+}
 
 /** RFC 7946 geometries. Coordinates are as read; ring closure and ranges were validated. */
 public sealed class GeoJsonGeometry {
@@ -17,12 +26,55 @@ public sealed class GeoJsonGeometry {
     public class Polygon internal constructor(public val rings: List<List<GeoJsonPosition>>) : GeoJsonGeometry()
     public class MultiPolygon internal constructor(public val polygons: List<List<List<GeoJsonPosition>>>) : GeoJsonGeometry()
     public class GeometryCollection internal constructor(public val geometries: List<GeoJsonGeometry>) : GeoJsonGeometry()
+
+    /** Validated builders for writing (the same checks as the reader: line length, ring size and closure). */
+    public companion object {
+        public fun point(p: GeoJsonPosition): GeoJsonGeometry = Point(p)
+        public fun multiPoint(ps: List<GeoJsonPosition>): GeoJsonGeometry = MultiPoint(ps.toList())
+        public fun lineString(ps: List<GeoJsonPosition>): GeoJsonGeometry { require(ps.size >= 2) { "A LineString needs two positions" }; return LineString(ps.toList()) }
+        public fun multiLineString(ls: List<List<GeoJsonPosition>>): GeoJsonGeometry { ls.forEach { require(it.size >= 2) { "A LineString needs two positions" } }; return MultiLineString(ls.map { it.toList() }) }
+        public fun polygon(rings: List<List<GeoJsonPosition>>): GeoJsonGeometry { checkRings(rings); return Polygon(rings.map { it.toList() }) }
+        public fun multiPolygon(ps: List<List<List<GeoJsonPosition>>>): GeoJsonGeometry { ps.forEach(::checkRings); return MultiPolygon(ps.map { p -> p.map { it.toList() } }) }
+        public fun collection(gs: List<GeoJsonGeometry>): GeoJsonGeometry = GeometryCollection(gs.toList())
+        private fun checkRings(rings: List<List<GeoJsonPosition>>) {
+            require(rings.isNotEmpty()) { "A Polygon needs an exterior ring" }
+            for (r in rings) {
+                require(r.size >= 4) { "A ring needs at least four positions" }
+                require(r.first().lonDeg == r.last().lonDeg && r.first().latDeg == r.last().latDeg && r.first().heightM == r.last().heightM) { "Ring is not closed" }
+            }
+        }
+    }
 }
 
-/** A feature. [id] is the string or number id as text; [propertiesJson] is the properties object as JSON text, or null. */
-public class GeoJsonFeature internal constructor(public val id: String?, public val geometry: GeoJsonGeometry?, public val propertiesJson: String?)
+/**
+ * A feature. [id] is the string or number id as text ([idIsNumber] says which, so a writer can reproduce it);
+ * [propertiesJson] is the properties object as JSON text, or null; [bbox] is the validated `bbox` member, or null;
+ * [foreignMembersJson] holds members other than type/id/geometry/properties/bbox as a JSON object text, or null.
+ */
+public class GeoJsonFeature internal constructor(
+    public val id: String?,
+    public val geometry: GeoJsonGeometry?,
+    public val propertiesJson: String?,
+    public val idIsNumber: Boolean = false,
+    bbox: DoubleArray? = null,
+    public val foreignMembersJson: String? = null,
+) {
+    private val box = bbox?.copyOf()
+    public fun bbox(): DoubleArray? = box?.copyOf()
 
-public class GeoJsonDocument internal constructor(features: List<GeoJsonFeature>, warnings: List<String>) {
+    public companion object {
+        /** A feature to write. [propertiesJson] must be a JSON object text (validated by [GeoJsonWriter]). */
+        public fun of(geometry: GeoJsonGeometry?, propertiesJson: String? = null, id: String? = null, idIsNumber: Boolean = false): GeoJsonFeature {
+            if (idIsNumber) require(id != null && id.toDoubleOrNull()?.isFinite() == true) { "A numeric id must be a finite number" }
+            return GeoJsonFeature(id, geometry, propertiesJson, idIsNumber)
+        }
+    }
+}
+
+public class GeoJsonDocument internal constructor(features: List<GeoJsonFeature>, warnings: List<String>, bbox: DoubleArray? = null, public val foreignMembersJson: String? = null) {
+    private val box = bbox?.copyOf()
+    /** The collection's validated `bbox` member, or null. */
+    public fun bbox(): DoubleArray? = box?.copyOf()
     public val features: List<GeoJsonFeature> = java.util.Collections.unmodifiableList(ArrayList(features))
     /** Deviations that RFC 7946 says a reader should not reject (winding, extra position members, legacy crs). */
     public val warnings: List<String> = java.util.Collections.unmodifiableList(ArrayList(warnings))
@@ -48,6 +100,7 @@ public object GeoJson {
         val root = BoundedJson.parseObject(text, maxChars)
         val warnings = ArrayList<String>()
         crs(root, warnings)
+        val rootBox = bbox(root, "root")
         val features = when (val type = root.optString("type", "")) {
             "FeatureCollection" -> {
                 val arr = root.optJSONArray("features") ?: throw IllegalArgumentException("FeatureCollection without a features array")
@@ -57,7 +110,27 @@ public object GeoJson {
             "" -> throw IllegalArgumentException("Missing type")
             else -> listOf(GeoJsonFeature(null, geometry(root, "root", warnings), null)).also { require(type in GEOMETRY_TYPES) { "Unknown type $type" } }
         }
-        return GeoJsonDocument(features, warnings)
+        val docForeign = if (root.optString("type") == "FeatureCollection") foreign(root, setOf("type", "features", "bbox", "crs")) else null
+        return GeoJsonDocument(features, warnings, if (root.optString("type") == "FeatureCollection") rootBox else null, docForeign)
+    }
+
+    /** RFC 7946 §5: 2n numbers, all finite; south ≤ north; west > east allowed (antimeridian crossing). */
+    private fun bbox(o: JSONObject, where: String): DoubleArray? {
+        val b = o.opt("bbox") ?: return null
+        require(b is JSONArray) { "$where bbox is not an array" }
+        val n = b.length(); require(n == 4 || n == 6) { "$where bbox needs 4 or 6 numbers" }
+        val v = DoubleArray(n) { k -> val x = b.opt(k); require(x is Number && x.toDouble().isFinite()) { "$where bbox[$k] is not a finite number" }; x.toDouble() }
+        val d = n / 2
+        require(v[1] <= v[1 + d]) { "$where bbox south exceeds north" }
+        if (d == 3) require(v[2] <= v[5]) { "$where bbox minimum height exceeds maximum" }
+        return v
+    }
+
+    private fun foreign(o: JSONObject, known: Set<String>): String? {
+        val extra = JSONObject()
+        val keys = o.keys()
+        while (keys.hasNext()) { val k = keys.next() as String; if (k !in known) extra.put(k, o.get(k) as Any) }
+        return if (extra.length() == 0) null else extra.toString()
     }
 
     private val GEOMETRY_TYPES = setOf("Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection")
@@ -73,11 +146,12 @@ public object GeoJson {
     private fun feature(o: JSONObject, where: String, warnings: MutableList<String>): GeoJsonFeature {
         require(o.optString("type") == "Feature") { "$where is not a Feature" }
         crs(o, warnings)
-        val id = when (val v = o.opt("id")) { null, JSONObject.NULL -> null; is String -> v; is Number -> v.toString(); else -> throw IllegalArgumentException("$where id must be a string or number") }
+        val rawId = o.opt("id")
+        val id = when (val v = rawId) { null, JSONObject.NULL -> null; is String -> v; is Number -> v.toString(); else -> throw IllegalArgumentException("$where id must be a string or number") }
         val g = o.opt("geometry")
         val geometry = when (g) { null -> throw IllegalArgumentException("$where has no geometry member"); JSONObject.NULL -> null; is JSONObject -> geometry(g, "$where.geometry", warnings); else -> throw IllegalArgumentException("$where geometry is not an object") }
         val props = when (val p = o.opt("properties")) { null, JSONObject.NULL -> null; is JSONObject -> p.toString(); else -> throw IllegalArgumentException("$where properties must be an object or null") }
-        return GeoJsonFeature(id, geometry, props)
+        return GeoJsonFeature(id, geometry, props, rawId is Number, bbox(o, where), foreign(o, setOf("type", "id", "geometry", "properties", "bbox", "crs")))
     }
 
     private fun geometry(o: JSONObject, where: String, w: MutableList<String>): GeoJsonGeometry {
