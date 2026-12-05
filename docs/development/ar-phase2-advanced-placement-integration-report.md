@@ -19,7 +19,7 @@
 | A | Authoritative transformation representation + conventions | **Calculation** | `AuthoritativePlacement`; unit-tested, parity with the live renderer pinned |
 | B | Persistence + Room migration | Not started | — |
 | C | Journals / receipts / recovery / undo–redo | Not started | — |
-| D | Renderer composition + model coordinate mapping | Not started | — |
+| D | Renderer composition + model coordinate mapping | **Device-verified** | `ArFilamentRenderer` correction + picking via `AuthoritativePlacement`; verified on SM-X940 (place-cube AR): place/move/rotate/scale/pick unchanged |
 | E | Full rigid registration | Not started | — |
 | F | Similarity registration + scale acknowledgement | Not started | — |
 | G | Remove superseded code + docs | Not started | — |
@@ -152,7 +152,25 @@ below minSdk; a desugaring-aware check. Must run in the `libraries` CI job with 
 
 ## 7. Device verification
 
-A tablet is being connected for this session, so the rendering/placement paths can be checked on
-device rather than left JVM-only. Pending checks will be listed here as milestones reach the
-*Wired* state (anchor placement, move/rotate/scale gestures, registration apply, persistence round-trip
-and recovery after an interrupted save).
+The field tablet (SM-X940, serial `R5GL82C2R6X`) is connected over USB for this session, so the
+rendering/placement paths are checked on device rather than left JVM-only.
+
+Done:
+- Debug APK built and installed on the tablet; app launches with no crash and `MainActivity` renders.
+- **Milestone D verified on device** (place-cube AR, indoors): a placed asset renders at its anchor
+  and move / rotate / scale / tap-to-pick all behave as before the cutover. The renderer composition
+  path is identical for the test cube and a coordinate-linked GLB, so this exercises the cutover; a
+  coordinate-linked model outdoors under RTK remains a useful additional spot-check but is not
+  required to trust the change (its behaviour is pinned equal by `AuthoritativePlacementTest`).
+
+Later milestones (B/C/E/F) will add: registration apply, persistence round-trip, and recovery after
+an interrupted save.
+
+## 7.1 Sequencing note
+
+Milestone **B (persistence + Room migration)** is intentionally **not** done yet: the stored columns
+already round-trip everything the current app produces (yaw + ENU move + scale), and the authoritative
+representation's extra capacity (full 3D rotation, adjustment scale, pivot, a non-trivial registration
+correction) is not yet written by any path. Adding schema columns before a producer exists would be a
+migration for unused fields. B therefore follows **E/F** (registration that emits full 3D rotation /
+scale) or a richer move interaction — whichever first produces placement data beyond yaw + ENU.

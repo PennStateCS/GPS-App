@@ -1061,7 +1061,14 @@ class ArFilamentRenderer {
                     val nudgeX = nudge.x
                     val nudgeY = nudge.y
                     val nudgeZ = nudge.z
-                    cached.correctionMatrix = resolved.correctionMatrix()
+                    // Milestone A/D: the rendered (and picked) correction now comes from the
+                    // authoritative GeoKit-backed placement. AuthoritativePlacementTest pins this
+                    // bit-for-bit to resolved.correctionMatrix(); `resolved` stays only for the
+                    // diagnostic fields above (anchorPoint / effScale / nudge) until those are
+                    // rederived from the authoritative placement in the Milestone G cleanup.
+                    cached.correctionMatrix = app.surrealar.ui.openinar.placement.AuthoritativePlacement
+                        .fromLegacy(placement, bounds, pose.coordScale, maxHalfExtent)
+                        .rendererColumnMajor()
 
                     // Scale audit: what the model will actually measure in the world. "trueScale" is the
                     // only correct state for real-world placement; anything else is called out so a
