@@ -3,6 +3,7 @@ package app.surrealar.ui.openinar
 import app.surrealar.domain.model.PlacementOperationId
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.usecase.FakeCoordinateRepository
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelMove
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -51,9 +52,12 @@ class SaveModelMoveUseCaseTest {
             assertEquals(before.latitude.toRawBits(), c.latitude.toRawBits())
             assertEquals(before.longitude.toRawBits(), c.longitude.toRawBits())
             assertEquals(before.altitude.toRawBits(), c.altitude.toRawBits())
-            // Everything but the model offsets / yaw and updatedAt is unchanged.
+            // Everything but the placement (scalar offsets / yaw, the canonical columns) and updatedAt
+            // is unchanged. The canonical columns are written by the save and are checked elsewhere.
             assertEquals(before, c.copy(modelMoveEastM = before.modelMoveEastM, modelMoveNorthM = null,
-                modelMoveUpM = null, modelYawDeg = before.modelYawDeg, updatedAt = before.updatedAt))
+                modelMoveUpM = null, modelYawDeg = before.modelYawDeg, updatedAt = before.updatedAt,
+                modelQuatW = null, modelQuatX = null, modelQuatY = null, modelQuatZ = null,
+                modelAdjScale = null, modelAdjEusXM = null, modelAdjEusYM = null, modelAdjEusZM = null))
         }
     }
 
@@ -71,7 +75,12 @@ class SaveModelMoveUseCaseTest {
         val repo = FakeCoordinateRepository(listOf(before))
         SaveModelMoveUseCase(repo).saveNew(repo, "p1", ModelMove(upM = 0.125f), fallbackYawDeg = 0f, nowMs = 9L)
 
-        assertEquals(before.copy(modelMoveUpM = 1.125, updatedAt = 9L), repo.store.single())
+        // Normalise out the canonical columns the save writes (verified in the canonical-write test);
+        // only the vertical scalar offset and updatedAt change, every other scalar field is preserved.
+        val saved = repo.store.single().copy(
+            modelQuatW = null, modelQuatX = null, modelQuatY = null, modelQuatZ = null,
+            modelAdjScale = null, modelAdjEusXM = null, modelAdjEusYM = null, modelAdjEusZM = null)
+        assertEquals(before.copy(modelMoveUpM = 1.125, updatedAt = 9L), saved)
     }
 
     @Test fun `a twist is saved relative to the yaw the model showed`() = runTest {
@@ -130,6 +139,37 @@ class SaveModelMoveUseCaseTest {
         val oldRounded = 27.0
         val oldDifference = 2000.0 * kotlin.math.sin(Math.toRadians(kotlin.math.abs(stored - oldRounded)) / 2.0)
         assertTrue(oldDifference > 0.8)
+    }
+
+    @Test fun `the save writes the canonical placement as the authority`() = runTest {
+        val before = point(east = 0.3, yaw = 10.0)
+        val repo = FakeCoordinateRepository(listOf(before))
+        val save = SaveModelMoveUseCase(repo)
+        val move = ModelMove(eastM = 1f, northM = -0.5f, yawDeg = 20f)
+        save.saveNew(repo, "p1", move, fallbackYawDeg = 10f, nowMs = 9L)
+
+        // The durable canonical columns are the move composed onto the point's authoritative base.
+        val c = repo.store.single()
+        val expected = SaveModelMoveUseCase.baseCanonicalOf(before).applyMove(move).toColumns()
+        assertEquals(expected.quatW, c.modelQuatW!!, 1e-12)
+        assertEquals(expected.quatX, c.modelQuatX!!, 1e-12)
+        assertEquals(expected.quatY, c.modelQuatY!!, 1e-12)
+        assertEquals(expected.quatZ, c.modelQuatZ!!, 1e-12)
+        assertEquals(expected.scale, c.modelAdjScale!!, 1e-12)
+        assertEquals(expected.eastUpSouthXM, c.modelAdjEusXM!!, 1e-12)
+        assertEquals(expected.eastUpSouthYM, c.modelAdjEusYM!!, 1e-12)
+        assertEquals(expected.eastUpSouthZM, c.modelAdjEusZM!!, 1e-12)
+
+        // The authority and the retained scalar mirror describe the same placement. They agree only
+        // to the AR pipeline's working precision, not bit-for-bit: the canonical translation keeps the
+        // Float precision of the base move, while the scalar mirror is independently rounded to the
+        // millimetre by total(). The ~1e-8 m gap is far below any field-relevant threshold.
+        val canonical = CanonicalPlacement.fromColumns(c.modelQuatW, c.modelQuatX, c.modelQuatY, c.modelQuatZ,
+            c.modelAdjScale, c.modelAdjEusXM, c.modelAdjEusYM, c.modelAdjEusZM)!!
+        assertEquals("base yaw 10 + move 20", 30.0, canonical.displayEulerDeg().first, 1e-6)
+        assertEquals(1.3, c.modelMoveEastM!!, 1e-9)                    // scalar mirror: 0.3 + 1.0
+        assertEquals(c.modelMoveEastM!!, canonical.translation.x, 1e-6)   // EUS east = +x
+        assertEquals(c.modelMoveNorthM!!, -canonical.translation.z, 1e-6) // EUS north = -z
     }
 
     @Test fun `two saves both count`() = runTest {

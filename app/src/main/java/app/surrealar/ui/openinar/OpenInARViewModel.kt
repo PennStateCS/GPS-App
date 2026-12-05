@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.repository.mapper.toDomain
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
 import app.surrealar.domain.repository.ArDisplaySettingsRepository
 import app.surrealar.domain.repository.ArVisibilitySettingsRepository
 import app.surrealar.domain.repository.GnssReceiverSettingsRepository
@@ -169,9 +170,12 @@ class OpenInARViewModel @Inject constructor(
                     RegistrationDraftStore.prepareSave(journal.context,journal.anchor,journal.modelId,
                         journal.hash,journal.pairs,journal.placement,operation,journal.generation)
                     prepared=true
+                    // The move composes onto the point's authoritative canonical placement (its durable
+                    // columns, or the model-aware resolved base when it has none yet).
+                    val baseCanonical=CanonicalPlacement.fromCoordinate(journal.anchor,journal.placement.base)
                     val receipt=saveModelMoveUseCase.saveJournaled(operation,
                         journal.anchor.toDomain(),request.move,fallbackYawDeg,
-                        maxOf(System.currentTimeMillis(),request.startedAtMs),journal.generation)
+                        maxOf(System.currentTimeMillis(),request.startedAtMs),journal.generation,baseCanonical)
                     // Commit is authoritative even if cleanup fails; the journal remains recoverable.
                     runCatching {
                         RegistrationDraftStore.reconcileClaimedSave(journal.context,id,::registrationGeneration) { op ->

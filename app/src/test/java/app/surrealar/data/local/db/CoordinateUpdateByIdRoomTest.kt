@@ -61,7 +61,11 @@ class CoordinateUpdateByIdRoomTest {
         assertEquals(point.latitude.toRawBits(), c.latitude.toRawBits())
         assertEquals(point.longitude.toRawBits(), c.longitude.toRawBits())
         assertEquals(point.altitude.toRawBits(), c.altitude.toRawBits())
-        assertEquals(before, c.copy(modelMoveEastM = 0.5, modelMoveNorthM = null, modelYawDeg = null, updatedAt = before.updatedAt))
+        // Canonical columns are written by the save (checked in SaveModelMoveUseCaseTest); normalise
+        // them out here so this test asserts only that the surveyed values and metadata are untouched.
+        assertEquals(before, c.copy(modelMoveEastM = 0.5, modelMoveNorthM = null, modelYawDeg = null, updatedAt = before.updatedAt,
+            modelQuatW = null, modelQuatX = null, modelQuatY = null, modelQuatZ = null,
+            modelAdjScale = null, modelAdjEusXM = null, modelAdjEusYM = null, modelAdjEusZM = null))
     }
 
     @Test
