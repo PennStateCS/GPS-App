@@ -22,7 +22,7 @@
 | D | Renderer composition + model coordinate mapping | **Device-verified** | `ArFilamentRenderer` correction + picking via `AuthoritativePlacement`; verified on SM-X940 (place-cube AR): place/move/rotate/scale/pick unchanged |
 | E | Full rigid registration | **Calculation (diagnostic)** | `AdvancedRegistration` full-3D `RigidCalibration` fit + ENU→EUS bridge; unit-tested; apply stays yaw-only (maintainer decision 2026-12-04) |
 | F | Similarity registration + scale acknowledgement | **Calculation (diagnostic)** | `AdvancedRegistration` `SimilarityCalibration` scale in ppm + range + handedness; reported, never applied |
-| G | Remove superseded code + docs | **In progress** | final report + optional `ResolvedModelTransform` diagnostic cleanup |
+| G | Remove superseded code + docs | **Done** | report finalized; no superseded code removable yet (legacy `ModelPlacement` still the stored/bridge source; `ResolvedModelTransform` kept as a pure diagnostic helper) |
 
 State vocabulary: *Not started* · *In progress* · *Calculation* (math layer done + unit-tested) ·
 *Calculation (diagnostic)* (computed and surfaced for judgement, deliberately not applied) ·
@@ -171,8 +171,8 @@ Done:
   coordinate-linked model outdoors under RTK remains a useful additional spot-check but is not
   required to trust the change (its behaviour is pinned equal by `AuthoritativePlacementTest`).
 
-Later milestones (B/C/E/F) will add: registration apply, persistence round-trip, and recovery after
-an interrupted save.
+Future, device-gated slices (not in this session, see §8–§9): applied 3D registration and its
+persistence (B), and undo–redo on the deferred gesture controls (C).
 
 ## 7.1 Sequencing note
 
@@ -227,3 +227,20 @@ capture, receiver lifecycle, NMEA. Phase 2 advanced placement is therefore **par
 the authoritative representation is live and verified through calculation, rendering and picking;
 persistence of richer placement and applied 3D registration remain future slices. This is **not** a
 claim that Phase 2 is complete.
+
+---
+
+## 10. Milestone G — cleanup
+
+No superseded code was removable this session. The new representation is **additive**:
+- the legacy scalar `ModelPlacement` (geokit-ar) is still the stored/serialised representation that
+  `AuthoritativePlacement.fromLegacy` bridges from — it retires only when the stored form is replaced,
+  which is gated on Milestone B (and the gesture-controls follow-up);
+- `ResolvedModelTransform` is reduced to a **pure diagnostic helper** for the renderer's log fields
+  (`anchorPoint` / `effScale` / `nudge`); the behaviour-critical transform is single-sourced through
+  `AuthoritativePlacement`, so this is not a parallel placement path.
+
+Final verification: the full `:app:testDebugUnitTest` suite is green on the branch (the pre-existing
+`ModelTransformGoldenTest` and all other tests pass unchanged), confirming A/D/E/F introduced no
+regression. Draft PR #52 carries the branch; CI runs the libraries + android jobs on each push. The
+maintainer decides when to mark the PR ready and merge — this work does not merge itself.
