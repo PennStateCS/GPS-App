@@ -33,6 +33,43 @@ fun Coordinate.currentCanonicalPlacement(): CanonicalPlacement? =
     ) as? CanonicalPlacement.ColumnState.Present)?.placement
 
 /**
+ * The outcome of resolving the base a durable placement write composes onto (§7 write-path integrity).
+ * A corrupt stored record must never be silently turned into a valid-looking durable placement:
+ *  - [Usable] — a [CanonicalPlacement.ColumnState.Present] record (authoritative), or a genuinely
+ *    [CanonicalPlacement.ColumnState.Absent] one resolved to the caller's explicit model-default base
+ *    (the one legitimate default-initialisation path);
+ *  - [Rejected] — a [CanonicalPlacement.ColumnState.Incomplete] or [CanonicalPlacement.ColumnState.Invalid]
+ *    record: a data-integrity fault the caller must surface and refuse, never overwrite with a
+ *    reconstructed guess. [reason] is a short, coordinate-free description for an operator message.
+ */
+sealed interface CanonicalWriteBase {
+    data class Usable(val placement: CanonicalPlacement) : CanonicalWriteBase
+    data class Rejected(val reason: String) : CanonicalWriteBase
+}
+
+/**
+ * The base this coordinate's next durable placement write composes onto (§7). A present record is
+ * authoritative; a never-written (absent) record takes [absentDefault] — the model default, the only
+ * legitimate default-initialisation path; a torn or invalid record is [CanonicalWriteBase.Rejected], so
+ * a corrupt placement is surfaced rather than silently reconstructed into a plausible-but-wrong durable
+ * placement (the same contract [app.surrealar.domain.usecase.ValidateCoordinateForSaveUseCase] enforces
+ * at the save gate, applied here to the compose-base so the write cannot manufacture a valid record from
+ * a corrupt one).
+ */
+fun Coordinate.canonicalWriteBase(absentDefault: () -> CanonicalPlacement): CanonicalWriteBase =
+    when (val state = CanonicalPlacement.readColumns(
+        modelQuatW, modelQuatX, modelQuatY, modelQuatZ,
+        modelAdjScale, modelAdjEusXM, modelAdjEusYM, modelAdjEusZM,
+    )) {
+        is CanonicalPlacement.ColumnState.Present -> CanonicalWriteBase.Usable(state.placement)
+        CanonicalPlacement.ColumnState.Absent -> CanonicalWriteBase.Usable(absentDefault())
+        is CanonicalPlacement.ColumnState.Incomplete ->
+            CanonicalWriteBase.Rejected("incomplete (${state.presentCount}/8 canonical columns written)")
+        is CanonicalPlacement.ColumnState.Invalid ->
+            CanonicalWriteBase.Rejected("invalid: ${state.reason}")
+    }
+
+/**
  * The resolved display placement for a model-linked coordinate as a GeoKit [ModelPlacement]: the
  * adjustment (scale, yaw/pitch/roll, move) read from the authoritative canonical columns, the anchoring
  * metadata (origin preset, origin offsets, vertical offset) from the retained columns + [model] defaults.
@@ -108,6 +145,12 @@ fun Coordinate.withCanonicalFromModelDefault(model: Model?): Coordinate {
  * [rollOverride]) degrees and uniform [scaleOverride], each null inheriting [model]'s default. The
  * existing EUS move translation is **preserved** — a manual placement edit changes orientation and scale,
  * never where the operator moved the model in AR. With no model linked every placement column is cleared.
+ *
+ * Returns `null` when the stored canonical record is torn or invalid (§7): the edit would otherwise
+ * preserve a translation that cannot be read and would silently overwrite the corrupt record with a
+ * valid-looking pose, discarding the fault. The caller surfaces the rejection and leaves the record for
+ * repair (reset/reassign) instead of saving. A never-written (absent) record is fine — it starts from
+ * [CanonicalPlacement.IDENTITY] (no translation yet) and the operator's absolute pose is written.
  */
 fun Coordinate.withCanonicalAdjustment(
     model: Model?,
@@ -115,7 +158,7 @@ fun Coordinate.withCanonicalAdjustment(
     yawOverride: Double?,
     pitchOverride: Double?,
     rollOverride: Double?,
-): Coordinate {
+): Coordinate? {
     if (model == null || modelId == null) return withPlacementCleared()
     val scale = PlacementResolution.scale(scaleOverride, model.defaultScale)
     val rotation = AuthoritativePlacement.fromDisplayEulerDeg(
@@ -123,7 +166,10 @@ fun Coordinate.withCanonicalAdjustment(
         PlacementResolution.finite(pitchOverride),
         PlacementResolution.finite(rollOverride),
     )
-    val base = currentCanonicalPlacement() ?: CanonicalPlacement.IDENTITY
+    val base = when (val b = canonicalWriteBase { CanonicalPlacement.IDENTITY }) {
+        is CanonicalWriteBase.Usable -> b.placement
+        is CanonicalWriteBase.Rejected -> return null
+    }
     return withCanonicalPlacement(base.with(rotation = rotation, scale = scale))
 }
 

@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.repository.mapper.toDomain
 import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import app.surrealar.ui.openinar.placement.CanonicalWriteBase
+import app.surrealar.ui.openinar.placement.canonicalWriteBase
 import app.surrealar.domain.repository.ArDisplaySettingsRepository
 import app.surrealar.domain.repository.ArVisibilitySettingsRepository
 import app.surrealar.domain.repository.GnssReceiverSettingsRepository
@@ -166,6 +168,19 @@ class OpenInARViewModel @Inject constructor(
         journal:RegistrationDraftStore.SaveJournal,
         provenance:MoveSaveProvenance,onResult:(Result<Long>)->Unit) {
         val id=request.id
+        // Resolve the authoritative base the move composes onto BEFORE claiming the save lease or writing
+        // a journal (§7): a torn or invalid stored canonical record is refused here rather than silently
+        // reconstructed into a valid-looking placement and persisted. Only a never-written (absent) record
+        // falls back to the model-aware default.
+        val expected=journal.anchor.toDomain()
+        val baseCanonical=when(val b=expected.canonicalWriteBase { CanonicalPlacement.fromResolved(journal.placement.base) }) {
+            is CanonicalWriteBase.Usable -> b.placement
+            is CanonicalWriteBase.Rejected -> {
+                onResult(Result.failure(IllegalStateException(
+                    "Cannot save placement: the stored placement is ${b.reason}. Reset or reassign the model placement, then try again.")))
+                return
+            }
+        }
         if(!RegistrationDraftStore.claimSave(id)) {
             onResult(Result.failure(IllegalStateException("Placement save already in progress")));return
         }
@@ -180,11 +195,10 @@ class OpenInARViewModel @Inject constructor(
                     RegistrationDraftStore.prepareSave(journal.context,journal.anchor,journal.modelId,
                         journal.hash,journal.pairs,journal.placement,operation,journal.generation)
                     prepared=true
-                    // The move composes onto the point's authoritative canonical placement (its durable
-                    // columns, or the model-aware resolved base when it has none yet).
-                    val baseCanonical=CanonicalPlacement.fromCoordinate(journal.anchor,journal.placement.base)
+                    // The move composes onto the point's authoritative canonical placement (baseCanonical,
+                    // resolved and integrity-checked above before the lease/journal were taken).
                     val receipt=saveModelMoveUseCase.saveJournaled(operation,
-                        journal.anchor.toDomain(),request.move,
+                        expected,request.move,
                         maxOf(System.currentTimeMillis(),request.startedAtMs),journal.generation,baseCanonical)
                     // Commit is authoritative even if cleanup fails; the journal remains recoverable.
                     runCatching {

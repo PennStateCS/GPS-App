@@ -6,7 +6,8 @@ import app.surrealar.domain.model.linkedModelId
 import app.surrealar.domain.repository.CoordinateRepository
 import app.surrealar.domain.repository.ModelRepository
 import app.surrealar.ui.openinar.placement.AuthoritativePlacement
-import app.surrealar.ui.openinar.placement.currentCanonicalPlacement
+import app.surrealar.ui.openinar.placement.CanonicalWriteBase
+import app.surrealar.ui.openinar.placement.canonicalWriteBase
 import app.surrealar.ui.openinar.placement.modelDefaultCanonical
 import app.surrealar.ui.openinar.placement.resolveDisplayPlacement
 import app.surrealar.ui.openinar.placement.withCanonicalPlacement
@@ -126,8 +127,13 @@ class ModelReadinessRepository internal constructor(
                 // skipped if the model row is gone.
                 FixAction.ROTATE_UP_AXIS -> {
                     val model = c.linkedModelId?.let { models.getModelById(it) }
-                    if (model == null) null else {
-                        val current = c.currentCanonicalPlacement() ?: modelDefaultCanonical(model)
+                    // §7: compose onto the authoritative base; a never-written placement starts from the
+                    // model default, but a torn/invalid record is NOT silently overwritten with a default —
+                    // the fix is skipped (DataHealthChecker surfaces the corrupt record for repair instead).
+                    val current = model?.let {
+                        (c.canonicalWriteBase { modelDefaultCanonical(it) } as? CanonicalWriteBase.Usable)?.placement
+                    }
+                    if (model == null || current == null) null else {
                         val flipped = abs(current.displayEulerDeg().second - UPRIGHT_PITCH_DEG) < 1.0
                         val deltaPitchDeg = if (flipped) -UPRIGHT_PITCH_DEG else UPRIGHT_PITCH_DEG
                         val delta = AuthoritativePlacement.fromDisplayEulerDeg(0.0, deltaPitchDeg, 0.0)

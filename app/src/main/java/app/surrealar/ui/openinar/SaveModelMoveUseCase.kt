@@ -3,6 +3,8 @@ package app.surrealar.ui.openinar
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.repository.CoordinateRepository
 import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import app.surrealar.ui.openinar.placement.CanonicalWriteBase
+import app.surrealar.ui.openinar.placement.canonicalWriteBase
 import io.github.pennstatecs.geokit.ar.model.ModelMove
 import javax.inject.Inject
 
@@ -59,15 +61,19 @@ class SaveModelMoveUseCase @Inject constructor(private val repository: Coordinat
         }
 
         /**
-         * The authoritative base placement for [c]: its durable canonical columns when present, else the
-         * identity (nothing to compose onto). Production supplies a model-aware base explicitly (so an
-         * unassigned placement inherits the model default); this default serves callers that have only
-         * the row, such as unit tests, which set the canonical columns they intend to compose onto.
+         * The authoritative base placement for [c]: its durable canonical columns when present, the
+         * identity when none was ever written (nothing to compose onto). A torn or invalid record is
+         * **refused** (§7) — the move is never composed onto a silently reconstructed base — which surfaces
+         * as a failed save, consistent with the other integrity checks in [saveJournaled]. Production
+         * supplies a model-aware base explicitly (so an unassigned placement inherits the model default);
+         * this default serves callers that have only the row, such as unit tests, which set the canonical
+         * columns they intend to compose onto.
          */
         fun baseCanonicalOf(c: Coordinate): CanonicalPlacement =
-            CanonicalPlacement.fromColumns(
-                c.modelQuatW, c.modelQuatX, c.modelQuatY, c.modelQuatZ,
-                c.modelAdjScale, c.modelAdjEusXM, c.modelAdjEusYM, c.modelAdjEusZM,
-            ) ?: CanonicalPlacement.IDENTITY
+            when (val b = c.canonicalWriteBase { CanonicalPlacement.IDENTITY }) {
+                is CanonicalWriteBase.Usable -> b.placement
+                is CanonicalWriteBase.Rejected ->
+                    throw IllegalStateException("Placement save refused: stored placement is ${b.reason}")
+            }
     }
 }

@@ -68,7 +68,7 @@ class CanonicalPlacementWriteTest {
     @Test
     fun absoluteEdit_writesChosenRotationAndScaleIntoCanonicalColumns() {
         val placed = coord().withCanonicalAdjustment(
-            model(), scaleOverride = 2.5, yawOverride = 30.0, pitchOverride = null, rollOverride = null)
+            model(), scaleOverride = 2.5, yawOverride = 30.0, pitchOverride = null, rollOverride = null)!!
         val p = present(placed)
         assertEquals(2.5, p.scale, 0.0)
         assertEquals(30.0, p.displayEulerDeg().first, 1e-6)
@@ -78,7 +78,7 @@ class CanonicalPlacementWriteTest {
     fun absoluteEdit_inheritsModelDefaultsForNullOverrides() {
         val placed = coord().withCanonicalAdjustment(
             model(defaultScale = 3.0, defaultYawDeg = 15.0),
-            scaleOverride = null, yawOverride = null, pitchOverride = null, rollOverride = null)
+            scaleOverride = null, yawOverride = null, pitchOverride = null, rollOverride = null)!!
         val p = present(placed)
         assertEquals(3.0, p.scale, 0.0)
         assertEquals(15.0, p.displayEulerDeg().first, 1e-6)
@@ -89,7 +89,7 @@ class CanonicalPlacementWriteTest {
         // An orientation/scale edit must not move where the operator placed the model in AR (§11).
         val base = CanonicalPlacement.IDENTITY.applyMove(ModelMove(eastM = 1f, northM = 2f, upM = 3f))
         val edited = coord(canonical = base).withCanonicalAdjustment(
-            model(), scaleOverride = 2.0, yawOverride = 90.0, pitchOverride = null, rollOverride = null)
+            model(), scaleOverride = 2.0, yawOverride = 90.0, pitchOverride = null, rollOverride = null)!!
         val p = present(edited)
         assertEquals(90.0, p.displayEulerDeg().first, 1e-6)
         assertEquals(2.0, p.scale, 0.0)
@@ -103,7 +103,7 @@ class CanonicalPlacementWriteTest {
         // A coordinate carrying an identity canonical, re-edited to yaw 90: the write must yield yaw 90,
         // not keep the stale identity.
         val edited = coord(canonical = CanonicalPlacement.IDENTITY).withCanonicalAdjustment(
-            model(), scaleOverride = null, yawOverride = 90.0, pitchOverride = null, rollOverride = null)
+            model(), scaleOverride = null, yawOverride = 90.0, pitchOverride = null, rollOverride = null)!!
         assertEquals(90.0, present(edited).displayEulerDeg().first, 1e-6)
     }
 
@@ -112,7 +112,41 @@ class CanonicalPlacementWriteTest {
         assertNoPlacement(coord(canonical = CanonicalPlacement.IDENTITY, verticalOffsetM = 1.0)
             .withCanonicalFromModelDefault(null))
         assertNoPlacement(coord(canonical = CanonicalPlacement.IDENTITY, verticalOffsetM = 1.0)
-            .withCanonicalAdjustment(null, 2.0, 10.0, null, null))
+            .withCanonicalAdjustment(null, 2.0, 10.0, null, null)!!)
+    }
+
+    @Test
+    fun absoluteEdit_rejectsTornOrInvalidRecord_returningNull() {
+        // §7: a torn or invalid stored record must not be silently overwritten with a valid-looking pose
+        // (which would also drop its unreadable translation) — the edit is refused instead.
+        val torn = coord(canonical = CanonicalPlacement.IDENTITY).copy(modelQuatX = null)
+        assertNull("torn -> refused", torn.withCanonicalAdjustment(
+            model(), scaleOverride = 2.0, yawOverride = 90.0, pitchOverride = null, rollOverride = null))
+        val invalid = coord(canonical = CanonicalPlacement.IDENTITY).copy(modelAdjScale = 0.0)
+        assertNull("invalid -> refused", invalid.withCanonicalAdjustment(
+            model(), scaleOverride = 2.0, yawOverride = 90.0, pitchOverride = null, rollOverride = null))
+    }
+
+    @Test
+    fun canonicalWriteBase_usesPresent_defaultsAbsent_rejectsTornOrInvalid() {
+        // Present: the stored placement is the base.
+        val present = coord(canonical = CanonicalPlacement.IDENTITY
+            .applyMove(ModelMove(eastM = 1f, yawDeg = 10f)))
+        val fromPresent = present.canonicalWriteBase { CanonicalPlacement.IDENTITY }
+        assertTrue(fromPresent is CanonicalWriteBase.Usable)
+        assertEquals(10.0,
+            (fromPresent as CanonicalWriteBase.Usable).placement.displayEulerDeg().first, 1e-6)
+        // Absent: never written -> the caller's explicit default (here a scale-2 marker) is used.
+        val fromAbsent = coord().canonicalWriteBase { CanonicalPlacement.of(
+            io.github.pennstatecs.geokit.geometry.Rotation3.IDENTITY, 2.0,
+            io.github.pennstatecs.geokit.geometry.Vector3.ZERO) }
+        assertTrue(fromAbsent is CanonicalWriteBase.Usable)
+        assertEquals(2.0, (fromAbsent as CanonicalWriteBase.Usable).placement.scale, 0.0)
+        // Torn and invalid: rejected, never resolved to the default.
+        assertTrue(coord(canonical = CanonicalPlacement.IDENTITY).copy(modelQuatX = null)
+            .canonicalWriteBase { CanonicalPlacement.IDENTITY } is CanonicalWriteBase.Rejected)
+        assertTrue(coord(canonical = CanonicalPlacement.IDENTITY).copy(modelAdjScale = -1.0)
+            .canonicalWriteBase { CanonicalPlacement.IDENTITY } is CanonicalWriteBase.Rejected)
     }
 
     @Test

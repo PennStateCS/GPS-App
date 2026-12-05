@@ -277,7 +277,18 @@ class EditCoordinateDialogFragment(
                     val placed = if (linkedModel != null)
                         updated.withCanonicalAdjustment(linkedModel, newScale, newYaw, newPitch, newRoll)
                     else updated.withPlacementCleared()
-                    onCoordinateEdited(placed)
+                    // §7: withCanonicalAdjustment returns null when the stored canonical record is torn or
+                    // invalid — editing would silently overwrite the fault with a valid-looking pose and
+                    // drop the unreadable move translation. Surface it and leave the record for repair.
+                    if (placed == null) {
+                        Toast.makeText(
+                            requireContext(),
+                            "Stored model placement is corrupt; reset or reassign the model before editing its placement.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    } else {
+                        onCoordinateEdited(placed)
+                    }
                 }
             }
             .setNegativeButton("Cancel", null)

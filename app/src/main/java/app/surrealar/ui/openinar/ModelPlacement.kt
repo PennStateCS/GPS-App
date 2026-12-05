@@ -61,21 +61,6 @@ fun ModelPlacement.Companion.resolve(coordinate: CoordinateEntity, model: ModelE
 }
 
 /**
- * The authoritative base [CanonicalPlacement] for a coordinate's current saved placement, for composing
- * the next operator move onto it: the durable canonical columns when present (full `Double` precision),
- * otherwise derived from the already-resolved (model-aware) [resolved] placement, so a model-linked
- * coordinate that predates its first canonical write still inherits the model default scale/orientation.
- */
-fun CanonicalPlacement.Companion.fromCoordinate(
-    coordinate: CoordinateEntity,
-    resolved: ModelPlacement,
-): CanonicalPlacement =
-    CanonicalPlacement.fromColumns(
-        coordinate.modelQuatW, coordinate.modelQuatX, coordinate.modelQuatY, coordinate.modelQuatZ,
-        coordinate.modelAdjScale, coordinate.modelAdjEusXM, coordinate.modelAdjEusYM, coordinate.modelAdjEusZM,
-    ) ?: CanonicalPlacement.fromResolved(resolved)
-
-/**
  * The render-path [ResolvedPlacement] for a coordinate (Milestone B5): the authoritative
  * [CanonicalPlacement] plus the model-anchoring metadata, with no model yielding [ResolvedPlacement.IDENTITY].
  *
