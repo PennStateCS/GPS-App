@@ -2140,10 +2140,10 @@ public abstract interface class io/github/pennstatecs/geokit/georef/ExecutablePl
 }
 
 public final class io/github/pennstatecs/geokit/georef/FrameCompatibility {
+	public static final field ASSUMED_SITE_SPEED_M_PER_YEAR D
 	public static final field Companion Lio/github/pennstatecs/geokit/georef/FrameCompatibility$Companion;
 	public static final field ENSEMBLE_ACCURACY_M D
 	public static final field EPOCH_MATCH_YEARS D
-	public static final field MAX_SITE_SPEED_M_PER_YEAR D
 	public final fun getEnsemble ()Z
 	public final fun getEpochDifferenceYears ()Ljava/lang/Double;
 	public final fun getEpochRelation ()Lio/github/pennstatecs/geokit/georef/EpochRelation;

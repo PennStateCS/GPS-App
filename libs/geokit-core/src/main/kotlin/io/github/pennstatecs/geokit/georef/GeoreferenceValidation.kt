@@ -171,6 +171,11 @@ public class GeoreferenceValidationResult internal constructor(
      * axes, then one GEOREFERENCING stage holding the georeferencing AND the grid → ENU map, then the optional working-
      * frame stages. Its composite equals [ExecutablePlacementPlan.modelToEnu] (shifted by the working origin) to
      * rounding. Null when there is no executable plan.
+     *
+     * [embedded] is applied first, in raw model space, before the validated georeferencing. The single-affine
+     * distortion bound in the plan was measured over the extent passed to [GeoreferenceValidation.validate]; if
+     * [embedded] moves or enlarges the model past that extent, re-validate with the post-embedded extent, because the
+     * bound no longer describes the placed geometry.
      */
     public fun placementPipeline(
         workingOrigin: TargetPosition = TargetPosition(0.0, 0.0, 0.0),
@@ -203,7 +208,9 @@ public object GeoreferenceValidation {
 
     /**
      * @param modelExtent model-space box (model units and axes); sampled on a 5 × 5 × 2 lattice for the distortion
-     *   check. Null: only the origin is checked and the plan uses a zero-size extent.
+     *   check. This must be the extent the georeferencing actually consumes — after any embedded or model-file
+     *   transform (see [GeoreferenceValidationResult.placementPipeline]'s `embedded`). The single-affine distortion
+     *   bound holds only over this extent. Null: only the origin is checked and the plan uses a zero-size extent.
      * @param workingFrame frame and epoch of the caller's coordinates (for example the GNSS solution's). Compared with
      *   [FrameCompatibility.assess]: a different frame, an epoch difference whose possible motion exceeds [toleranceM],
      *   a missing epoch in a dynamic or unrecognised frame, and an ensemble frame finer than 2 m are ERRORs, because

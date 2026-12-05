@@ -50,16 +50,30 @@ public class IfcGeoreferenceMapping internal constructor(
 ) { public val notes: List<String> = java.util.Collections.unmodifiableList(ArrayList(notes)) }
 
 /**
- * Maps IFC4 map conversion values onto [ModelGeoreferencing.ProjectedGrid]. IFC states
- * E = Eastings + Scale · (x·cos θ − y·sin θ), N = Northings + Scale · (x·sin θ + y·cos θ), H = OrthogonalHeight + z,
- * with θ given by (XAxisAbscissa, XAxisOrdinate) as the direction of local x in map coordinates; GeoKit's steps are the
- * same with the unit conversion made explicit and the rest of Scale as the horizontal factor.
+ * Maps the values of an IFC `IfcMapConversion` onto [ModelGeoreferencing.ProjectedGrid]. Per the specification
+ * (buildingSMART IFC4 ADD2 TC1, entity `IfcMapConversion`; explicit equations on the IFC4.3 `IfcMapConversionScaled`
+ * page) one Scale converts the engineering length unit to the map length unit and applies equally to local x, y and z;
+ * the result is rotated about z by θ, then translated:
+ *   E = Eastings + Scale · (x·cos θ − y·sin θ)
+ *   N = Northings + Scale · (x·sin θ + y·cos θ)
+ *   H = OrthogonalHeight + Scale · z
+ * θ is the direction of local x in map coordinates, from (XAxisAbscissa, XAxisOrdinate); Eastings, Northings and
+ * OrthogonalHeight are in the map unit. GeoKit reproduces this: the project→metre model-unit step carries the Scale unit
+ * conversion on all three axes (so height gets Scale·z, as the spec requires), and any part of Scale beyond the unit
+ * ratio is taken as a horizontal grid/ground factor — a map-plane factor that, unlike the unit conversion, is not
+ * applied to height.
  *
- * Assumptions, stated because the IFC specification text was not consulted in this iteration and implementations
- * differ: an omitted `MapUnit` means the project length unit; Eastings, Northings and OrthogonalHeight are in the map
- * unit; local z is converted from the project unit to metres but never grid-scaled. Rejected as ambiguous rather than guessed: omitted Scale with different project and map
- * units, and a Scale more than 1 % away from the unit ratio. The vertical reference and projection must be supplied by
- * the caller (IFC carries only datum names); [IfcProjectedCrs.verticalDatum] is copied into the notes.
+ * Checked against the specification (2026-12-04) and consistent with it. The points below are modelling choices, noted
+ * because IFC leaves them to the exchange or because GeoKit is deliberately stricter than the literal default:
+ *  - An omitted `MapUnit` is taken as the project default length unit (IFC: the project's units in context).
+ *  - IFC's Scale default of 1.0 is applied only when the project and map units are equal. When they differ and Scale is
+ *    omitted the file is internally inconsistent, so GeoKit rejects it rather than apply a 1.0 that would misplace the
+ *    model by the unit ratio; a Scale more than 1 % from the unit ratio is likewise rejected as ambiguous.
+ *  - `IfcMapConversionScaled` (axis-dependent FactorX/FactorY/FactorZ, added in IFC4X3) is not supported: unequal
+ *    horizontal factors are an anisotropic map that [ModelGeoreferencing.ProjectedGrid]'s single horizontal scale
+ *    cannot represent. Equal factors reduce to the common Scale handled here.
+ *  - The vertical reference and projection are supplied by the caller (IFC carries only datum names);
+ *    [IfcProjectedCrs.verticalDatum] and geodetic datum are copied into the notes.
  */
 public object IfcGeoreferencing {
     public fun toProjectedGrid(

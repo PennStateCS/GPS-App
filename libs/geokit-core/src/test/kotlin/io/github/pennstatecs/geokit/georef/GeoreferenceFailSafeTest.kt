@@ -178,6 +178,19 @@ class GeoreferenceFailSafeTest {
         assertTrue(a(FrameEpoch("WGS 84", 2020.0), FrameEpoch("WGS 84", 2020.0)).ensemble)
     }
 
+    @Test fun epochMatchWindowStillRespectsAnUnusuallySmallTolerance() {
+        // Epochs ~9 h apart (dt = 1e-4 yr < EPOCH_MATCH_YEARS); assumed motion = 1e-4 × 0.1 = 10 µm.
+        val m = FrameEpoch("ITRF2020", 2026.5000); val w = FrameEpoch("ITRF2020", 2026.5001)
+        // At an ordinary tolerance the 10 µm motion is negligible: a match.
+        FrameCompatibility.assess(m, w, 0.01).let {
+            assertEquals(EpochRelation.MATCH, it.epochRelation); assertTrue(it.isCompatible)
+        }
+        // At a sub-motion tolerance (1 µm) the 10 µm motion exceeds it, so the match window must not hide it.
+        FrameCompatibility.assess(m, w, 1e-6).let {
+            assertEquals(EpochRelation.DIFFERS_BEYOND_TOLERANCE, it.epochRelation); assertFalse(it.isCompatible)
+        }
+    }
+
     @Test fun epochAndFrameIssuesHaveTheirSeverities() {
         fun v(m: FrameEpoch, w: FrameEpoch, tol: Double = 0.01) = GeoreferenceValidation.validate(grid(frame = m), box, workingFrame = w, toleranceM = tol)
         v(FrameEpoch("ITRF2020", 2026.50), FrameEpoch("ITRF2020", 2026.55)).let {
@@ -272,6 +285,30 @@ class GeoreferenceFailSafeTest {
         assertEquals(listOf(PlacementStageRole.EMBEDDED_TRANSFORM, PlacementStageRole.MODEL_UNITS, PlacementStageRole.MODEL_AXES,
             PlacementStageRole.GEOREFERENCING, PlacementStageRole.MODEL_ADJUSTMENT, PlacementStageRole.REGISTRATION_CORRECTION),
             pipe.stages.map { it.role })
+    }
+
+    @Test fun embeddedTransformOutsideTheValidatedExtentNeedsRevalidation() {
+        val g = grid()
+        val small = GeoreferenceValidation.validate(g, box, workingFrame = nad83, toleranceM = 0.01)
+        val smallBound = (small.executablePlan as PlacementPlan.LocalApproximation).distortion.maxErrorM
+        // An embedded shift of several km in model space moves the geometry far outside `box`.
+        val embedded = Affine3.translation(Vector3(8000.0, 0.0, 0.0))
+        val pipe = small.placementPipeline(embedded = embedded)!!
+        // The pipeline still composes exactly as (single affine) ∘ embedded: units, axes and grid→ENU are each applied
+        // once, with no surprise from the shift.
+        val rnd = Random(21)
+        repeat(40) {
+            val m = Vector3(rnd.nextDouble(-40.0, 40.0), rnd.nextDouble(-30.0, 30.0), rnd.nextDouble(0.0, 20.0))
+            assertEquals(0.0, (pipe.toWorking(m) - small.executablePlan!!.modelToEnu.applyPoint(embedded.applyPoint(m))).norm, 1e-9)
+        }
+        // But the validated bound describes only `box`. Re-validating over the post-embedded extent either refuses a
+        // single affine (per-point plan, no executable plan) or reports a strictly larger bound — so the small-box bound
+        // must not be trusted for the shifted geometry.
+        val shiftedBox = Box3(box.min + Vector3(8000.0, 0.0, 0.0), box.max + Vector3(8000.0, 0.0, 0.0))
+        val big = GeoreferenceValidation.validate(g, Box3(box.min, shiftedBox.max), workingFrame = nad83, toleranceM = 0.01)
+        val bigExec = big.executablePlan as? PlacementPlan.LocalApproximation
+        assertTrue("enlarged extent must not keep the small bound (small=$smallBound)",
+            bigExec == null || bigExec.distortion.maxErrorM > smallBound)
     }
 
     @Test fun inverseAndRebaseKeepAbsolutePositionsAndMillimetreAdjustments() {

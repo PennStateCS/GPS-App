@@ -21,6 +21,9 @@ public object Fresnel {
     private const val MAXIT = 1000
     private const val XMIN = 1.5
 
+    /** Veltkamp split factor 2²⁷ + 1 for Dekker's two-product, used to square exactly without a hardware FMA. */
+    private const val SPLIT = 134217729.0
+
     /** (C(x), S(x)). */
     public fun cs(x: Double): Pair<Double, Double> {
         require(x.isFinite()) { "x must be finite" }
@@ -81,12 +84,27 @@ public object Fresnel {
         // h = h·(ax, −ax)
         val hhR = hR * ax + hI * ax; val hhI = -hR * ax + hI * ax
         // cs = (½(1+i))·(1 − (cos(πx²/2) + i sin(πx²/2))·h)
-        // πx²/2 reduced exactly: x² = hi + lo (lo from FMA), and π/2·4 = 2π, so only (hi mod 4) + lo matters.
-        val hi = ax * ax; val lo = Math.fma(ax, ax, -hi)
+        // πx²/2 reduced exactly: x² = hi + lo (lo the exact rounding error of the square), and π/2·4 = 2π, so only
+        // (hi mod 4) + lo matters.
+        val hi = ax * ax; val lo = squareError(ax, hi)
         val half = PI / 2 * ((hi % 4.0) + lo)
         val ccR = cos(half); val ccI = sin(half)
         val pR = ccR * hhR - ccI * hhI; val pI = ccR * hhI + ccI * hhR
         val qR = 1.0 - pR; val qI = -pI
         return (0.5 * (qR - qI)) to (0.5 * (qR + qI))
+    }
+
+    /**
+     * The exact rounding error of [hi] = fl(a·a): a·a = hi + lo to full double precision. Dekker's two-product via a
+     * Veltkamp split, used instead of a fused multiply-add — `java.lang.Math.fma` is on Android only from API 30 and
+     * this library targets minSdk 24, so `fma` would throw `NoSuchMethodError` on API 24–29. The result equals
+     * `Math.fma(a, a, -hi)` to the last bit for every finite [a] with |a| below the ≈1.3·10³⁰⁰ split-overflow
+     * threshold, far above the spiral parameters used here.
+     */
+    internal fun squareError(a: Double, hi: Double): Double {
+        val c = SPLIT * a
+        val aHi = c - (c - a)
+        val aLo = a - aHi
+        return ((aHi * aHi - hi) + 2.0 * aHi * aLo) + aLo * aLo
     }
 }

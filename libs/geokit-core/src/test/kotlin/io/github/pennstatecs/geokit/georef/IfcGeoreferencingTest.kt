@@ -30,9 +30,12 @@ class IfcGeoreferencingTest {
         val t = m.georeferencing.toTarget(Vector3(12_000.0, -3_500.0, 2_000.0))
         val (e, n, h) = ifc(c, 12_000.0, -3_500.0, 2_000.0 * 0.001 / 0.001, 0.001)
         assertEquals(e, t.x, 1e-9); assertEquals(n, t.y, 1e-9)
-        // The equation as recalled (spec text not consulted) adds z unscaled; read literally with a mm project that gives
-        // 2350 m. GeoKit converts z from the project unit first (2 m) and applies no grid factor to it.
-        assertEquals(352.0, t.z, 1e-12); assertTrue(h != t.z)
+        // Spec (IFC4) H = OrthogonalHeight + Scale·z, with Scale the unit conversion: in metres,
+        // 350 + 0.001·2000 (mm→m) = 352 m. GeoKit reaches the same value by converting z from the project unit first
+        // (2000 mm → 2 m) and applying no grid factor to height; the "+ z unscaled" reading (h = 2350) is wrong.
+        val specH = c.orthogonalHeight + c.scale!! * 2_000.0
+        assertEquals(352.0, specH, 1e-12)
+        assertEquals(specH, t.z, 1e-12); assertTrue(h != t.z)
     }
 
     @Test fun gridFactorRemainderAndFeetMapUnit() {

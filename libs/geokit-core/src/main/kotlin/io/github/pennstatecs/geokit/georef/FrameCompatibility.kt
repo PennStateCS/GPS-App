@@ -24,7 +24,7 @@ public enum class FrameRelation {
 
 /** How the two coordinate epochs relate. */
 public enum class EpochRelation {
-    /** Both epochs are given and equal (within [FrameCompatibility.EPOCH_MATCH_YEARS]). */
+    /** Both epochs are given and so close (within [FrameCompatibility.EPOCH_MATCH_YEARS]) that their motion is within tolerance. */
     MATCH,
 
     /** Both epochs are given and differ, but the largest possible motion over the difference is within tolerance. */
@@ -43,14 +43,15 @@ public enum class EpochRelation {
 /**
  * The result of comparing a model's [FrameEpoch] with the caller's working [FrameEpoch].
  *
- * Nothing is transformed. GeoKit applies no velocity model here, so an epoch difference is bounded only by
- * [FrameCompatibility.MAX_SITE_SPEED_M_PER_YEAR], the fastest site motion in any frame.
+ * Nothing is transformed. GeoKit applies no velocity model here, so an epoch difference is measured against
+ * [FrameCompatibility.ASSUMED_SITE_SPEED_M_PER_YEAR], an assumed steady-motion allowance, not a guaranteed bound.
  *
  * @property modelFrame the model's frame, null when its label is not a frame GeoKit knows.
  * @property workingFrame the working frame, null when its label is not a frame GeoKit knows.
  * @property kind global (dynamic) or plate-fixed (near-static) for a resolved frame, null when unknown.
  * @property epochDifferenceYears |model epoch − working epoch|, null when either is missing.
- * @property motionBoundM epochDifferenceYears × [FrameCompatibility.MAX_SITE_SPEED_M_PER_YEAR], null when not computable.
+ * @property motionBoundM epochDifferenceYears × [FrameCompatibility.ASSUMED_SITE_SPEED_M_PER_YEAR] (steady motion only;
+ *   see that constant), null when not computable.
  * @property ensemble true when the frame is a datum ensemble (WGS 84 with no realisation), accurate to 2 m only.
  */
 public class FrameCompatibility internal constructor(
@@ -73,13 +74,20 @@ public class FrameCompatibility internal constructor(
 
     public companion object {
         /**
-         * Upper bound on horizontal site speed used to bound an epoch difference: 0.1 m/yr. The fastest plate motions in
-         * ITRF are about 7–9 cm/yr (Pacific, Australian plates), and fault-zone sites in a plate-fixed frame move a few
-         * cm/yr. A difference of Δt years therefore moves a site by at most 0.1·Δt m.
+         * Assumed allowance for steady horizontal site motion, used to turn an epoch difference into a distance:
+         * 0.1 m/yr. It covers ordinary tectonic and fault-zone rates — the fastest plate motions in ITRF are about
+         * 7–9 cm/yr (Pacific, Australian plates) and plate-fixed fault-zone sites move a few cm/yr — so a difference of
+         * Δt years is taken to move a site by about 0.1·Δt m.
+         *
+         * It is an assumption, not a physical guarantee, and episodic displacement can exceed it by orders of magnitude:
+         * coseismic offsets (decimetres to metres in seconds), rapid groundwater or mining subsidence (tenths of a metre
+         * per year), post-seismic transients, uplift and landslides. A frame and epoch that this allowance reports as
+         * compatible are therefore only consistent *under steady motion*; a site with a known velocity or a recent
+         * episodic event needs its own check. GeoKit applies no velocity model and does not know the site's history.
          */
-        public const val MAX_SITE_SPEED_M_PER_YEAR: Double = 0.1
+        public const val ASSUMED_SITE_SPEED_M_PER_YEAR: Double = 0.1
 
-        /** Epochs closer than this (about 9 hours) are treated as equal. */
+        /** Epochs closer than this (about 9 hours) are treated as equal, provided their motion bound is within tolerance. */
         public const val EPOCH_MATCH_YEARS: Double = 1e-3
 
         /** Accuracy of a datum ensemble (EPSG states 2 m for the WGS 84 ensemble). */
@@ -123,11 +131,14 @@ public class FrameCompatibility internal constructor(
             val me = model.epochYear
             val we = working.epochYear
             val dt = if (me != null && we != null) abs(me - we) else null
-            val bound = dt?.let { it * MAX_SITE_SPEED_M_PER_YEAR }
+            val bound = dt?.let { it * ASSUMED_SITE_SPEED_M_PER_YEAR }
             val epoch = when {
                 !comparable -> EpochRelation.NOT_APPLICABLE
                 dt == null -> EpochRelation.MISSING
-                dt <= EPOCH_MATCH_YEARS -> EpochRelation.MATCH
+                // MATCH only when the epochs are effectively identical AND their motion is within tolerance, so MATCH
+                // always implies within-tolerance — even when the requested tolerance is finer than the motion over the
+                // match window (EPOCH_MATCH_YEARS × ASSUMED_SITE_SPEED_M_PER_YEAR ≈ 0.1 mm).
+                dt <= EPOCH_MATCH_YEARS && bound!! <= toleranceM -> EpochRelation.MATCH
                 bound!! <= toleranceM -> EpochRelation.DIFFERS_WITHIN_TOLERANCE
                 else -> EpochRelation.DIFFERS_BEYOND_TOLERANCE
             }
