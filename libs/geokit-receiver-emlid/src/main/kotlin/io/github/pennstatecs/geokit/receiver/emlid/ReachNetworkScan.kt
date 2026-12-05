@@ -49,6 +49,30 @@ public class ReachNetworkScan(
         private const val SUBNET_CONCURRENCY = 32
         /** Discovery method of receivers found by [sweep]. */
         public const val METHOD_HTTP_SWEEP: String = "http_sweep"
+
+        /** Upper bound on characters scanned for a Reach indicator (the Reach Panel page is ~1 KB). */
+        internal const val MAX_SCAN_CHARS: Int = 16 * 1024
+
+        /**
+         * Scans an HTTP response for a Reach/Emlid/RS2 indicator, reading lines until a match, EOF, or
+         * [MAX_SCAN_CHARS]. Unlike a fixed line cap, this still finds the indicator when the body is one
+         * long line after many header lines — the real RS4 / RS4 Pro case, where the Reach Panel HTML
+         * (`<title>Reach Panel</title>`) arrives on a single line after the HTTP headers. `internal` for tests.
+         */
+        internal fun scanReachIndicators(reader: BufferedReader): Boolean {
+            val scanned = StringBuilder()
+            while (scanned.length < MAX_SCAN_CHARS) {
+                val line = reader.readLine() ?: break
+                if (indicatesReach(line)) return true
+                scanned.append(line).append('\n')
+            }
+            return indicatesReach(scanned.toString())
+        }
+
+        private fun indicatesReach(text: String): Boolean {
+            val lower = text.lowercase()
+            return lower.contains("reach") || lower.contains("emlid") || lower.contains("rs2")
+        }
     }
 
     override suspend fun discover(timeoutMs: Long): List<DiscoveredReceiver> {
@@ -138,28 +162,12 @@ public class ReachNetworkScan(
                 output.write(request.toByteArray())
                 output.flush()
 
-                // Read response and check for Reach device indicators
-                val response = StringBuilder()
-                var line: String?
-                var lineCount = 0
-                while (lineCount < 10) { // Limit lines read
-                    // Note: readLine() is blocking; rely on socket.soTimeout for per-read bound.
-                    line = input.readLine()
-                    if (line == null) break
-                    response.append(line).append('\n')
-                    lineCount++
-
-                    // Early detection of Reach device indicators
-                    if (line.contains("reach", ignoreCase = true) ||
-                        line.contains("emlid", ignoreCase = true) ||
-                        line.contains("rs2", ignoreCase = true)) {
-                        return@use true
-                    }
-                }
-
-                // Check complete response for device indicators
-                val content = response.toString().lowercase()
-                content.contains("reach") || content.contains("emlid") || content.contains("rs2")
+                // Scan the response for Reach indicators, bounded by BYTES (not a fixed line count):
+                // the Reach Panel serves its HTML as one long line AFTER the HTTP headers (verified on
+                // RS4 Pro firmware 34.8: 8 header lines + blank, body on line 10), so a firmware or proxy
+                // that adds a header must not push that line past the scan limit. readLine() is blocking;
+                // socket.soTimeout bounds each read, and MAX_SCAN_CHARS bounds a runaway body.
+                scanReachIndicators(input)
             }
         } catch (_: Exception) {
             // Expected for almost every host in the sweep (nothing listening): no per-host log.
