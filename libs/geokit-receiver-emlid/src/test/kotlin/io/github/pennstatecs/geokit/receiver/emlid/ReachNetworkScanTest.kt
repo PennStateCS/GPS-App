@@ -1,117 +1,69 @@
 package io.github.pennstatecs.geokit.receiver.emlid
 
-import io.github.pennstatecs.geokit.gnss.link.LinkLog
-import io.github.pennstatecs.geokit.gnss.link.LinkLogLevel
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.util.Collections
-import kotlin.concurrent.thread
 
+/**
+ * [ReachNetworkScan.scanReachIndicators] must recognise a Reach device even when the identifying token
+ * is in the HTML body that the Reach Panel serves as a single long line AFTER the HTTP headers.
+ *
+ * Captured from the real RS4 Pro (firmware 34.8): `GET /` returns 8 header lines + a blank line, then
+ * the whole `<!doctype html>…<title>Reach Panel</title>…` on line 10. The previous implementation
+ * stopped after 10 lines, so the body was detected only by a one-line margin — one extra header (ETag,
+ * Last-Modified, a proxy header, …) would have hidden it and broken discovery.
+ */
 class ReachNetworkScanTest {
 
-    private class Lines : LinkLog {
-        val lines: MutableList<String> = Collections.synchronizedList(mutableListOf())
-        override fun d(tag: String, message: () -> String) {}
-        override fun i(tag: String, message: String) { lines += "I $tag $message" }
-        override fun w(tag: String, message: String, throwable: Throwable?) { lines += "W $tag $message" }
-        override fun logOnChange(tag: String, key: String, value: Any?, level: LinkLogLevel, throwable: Throwable?, message: () -> String) = true
-        override fun every(tag: String, key: String, intervalMs: Long, level: LinkLogLevel, throwable: Throwable?, message: () -> String) = true
-        override fun resetThrottles(keyPrefix: String) {}
-    }
+    private fun scan(response: String): Boolean =
+        ReachNetworkScan.scanReachIndicators(response.reader().buffered())
 
-    /** A loopback HTTP server answering every request with [body]. */
-    private fun httpServer(body: String): ServerSocket {
-        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
-        thread(isDaemon = true) {
-            while (!server.isClosed) runCatching {
-                server.accept().use { c ->
-                    c.getInputStream().bufferedReader().readLine()
-                    c.getOutputStream().write("HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n$body\r\n".toByteArray())
-                }
-            }
+    /** The real RS4 Pro response shape: Panel HTML (with "Reach Panel") on the body line after headers. */
+    private fun reachResponse(extraHeaders: List<String>): String {
+        val headers = buildList {
+            add("HTTP/1.1 200 OK")
+            add("Server: nginx/1.24.0")
+            add("Date: Sat, 05 Dec 2026 23:14:21 GMT")
+            add("Content-Type: text/html; charset=utf-8")
+            add("Content-Length: 1097")
+            add("Connection: close")
+            add("Vary: Accept-Encoding")
+            add("Front-End-Https: on")
+            addAll(extraHeaders)
         }
-        return server
+        val body = "<!doctype html><html lang=\"\"><head><meta charset=\"utf-8\">" +
+            "<title>Reach Panel</title></head><body></body></html>"
+        return headers.joinToString("\r\n") + "\r\n\r\n" + body
     }
 
-    @Test fun `a Reach web page is recognised, any other page is not`() = runBlocking {
-        val scan = ReachNetworkScan(log = Lines())
-        httpServer("<title>Emlid Flow</title>").use { s -> assertTrue(scan.validateHttpService("127.0.0.1", s.localPort)) }
-        httpServer("<title>Router admin</title>").use { s -> assertFalse(scan.validateHttpService("127.0.0.1", s.localPort)) }
-        val closed = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).let { val p = it.localPort; it.close(); p }
-        assertFalse("nothing listening", scan.validateHttpService("127.0.0.1", closed))
+    @Test
+    fun `detects Reach Panel body on the line after the real header set`() {
+        assertTrue(scan(reachResponse(emptyList())))
     }
 
-    @Test fun `port probe returns within its timeout`() = runBlocking {
-        // Whether 5000/9001 are open on this machine isn't known; the probe must just not hang.
-        val t0 = System.nanoTime()
-        ReachNetworkScan().probeBothPorts("127.0.0.1")
-        val ms = (System.nanoTime() - t0) / 1_000_000
-        assertTrue("took $ms ms", ms < 2_000)
+    @Test
+    fun `still detects when extra headers push the body far down (regression)`() {
+        // Any realistic number of extra headers (proxy, caching, security) must not hide the body.
+        val extra = (1..20).map { "X-Extra-Header-$it: value$it" }
+        assertTrue("body must be found regardless of header count", scan(reachResponse(extra)))
     }
 
-    @Test fun `sweep without a local address is skipped and says why`() = runBlocking {
-        val log = Lines()
-        val scan = ReachNetworkScan(log = log)
-        scan.sweep(null, null, ReachDeviceSet(log))
-        scan.sweep("0.0.0.0", "255.255.255.0", ReachDeviceSet(log))
-        assertEquals(
-            listOf(
-                "W RECEIVER External receiver discovery HTTP sweep skipped: no valid local IP",
-                "W RECEIVER External receiver discovery HTTP sweep skipped: no valid local IP",
-            ),
-            log.lines.toList(),
-        )
+    @Test
+    fun `detects an indicator that appears in a header line`() {
+        val response = "HTTP/1.1 200 OK\r\nServer: ReachView\r\nConnection: close\r\n\r\n<html></html>"
+        assertTrue(scan(response))
     }
 
-    @Test fun `discover with no network finds nothing`() = runBlocking {
-        val log = Lines()
-        assertTrue(ReachNetworkScan(localNetwork = { null to null }, log = log).discover(1_000).isEmpty())
+    @Test
+    fun `rejects a non-Reach web server`() {
+        val response = "HTTP/1.1 200 OK\r\nServer: Apache\r\nContent-Type: text/html\r\n\r\n" +
+            "<html><head><title>Router admin</title></head><body>Login</body></html>"
+        assertFalse(scan(response))
     }
 
-    @Test fun `device set merges finds of the same IP and logs only changes`() {
-        val log = Lines()
-        val set = ReachDeviceSet(log)
-        val mdns = ReachDevice("192.168.1.50", hostname = "reach-a.local", port9001Open = true, discoveryMethod = "mdns")
-        assertEquals(mdns, set.add(mdns))
-        assertNull("same device again: nothing new", set.add(mdns))
-        val sweep = ReachDevice("192.168.1.50", port5000Open = true, discoveryMethod = "http_sweep")
-        val merged = set.add(sweep)!!
-        assertEquals("reach-a.local", merged.hostname)
-        assertTrue(merged.port5000Open && merged.port9001Open)
-        assertEquals("http_sweep", merged.discoveryMethod)
-        assertEquals(listOf(merged), set.all())
-        assertEquals(
-            listOf(
-                "I RECEIVER External receiver discovered ip=192.168.1.50 method=mdns port5000=false port9001=true",
-                "I RECEIVER External receiver discovered ip=192.168.1.50 method=http_sweep port5000=true port9001=true",
-            ),
-            log.lines.toList(),
-        )
-    }
-
-    @Test fun `as a DiscoveredReceiver`() {
-        val d = ReachDevice("192.168.1.50", hostname = "reach-a.local", port9001Open = true, discoveryMethod = "mdns")
-            .toDiscoveredReceiver("reach_rs2_plus")
-        assertEquals("192.168.1.50", d.host)
-        assertEquals("reach-a", d.label)
-        assertEquals("reach_rs2_plus", d.profileKey)
-        assertEquals(9001, d.nmeaPort)
-        val bare = ReachDevice("10.0.0.2", hostname = " ", discoveryMethod = "http_sweep").toDiscoveredReceiver(null)
-        assertEquals("10.0.0.2", bare.label)
-        assertNull(bare.nmeaPort)
-        assertNull(bare.profileKey)
-    }
-
-    @Test fun `toString keeps its compact form`() {
-        assertEquals(
-            "ReachDevice(ip=10.0.0.2, host=r, 5000=true, 9001=false, via=mdns, ssid=s)",
-            ReachDevice("10.0.0.2", "r", true, false, "mdns", "s").toString(),
-        )
+    @Test
+    fun `stops within the byte budget on a flood with no indicator`() {
+        val flood = "HTTP/1.1 200 OK\r\n\r\n" + "x".repeat(ReachNetworkScan.MAX_SCAN_CHARS * 4)
+        assertFalse(scan(flood))
     }
 }

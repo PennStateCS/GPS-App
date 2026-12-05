@@ -102,11 +102,15 @@ class ReachNetworkScanSweepTest {
         }
     }
 
-    @Test fun validate_onlyTheFirstTenLinesAreRead() = runBlocking {
+    @Test fun validate_findsIndicatorBeyondTenLinesWithinByteBudget() = runBlocking {
+        // The scan is bounded by BYTES, not a fixed line count: the real Reach Panel (RS4 / RS4 Pro)
+        // serves its HTML as one long line after the HTTP headers, so an indicator past line 10 — but
+        // well within MAX_SCAN_CHARS — must still be found (see docs/validation, finding F1). This
+        // replaces the earlier 10-line cap, which recognised the real device only by a one-line margin.
         val scan = ReachNetworkScan(log = Lines())
         val filler = (1..12).joinToString("") { "line $it\r\n" }
         rawServer("HTTP/1.0 200 OK\r\n$filler<title>Emlid</title>\r\n").use {
-            assertFalse("the keyword after line 10 is never read", scan.validateHttpService("127.0.0.1", it.localPort))
+            assertTrue("the indicator after many lines is still read", scan.validateHttpService("127.0.0.1", it.localPort))
         }
         rawServer("").use {
             assertFalse("an empty response is not a Reach", scan.validateHttpService("127.0.0.1", it.localPort))
