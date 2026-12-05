@@ -163,7 +163,7 @@ class OpenInARViewModel @Inject constructor(
         }
 
     internal fun saveJournaledMove(request:MoveSessionController.SaveRequest,
-        journal:RegistrationDraftStore.SaveJournal,fallbackYawDeg:Float,
+        journal:RegistrationDraftStore.SaveJournal,
         provenance:MoveSaveProvenance,onResult:(Result<Long>)->Unit) {
         val id=request.id
         if(!RegistrationDraftStore.claimSave(id)) {
@@ -184,7 +184,7 @@ class OpenInARViewModel @Inject constructor(
                     // columns, or the model-aware resolved base when it has none yet).
                     val baseCanonical=CanonicalPlacement.fromCoordinate(journal.anchor,journal.placement.base)
                     val receipt=saveModelMoveUseCase.saveJournaled(operation,
-                        journal.anchor.toDomain(),request.move,fallbackYawDeg,
+                        journal.anchor.toDomain(),request.move,
                         maxOf(System.currentTimeMillis(),request.startedAtMs),journal.generation,baseCanonical)
                     // Commit is authoritative even if cleanup fails; the journal remains recoverable.
                     runCatching {

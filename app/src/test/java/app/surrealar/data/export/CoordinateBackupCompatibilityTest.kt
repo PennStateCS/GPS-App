@@ -7,6 +7,9 @@ import app.surrealar.domain.usecase.FakeModelRepository
 import app.surrealar.domain.usecase.ImportCoordinateBackupUseCase
 import app.surrealar.domain.usecase.ImportCoordinateBackupUseCase.PartialReplaceDecision
 import app.surrealar.domain.usecase.ValidateCoordinateForSaveUseCase
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import app.surrealar.ui.openinar.placement.withCanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -142,8 +145,11 @@ class CoordinateBackupCompatibilityTest {
         assertTrue(plan.missingModelRefs.isEmpty())
         val c = repo.store.single()
         assertEquals("m1", c.modelId)
-        assertEquals(2.0, c.modelScale!!, 0.0)
-        assertEquals(45.0, c.modelYawDeg!!, 0.0)
+        // The pre-canonical scalar override (scale 2.0, yaw 45°) is reconstructed into the canonical columns.
+        val k = CanonicalPlacement.fromColumns(c.modelQuatW, c.modelQuatX, c.modelQuatY, c.modelQuatZ,
+            c.modelAdjScale, c.modelAdjEusXM, c.modelAdjEusYM, c.modelAdjEusZM)!!
+        assertEquals(2.0, k.scale, 1e-6)
+        assertEquals(45.0, k.displayEulerDeg().first, 1e-4)
         assertEquals("iron pin", c.note)
         assertEquals("RS2_TCP", c.provider)
         assertEquals(6319, c.crsEpsg)
@@ -156,7 +162,9 @@ class CoordinateBackupCompatibilityTest {
         val c = coord("p", "P1", modelId = "m1").copy(note = "n", provider = "EXTERNAL_TCP",
             captureMethod = "EXTERNAL_GNSS_REFERENCE_UNCONFIRMED", coordinateEpoch = 2026.5, sourceFrame = "wgs84-as-itrf2014",
             receiverFrame = "nad83-2011", orthometricHeightSource = "RECEIVER_GGA", orthometricModel = "GEOID18",
-            modelScale = 1.5, modelPlacementOrigin = "BOTTOM_CENTER", sourceDevice = "Reach RS4", crsEpsg = 4979)
+            modelPlacementOrigin = "BOTTOM_CENTER", sourceDevice = "Reach RS4", crsEpsg = 4979)
+            .withCanonicalPlacement(CanonicalPlacement.fromResolved(
+                ModelPlacement(scale = 1.5f, moveEastM = 0.25f, moveNorthM = -0.5f, moveUpM = 0.1f)))
         val back = CoordinateBackup.parse(CoordinateBackup.export(listOf(c), emptyList(), "x")).coordinates.single()
         assertEquals(c, back)
     }

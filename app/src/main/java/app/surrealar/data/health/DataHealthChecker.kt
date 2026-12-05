@@ -13,6 +13,7 @@ import javax.inject.Inject
 import kotlin.math.abs
 import app.surrealar.coords.StoredDatum
 import app.surrealar.domain.model.validCoordinateEpochOrNull
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
 import io.github.pennstatecs.geokit.validation.LatLonValidation
 import io.github.pennstatecs.geokit.datum.ReferenceFrame
 
@@ -228,28 +229,26 @@ class DataHealthChecker @Inject constructor(
                 }
             }
 
-            // per-coordinate model placement sanity
-            c.modelScale?.let { s ->
-                if (!s.isFinite() || s <= 0.0) {
-                    issues += HealthIssue(HealthSeverity.WARNING, "Coordinate placement",
-                        "$tag has invalid modelScale ($s); a non-positive scale hides the model")
-                }
+            // per-coordinate model placement sanity. The adjustment is the canonical record (quaternion +
+            // scale + EUS translation); a torn or invalid one is flagged, never silently reinterpreted (§9).
+            when (val state = CanonicalPlacement.readColumns(
+                c.modelQuatW, c.modelQuatX, c.modelQuatY, c.modelQuatZ,
+                c.modelAdjScale, c.modelAdjEusXM, c.modelAdjEusYM, c.modelAdjEusZM,
+            )) {
+                is CanonicalPlacement.ColumnState.Incomplete ->
+                    issues += HealthIssue(HealthSeverity.ERROR, "Coordinate placement",
+                        "$tag has a torn canonical placement (${state.presentCount}/8 columns set); the model will not render")
+                is CanonicalPlacement.ColumnState.Invalid ->
+                    issues += HealthIssue(HealthSeverity.ERROR, "Coordinate placement",
+                        "$tag has an invalid canonical placement (${state.reason}); the model will not render")
+                CanonicalPlacement.ColumnState.Absent, is CanonicalPlacement.ColumnState.Present -> Unit
             }
-            val angles = listOf(
-                "modelYawDeg" to c.modelYawDeg, "modelPitchDeg" to c.modelPitchDeg, "modelRollDeg" to c.modelRollDeg
-            )
-            for ((label, v) in angles) v?.let {
-                if (!it.isFinite()) issues += HealthIssue(HealthSeverity.WARNING, "Coordinate placement",
-                    "$tag has a non-finite $label ($it)")
-            }
+            // Retained anchoring metadata sanity.
             val offsets = listOf(
                 "modelVerticalOffsetM" to c.modelVerticalOffsetM,
                 "modelOriginOffsetXM" to c.modelOriginOffsetXM,
                 "modelOriginOffsetYM" to c.modelOriginOffsetYM,
                 "modelOriginOffsetZM" to c.modelOriginOffsetZM,
-                "modelMoveEastM" to c.modelMoveEastM,
-                "modelMoveNorthM" to c.modelMoveNorthM,
-                "modelMoveUpM" to c.modelMoveUpM
             )
             for ((label, v) in offsets) v?.let {
                 if (!it.isFinite()) {

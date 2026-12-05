@@ -29,10 +29,11 @@ class CoordinateBackupTest {
         averagedSamples = 150, averageDurationMs = 60_000L,
         stdLatM = 0.01, stdLonM = 0.01, stdAltM = 0.02, sourceDevice = "RS2+", appVersion = "1.0",
         modelId = modelId, iconKey = null, renderEnabled = false, createdAt = 1_000L, updatedAt = 2_000L,
-        modelScale = 2.5, modelYawDeg = 90.0, modelPitchDeg = 0.0, modelRollDeg = 0.0,
         modelVerticalOffsetM = 1.5, modelOriginOffsetXM = 0.1, modelOriginOffsetYM = 0.2, modelOriginOffsetZM = 0.3,
         modelPlacementOrigin = "BOTTOM_CENTER",
-        modelMoveEastM = 1.25, modelMoveNorthM = -0.5, modelMoveUpM = 0.1,
+        // Canonical placement (DB v19): yaw 90° about Up, scale 2.5, EUS move (east 1.25, north -0.5, up 0.1).
+        modelQuatW = 0.7071067811865476, modelQuatX = 0.0, modelQuatY = 0.7071067811865476, modelQuatZ = 0.0,
+        modelAdjScale = 2.5, modelAdjEusXM = 1.25, modelAdjEusYM = 0.1, modelAdjEusZM = 0.5,
     )
 
     private fun model(id: String = "m1") = Model(
@@ -59,13 +60,14 @@ class CoordinateBackupTest {
         assertEquals("test, with comma", c.note)
         assertEquals("m1", c.modelId)
         assertFalse(c.renderEnabled)
-        assertEquals(2.5, c.modelScale!!, 1e-9)
-        assertEquals(90.0, c.modelYawDeg!!, 1e-9)
+        assertEquals(2.5, c.modelAdjScale!!, 1e-9)
+        assertEquals(0.7071067811865476, c.modelQuatW!!, 1e-12)
+        assertEquals(0.7071067811865476, c.modelQuatY!!, 1e-12)
         assertEquals(1.5, c.modelVerticalOffsetM!!, 1e-9)
         assertEquals("BOTTOM_CENTER", c.modelPlacementOrigin)
-        assertEquals(1.25, c.modelMoveEastM!!, 1e-9)
-        assertEquals(-0.5, c.modelMoveNorthM!!, 1e-9)
-        assertEquals(0.1, c.modelMoveUpM!!, 1e-9)
+        assertEquals(1.25, c.modelAdjEusXM!!, 1e-9)
+        assertEquals(0.1, c.modelAdjEusYM!!, 1e-9)
+        assertEquals(0.5, c.modelAdjEusZM!!, 1e-9)
         assertEquals(150, c.averagedSamples)
         assertEquals(2_000L, c.updatedAt)
     }
@@ -104,12 +106,11 @@ class CoordinateBackupTest {
 
     @Test
     fun nonFiniteDoubles_areExportedAsNull_insteadOfFailingTheExport() {
-        val c = richCoord().copy(hdop = Double.NaN, stdAltM = Double.POSITIVE_INFINITY, modelScale = Double.NEGATIVE_INFINITY)
+        val c = richCoord().copy(hdop = Double.NaN, stdAltM = Double.POSITIVE_INFINITY)
         val json = CoordinateBackup.export(listOf(c), listOf(model()), "1.0")
         val row = org.json.JSONObject(json).getJSONArray("coordinates").getJSONObject(0)
         assertTrue(row.isNull("hdop"))
         assertTrue(row.isNull("stdAltM"))
-        assertTrue(row.isNull("modelScale"))
         val back = CoordinateBackup.parse(json).coordinates.single()
         assertEquals(null, back.hdop)
         assertEquals(0.02, back.horizontalAccuracyM!!, 1e-9)

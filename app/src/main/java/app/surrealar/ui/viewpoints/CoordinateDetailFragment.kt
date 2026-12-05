@@ -46,7 +46,7 @@ import app.surrealar.domain.model.ModelLocationConfidence
 import app.surrealar.ui.map.MapThemeHelper
 import app.surrealar.ui.models.ModelPickerActivity
 import app.surrealar.ui.models.ModelViewerActivity
-import app.surrealar.ui.openinar.placement.withCanonicalFromScalars
+import app.surrealar.ui.openinar.placement.withCanonicalFromModelDefault
 import app.surrealar.ui.openinar.placement.withPlacementCleared
 import app.surrealar.util.DiagnosticsLogger
 import app.surrealar.util.GlbGeoreferenceDetector
@@ -1228,7 +1228,7 @@ class CoordinateDetailFragment : Fragment() {
         // live default.
         viewLifecycleOwner.lifecycleScope.launch {
             val model = modelRepository.getModelById(modelId)
-            val updated = linked.withCanonicalFromScalars(model)
+            val updated = linked.withCanonicalFromModelDefault(model)
             viewModel.updateCoordinate(updated) { result ->
                 result.userMessage?.let { showSnackbar(it); return@updateCoordinate }
                 if (view == null) return@updateCoordinate
@@ -1254,9 +1254,9 @@ class CoordinateDetailFragment : Fragment() {
 
     private fun removeLink() {
         val coord = lastCoordinate ?: return
-        // Clearing the model link also clears every per-coordinate placement override — the scalar
-        // fields and the canonical columns (B5) — so a future re-link starts from the model's defaults
-        // rather than stale values.
+        // Clearing the model link also clears every per-coordinate placement column — the canonical
+        // adjustment and the retained anchoring metadata — so a future re-link starts from the model's
+        // defaults rather than stale values.
         val updated = coord.withPlacementCleared().copy(
             icon = "", modelId = null, iconKey = null, updatedAt = System.currentTimeMillis(),
         )

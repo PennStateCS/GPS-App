@@ -14,9 +14,10 @@ package app.surrealar.domain.model
  * - [modelId] links a 3D model (the explicit column; supersedes the legacy `icon = "model:<id>"`
  *   convention, which is still read via [CoordinateModelLink]).
  * - [iconKey] is the built-in/simple icon used when no model is linked.
- * - [modelScale], [modelYawDeg]/[modelPitchDeg]/[modelRollDeg], [modelVerticalOffsetM] and the
- *   `modelOriginOffset*` fields are AR placement *overrides*; they change how a linked model is
- *   drawn, never the coordinate's measured position.
+ * - The canonical placement columns (`modelQuat*`, `modelAdjScale`, `modelAdjEus*M`) hold the
+ *   operator's physical adjustment of a linked model, and [modelVerticalOffsetM] / the
+ *   `modelOriginOffset*` fields are model-anchoring metadata; both are AR *visual* data that change how
+ *   a linked model is drawn, never the coordinate's measured position.
  *
  * Persisted via [app.surrealar.data.repository.mapper] — keep that mapping in sync.
  */
@@ -83,11 +84,9 @@ data class Coordinate(
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
 
-    // v10: per-coordinate model placement overrides (null = use model/default).
-    val modelScale: Double? = null,
-    val modelYawDeg: Double? = null,
-    val modelPitchDeg: Double? = null,
-    val modelRollDeg: Double? = null,
+    // Model-anchoring metadata (null = use model default). Retained permanently; not part of the
+    // canonical adjustment. The operator adjustment (scale/rotation/move) that these used to accompany
+    // was the seven scalar columns, dropped in v19 — it lives only in the canonical columns below.
     val modelVerticalOffsetM: Double? = null,
     val modelOriginOffsetXM: Double? = null,
     val modelOriginOffsetYM: Double? = null,
@@ -95,11 +94,6 @@ data class Coordinate(
 
     // v12: model-local placement origin preset (ORIGIN/CENTER/BOTTOM_CENTER/CUSTOM); null = CENTER.
     val modelPlacementOrigin: String? = null,
-
-    // v13: AR move offset (metres east / north / up of the surveyed point); the point itself never moves.
-    val modelMoveEastM: Double? = null,
-    val modelMoveNorthM: Double? = null,
-    val modelMoveUpM: Double? = null,
 
     // v14: coordinate provenance. Null = unknown (legacy rows, manual/imported/model points); readers
     // resolve unknown to today's behaviour. Tokens in CoordinateProvenance.kt.
@@ -123,11 +117,12 @@ data class Coordinate(
     val orthometricModel: String? = null,
     val measurementSummaryJson: String? = null,
 
-    // v18: canonical model placement (Phase 2, Milestone B). The operator's physical adjustment as a
-    // GeoKit similarity in the anchor East-Up-South working frame: unit quaternion (modelQuat*), uniform
-    // physical scale (modelAdjScale) and EUS translation metres (modelAdjEus*M: x=east, y=up, z=−north).
-    // Null = not yet written → the resolver derives it from the legacy scalar fields above.
-    // See app.surrealar.ui.openinar.placement.CanonicalPlacement.
+    // v18: canonical model placement (Phase 2, Milestone B) — the durable SOLE source of truth for the
+    // operator's physical adjustment (v19 dropped the superseded scalar fields). A GeoKit similarity in
+    // the anchor East-Up-South working frame: unit quaternion (modelQuat*), uniform physical scale
+    // (modelAdjScale) and EUS translation metres (modelAdjEus*M: x=east, y=up, z=−north). All eight null
+    // = no placement written → the resolver inherits the model default; a partial set is a torn record,
+    // surfaced not reinterpreted. See app.surrealar.ui.openinar.placement.CanonicalPlacement.
     val modelQuatW: Double? = null,
     val modelQuatX: Double? = null,
     val modelQuatY: Double? = null,

@@ -7,6 +7,8 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.domain.model.FrameTokens
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.ModelMove
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import io.github.pennstatecs.geokit.models.mesh.MeshPoint
@@ -463,7 +465,11 @@ class RegistrationArchiveTest {
         assertEquals(1,metadata.impacts[RegistrationProvenanceImpact.Impact.METADATA_ONLY])
         assertTrue(metadata.format().contains("metadata only: 1"))
         assertTrue(metadata.format().contains("restore still requires matching provenance"))
-        val moved=scan(listOf(linked.copy(modelMoveEastM=2.0),reference))
+        val movedK=CanonicalPlacement.IDENTITY.applyMove(ModelMove(eastM=2f)).toColumns()
+        val moved=scan(listOf(linked.copy(
+            modelQuatW=movedK.quatW,modelQuatX=movedK.quatX,modelQuatY=movedK.quatY,modelQuatZ=movedK.quatZ,
+            modelAdjScale=movedK.scale,modelAdjEusXM=movedK.eastUpSouthXM,
+            modelAdjEusYM=movedK.eastUpSouthYM,modelAdjEusZM=movedK.eastUpSouthZM),reference))
         assertEquals(1,moved.counts[RegistrationRevisionAudit.Finding.CURRENT])
         assertEquals(1,moved.impacts[RegistrationProvenanceImpact.Impact.RECALCULATE])
         modelFile.writeText("replaced bytes")

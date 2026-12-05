@@ -4,20 +4,17 @@ import app.surrealar.coords.CoordinateFormat
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.Model
 import app.surrealar.settings.model.LinearUnit
+import app.surrealar.ui.openinar.placement.resolveDisplayPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
-import io.github.pennstatecs.geokit.ar.model.PlacementResolution
 import java.util.Locale
 
-/** Same resolver as AR: point overrides, model defaults, then sanitized hard defaults. */
+/**
+ * The resolved saved placement as a display [ModelPlacement], for the detail-screen summary — the shared
+ * canonical resolution ([resolveDisplayPlacement]): the adjustment from the authoritative canonical
+ * columns, the anchoring metadata from the retained columns + model defaults.
+ */
 internal object CoordinateModelPlacementDetails {
-    fun resolve(c:Coordinate,m:Model):ModelPlacement=PlacementResolution.resolve(
-        scale=c.modelScale,defaultScale=m.defaultScale,
-        yawDeg=c.modelYawDeg,defaultYawDeg=m.defaultYawDeg,
-        pitchDeg=c.modelPitchDeg,rollDeg=c.modelRollDeg,
-        verticalOffsetM=c.modelVerticalOffsetM,
-        originOffsetXM=c.modelOriginOffsetXM,originOffsetYM=c.modelOriginOffsetYM,originOffsetZM=c.modelOriginOffsetZM,
-        defaultOriginOffsetXM=m.originOffsetXM,defaultOriginOffsetYM=m.originOffsetYM,defaultOriginOffsetZM=m.originOffsetZM,
-        placementOrigin=c.modelPlacementOrigin,moveEastM=c.modelMoveEastM,moveNorthM=c.modelMoveNorthM,moveUpM=c.modelMoveUpM)
+    fun resolve(c:Coordinate,m:Model):ModelPlacement = c.resolveDisplayPlacement(m)
 
     fun summary(c:Coordinate,m:Model,unit:LinearUnit):List<String> {
         val p=resolve(c,m)

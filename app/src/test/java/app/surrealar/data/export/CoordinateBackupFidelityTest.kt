@@ -42,10 +42,8 @@ class CoordinateBackupFidelityTest {
         sourceDevice = "Emlid Reach RS2+", appVersion = "2.3.1-debug",
         modelId = "m-1", iconKey = "ic_star", renderEnabled = false,
         createdAt = 1_763_900_000_001L, updatedAt = 1_763_900_999_999L,
-        modelScale = 0.25, modelYawDeg = -137.5, modelPitchDeg = 2.25, modelRollDeg = -1.125,
         modelVerticalOffsetM = -0.75, modelOriginOffsetXM = 12.5, modelOriginOffsetYM = -3.25, modelOriginOffsetZM = 0.0625,
         modelPlacementOrigin = "CUSTOM",
-        modelMoveEastM = 0.1, modelMoveNorthM = -0.2, modelMoveUpM = 0.30000000000000004,
         sourceFrame = "wgs84-as-itrf2014", receiverFrame = "nad83-2011", coordinateEpoch = 2026.8986301369863,
         orthometricHeightSource = "RECEIVER_GGA", orthometricModel = "EGM2008",
         // v18 canonical placement — a valid yaw-30° unit quaternion, non-unit scale, EUS translation.
@@ -120,16 +118,15 @@ class CoordinateBackupFidelityTest {
         assertEquals(minimal(), nulls)
         assertNull(nulls.altitudeMsl)
         assertNull(nulls.antennaHeightM)
-        assertNull(nulls.modelScale)
         assertNull(nulls.modelVerticalOffsetM)
         assertNull(nulls.modelPlacementOrigin)
-        assertNull(nulls.modelMoveEastM)
         assertNull(nulls.modelQuatW)
         assertNull(nulls.modelAdjScale)
+        assertNull(nulls.modelAdjEusXM)
 
         val zeros = minimal("z").copy(
-            altitudeMsl = 0.0, antennaHeightM = 0.0, modelYawDeg = 0.0, modelVerticalOffsetM = 0.0,
-            modelMoveEastM = 0.0, modelMoveNorthM = 0.0, modelMoveUpM = 0.0, satsUsed = 0, averagedSamples = 0,
+            altitudeMsl = 0.0, antennaHeightM = 0.0, modelVerticalOffsetM = 0.0,
+            satsUsed = 0, averagedSamples = 0,
         )
         assertEquals(zeros, roundTrip(zeros).coordinates.single())
     }
@@ -240,7 +237,7 @@ class CoordinateBackupFidelityTest {
     fun nullCoordinateFields_areWrittenAsExplicitJsonNull() {
         val row = JSONObject(CoordinateBackup.export(listOf(minimal()), emptyList(), null))
             .getJSONArray("coordinates").getJSONObject(0)
-        for (key in listOf("note", "altitudeMsl", "antennaHeightM", "modelScale", "modelPlacementOrigin", "modelMoveUpM", "modelId")) {
+        for (key in listOf("note", "altitudeMsl", "antennaHeightM", "modelAdjScale", "modelPlacementOrigin", "modelQuatW", "modelId")) {
             assertTrue("$key present", row.has(key))
             assertTrue("$key null", row.isNull(key))
         }
@@ -301,11 +298,12 @@ class CoordinateBackupFidelityTest {
         assertEquals(5000L, c.updatedAt)
         assertNull(c.antennaHeightM)
         assertNull(c.modelPlacementOrigin)
-        assertNull(c.modelMoveEastM)
         assertNull(c.modelId)
-        // A pre-v18 backup has no canonical columns; they restore as null and resolve falls back to scalar.
+        // A minimal pre-v18 backup carries no placement; the canonical columns restore as null (Absent),
+        // so the resolver inherits the model default.
         assertNull(c.modelQuatW)
         assertNull(c.modelAdjScale)
+        assertNull(c.modelAdjEusXM)
     }
 
     @Test
@@ -388,18 +386,19 @@ class CoordinateBackupFidelityTest {
     }
 
     @Test
-    fun nonPositiveModelScale_isSkippedLikeEverySaveGate() {
-        // Capture, manual entry and the legacy import reject these; the full backup must too.
+    fun nonPositiveCanonicalScale_isSkippedLikeEverySaveGate() {
+        // Capture, manual entry and the legacy import reject these; the full backup must too. A non-positive
+        // scale makes the canonical record Invalid (§9), which the save gate rejects (never reinterpreted).
         val result = roundTrip(
-            everyField("zero").copy(modelScale = 0.0),
-            everyField("neg").copy(modelScale = -1.0),
+            everyField("zero").copy(modelAdjScale = 0.0),
+            everyField("neg").copy(modelAdjScale = -1.0),
             everyField("ok"),
-            minimal("noscale"),                       // null scale = not overridden, still valid
+            minimal("noscale"),                       // no canonical columns = not overridden, still valid
         )
         assertEquals(listOf("ok", "noscale"), result.coordinates.map { it.id })
         assertEquals(2, result.skippedInvalid.size)
         assertTrue(result.skippedInvalid[0], result.skippedInvalid[0].startsWith("'${everyField().name}' (zero): "))
-        assertTrue(result.skippedInvalid.all { "Model scale must be a positive number" in it })
+        assertTrue(result.skippedInvalid.all { "Scale must be finite and positive" in it })
     }
 
     @Test

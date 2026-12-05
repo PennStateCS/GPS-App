@@ -34,18 +34,16 @@ class ResolvedPlacementTest {
         ModelBounds.fromCenterHalfExtent(-1200f, 30f, 850f, 300f, 40f, 250f),
     )
 
+    // Canonical placement (DB v19) is the only stored adjustment; the superseded scalar columns are gone.
+    // Anchoring metadata (vertical/origin offsets, origin preset) is still carried on the coordinate.
     private fun coord(
-        modelScale: Double? = null, modelYawDeg: Double? = null, modelPitchDeg: Double? = null,
-        modelRollDeg: Double? = null, modelVerticalOffsetM: Double? = null,
+        modelVerticalOffsetM: Double? = null,
         originX: Double? = null, originY: Double? = null, originZ: Double? = null,
         placementOrigin: String? = null,
-        moveEastM: Double? = null, moveNorthM: Double? = null, moveUpM: Double? = null,
     ) = CoordinateEntity(
         id = "c1", name = "P", latitude = 1.0, longitude = 2.0, altitude = 0.0, timestamp = 0L, icon = "", color = 0,
-        modelScale = modelScale, modelYawDeg = modelYawDeg, modelPitchDeg = modelPitchDeg, modelRollDeg = modelRollDeg,
         modelVerticalOffsetM = modelVerticalOffsetM, modelOriginOffsetXM = originX, modelOriginOffsetYM = originY,
         modelOriginOffsetZM = originZ, modelPlacementOrigin = placementOrigin,
-        modelMoveEastM = moveEastM, modelMoveNorthM = moveNorthM, modelMoveUpM = moveUpM,
     )
 
     private fun model(defaultScale: Double = 1.0, defaultYawDeg: Double = 0.0) = ModelEntity(
@@ -93,11 +91,8 @@ class ResolvedPlacementTest {
         for (b in bounds) for (s in samples) {
             val mhe = maxOf(b.size.x, b.size.y, b.size.z) / 2f
             val entity = coord(
-                modelScale = s.scale.toDouble(), modelYawDeg = s.yawDeg.toDouble(),
-                modelPitchDeg = s.pitchDeg.toDouble(), modelRollDeg = s.rollDeg.toDouble(),
                 modelVerticalOffsetM = s.verticalOffsetM.toDouble(),
                 originX = s.originOffsetXM.toDouble(), originY = s.originOffsetYM.toDouble(), originZ = s.originOffsetZM.toDouble(),
-                moveEastM = s.moveEastM.toDouble(), moveNorthM = s.moveNorthM.toDouble(), moveUpM = s.moveUpM.toDouble(),
             ).withCanonical(CanonicalPlacement.fromResolved(s))
             val legacy = AuthoritativePlacement.fromLegacy(
                 ModelPlacement.resolve(entity, model()), b, 1.5f, mhe).rendererColumnMajor()

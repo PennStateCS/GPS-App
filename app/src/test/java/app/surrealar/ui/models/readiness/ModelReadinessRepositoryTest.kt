@@ -5,6 +5,9 @@ import app.surrealar.domain.model.FileType
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.usecase.FakeCoordinateRepository
 import app.surrealar.domain.usecase.FakeModelRepository
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import app.surrealar.ui.openinar.placement.currentCanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -21,13 +24,27 @@ class ModelReadinessRepositoryTest {
         isValid = false, validationErrors = listOf("bad"), units = "m", defaultScale = 2.0,
     )
 
-    private fun coord(id: String, modelId: String? = "m1", icon: String = "", pitch: Double? = null) = Coordinate(
-        id = id, name = "Point $id", latitude = 41.0, longitude = -76.0, altitude = 100.0, timestamp = 1,
-        icon = icon, color = 0, modelId = modelId, rtkStatus = "FIX", horizontalAccuracyM = 0.02,
-        modelPlacementOrigin = "CENTER", modelScale = 1.5, modelYawDeg = 10.0, modelPitchDeg = pitch,
-        modelRollDeg = 3.0, modelVerticalOffsetM = 0.5, modelOriginOffsetXM = 1.0, modelOriginOffsetYM = 2.0,
-        modelOriginOffsetZM = 3.0, updatedAt = 5,
-    )
+    // The per-point adjustment (scale/yaw/pitch/roll) lives in the canonical columns (DB v19); anchoring
+    // metadata (origin preset + offsets, vertical offset) stays on the retained columns.
+    private fun coord(
+        id: String, modelId: String? = "m1", icon: String = "",
+        pitch: Double? = null, yaw: Double = 10.0, roll: Double = 3.0,
+    ): Coordinate {
+        val k = CanonicalPlacement.fromResolved(ModelPlacement(
+            scale = 1.5f, yawDeg = yaw.toFloat(), pitchDeg = (pitch ?: 0.0).toFloat(), rollDeg = roll.toFloat())).toColumns()
+        return Coordinate(
+            id = id, name = "Point $id", latitude = 41.0, longitude = -76.0, altitude = 100.0, timestamp = 1,
+            icon = icon, color = 0, modelId = modelId, rtkStatus = "FIX", horizontalAccuracyM = 0.02,
+            modelPlacementOrigin = "CENTER", modelVerticalOffsetM = 0.5,
+            modelOriginOffsetXM = 1.0, modelOriginOffsetYM = 2.0, modelOriginOffsetZM = 3.0,
+            modelQuatW = k.quatW, modelQuatX = k.quatX, modelQuatY = k.quatY, modelQuatZ = k.quatZ,
+            modelAdjScale = k.scale, modelAdjEusXM = k.eastUpSouthXM, modelAdjEusYM = k.eastUpSouthYM, modelAdjEusZM = k.eastUpSouthZM,
+            updatedAt = 5,
+        )
+    }
+
+    /** Display pitch (degrees) read back from the authoritative canonical columns. */
+    private fun pitchOf(c: Coordinate): Double = c.currentCanonicalPlacement()!!.displayEulerDeg().second
 
     private class CountingSource : GltfFactsSource {
         var reads = 0
@@ -72,9 +89,9 @@ class ModelReadinessRepositoryTest {
         val l = facts.links.first()
         assertEquals("Point 1", l.coordinateName)
         assertEquals("CENTER", l.placementOrigin)
-        assertEquals(1.5, l.scale!!, 0.0)
-        assertEquals(10.0, l.yawDeg!!, 0.0)
-        assertEquals(3.0, l.rollDeg!!, 0.0)
+        assertEquals(1.5, l.scale!!, 1e-5)
+        assertEquals(10.0, l.yawDeg!!, 1e-4)      // canonical quaternion round-trip
+        assertEquals(3.0, l.rollDeg!!, 1e-4)
         assertEquals(0.5, l.verticalOffsetM!!, 0.0)
         assertEquals(3.0, l.originOffsetZM!!, 0.0)
     }
@@ -140,12 +157,14 @@ class ModelReadinessRepositoryTest {
 
     @Test
     fun rotateFixTogglesPitch() = runBlocking {
-        val coords = FakeCoordinateRepository(listOf(coord("1"), coord("2", pitch = -90.0)))
+        // Use pure-pitch poses (no yaw/roll) so the ±90° up-axis toggle reads back cleanly as display pitch.
+        val coords = FakeCoordinateRepository(listOf(
+            coord("1", yaw = 0.0, roll = 0.0), coord("2", pitch = -90.0, yaw = 0.0, roll = 0.0)))
         repo(coords).applyFix(
             "m1", ReadinessCheck("upAxis", "t", CheckStatus.WARN, "d", fixAction = FixAction.ROTATE_UP_AXIS),
         )
-        assertEquals(-90.0, coords.getById("1")!!.modelPitchDeg!!, 0.0)
-        assertEquals(0.0, coords.getById("2")!!.modelPitchDeg!!, 0.0)
+        assertEquals(-90.0, pitchOf(coords.getById("1")!!), 1e-3)
+        assertEquals(0.0, pitchOf(coords.getById("2")!!), 1e-3)
     }
 
     @Test

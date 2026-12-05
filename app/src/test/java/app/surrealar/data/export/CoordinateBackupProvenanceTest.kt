@@ -72,7 +72,10 @@ class CoordinateBackupProvenanceTest {
         assertEquals(6319, c.crsEpsg)
         assertEquals(180.5, c.altitude, 0.0)
         assertEquals(212.75, c.altitudeMsl!!, 0.0)
-        assertEquals(0.5, c.modelMoveUpM!!, 0.0)
+        // A pre-canonical legacy move with no modelId cannot be reconstructed (no model default to resolve
+        // against), so no canonical placement is created; the point itself is imported untouched.
+        assertNull(c.modelQuatW)
+        assertNull(c.modelAdjScale)
     }
 
     @Test

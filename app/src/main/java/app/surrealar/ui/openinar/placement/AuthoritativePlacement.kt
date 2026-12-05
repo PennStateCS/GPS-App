@@ -187,14 +187,19 @@ class AuthoritativePlacement private constructor(
             )
 
         /**
-         * Build the authoritative placement from the legacy scalar [ModelPlacement] plus the model
-         * [bounds] and the renderer's [globalScale], reproducing the current renderer composition
-         * exactly (see [rendererColumnMajor]; pinned by AuthoritativePlacementParityTest). This is the
-         * bridge used while callers migrate off [ModelPlacement]; the legacy resolution helpers
-         * ([ModelBounds.resolveOffsets], [ModelTransform.nudge], [ModelTransform.normalizationScale])
-         * are reused verbatim so there is no divergence.
+         * Build the authoritative placement from a legacy scalar [ModelPlacement] plus the model
+         * [bounds] and the renderer's [globalScale], reproducing the pre-canonical renderer composition
+         * exactly (see [rendererColumnMajor]).
+         *
+         * **Not a production path** (B5.6): no production code builds a placement from scalar Euler fields
+         * anymore — the renderer consumes the canonical quaternion via [fromCanonical]. This is retained
+         * `internal` only as the parity oracle that pins [fromCanonical] bit-for-bit to the historical
+         * composition (CanonicalPlacementParityTest / AuthoritativePlacementParityTest), so a future change
+         * to the derived base cannot silently move a model. The legacy resolution helpers
+         * ([ModelBounds.resolveOffsets], [ModelTransform.nudge], [ModelTransform.normalizationScale]) are
+         * reused verbatim so there is no divergence.
          */
-        fun fromLegacy(
+        internal fun fromLegacy(
             placement: ModelPlacement,
             bounds: ModelBounds,
             globalScale: Float,

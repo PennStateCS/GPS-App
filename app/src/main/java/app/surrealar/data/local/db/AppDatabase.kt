@@ -47,7 +47,11 @@ import app.surrealar.data.local.entity.PlacementSaveReceipt
     //      quaternion/scale/EUS-translation columns (modelQuat*, modelAdjScale, modelAdjEus*M);
     //      existing model-linked placements frozen into them, legacy scalar columns retained as a
     //      read fallback for this version.
-    version = 18,
+    // v19: dropped the seven superseded scalar model-placement columns (modelScale, modelYawDeg/
+    //      PitchDeg/RollDeg, modelMoveEastM/NorthM/UpM) via a table rebuild; the canonical columns are
+    //      the sole placement authority. Anchoring metadata (modelPlacementOrigin, modelOriginOffset*M,
+    //      modelVerticalOffsetM) is retained.
+    version = 19,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -65,7 +69,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    // Full, contiguous migration chain v2 -> v18. Every step has an explicit
+                    // Full, contiguous migration chain v2 -> v19. Every step has an explicit
                     // migration (3->4 and 6->7 are documented no-op bridges), so release builds
                     // upgrade existing installs without ever losing saved coordinates/models.
                     .addMigrations(
@@ -84,7 +88,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_14_15,
                         MIGRATION_15_16,
                         MIGRATION_16_17,
-                        MIGRATION_17_18
+                        MIGRATION_17_18,
+                        MIGRATION_18_19
                     )
                     // Destructive fallback is OPT-IN only (Gradle property
                     // ALLOW_DESTRUCTIVE_MIGRATION, default false). Field testers run debug builds,

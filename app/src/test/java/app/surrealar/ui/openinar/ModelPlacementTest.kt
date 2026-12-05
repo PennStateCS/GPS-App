@@ -13,14 +13,12 @@ import org.junit.Test
 class ModelPlacementTest {
 
     private fun coord(
-        modelScale: Double? = null,
-        modelYawDeg: Double? = null,
         modelVerticalOffsetM: Double? = null,
         placementOrigin: String? = null
     ) = CoordinateEntity(
         id = "c1", name = "P", latitude = 1.0, longitude = 2.0, altitude = 0.0,
         timestamp = 0L, icon = "", color = 0,
-        modelScale = modelScale, modelYawDeg = modelYawDeg, modelVerticalOffsetM = modelVerticalOffsetM,
+        modelVerticalOffsetM = modelVerticalOffsetM,
         modelPlacementOrigin = placementOrigin
     )
 
@@ -51,14 +49,15 @@ class ModelPlacementTest {
     }
 
     @Test
-    fun coordinateOverride_winsOverModelDefault() {
-        val p = ModelPlacement.resolve(coord(modelScale = 3.0), model(defaultScale = 2.0))
+    fun canonicalOverride_winsOverModelDefault() {
+        val c = coord().withCanonical(CanonicalPlacement.fromResolved(ModelPlacement(scale = 3.0f)))
+        val p = ModelPlacement.resolve(c, model(defaultScale = 2.0))
         assertEquals(3.0f, p.scale, 1e-6f)
         assertFalse(p.isIdentity)
     }
 
     @Test
-    fun modelDefault_usedWhenNoCoordinateOverride() {
+    fun modelDefault_usedWhenNoCanonicalColumns() {
         val p = ModelPlacement.resolve(coord(), model(defaultScale = 2.0, defaultYawDeg = 45.0))
         assertEquals(2.0f, p.scale, 1e-6f)
         assertEquals(45.0f, p.yawDeg, 1e-6f)
@@ -91,21 +90,21 @@ class ModelPlacementTest {
         assertEquals(ModelPlacementOrigin.CENTER, p.placementOrigin)
     }
 
-    // ── Canonical placement is authoritative (DB v18+, Milestone B) ────────────────────────────
+    // ── Canonical placement is authoritative (DB v19, Milestone B5) ─────────────────────────────
 
     @Test
-    fun canonicalColumns_areAuthoritative_overStaleScalarFields() {
-        // Rotation / scale / move come from the quaternion, not the (deliberately divergent) scalar
-        // fields or the model default; only the origin metadata still comes from the scalar fields.
+    fun canonicalColumns_areAuthoritative_overModelDefault() {
+        // Rotation / scale / move come from the quaternion, not the model default; the origin metadata
+        // still comes from the retained anchoring column.
         val canonical = CanonicalPlacement.fromResolved(
             ModelPlacement(scale = 2.5f, yawDeg = 33f, moveEastM = 1.5f, moveNorthM = 0.5f))
-        val c = coord(modelScale = 9.0, modelYawDeg = 1.0, placementOrigin = "BOTTOM_CENTER").withCanonical(canonical)
+        val c = coord(placementOrigin = "BOTTOM_CENTER").withCanonical(canonical)
         val p = ModelPlacement.resolve(c, model(defaultScale = 7.0))
-        assertEquals("scale from the quaternion, not scalar 9 or default 7", 2.5f, p.scale, 1e-4f)
+        assertEquals("scale from the quaternion, not default 7", 2.5f, p.scale, 1e-4f)
         assertEquals(33f, p.yawDeg, 1e-3f)
         assertEquals(1.5f, p.moveEastM, 1e-4f)
         assertEquals(0.5f, p.moveNorthM, 1e-4f)
-        assertEquals("origin metadata still comes from the scalar field",
+        assertEquals("origin metadata comes from the retained column",
             ModelPlacementOrigin.BOTTOM_CENTER, p.placementOrigin)
     }
 
@@ -124,9 +123,12 @@ class ModelPlacementTest {
     }
 
     @Test
-    fun missingCanonicalColumns_fallBackToScalarUnchanged() {
-        val p = ModelPlacement.resolve(coord(modelScale = 3.0, modelYawDeg = 15.0), model(defaultScale = 2.0))
-        assertEquals(3.0f, p.scale, 1e-6f)
+    fun invalidCanonicalColumns_fallBackToModelDefault() {
+        // A torn/invalid canonical record is never silently reinterpreted; the display resolver uses the
+        // model default (the renderer surfaces the fault instead; see ResolvedPlacement.resolve).
+        val torn = coord().copy(modelQuatW = 1.0) // 1/8 columns written
+        val p = ModelPlacement.resolve(torn, model(defaultScale = 2.0, defaultYawDeg = 15.0))
+        assertEquals(2.0f, p.scale, 1e-6f)
         assertEquals(15.0f, p.yawDeg, 1e-6f)
     }
 }

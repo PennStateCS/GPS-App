@@ -220,32 +220,33 @@ revisited.
 Delivered and on `feature/ar-phase2-advanced-placement-integration` / draft PR #52:
 - **A** authoritative `AuthoritativePlacement` representation (GeoKit-backed; no in-app transform maths).
 - **B** `CanonicalPlacement` persisted (DB v18, existing data frozen), reconstructed by `resolve` and
-  composed onto by the save — the live read/write source of truth (B1–B3, §11). Coordinate backup now
-  carries the canonical columns (B4); scalar columns kept as a consistent transitional mirror, removed in B5.
+  composed onto by the save — the live read/write source of truth (B1–B3, §11). Coordinate backup
+  carries the canonical columns (B4); the legacy scalar columns were **removed in B5 (DB v19, §12.3)**, so
+  canonical is now the sole placement storage.
 - **D** renderer + picking routed through it, **device-verified** on the SM-X940.
 - **E/F** full-3D rigid + similarity registration computed as diagnostics (apply yaw-only by decision).
 
-Intentionally not done, with rationale above: **C** (already built), applied 3D registration, the
-gesture move-controls redesign (deferred follow-up card), and Milestone B's scalar-column removal
-(B5, §11.6). **Not touched:** GNSS capture, receiver lifecycle, NMEA. Phase 2 advanced
-placement is therefore **substantially integrated** — the authoritative representation is live and is
-now the persisted source of truth, verified through calculation, rendering, picking and the save path;
-applied 3D registration and the legacy-storage removal remain future slices. This is **not** a claim
-that Phase 2 is complete.
+Intentionally not done, with rationale above: **C** (already built), applied 3D registration, and the
+gesture move-controls redesign (deferred follow-up card). **Not touched:** GNSS capture, receiver
+lifecycle, NMEA. Phase 2 advanced
+placement is therefore **substantially integrated** — the authoritative representation is live, is the
+sole persisted source of truth (legacy scalar storage removed, B5/§12.3), and is verified through
+calculation, rendering, picking and the save path; applied 3D registration remains a future slice. This
+is **not** a claim that Phase 2 is complete.
 
 ---
 
 ## 10. Milestone G — cleanup
 
-Milestone B began the removal; it is **staged**, not complete:
-- the **stored source of truth is now `CanonicalPlacement`** (DB v18, §11): `resolve` reads it and the
-  save composes onto it. The legacy scalar columns remain only as a consistent **transitional mirror**
-  for the serializers that reconstruct placement losslessly from scalars — a derived view, not a second
-  authority — and are dropped in **B5** (DB v19).
-- `AuthoritativePlacement.fromLegacy` still bridges a (now canonical-derived) `ModelPlacement` into the
-  renderer matrix and backs the `MIGRATION_17_18` freeze and the legacy-row read fallback; it retires
-  from the production read path in B5, and the render path drops its Euler round-trip when the renderer
-  consumes `CanonicalPlacement` directly (deferred, §11.4/§11.6).
+Milestone B's placement-storage cleanup is **complete** (B5, DB v19, §12.3):
+- the **stored source of truth is `CanonicalPlacement`** (DB v18, §11): `resolve` reads it and the save
+  composes onto it. The seven legacy scalar columns were **dropped in B5 (DB v19)** after freezing any
+  remaining model-linked placement into canonical — there is no transitional mirror left.
+- `AuthoritativePlacement.fromLegacy` is now `internal`: off the production read path, used only as the
+  parity oracle (`ResolvedPlacementTest.cutover_matrixEqualsLegacyPath`) and behind the `MIGRATION_17_18`
+  /`MIGRATION_18_19` freeze. The render path consumes `CanonicalPlacement` directly (B5.1), so its
+  quaternion→Euler→quaternion round-trip is gone. Fully removing `fromLegacy` and retiring
+  `ResolvedModelTransform` where unused is the remaining B5.6 slice (§29–31).
 - `ResolvedModelTransform` is reduced to a **pure diagnostic helper** for the renderer's log fields
   (`anchorPoint` / `effScale` / `nudge`); the behaviour-critical transform is single-sourced through
   `AuthoritativePlacement`, so this is not a parallel placement path.
@@ -391,43 +392,60 @@ quaternion maths) and `withPlacementCleared()`. Routed through it:
 `SaveModelMoveUseCase` already wrote canonical authoritatively (B3). Full openinar + readiness suite green
 (485 tests), golden/parity matrices unchanged.
 
-### 12.3 Remaining work — DB v19 scalar-column drop (B5.3, scoped, not yet done)
+### 12.3 B5.3 — DB v19 scalar-column drop (landed, 2026-12-05)
 
 The seven superseded scalar columns — `modelScale`, `modelYawDeg`, `modelPitchDeg`, `modelRollDeg`,
-`modelMoveEastM`, `modelMoveNorthM`, `modelMoveUpM` — are now a transitional mirror only; the runtime
-reads and writes canonical everywhere, and backup already carries canonical (B4). Dropping them is one
-atomic slice (entity field + domain field + mapper + migration + every reader must change together).
-Precise plan for the next session:
+`modelMoveEastM`, `modelMoveNorthM`, `modelMoveUpM` — are **gone**. The canonical columns are the sole
+durable placement; there is no transitional mirror left. Delivered as one atomic slice:
 
 1. **Migration `MIGRATION_18_19` (table rebuild, not `DROP COLUMN`).** minSdk 24 has no reliable
-   `ALTER TABLE … DROP COLUMN` (SQLite 3.35 / Android 12+ only), so rebuild `coordinates`: create the new
-   table from the regenerated `19.json` DDL (all columns **except** the seven), `INSERT … SELECT` the kept
-   columns, drop the old table, rename, and recreate the three indices (`rtkStatus`, `icon`,
-   `horizontalAccuracyM`). **Freeze stragglers first**, exactly as `MIGRATION_17_18` does: for every
-   model-linked row with scalar placement but no canonical columns, resolve via `PlacementResolution.resolve`
-   → `CanonicalPlacement.fromResolved` → write the eight columns, so no placement is lost before the drop.
-   Retain the anchoring columns (`modelPlacementOrigin`, `modelOriginOffset*M`, `modelVerticalOffsetM`) and
-   the eight canonical columns. No survey field (lat/lon/alt/quality) is read or written.
-2. **Regenerate the schema JSON through Room** (`exportSchema = true`, bump `@Database(version = 19)`) —
-   build so `app/schemas/.../19.json` is emitted by the Room tooling; copy its `coordinates` CREATE TABLE
-   verbatim into the migration. Do **not** hand-write the schema artifact.
-3. **Remove the seven fields** from `CoordinateEntity` and domain `Coordinate`; drop their two mappings in
-   `CoordinateMappers`.
-4. **Reader cutover (main):** `ModelPlacement.resolve` (base no longer reads scalar overrides — scale/
-   rotation/move come from canonical, anchoring from the kept columns + model defaults);
-   `SaveModelMoveUseCase` (remove the scalar-mirror writes and the scalar fallback in `baseCanonicalOf`);
-   `CoordinateModelPlacementDetails` (UI reads `displayEulerDeg()`/`scale`/translation from canonical);
-   `ValidateCoordinateForSaveUseCase`, `DataHealthChecker`, `TestAnchorController` (scalar reads → canonical).
-5. **Backup:** decide whether to bump `CoordinateBackup.SCHEMA_VERSION` (B4 kept it unchanged by reading
-   canonical-or-scalar; once scalars are gone, the scalar keys become import-only legacy).
-6. **Tests:** update the ~20 unit files + `androidTest/MigrationTest` that construct coordinates with the
-   seven columns (notably `SaveModelMoveUseCaseTest`, `CoordinateUpdateByIdRoomTest`, `CoordinateMappersTest`,
-   `ModelPlacementTest`, the backup tests) to express placement via canonical columns, preserving each
-   test's intent. Add an `18→19` migration test that **compares transformed model points** pre/post (never
-   field equality), matching the `MIGRATION_17_18` test style, to prove no model moved.
-7. **Then B5.6:** make `AuthoritativePlacement.fromLegacy` migration/test-only (remove from the production
-   read path) and retire `ResolvedModelTransform` where unused (§29–31).
+   `ALTER TABLE … DROP COLUMN` (SQLite 3.35 / Android 12+ only), so `coordinates` is rebuilt: create the v19
+   table (the exact DDL the Room tooling exported to `app/schemas/.../19.json`, as `coordinates_new`),
+   `INSERT … SELECT` the kept columns verbatim, drop the old table, rename, and recreate all six indices.
+   **Freeze stragglers first** (defensive — after v18 every model-linked row is already frozen): any
+   model-linked row with scalar placement but all-NULL canonical columns is resolved via
+   `PlacementResolution.resolve` → `CanonicalPlacement.fromResolved` and its eight columns written before the
+   drop (`runCatching`, never aborts on a bad row). The anchoring columns
+   (`modelPlacementOrigin`, `modelOriginOffset*M`, `modelVerticalOffsetM`) and the eight canonical columns are
+   retained; the PK is preserved; no foreign keys; no survey field (lat/lon/alt/quality) is read or written.
+2. **Schema JSON regenerated through Room** — `@Database(version = 19)`; `app/schemas/.../19.json` is the
+   tooling's output (not hand-written), and the migration's CREATE TABLE is that artifact's `coordinates` DDL.
+3. **Seven fields removed** from `CoordinateEntity` and domain `Coordinate`; their mappings dropped in
+   `CoordinateMappers` (both directions). Torn/invalid canonical records are classified by
+   `CanonicalPlacement.readColumns` (`Incomplete`/`Invalid`) and surfaced by `ValidateCoordinateForSaveUseCase`
+   and `DataHealthChecker` — never silently replaced by anything.
+4. **Reader/writer cutover complete, no new compatibility layer:** `ModelPlacement.resolve`,
+   `SaveModelMoveUseCase` (its `baseCanonicalOf` reads only canonical columns, `?: IDENTITY`),
+   `CoordinateModelPlacementDetails`, `ValidateCoordinateForSaveUseCase`, `DataHealthChecker` and
+   `TestAnchorController` read placement only from canonical. No scalar-mirror writes remain.
+5. **Backup:** `CoordinateBackup.SCHEMA_VERSION` stays `1`. Canonical columns are exported; the scalar JSON
+   keys are now **import-only legacy** — a pre-canonical backup's scalar override is reconstructed into
+   canonical only when the canonical columns are absent *and* a legacy override is present *and* the row has
+   a `modelId` (otherwise there is no model default to resolve against, so no placement is created).
+6. **Tests rewritten to assert through canonical, not the dropped storage** (24 files), e.g.
+   `SaveModelMoveUseCaseTest`, `CoordinateUpdateByIdRoomTest`, `CoordinateMappersTest`, `ModelPlacementTest`,
+   `CanonicalPlacementWriteTest`, `ValidateCoordinateForSaveUseCaseTest`, `DataHealthCheckerTest`,
+   `PlacementParityTest`, the `CoordinateBackup*` suite. **Migration coverage:** `MigrationsRobolectricTest`
+   runs the whole exported chain (v3…v18) through v19 on real SQLite (JVM), asserts every retained column is
+   byte-identical and the seven columns are gone, and freezes a v12 scalar placement into canonical through
+   the chain; the instrumented `MigrationTest.migrate18To19_…` seeds v18 (scalars + canonical) and verifies
+   the surveyed position, the canonical placement (combined rotation, non-unit scale, non-zero EUS
+   translation) and the anchoring metadata all survive while the seven columns drop.
+7. **§14 legacy-field sweep:** the only remaining references to the seven names are legitimate — the
+   historical exported schema JSONs (v10–v18), the migration SQL (the freeze step and the earlier
+   `ADD COLUMN` migrations), the backup import's legacy JSON keys, accurate historical doc comments, and the
+   **unrelated** AR-display `modelScale` *setting* (`ArDisplaySettings`, a per-session render scale, not a
+   placement column). No production or domain code reads a dropped field.
 
-Full verification for the drop slice: `:app:testDebugUnitTest`, `:app:assembleDebug`, `compileReleaseKotlin`,
-`lintDebug`. The canonical architecture is already the runtime read/write authority (12.1–12.2); this slice
-removes the redundant legacy storage and APIs.
+**Verification:** `:app:testDebugUnitTest` (2530 tests green), `:app:assembleDebug`, `:app:compileReleaseKotlin`,
+`:app:lintDebug`. No GeoKit library sources changed, so `-p libs test` is unaffected.
+
+**Remaining device tests (no emulator/device available this session).** `MigrationTest` (incl. the new
+`migrate18To19_…`) is instrumented (`androidx.room.testing.MigrationTestHelper`) and must be run with
+`:app:connectedDebugAndroidTest` on a device/emulator; the JVM `MigrationsRobolectricTest` exercises the same
+chain and passed. Before upgrading the maintainer's installed field DB to v19, take a recoverable backup
+(Settings → export) and restore-verify it; do not uninstall or clear app data.
+
+**Not done (future slices, unchanged):** B5.6 — make `AuthoritativePlacement.fromLegacy` migration/test-only
+(it is already `internal`, used only as the parity oracle and the migration freeze) and retire
+`ResolvedModelTransform` where unused (§29–31). The registration-apply policy stays yaw-only (§8).

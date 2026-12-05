@@ -3349,7 +3349,8 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     // ── Move model ─────────────────────────────────────────────────────────────────────────────────
     // Moves the rendered model relative to its surveyed point; the point itself never changes. By
     // default a move lasts for this AR session only (it can line a model up with reality when ARCore's
-    // own position is off). "Save to point" stores it (modelMove* + modelYawDeg), allowed only while AR
+    // own position is off). "Save to point" composes it onto the point's canonical placement (the eight
+    // modelQuat*/modelAdjScale/modelAdjEus*M columns), allowed only while AR
     // quality is Good and the anchors weren't placed by timeout, and only after the user confirms that
     // the adjustment is relative to ARCore's current localization. State lives in MoveSessionController.
 
@@ -5178,15 +5179,13 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 leaveMoveMode()
                 // The move is now a pending save: the model stays where it is on screen.
                 item?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it), effectiveResolved(it)) }
-                // A twist is added to the point's own yaw; this is the yaw used when it has none.
-                val fallbackYaw = item?.placement?.yawDeg ?: 0f
                 val provenance = MoveSaveProvenance(lastArQualityGood, lastGeoHAccM, lastGeoYawAccDeg, lastPlacedByTimeout)
                 if(journal==null) {
                     moveSession.saveFailed(req.id,req.token)
                     showMoveMessage("Cannot prepare placement journal; kept for this session")
                     return
                 }
-                viewModel.saveJournaledMove(req,journal,fallbackYaw,provenance) { result ->
+                viewModel.saveJournaledMove(req,journal,provenance) { result ->
                     result.onSuccess { updatedAt ->
                         moveSession.saveSucceeded(req.id, req.token, updatedAt)
                         if(registrationSave) recordRegistrationEdit(req.id,RegistrationHistory.EditEvent.SAVE)

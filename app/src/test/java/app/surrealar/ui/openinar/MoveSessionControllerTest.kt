@@ -5,6 +5,9 @@ import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.usecase.FakeCoordinateRepository
 import app.surrealar.ui.openinar.MoveSessionController.End
 import app.surrealar.ui.openinar.MoveSessionController.SaveBlock
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import app.surrealar.ui.openinar.placement.withCanonicalPlacement
+import io.github.pennstatecs.geokit.ar.frame.ArFrames
 import io.github.pennstatecs.geokit.ar.model.ModelMove
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import kotlinx.coroutines.test.runTest
@@ -198,18 +201,31 @@ class MoveSessionControllerTest {
         timestamp = 0L, icon = "", color = 0, modelId = "m", updatedAt = 1L,
     )
 
-    /** What the AR screen would get from Room for the stored point. */
+    /** What the AR screen would get from Room for the stored point, read from the canonical columns (DB v19). */
     private fun FakeCoordinateRepository.db(): Pair<ModelPlacement, Long> {
         val s = store.single()
+        val k = CanonicalPlacement.fromColumns(
+            s.modelQuatW, s.modelQuatX, s.modelQuatY, s.modelQuatZ,
+            s.modelAdjScale, s.modelAdjEusXM, s.modelAdjEusYM, s.modelAdjEusZM)
+        val enu = k?.let { ArFrames.anchorToEnu(it.translation.x, it.translation.y, it.translation.z) }
         return ModelPlacement(
-            moveEastM = (s.modelMoveEastM ?: 0.0).toFloat(), moveNorthM = (s.modelMoveNorthM ?: 0.0).toFloat(),
-            yawDeg = (s.modelYawDeg ?: 0.0).toFloat(),
+            moveEastM = (enu?.get(0) ?: 0.0).toFloat(), moveNorthM = (enu?.get(1) ?: 0.0).toFloat(),
+            yawDeg = (k?.displayEulerDeg()?.first ?: 0.0).toFloat(),
         ) to s.updatedAt
+    }
+
+    /** The canonical east translation stored for the single point (EUS +X), or 0 when no canonical is written. */
+    private fun FakeCoordinateRepository.storedEastM(): Double {
+        val s = store.single()
+        val k = CanonicalPlacement.fromColumns(
+            s.modelQuatW, s.modelQuatX, s.modelQuatY, s.modelQuatZ,
+            s.modelAdjScale, s.modelAdjEusXM, s.modelAdjEusYM, s.modelAdjEusZM)
+        return k?.let { ArFrames.anchorToEnu(it.translation.x, it.translation.y, it.translation.z)[0] } ?: 0.0
     }
 
     private suspend fun save(repo: FakeCoordinateRepository, req: MoveSessionController.SaveRequest): Long =
         SaveModelMoveUseCase(repo).saveJournaled(PlacementOperationId.create(repo.registrationGeneration()),
-            requireNotNull(repo.getById(req.id)), req.move, fallbackYawDeg = 0f,
+            requireNotNull(repo.getById(req.id)), req.move,
             nowMs = req.startedAtMs, generation = repo.registrationGeneration()).committedRevision
 
     @Test fun `save, Room emission, reopen and save again stores each move once`() = runTest {
@@ -235,7 +251,7 @@ class MoveSessionControllerTest {
         c.saveSucceeded("p", r2.token, save(repo, r2))
         repo.db().let { dbP = it.first; dbT = it.second }
         assertEquals(1.5f, c.effectivePlacement("p", dbP, dbT).moveEastM, 1e-6f)
-        assertEquals(1.5, repo.store.single().modelMoveEastM!!, 1e-9)
+        assertEquals(1.5, repo.storedEastM(), 1e-6)
 
         // The point never moved.
         val s = repo.store.single()
@@ -243,7 +259,8 @@ class MoveSessionControllerTest {
     }
 
     @Test fun `failed save leaves the stored point unchanged and the move session-only`() = runTest {
-        val repo = FakeCoordinateRepository(listOf(point().copy(modelMoveEastM = 0.2)))
+        val repo = FakeCoordinateRepository(listOf(
+            point().withCanonicalPlacement(CanonicalPlacement.IDENTITY.applyMove(ModelMove(eastM = 0.2f)))))
         val before = repo.store.single()
         c.start("p"); c.nudge("p", ModelMove(eastM = 1f)); c.done(true, good)
         val r = saveRequest(c.confirmSave(good, nowMs = 100L))
