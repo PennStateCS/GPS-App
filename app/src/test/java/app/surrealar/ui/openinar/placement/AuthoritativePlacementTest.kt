@@ -164,6 +164,36 @@ class AuthoritativePlacementTest {
     }
 
     @Test
+    fun withWorkingOrigin_preservesAbsolutePositionsWithNonzeroPivotAndRegistration() {
+        // Item 18: the rebasing must be exact for a nonzero pivot, a real rotation + scale and a
+        // registration correction, with no silent fallback — and stay exact under repeated rebasing.
+        val base = io.github.pennstatecs.geokit.geometry.Affine3.diagonal(-1.4, 1.4, -1.4)
+        val adjustment = PivotAdjustment(
+            pivot = Vector3(3.0, -1.5, 4.0),
+            rotation = AuthoritativePlacement.fromDisplayEulerDeg(33.0, -18.0, 51.0),
+            scale = 1.85,
+            translation = Vector3(0.6, -1.2, 2.7),
+        )
+        val correction = RigidTransform3(
+            AuthoritativePlacement.fromDisplayEulerDeg(4.0, 0.0, -2.0), Vector3(0.3, -0.1, 0.25),
+        )
+        val original = AuthoritativePlacement.ofBase(base).withAdjustment(adjustment).withRegistrationCorrection(correction)
+        val probes = listOf(Vector3(2.0, 3.0, -1.0), Vector3(-7.0, 0.5, 9.0), Vector3(120.0, -44.0, 60.0))
+        val shifted = original.withWorkingOrigin(TargetPosition(500.0, -1500.0, 42.0))
+        val shiftedTwice = shifted.withWorkingOrigin(TargetPosition(-3000.0, 800.0, -17.0))
+        for (local in probes) {
+            val a = original.pipeline.toTarget(local)
+            val b = shifted.pipeline.toTarget(local)
+            val c = shiftedTwice.pipeline.toTarget(local)
+            assertEquals(a.x, b.x, 1e-6); assertEquals(a.y, b.y, 1e-6); assertEquals(a.z, b.z, 1e-6)
+            assertEquals(a.x, c.x, 1e-6); assertEquals(a.y, c.y, 1e-6); assertEquals(a.z, c.z, 1e-6)
+        }
+        // The rebased adjustment keeps the original rotation and scale exactly (translation-only conjugation).
+        assertTrue(shifted.adjustment.rotation.isClose(adjustment.rotation, 1e-12))
+        assertEquals(adjustment.scale, shifted.adjustment.scale, 1e-12)
+    }
+
+    @Test
     fun physicalComposite_isTheAdjustmentAlone() {
         val bounds = ModelBounds.fromCenterHalfExtent(0f, 0.5f, 0f, 0.5f, 0.5f, 0.5f)
         val placement = ModelPlacement(scale = 2f, yawDeg = 30f, moveEastM = 1f, moveNorthM = -2f)

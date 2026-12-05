@@ -3,6 +3,7 @@ package app.surrealar.ui.openinar.placement
 import io.github.pennstatecs.geokit.ar.frame.ArFrames
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
+import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 import io.github.pennstatecs.geokit.ar.model.ModelTransform
 import io.github.pennstatecs.geokit.ar.model.Vec3
 import io.github.pennstatecs.geokit.geometry.Affine3
@@ -11,6 +12,7 @@ import io.github.pennstatecs.geokit.geometry.EulerSequence
 import io.github.pennstatecs.geokit.geometry.PivotAdjustment
 import io.github.pennstatecs.geokit.geometry.RigidTransform3
 import io.github.pennstatecs.geokit.geometry.Rotation3
+import io.github.pennstatecs.geokit.geometry.SimilarityTransform3
 import io.github.pennstatecs.geokit.geometry.Vector3
 import io.github.pennstatecs.geokit.georef.ModelPlacementPipeline
 import io.github.pennstatecs.geokit.georef.PlacementStage
@@ -41,10 +43,13 @@ import io.github.pennstatecs.geokit.georef.TargetPosition
  *  3. [registrationCorrection] — a [PlacementStageKind.COORDINATE_CONVERSION]: a refinement of where
  *     the frame is believed to be (registration), as a rigid [RigidTransform3].
  *
- * ## Conventions (fixed by the GeoKit library; see the Phase 2 integration report)
- * - **Frame:** the working frame is the anchor's East-Up-South frame — east = +X, up = +Y,
+ * ## Conventions (fixed by the GeoKit library; see §3/§19 of the Phase 2 integration report)
+ * - **Frame:** the working frame is the anchor's East-Up-South (EUS) frame — east = +X, up = +Y,
  *   north = −Z ([ArFrames]). The anchor point sits at the working-frame origin (the base places the
  *   model's chosen anchor point there), so the physical rotation pivots about the origin by default.
+ *   Every stage here, and the durable [CanonicalPlacement] this is built from, live in EUS; survey
+ *   registration maths is computed in ENU and converted to EUS exactly once at its boundary. No stage is
+ *   ever expressed in one frame and consumed in another.
  * - **Rotation:** a [Rotation3] unit quaternion is authoritative (scalar-first, non-negative `w`).
  *   Euler yaw/pitch/roll are produced only for display/input ([displayEulerDeg], [fromDisplayEulerDeg])
  *   via the EUS intrinsic Y-X″-Z‴ sequence; they are never stored or accumulated.
@@ -136,10 +141,19 @@ class AuthoritativePlacement private constructor(
     fun withWorkingOrigin(newOrigin: TargetPosition): AuthoritativePlacement {
         val byName = pipeline.withWorkingOrigin(newOrigin).stages.associateBy { it.name }
         val newBase = byName.getValue("base").map
-        // Conjugating the physical adjustment by a translation leaves it a similarity (same rotation
-        // and scale, shifted translation), so it maps back to a PivotAdjustment about the same pivot.
-        val newAdjustment = byName.getValue("adjustment").map.toSimilarity()
-            ?.let { PivotAdjustment.fromSimilarity(it, adjustment.pivot) } ?: adjustment
+        // Rebasing shifts the working origin by a pure translation. Conjugating the physical adjustment by
+        // a translation leaves its linear part — the rotation and uniform scale — untouched and only shifts
+        // the translation, so the rebased stage is still exactly the similarity (scale, rotation, t′). We
+        // reconstruct it directly from the unchanged rotation/scale and the rebased translation rather than
+        // re-deriving the rotation from the rebased matrix: that is exact and cannot fail, so there is no
+        // silent fallback that could leave the adjustment un-rebased while the other stages moved. The pivot
+        // is a point in the working frame, so it moves with the origin (p relative to the old origin is
+        // p + shift relative to the new one); carrying it over keeps the manipulation reference on the same
+        // physical point. The map is pivot-independent, so this never changes any absolute model position.
+        val shift = Vector3(workingOrigin.x - newOrigin.x, workingOrigin.y - newOrigin.y, workingOrigin.z - newOrigin.z)
+        val rebasedAdjustment = byName.getValue("adjustment").map
+        val rebasedSimilarity = SimilarityTransform3(adjustment.scale, adjustment.rotation, rebasedAdjustment.translation)
+        val newAdjustment = PivotAdjustment.fromSimilarity(rebasedSimilarity, adjustment.pivot + shift)
         val newReg = RigidTransform3.fromHomogeneousRowMajor(byName.getValue("registration").map.homogeneousRowMajor())
         return AuthoritativePlacement(newBase, newAdjustment, newReg, newOrigin)
     }
@@ -208,6 +222,48 @@ class AuthoritativePlacement private constructor(
                 rotation = rotation,
                 scale = 1.0,
                 translation = Vector3(nudge.x.toDouble(), nudge.y.toDouble(), nudge.z.toDouble()),
+            )
+            return AuthoritativePlacement(base, adjustment, RigidTransform3.IDENTITY, ANCHOR_WORKING_ORIGIN)
+        }
+
+        /**
+         * Build the authoritative placement from the durable [CanonicalPlacement] (Milestone B — the
+         * production path) plus the model [bounds], the renderer's [globalScale] and the retained origin
+         * metadata. Unlike [fromLegacy] this takes the physical adjustment (quaternion, scale, translation)
+         * **directly** from the canonical state — never from accumulated Euler fields — and reconstructs
+         * only the derived base and origin nudge from metadata:
+         *  - base uses the effective scale `normalisation × globalScale` (the operator scale lives in the
+         *    canonical adjustment, not in normalisation — [this is the separation item 22 requires]);
+         *  - the origin nudge (vertical offset and the custom offset for non-CUSTOM presets) is folded into
+         *    the adjustment's outermost translation, exactly where the renderer applies it.
+         *
+         * For any placement this produces the identical renderer matrix to [fromLegacy] applied to the
+         * equivalent scalar placement (pinned bit-for-bit by CanonicalPlacementParityTest over the golden
+         * grid): `fromCanonical(CanonicalPlacement.fromResolved(p), …) == fromLegacy(p, …)`.
+         */
+        fun fromCanonical(
+            canonical: CanonicalPlacement,
+            bounds: ModelBounds,
+            globalScale: Float,
+            placementOrigin: ModelPlacementOrigin,
+            originOffset: Vec3,
+            verticalOffsetM: Float,
+            maxHalfExtent: Float = maxOf(bounds.size.x, bounds.size.y, bounds.size.z) / 2f,
+        ): AuthoritativePlacement {
+            val eff = (ModelTransform.normalizationScale(maxHalfExtent) * globalScale).toDouble()
+            val offsets = bounds.resolveOffsets(placementOrigin, originOffset, verticalOffsetM)
+            val ap = offsets.anchorPoint
+            // cm' = diag(-eff, eff, -eff) · T(-anchorPoint), with the operator scale NOT folded in here.
+            val base = Affine3(
+                doubleArrayOf(-eff, 0.0, 0.0, 0.0, eff, 0.0, 0.0, 0.0, -eff),
+                Vector3(eff * ap.x, -eff * ap.y, eff * ap.z),
+            )
+            val originNudge = Vector3(offsets.nudge.x.toDouble(), offsets.nudge.y.toDouble(), offsets.nudge.z.toDouble())
+            val adjustment = PivotAdjustment(
+                pivot = Vector3.ZERO,
+                rotation = canonical.rotation,
+                scale = canonical.scale,
+                translation = canonical.translation + originNudge,
             )
             return AuthoritativePlacement(base, adjustment, RigidTransform3.IDENTITY, ANCHOR_WORKING_ORIGIN)
         }
