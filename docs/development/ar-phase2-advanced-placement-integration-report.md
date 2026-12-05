@@ -1,7 +1,10 @@
 # SurReal AR — Phase 2 Advanced Placement Architecture and Integration
 
 **Branch:** `feature/ar-phase2-advanced-placement-integration` (cut from `main` at `923538f1`, after PR #51 merged).
-**Status:** in progress — Milestones A, B (core), D live; registration (E/F) computed as diagnostics. See §1.
+**Status:** Milestones A, B, D live and G complete; registration (E/F) computed as diagnostics. Final
+architecture corrections (§6/§7/§8 data integrity, P3 regression) landed 2026-12-05 — see §12.5. Merge
+readiness is determined in [docs/validation/ar-phase2-final-verification.md](../validation/ar-phase2-final-verification.md);
+the canonical placement system is described in [docs/development/model-placement-architecture.md](model-placement-architecture.md). See §1.
 **Author:** Claude Opus 4.8 (autonomous local development session), reviewed against the live source tree.
 
 > This report is updated as work lands. It records what is **actually integrated**, not what is
@@ -480,3 +483,41 @@ library run was required. Verified: `:app:testDebugUnitTest`, `:app:assembleDebu
 v18→v19 migration is now verified on the SM-X940 (§12.3, above). Device verification of the canonical
 save/render path (place/move/save/reopen a coordinate-linked model) remains (§7). The registration-apply
 policy stays yaw-only (§8).
+
+### 12.5 Final architecture corrections — data integrity + regression (landed, 2026-12-05)
+
+The closing pass over the placement architecture, verified in
+[docs/validation/ar-phase2-final-verification.md](../validation/ar-phase2-final-verification.md). The
+canonical placement system is now documented end-to-end in
+[docs/development/model-placement-architecture.md](model-placement-architecture.md).
+
+- **§7 write-path integrity (`2f323143`).** A durable placement write no longer silently defaults when the
+  stored canonical columns are *torn* (`Incomplete`) or *invalid* (`Invalid`). `Coordinate.canonicalWriteBase`
+  returns `Usable` (a `Present` record, or an `Absent` one resolved to the caller's explicit model default)
+  or `Rejected`; every write path refuses a `Rejected` base — the edit dialog prompts reset/reassign,
+  `OpenInARViewModel.saveJournaledMove` and `SaveModelMoveUseCase` fail the guarded save, and
+  `ModelReadinessRepository` skips the corrupt record for `DataHealthChecker` to surface. The unsafe
+  `CanonicalPlacement.Companion.fromCoordinate` (which did `fromColumns(...) ?: fromResolved(resolved)`) is
+  removed. This closes the hazard of promoting an unreadable historical placement into a valid-looking pose
+  and discarding its EUS translation.
+- **§6 migration fail-safe (`0a665601`).** `MIGRATION_18_19` records every row the freeze step *attempted*
+  (model exists → the JOIN reached it) and verifies each was frozen before the scalar-column drop; a
+  reached-but-unfrozen row aborts the migration (Room rolls back, v18 preserved, no default substituted).
+  Total conversion means it never fires today — it is the structural net against a future non-total
+  conversion. Dangling-`modelId` rows are deliberately not guarded (their inert placement drop is the
+  established, byte-identity-test-pinned contract; guarding them would abort real field upgrades). An
+  earlier draft of the guard keyed on `modelId IS NOT NULL` and was corrected after it broke the v19
+  byte-identity test — see the final-verification report, Defects C-1.
+- **§8 transaction architecture — already satisfied.** The one durable write
+  (`SaveModelMoveUseCase.saveJournaled` → `CoordinateRepository.commitPlacementInGeneration`) already
+  persists the complete canonical adjustment (quaternion + scale + EUS translation) with `updatedAt`,
+  atomically with the operation receipt and its generation binding. The scalar columns are gone (v19), so
+  there is no second representation to keep in step; the payload is complete by construction. No change
+  made; documented and test-pinned.
+- **P3 regression (`60801d29`).** The flaky Emlid device-lifecycle test
+  (`ReceiverDeviceManagerTest`) is made deterministic by injecting the device's coroutine scope through the
+  existing `newScope` seam so poll/corrections run inline (`Dispatchers.Unconfined`), removing a
+  cross-thread TOCTOU. 5/5 forced reruns green. No production/connection/NMEA behaviour changed.
+
+Verified: `:app:testDebugUnitTest` (2533 tests, 0 failures, 4 skipped), the three targeted suites, 5×
+P3 reruns, and the on-device `MigrationTest` on the SM-X940 (see the final-verification report §3).
