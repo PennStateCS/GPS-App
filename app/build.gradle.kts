@@ -189,6 +189,25 @@ configurations.configureEach {
     exclude(group = "org.json", module = "json")
 }
 
+// Instrumented-test-only serialization lift. Room 2.8.5's MigrationTestHelper parses the exported
+// schema JSON with kotlinx-serialization; room-migration-jvm:2.8.5 is compiled against
+// serialization 1.8.1, whose generated bundle serializers (e.g. FieldBundle$$serializer) call a
+// GeneratedSerializer method absent from 1.7.3. By default AGP "consistent resolution" pins the
+// androidTest classpath to the app runtime's serialization 1.7.3 (the Kotlin 2.4.21 toolchain's
+// serialization-bom alignment), so MigrationTestHelper.createDatabase throws AbstractMethodError
+// before any migration SQL runs. Force just the *AndroidTest classpaths to 1.8.1; this does not
+// touch the APK, the app runtime classpath, or the load-bearing Kotlin pin — the shipped app
+// declares no kotlinx-serialization and Room does not parse schema JSON at app runtime.
+configurations.matching { it.name.contains("AndroidTest") }.configureEach {
+    resolutionStrategy.force(
+        "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.8.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.8.1",
+    )
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

@@ -444,11 +444,19 @@ durable placement; there is no transitional mirror left. Delivered as one atomic
 **Verification:** `:app:testDebugUnitTest` (2530 tests green), `:app:assembleDebug`, `:app:compileReleaseKotlin`,
 `:app:lintDebug`. No GeoKit library sources changed, so `-p libs test` is unaffected.
 
-**Remaining device tests (no emulator/device available this session).** `MigrationTest` (incl. the new
-`migrate18To19_…`) is instrumented (`androidx.room.testing.MigrationTestHelper`) and must be run with
-`:app:connectedDebugAndroidTest` on a device/emulator; the JVM `MigrationsRobolectricTest` exercises the same
-chain and passed. Before upgrading the maintainer's installed field DB to v19, take a recoverable backup
-(Settings → export) and restore-verify it; do not uninstall or clear app data.
+**On-device migration test — run and green (SM-X940, Android 17, 2026-12-05).** `MigrationTest` (incl.
+the new `migrate18To19_…`) is instrumented (`androidx.room.testing.MigrationTestHelper`) and runs with
+`:app:connectedDebugAndroidTest`. All six cases pass on the tablet (`fullChain_3To10`, `migrate9To10`,
+`migrate12To13`, `migrate13To14`, `migrate17To18`, `migrate18To19_…`). Running it first required an
+instrumented-test-only serialization lift: Room 2.8.5's `MigrationTestHelper` parses the exported schema
+JSON with `kotlinx-serialization-json` 1.8.1, but AGP consistent resolution pinned the androidTest
+classpath to the app runtime's `kotlinx-serialization` 1.7.3 (the Kotlin 2.4.21 toolchain's
+serialization-bom alignment), so the helper threw `AbstractMethodError` in `createDatabase` before any
+migration ran. `app/build.gradle.kts` now forces the `*AndroidTest` classpaths to 1.8.1 (APK, app runtime
+classpath and the load-bearing Kotlin pin untouched — the shipped app declares no kotlinx-serialization).
+The JVM `MigrationsRobolectricTest` exercises the same chain and also passes. Before upgrading the
+maintainer's installed field DB to v19, take a recoverable backup (Settings → export) and restore-verify
+it; do not uninstall or clear app data.
 
 ### 12.4 B5.6 — remove `fromLegacy`, confirm `ResolvedModelTransform` scope (landed, 2026-12-05)
 
@@ -468,6 +476,7 @@ path — so "retire where unused" is satisfied without removing it. No `libs/` s
 library run was required. Verified: `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:compileReleaseKotlin`,
 `:app:lintDebug`.
 
-**Not done (future slices, unchanged):** none for placement storage — Milestone G is complete. Device
-verification of the canonical save/render path and the v18→v19 migration on the SM-X940 remain (§7, §12.3).
-The registration-apply policy stays yaw-only (§8).
+**Not done (future slices, unchanged):** none for placement storage — Milestone G is complete. The
+v18→v19 migration is now verified on the SM-X940 (§12.3, above). Device verification of the canonical
+save/render path (place/move/save/reopen a coordinate-linked model) remains (§7). The registration-apply
+policy stays yaw-only (§8).
