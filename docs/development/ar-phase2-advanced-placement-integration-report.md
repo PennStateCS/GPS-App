@@ -16,16 +16,18 @@
 
 | ID | Milestone | State | Integrated through |
 |----|-----------|-------|--------------------|
-| A | Authoritative transformation representation + conventions | **Calculation** | `AuthoritativePlacement`; unit-tested, parity with the live renderer pinned |
-| B | Persistence + Room migration | Not started | — |
-| C | Journals / receipts / recovery / undo–redo | Not started | — |
+| A | Authoritative transformation representation + conventions | **Device-verified** | `AuthoritativePlacement`; unit-tested + renderer parity pinned; drives the renderer via D, verified on SM-X940 |
+| B | Persistence + Room migration | **Deferred** | No producer of richer-than-yaw placement this session (apply is yaw-only, gesture controls deferred); migrate when 3D-apply or gesture controls land |
+| C | Journals / receipts / recovery / undo–redo | **Pre-existing** | Journaling / receipts / DB-generation binding / recovery already built (PRs #45, #47); undo–redo rides on the deferred gesture controls |
 | D | Renderer composition + model coordinate mapping | **Device-verified** | `ArFilamentRenderer` correction + picking via `AuthoritativePlacement`; verified on SM-X940 (place-cube AR): place/move/rotate/scale/pick unchanged |
-| E | Full rigid registration | Not started | — |
-| F | Similarity registration + scale acknowledgement | Not started | — |
-| G | Remove superseded code + docs | Not started | — |
+| E | Full rigid registration | **Calculation (diagnostic)** | `AdvancedRegistration` full-3D `RigidCalibration` fit + ENU→EUS bridge; unit-tested; apply stays yaw-only (maintainer decision 2026-12-04) |
+| F | Similarity registration + scale acknowledgement | **Calculation (diagnostic)** | `AdvancedRegistration` `SimilarityCalibration` scale in ppm + range + handedness; reported, never applied |
+| G | Remove superseded code + docs | **In progress** | final report + optional `ResolvedModelTransform` diagnostic cleanup |
 
 State vocabulary: *Not started* · *In progress* · *Calculation* (math layer done + unit-tested) ·
+*Calculation (diagnostic)* (computed and surfaced for judgement, deliberately not applied) ·
 *Wired* (used by production code paths, builds green) · *Device-verified* (confirmed on the tablet) ·
+*Pre-existing* (already built before this effort) · *Deferred* (intentionally not done; rationale given) ·
 *Complete* (wired + device-verified + superseded code removed).
 
 ---
@@ -131,6 +133,12 @@ LandXML operator workflows, terrain/earthwork UI, live tracking/drift, multi-mod
 receiver functionality, broad visual redesign. GNSS coordinate capture and receiver lifecycle are **not**
 modified because the placement architecture is changing.
 
+**Deferred follow-up (maintainer, 2026-12-04):** replace the button-panel model-move controls with
+direct gesture manipulation (drag to translate, two-finger twist to rotate, pinch to scale, about the
+model pivot), built on `AuthoritativePlacement`'s incremental `PivotAdjustment` composition. A UX change
+to field-tablet controls, to be done conservatively on-device after this placement branch merges; not
+part of Milestones A–G.
+
 ---
 
 ## 5. §18 — Android runtime-API guard
@@ -174,3 +182,48 @@ representation's extra capacity (full 3D rotation, adjustment scale, pivot, a no
 correction) is not yet written by any path. Adding schema columns before a producer exists would be a
 migration for unused fields. B therefore follows **E/F** (registration that emits full 3D rotation /
 scale) or a richer move interaction — whichever first produces placement data beyond yaw + ENU.
+
+---
+
+## 8. Registration (Milestones E/F)
+
+The existing registration is deliberately a **heading (yaw) + ENU translation** solve, with horizontal
+scale reported only as a discrepancy diagnostic (`RegistrationAssessment.Result.horizontalScaleDiscrepancyPpm`)
+— never applied, because tilting or stretching a gravity-referenced surveyed model to fit noisy control
+is a control/units error, not a real correction.
+
+`AdvancedRegistration` (app `ui/openinar/placement`) adopts the full-3D GeoKit calibrators on the same
+weighted control correspondences:
+
+- **E — `RigidCalibration`** (weighted Horn quaternion + Gauss–Newton): a proper 3D rotation +
+  translation, **bridged into the anchor East-Up-South working frame** as a geokit-core `RigidTransform3`
+  (`R' = F·R·Fᵀ`, `t' = F·t`, `F` the ENU→EUS basis change), ready to drop into
+  `AuthoritativePlacement.registrationCorrection` when/if apply is enabled. A `tiltDeg` diagnostic
+  reports how far the fit tilts the vertical off a pure heading (≈0 when level).
+- **F — `SimilarityCalibration`**: the uniform scale, reported in ppm with the caller's acceptance range
+  and handedness resolution — **acknowledged, never applied**.
+
+**Maintainer decision (2026-12-04): registration apply stays yaw-only.** So `AdvancedRegistration` is a
+calculation/diagnostic layer; it changes nothing in the live apply path
+(`RegistrationComposition.delta` → journaled `ModelMove`), and field behaviour is unchanged.
+`AdvancedRegistrationTest` pins that the rigid fit is a strict generalisation of the heading fit
+(horizontal control → identical mapping, `tiltDeg ≈ 0`), recovers a known 3D rotation and a known
+scale, and that the ENU→EUS bridge is exact to 1e-9. Wiring the 3D correction through the renderer and
+persisting it (with Milestone B) remains a future, device-verified slice, gated on that decision being
+revisited.
+
+---
+
+## 9. End state (this session)
+
+Delivered and on `feature/ar-phase2-advanced-placement-integration` / draft PR #52:
+- **A** authoritative `AuthoritativePlacement` representation (GeoKit-backed; no in-app transform maths).
+- **D** renderer + picking routed through it, **device-verified** on the SM-X940.
+- **E/F** full-3D rigid + similarity registration computed as diagnostics (apply yaw-only by decision).
+
+Intentionally not done, with rationale above: **B** (no producer yet), **C** (already built), applied 3D
+registration, and the gesture move-controls redesign (deferred follow-up card). **Not touched:** GNSS
+capture, receiver lifecycle, NMEA. Phase 2 advanced placement is therefore **partially integrated** —
+the authoritative representation is live and verified through calculation, rendering and picking;
+persistence of richer placement and applied 3D registration remain future slices. This is **not** a
+claim that Phase 2 is complete.
