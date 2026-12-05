@@ -313,7 +313,18 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
  * eight NULL) but does have scalar placement is converted — exactly as [MIGRATION_17_18] does
  * ([PlacementResolution.resolve] → [CanonicalPlacement.fromResolved]) — before the columns are dropped.
  * After v18 every such row is already frozen, so this is defensive; it reads scalar + model-default
- * values only, writes the canonical columns only, and never aborts on a bad row (`runCatching`).
+ * values only and writes the canonical columns only.
+ *
+ * **Fail-safe before the destructive drop (§6):** a pre-drop guard then verifies that every row the freeze
+ * step *attempted* — a model-linked row whose model still exists, so the JOIN reached it — was actually
+ * frozen. A row that was reached but produced no canonical columns means its conversion failed; dropping
+ * the scalar columns would then erase a placement that could have been preserved, so the migration throws,
+ * Room rolls the transaction back, and the original v18 database (schema and data) is left intact. No
+ * default is ever substituted (that would reinterpret, not preserve). `PlacementResolution.resolve` →
+ * `CanonicalPlacement.of` is total, so by construction this never fires today; it is the structural net
+ * against a future non-total conversion. Rows whose `modelId` no longer resolves to a model are not guarded
+ * here: the freeze JOIN never reached them, and the established contract (v17→v18, and the v19 schema the
+ * byte-identity migration test pins) drops their inert scalar placement — there is no model to render.
  *
  * **Rebuild, not DROP COLUMN:** `minSdk` is 24 and `ALTER TABLE … DROP COLUMN` is SQLite 3.35 (Android
  * 12+) only, so the table is rebuilt: create the v19 table (the exact DDL the Room tooling exported to
@@ -323,13 +334,16 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
  */
 val MIGRATION_18_19 = object : Migration(18, 19) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        // 1. Freeze any remaining model-linked scalar-only placement into the canonical columns.
+        // 1. Freeze any remaining model-linked scalar-only placement into the canonical columns. The JOIN
+        //    reaches only rows whose model still exists; `attempted` records each so the §6 guard below can
+        //    confirm every reached row was actually frozen before the scalar columns are dropped.
         val updates = ArrayList<Pair<String, CanonicalPlacement.Columns>>()
+        val attempted = ArrayList<Pair<String, String?>>()
         db.query(
             "SELECT c.id, c.modelScale, c.modelYawDeg, c.modelPitchDeg, c.modelRollDeg, c.modelVerticalOffsetM, " +
                 "c.modelOriginOffsetXM, c.modelOriginOffsetYM, c.modelOriginOffsetZM, c.modelPlacementOrigin, " +
                 "c.modelMoveEastM, c.modelMoveNorthM, c.modelMoveUpM, " +
-                "m.defaultScale, m.defaultYawDeg, m.originOffsetXM, m.originOffsetYM, m.originOffsetZM " +
+                "m.defaultScale, m.defaultYawDeg, m.originOffsetXM, m.originOffsetYM, m.originOffsetZM, c.modelId " +
                 "FROM coordinates c JOIN models m ON c.modelId = m.id " +
                 "WHERE c.modelQuatW IS NULL AND c.modelQuatX IS NULL AND c.modelQuatY IS NULL AND c.modelQuatZ IS NULL " +
                 "AND c.modelAdjScale IS NULL AND c.modelAdjEusXM IS NULL AND c.modelAdjEusYM IS NULL AND c.modelAdjEusZM IS NULL",
@@ -338,6 +352,7 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
             fun sN(i: Int): String? = if (cursor.isNull(i)) null else cursor.getString(i)
             while (cursor.moveToNext()) {
                 val id = cursor.getString(0)
+                attempted += id to sN(18)
                 runCatching {
                     val placement = PlacementResolution.resolve(
                         scale = dN(1), defaultScale = dN(13),
@@ -361,6 +376,26 @@ val MIGRATION_18_19 = object : Migration(18, 19) {
                     c.quatW, c.quatX, c.quatY, c.quatZ, c.scale, c.eastUpSouthXM, c.eastUpSouthYM, c.eastUpSouthZM, id,
                 ),
             )
+        }
+
+        // 1b. Fail-safe before the destructive drop (§6). Step 2 removes the seven scalar placement columns,
+        //     so every row the freeze step ATTEMPTED (its model exists, so the JOIN reached it) must have been
+        //     frozen. A reached row that produced no canonical columns means its conversion failed; dropping
+        //     the scalar columns would then erase a placement that could have been preserved, so the migration
+        //     ABORTS — Room rolls the whole transaction back and the v18 database (schema and data) is left
+        //     intact. No default is ever substituted (that would reinterpret, not preserve). By construction
+        //     `PlacementResolution.resolve` -> `CanonicalPlacement.of` is total, so this never fires today; it
+        //     is the structural net against a future non-total conversion. Rows whose `modelId` no longer
+        //     resolves to a model are deliberately NOT guarded here: the freeze JOIN never reached them and the
+        //     established contract drops their inert scalar placement (no model to render). Diagnostics name
+        //     the coordinate and model ids only, never the surveyed position.
+        val frozen = updates.mapTo(HashSet()) { it.first }
+        val unconverted = attempted.filter { it.first !in frozen }
+        check(unconverted.isEmpty()) {
+            "MIGRATION_18_19 aborted to preserve data: ${unconverted.size} model-linked coordinate(s) whose " +
+                "model exists could not be frozen into the canonical placement columns, so dropping the scalar " +
+                "columns would lose their placement. Resolve the issue, then retry the upgrade. " +
+                "Affected (coordinate->model): ${unconverted.joinToString(", ") { "${it.first}->model:${it.second}" }}"
         }
 
         // 2. Rebuild `coordinates` without the seven superseded scalar columns (minSdk 24: no DROP COLUMN).

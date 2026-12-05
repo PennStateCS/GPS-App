@@ -120,6 +120,57 @@ class MigrationsRobolectricTest {
     }
 
     @Test
+    fun migrate18To19_freezesUnfrozenModelPlacement_soItIsNotLostWhenScalarColumnsDrop() = runBlocking {
+        // §6 "freeze first (no placement lost)": a model-linked row whose model still exists but whose
+        // canonical columns are NULL (as if it predated the v18 freeze) carries a meaningful scalar
+        // placement. MIGRATION_18_19 must freeze it into the canonical columns BEFORE dropping the scalar
+        // columns, so the placement survives the drop rather than being silently discarded.
+        createAt("preserve-18.db", schemaVersion = 18) { db ->
+            db.insertBasicCoordinate("placed", "ic_pin", 100L)
+            db.insertBasicModel("mdl")
+            db.execSQL("UPDATE coordinates SET modelId=?, modelScale=?, modelYawDeg=? WHERE id=?",
+                arrayOf<Any>("mdl", 2.0, 30.0, "placed"))
+        }
+
+        val room = openMigrated("preserve-18.db") // db is at v18, so only MIGRATION_18_19 runs
+        val sql = room.openHelper.readableDatabase
+        assertEquals(19, sql.version)
+        sql.query(
+            "SELECT modelQuatW,modelQuatX,modelQuatY,modelQuatZ,modelAdjScale,modelAdjEusXM,modelAdjEusYM,modelAdjEusZM " +
+                "FROM coordinates WHERE id='placed'",
+        ).use { c ->
+            assertTrue("placed row present", c.moveToFirst())
+            fun d(i: Int): Double? = if (c.isNull(i)) null else c.getDouble(i)
+            val state = CanonicalPlacement.readColumns(d(0), d(1), d(2), d(3), d(4), d(5), d(6), d(7))
+            assertTrue("meaningful placement was frozen, was $state", state is CanonicalPlacement.ColumnState.Present)
+            val p = (state as CanonicalPlacement.ColumnState.Present).placement
+            assertEquals("scale preserved", 2.0, p.scale, 1e-6)
+            assertEquals("yaw preserved", 30.0, p.displayEulerDeg().first, 1e-4)
+        }
+    }
+
+    @Test
+    fun migrate18To19_dropsInertPlacementForDanglingModel_withoutAborting() = runBlocking {
+        // A row whose modelId no longer resolves to a model is NOT guarded: the freeze JOIN never reaches it
+        // and the established contract drops its inert scalar placement (there is no model to render). The
+        // migration must complete — never abort — and keep the modelId while the scalar columns are gone.
+        createAt("dangling-18.db", schemaVersion = 18) { db ->
+            db.insertBasicCoordinate("dangling", "ic_pin", 4242L)
+            db.execSQL("UPDATE coordinates SET modelId=?, modelScale=?, modelYawDeg=? WHERE id=?",
+                arrayOf<Any>("ghost-model", 2.5, 37.0, "dangling"))
+        }
+
+        val room = openMigrated("dangling-18.db")
+        val sql = room.openHelper.readableDatabase
+        assertEquals(19, sql.version)
+        assertEquals("ghost-model", room.coordinateDao().getById("dangling")!!.modelId)
+        sql.query("SELECT modelQuatW,modelAdjScale FROM coordinates WHERE id='dangling'").use { c ->
+            assertTrue("dangling row present", c.moveToFirst())
+            assertTrue("no canonical placement frozen for a dangling model", c.isNull(0) && c.isNull(1))
+        }
+    }
+
+    @Test
     fun fromVersion2_runsTheWholeChain() = runBlocking {
         // No v2 schema was exported; v2 -> v3 only added an index, so the v3 tables stand in for v2.
         createAt("from-2.db", schemaVersion = 3, userVersion = 2) { it.insertBasicCoordinate("old", "model:m1", 5L) }
