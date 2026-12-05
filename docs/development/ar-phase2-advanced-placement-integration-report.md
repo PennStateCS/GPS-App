@@ -17,7 +17,7 @@
 | ID | Milestone | State | Integrated through |
 |----|-----------|-------|--------------------|
 | A | Authoritative transformation representation + conventions | **Device-verified** | `AuthoritativePlacement`; unit-tested + renderer parity pinned; drives the renderer via D, verified on SM-X940 |
-| B | Authoritative placement persistence + Room migration | **Wired** | `CanonicalPlacement` (quaternion + uniform scale + EUS translation) persisted in **DB v18**; existing placements frozen by `MIGRATION_17_18`; `resolve` reconstructs from it (scalar fallback) and the save composes onto it — canonical is the live read/write authority (B1–B3, §11). Serializers/backup still read a consistent scalar mirror (B4 pending); scalar columns dropped in a later slice (B5) |
+| B | Authoritative placement persistence + Room migration | **Wired** | `CanonicalPlacement` (quaternion + uniform scale + EUS translation) persisted in **DB v18**; existing placements frozen by `MIGRATION_17_18`; `resolve` reconstructs from it (scalar fallback) and the save composes onto it — canonical is the live read/write authority (B1–B3, §11). Coordinate backup now carries the canonical columns across a round trip (B4); scalar columns dropped in a later slice (B5) |
 | C | Journals / receipts / recovery / undo–redo | **Pre-existing** | Journaling / receipts / DB-generation binding / recovery already built (PRs #45, #47); undo–redo rides on the deferred gesture controls |
 | D | Renderer composition + model coordinate mapping | **Device-verified** | `ArFilamentRenderer` correction + picking via `AuthoritativePlacement`; verified on SM-X940 (place-cube AR): place/move/rotate/scale/pick unchanged |
 | E | Full rigid registration | **Calculation (diagnostic)** | `AdvancedRegistration` full-3D `RigidCalibration` fit + ENU→EUS bridge; unit-tested; apply stays yaw-only (maintainer decision 2026-12-04) |
@@ -220,14 +220,14 @@ revisited.
 Delivered and on `feature/ar-phase2-advanced-placement-integration` / draft PR #52:
 - **A** authoritative `AuthoritativePlacement` representation (GeoKit-backed; no in-app transform maths).
 - **B** `CanonicalPlacement` persisted (DB v18, existing data frozen), reconstructed by `resolve` and
-  composed onto by the save — the live read/write source of truth (B1–B3, §11). Scalar columns kept as
-  a consistent transitional mirror; serializer migration (B4) and scalar removal (B5) remain.
+  composed onto by the save — the live read/write source of truth (B1–B3, §11). Coordinate backup now
+  carries the canonical columns (B4); scalar columns kept as a consistent transitional mirror, removed in B5.
 - **D** renderer + picking routed through it, **device-verified** on the SM-X940.
 - **E/F** full-3D rigid + similarity registration computed as diagnostics (apply yaw-only by decision).
 
 Intentionally not done, with rationale above: **C** (already built), applied 3D registration, the
-gesture move-controls redesign (deferred follow-up card), and Milestone B's serializer/scalar-removal
-refinements (B4/B5, §11.6). **Not touched:** GNSS capture, receiver lifecycle, NMEA. Phase 2 advanced
+gesture move-controls redesign (deferred follow-up card), and Milestone B's scalar-column removal
+(B5, §11.6). **Not touched:** GNSS capture, receiver lifecycle, NMEA. Phase 2 advanced
 placement is therefore **substantially integrated** — the authoritative representation is live and is
 now the persisted source of truth, verified through calculation, rendering, picking and the save path;
 applied 3D registration and the legacy-storage removal remain future slices. This is **not** a claim
@@ -240,8 +240,8 @@ that Phase 2 is complete.
 Milestone B began the removal; it is **staged**, not complete:
 - the **stored source of truth is now `CanonicalPlacement`** (DB v18, §11): `resolve` reads it and the
   save composes onto it. The legacy scalar columns remain only as a consistent **transitional mirror**
-  for the not-yet-migrated serializers/backup — a derived view, not a second authority — and are
-  dropped in **B5** (DB v19) once **B4** moves those serializers onto canonical.
+  for the serializers that reconstruct placement losslessly from scalars — a derived view, not a second
+  authority — and are dropped in **B5** (DB v19).
 - `AuthoritativePlacement.fromLegacy` still bridges a (now canonical-derived) `ModelPlacement` into the
   renderer matrix and backs the `MIGRATION_17_18` freeze and the legacy-row read fallback; it retires
   from the production read path in B5, and the render path drops its Euler round-trip when the renderer
@@ -326,14 +326,21 @@ The legacy scalar columns (`modelYawDeg`, `modelScale`, `modelMove*`) are still 
 **consistent, non-authoritative mirror** of the canonical placement — they agree to the AR pipeline's
 working precision (the canonical is mm-exact `Double`; the scalar is independently mm-rounded), with
 the canonical authoritative on read. This keeps the not-yet-migrated recovery journal, registration
-archive and coordinate backup working unchanged. It is a derived view, not a second authority. Two
-refinements remain, each its own slice:
+archive and coordinate backup working unchanged. It is a derived view, not a second authority.
 
-- **B4:** carry the complete canonical placement in the save-journal / recovery-draft / registration
-  archive / coordinate backup serializers and the transaction receipt, so recovery, undo–redo and
-  backup operate on complete placement states (not just translation + yaw), with backward-compatible
-  decode of drafts written by the current format.
-- **B5:** once B4 lands, drop the scalar columns (DB v19 — freezing any remaining model-linked row that
+- **B4 (landed):** coordinate backup (`CoordinateBackup`) now exports and re-imports the eight canonical
+  columns (`modelQuatW/X/Y/Z`, `modelAdjScale`, `modelAdjEusXM/YM/ZM`), so a backup round trip preserves
+  the authoritative placement instead of silently dropping to the scalar mirror on restore. Decode is
+  backward compatible — a backup written without these keys reads as null and falls back to the scalar
+  fields via `CanonicalPlacement.fromColumns`, so `SCHEMA_VERSION` is unchanged
+  (`CoordinateBackupFidelityTest`). The other save/restore surfaces needed no canonical column: the
+  recovery draft (`RegistrationPlacementDraft`) serializes live gesture-edit state (a `ModelMove` plus a
+  `ModelPlacement` base) on the out-of-scope move-controls path and reconstructs losslessly for the
+  currently producible yaw+translation placements; the registration archive (`RegistrationArchive`)
+  snapshots `CoordinateEntity` anchors — which already carry the canonical columns — plus the
+  registration-input placement; and the save receipt (`PlacementSaveReceipt`) is commit-audit metadata
+  with no placement payload.
+- **B5:** drop the scalar columns (DB v19 — freezing any remaining model-linked row that
   has no canonical columns first, and writing canonical on model assignment so no un-mirrored row is
   created), remove `fromLegacy` from the production read path (migration-only), and retire the scalar
   placement fields. This completes Milestone G for placement storage.
