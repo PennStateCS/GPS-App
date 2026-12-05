@@ -348,3 +348,86 @@ archive and coordinate backup working unchanged. It is a derived view, not a sec
 Device verification of the canonical save/render path on the SM-X940 (place / move / save / reopen a
 coordinate-linked model and confirm the stored placement reloads identically) is a pending on-tablet
 slice; JVM / Robolectric parity and the full unit suite are green.
+
+## 12. Milestone B5 — canonical finalization (progress)
+
+B5 removes the legacy scalar placement from the architecture. It is split into coherent, independently
+green slices. Two have landed and are pushed to PR #52; the physical schema removal is scoped below as
+the remaining work, deliberately not rushed into the tail of a session because it is an irreversible
+table-rebuild migration against the maintainer's installed field DB plus ~20 intent-encoding tests.
+
+### 12.1 B5.1 — canonical is the live render authority (landed)
+
+The renderer now consumes `CanonicalPlacement` directly; the quaternion → Euler → quaternion round-trip
+is gone from the render path (§6, §8). `ResolvedPlacement` carries the canonical placement + anchoring
+metadata to the renderer, and `ResolvedPlacement.correctionMatrix` builds the `float[16]` straight from
+the quaternion via `AuthoritativePlacement.fromCanonical` — double precision is preserved through the
+placement maths and narrowed only at the renderer's final matrix boundary. `CanonicalPlacement.readColumns`
+classifies a row's eight columns into a typed `ColumnState` — `Present` / `Absent` / `Incomplete(n)` /
+`Invalid(reason)` — so a torn or corrupt record is surfaced (`statusReason`, renderer skips the model)
+and can never silently become a made-up placement (§9). `ArFilamentRenderer` keeps `ModelPlacement` only
+as a non-authoritative change-detection/preload key. The decisive guard is
+`ResolvedPlacementTest.cutover_matrixEqualsLegacyPath`: the canonical render matrix is bit-for-bit the old
+`fromLegacy(scalar)` matrix across a fixture grid, so no model point moves.
+
+### 12.2 B5.2 — every write path writes canonical as authority (landed)
+
+Because the render path now prefers the canonical columns, a write that touched only the scalar fields
+would be ignored (a stale quaternion would win). `CanonicalPlacementWrite` adds `withCanonicalFromScalars(model)`
+(freeze the current scalar pose + model defaults into the eight canonical columns, ignoring any
+pre-existing canonical columns — via `PlacementResolution` + `CanonicalPlacement.fromResolved`, no app-side
+quaternion maths) and `withPlacementCleared()`. Routed through it:
+
+- **Manual edit** (`EditCoordinateDialogFragment`): a scale/yaw/pitch/roll edit refreezes canonical from
+  the edited scalars (and clears all placement columns when unlinked).
+- **Model assignment** (`CoordinateDetailFragment.linkModel`): freezes the model's **current default**
+  pose into the coordinate's canonical columns at assignment — the §13 model-default inheritance policy:
+  a placed model keeps its pose when the shared model default is later edited; only future assignments
+  pick up the new default. Unlink (`removeLink`) now clears the canonical columns too.
+- **Readiness one-tap fix** (`ModelReadinessRepository`): `ROTATE_UP_AXIS` changes pitch (a canonical
+  rotation), so it refreezes canonical; the origin-preset and vertical-offset fixes touch only anchoring
+  metadata and leave canonical untouched.
+
+`SaveModelMoveUseCase` already wrote canonical authoritatively (B3). Full openinar + readiness suite green
+(485 tests), golden/parity matrices unchanged.
+
+### 12.3 Remaining work — DB v19 scalar-column drop (B5.3, scoped, not yet done)
+
+The seven superseded scalar columns — `modelScale`, `modelYawDeg`, `modelPitchDeg`, `modelRollDeg`,
+`modelMoveEastM`, `modelMoveNorthM`, `modelMoveUpM` — are now a transitional mirror only; the runtime
+reads and writes canonical everywhere, and backup already carries canonical (B4). Dropping them is one
+atomic slice (entity field + domain field + mapper + migration + every reader must change together).
+Precise plan for the next session:
+
+1. **Migration `MIGRATION_18_19` (table rebuild, not `DROP COLUMN`).** minSdk 24 has no reliable
+   `ALTER TABLE … DROP COLUMN` (SQLite 3.35 / Android 12+ only), so rebuild `coordinates`: create the new
+   table from the regenerated `19.json` DDL (all columns **except** the seven), `INSERT … SELECT` the kept
+   columns, drop the old table, rename, and recreate the three indices (`rtkStatus`, `icon`,
+   `horizontalAccuracyM`). **Freeze stragglers first**, exactly as `MIGRATION_17_18` does: for every
+   model-linked row with scalar placement but no canonical columns, resolve via `PlacementResolution.resolve`
+   → `CanonicalPlacement.fromResolved` → write the eight columns, so no placement is lost before the drop.
+   Retain the anchoring columns (`modelPlacementOrigin`, `modelOriginOffset*M`, `modelVerticalOffsetM`) and
+   the eight canonical columns. No survey field (lat/lon/alt/quality) is read or written.
+2. **Regenerate the schema JSON through Room** (`exportSchema = true`, bump `@Database(version = 19)`) —
+   build so `app/schemas/.../19.json` is emitted by the Room tooling; copy its `coordinates` CREATE TABLE
+   verbatim into the migration. Do **not** hand-write the schema artifact.
+3. **Remove the seven fields** from `CoordinateEntity` and domain `Coordinate`; drop their two mappings in
+   `CoordinateMappers`.
+4. **Reader cutover (main):** `ModelPlacement.resolve` (base no longer reads scalar overrides — scale/
+   rotation/move come from canonical, anchoring from the kept columns + model defaults);
+   `SaveModelMoveUseCase` (remove the scalar-mirror writes and the scalar fallback in `baseCanonicalOf`);
+   `CoordinateModelPlacementDetails` (UI reads `displayEulerDeg()`/`scale`/translation from canonical);
+   `ValidateCoordinateForSaveUseCase`, `DataHealthChecker`, `TestAnchorController` (scalar reads → canonical).
+5. **Backup:** decide whether to bump `CoordinateBackup.SCHEMA_VERSION` (B4 kept it unchanged by reading
+   canonical-or-scalar; once scalars are gone, the scalar keys become import-only legacy).
+6. **Tests:** update the ~20 unit files + `androidTest/MigrationTest` that construct coordinates with the
+   seven columns (notably `SaveModelMoveUseCaseTest`, `CoordinateUpdateByIdRoomTest`, `CoordinateMappersTest`,
+   `ModelPlacementTest`, the backup tests) to express placement via canonical columns, preserving each
+   test's intent. Add an `18→19` migration test that **compares transformed model points** pre/post (never
+   field equality), matching the `MIGRATION_17_18` test style, to prove no model moved.
+7. **Then B5.6:** make `AuthoritativePlacement.fromLegacy` migration/test-only (remove from the production
+   read path) and retire `ResolvedModelTransform` where unused (§29–31).
+
+Full verification for the drop slice: `:app:testDebugUnitTest`, `:app:assembleDebug`, `compileReleaseKotlin`,
+`lintDebug`. The canonical architecture is already the runtime read/write authority (12.1–12.2); this slice
+removes the redundant legacy storage and APIs.
