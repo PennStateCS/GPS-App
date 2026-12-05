@@ -117,4 +117,21 @@ data class CoordinateEntity(
     val orthometricHeightSource: String? = null, // provenance of altitudeMsl/geoidSeparationM
     val orthometricModel: String? = null,        // geoid model of altitudeMsl when known
     val measurementSummaryJson: String? = null,
+
+    // ─── v18: canonical model placement (Phase 2, Milestone B) — the durable source of truth.
+    // The operator's physical adjustment as a GeoKit similarity in the anchor East-Up-South (EUS)
+    // working frame: a unit quaternion (modelQuat*), a uniform physical scale (modelAdjScale, formerly
+    // folded into renderer normalisation) and an EUS translation in metres (modelAdjEus*M: x = east,
+    // y = up, z = −north). All nullable: NULL = not yet written → the resolver derives the placement
+    // from the legacy scalar columns above. The scalar columns are retained this version as that
+    // fallback; the origin metadata (modelPlacementOrigin, modelOriginOffset*, modelVerticalOffsetM) is
+    // retained permanently as derived-base metadata. See app.surrealar.ui.openinar.placement.CanonicalPlacement. ───
+    val modelQuatW: Double? = null,
+    val modelQuatX: Double? = null,
+    val modelQuatY: Double? = null,
+    val modelQuatZ: Double? = null,
+    val modelAdjScale: Double? = null,
+    val modelAdjEusXM: Double? = null,
+    val modelAdjEusYM: Double? = null,
+    val modelAdjEusZM: Double? = null,
 )

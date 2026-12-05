@@ -122,4 +122,18 @@ data class Coordinate(
     /** Geoid model of [altitudeMsl] when known ([OrthometricModel]); null = unknown. */
     val orthometricModel: String? = null,
     val measurementSummaryJson: String? = null,
+
+    // v18: canonical model placement (Phase 2, Milestone B). The operator's physical adjustment as a
+    // GeoKit similarity in the anchor East-Up-South working frame: unit quaternion (modelQuat*), uniform
+    // physical scale (modelAdjScale) and EUS translation metres (modelAdjEus*M: x=east, y=up, z=−north).
+    // Null = not yet written → the resolver derives it from the legacy scalar fields above.
+    // See app.surrealar.ui.openinar.placement.CanonicalPlacement.
+    val modelQuatW: Double? = null,
+    val modelQuatX: Double? = null,
+    val modelQuatY: Double? = null,
+    val modelQuatZ: Double? = null,
+    val modelAdjScale: Double? = null,
+    val modelAdjEusXM: Double? = null,
+    val modelAdjEusYM: Double? = null,
+    val modelAdjEusZM: Double? = null,
 )

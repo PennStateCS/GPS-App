@@ -104,6 +104,16 @@ fun CoordinateEntity.toDomain(): Coordinate = Coordinate(
     orthometricHeightSource = orthometricHeightSource,
     orthometricModel = orthometricModel,
     measurementSummaryJson = measurementSummaryJson,
+
+    // v18 canonical placement
+    modelQuatW = modelQuatW,
+    modelQuatX = modelQuatX,
+    modelQuatY = modelQuatY,
+    modelQuatZ = modelQuatZ,
+    modelAdjScale = modelAdjScale,
+    modelAdjEusXM = modelAdjEusXM,
+    modelAdjEusYM = modelAdjEusYM,
+    modelAdjEusZM = modelAdjEusZM,
 )
 
 /**
@@ -190,4 +200,14 @@ fun Coordinate.toEntity(): CoordinateEntity =
         orthometricHeightSource = orthometricHeightSource,
         orthometricModel = orthometricModel,
     measurementSummaryJson = measurementSummaryJson,
+
+        // v18 canonical placement
+        modelQuatW = modelQuatW,
+        modelQuatX = modelQuatX,
+        modelQuatY = modelQuatY,
+        modelQuatZ = modelQuatZ,
+        modelAdjScale = modelAdjScale,
+        modelAdjEusXM = modelAdjEusXM,
+        modelAdjEusYM = modelAdjEusYM,
+        modelAdjEusZM = modelAdjEusZM,
     )

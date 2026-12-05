@@ -119,6 +119,42 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate17To18_freezesPlacement_andKeepsPoint() {
+        helper.createDatabase(testDb, 17).apply {
+            execSQL(
+                "INSERT INTO models (id,name,fileName,filePath,fileSize,dateAdded,defaultScale,defaultYawDeg) " +
+                    "VALUES ('m1','M','m.glb','/m.glb',1,0,1.5,10.0)"
+            )
+            execSQL(
+                "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider,modelId," +
+                    "modelScale,modelYawDeg,modelPitchDeg,modelRollDeg,modelPlacementOrigin,modelMoveEastM) " +
+                    "VALUES ('p','Pt',41.0,-76.0,10.0,555,'',-1,'INTERNAL','m1',2.0,30.0,5.0,-8.0,'BOTTOM_CENTER',1.2)"
+            )
+            execSQL(
+                "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider) " +
+                    "VALUES ('n','NoModel',42.0,-77.0,11.0,666,'ic_pin',-1,'INTERNAL')"
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(testDb, 18, true, MIGRATION_17_18)
+        // The model-linked placement is frozen into the canonical quaternion columns; the point is untouched.
+        db.query(
+            "SELECT latitude, modelScale, modelQuatW, modelAdjScale, modelAdjEusXM FROM coordinates WHERE id='p'"
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(41.0, c.getDouble(0), 0.0)            // survey position untouched
+            assertEquals(2.0, c.getDouble(1), 0.0)             // legacy scalar retained this version
+            assertTrue(!c.isNull(2) && !c.isNull(3) && !c.isNull(4))   // canonical placement written
+        }
+        // A coordinate with no model is left unset.
+        db.query("SELECT modelQuatW, modelAdjScale FROM coordinates WHERE id='n'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0) && c.isNull(1))
+        }
+        db.close()
+    }
+
+    @Test
     fun fullChain_3To10_isContiguous() {
         // The earliest exported schema is v3; it must upgrade all the way to v10 without a
         // destructive fallback (exercises the 3->4 and 6->7 no-op bridges).

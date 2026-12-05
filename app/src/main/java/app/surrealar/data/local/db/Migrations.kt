@@ -2,6 +2,8 @@ package app.surrealar.data.local.db
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
 
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -220,5 +222,80 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS registration_generation (id INTEGER NOT NULL, token TEXT NOT NULL, PRIMARY KEY(id))")
         db.execSQL("ALTER TABLE placement_save_receipts ADD COLUMN databaseGeneration TEXT")
+    }
+}
+
+/**
+ * v18 — the canonical, durable model placement (Phase 2, Milestone B).
+ *
+ * Adds the eight nullable columns of the [CanonicalPlacement] representation — a unit quaternion
+ * (`modelQuatW/X/Y/Z`), a uniform physical scale (`modelAdjScale`) and a translation in the anchor
+ * East-Up-South working frame (`modelAdjEusXM/YM/ZM`) — and **freezes** every existing model-linked
+ * placement into it, so the quaternion representation becomes the persisted source of truth without
+ * changing any model's physical position.
+ *
+ * The scalar placement columns (`modelScale`, `modelYawDeg/PitchDeg/RollDeg`, `modelMove*`) are left in
+ * place for this version: they remain readable so the app can fall back to deriving the canonical
+ * placement for any row this migration did not populate (and a later version drops them once nothing
+ * reads them). The origin metadata (`modelPlacementOrigin`, `modelOriginOffset*`, `modelVerticalOffsetM`)
+ * is retained permanently — it is model/anchor authoring metadata that reconstructs the derived base.
+ *
+ * Population is the exact production resolution ([PlacementResolution.resolve], per-coordinate override →
+ * model default) followed by [CanonicalPlacement.fromResolved], so the frozen quaternion maps model
+ * points to the identical physical coordinates (pinned by the migration tests, which compare transformed
+ * points). Only rows whose `modelId` resolves to an existing model are populated — a coordinate with no
+ * (or a dangling) model renders nothing, so its placement is left unset. Each row is converted
+ * defensively: a row that cannot be converted is left unset rather than aborting the whole upgrade, and
+ * the read path still derives its placement from the retained scalars. No survey data (latitude,
+ * longitude, altitude or any quality field) is read or written.
+ */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelQuatW REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelQuatX REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelQuatY REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelQuatZ REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelAdjScale REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelAdjEusXM REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelAdjEusYM REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelAdjEusZM REAL")
+
+        // Collect first, then update, so the table is not modified while its SELECT cursor is open.
+        val updates = ArrayList<Pair<String, CanonicalPlacement.Columns>>()
+        db.query(
+            "SELECT c.id, c.modelScale, c.modelYawDeg, c.modelPitchDeg, c.modelRollDeg, c.modelVerticalOffsetM, " +
+                "c.modelOriginOffsetXM, c.modelOriginOffsetYM, c.modelOriginOffsetZM, c.modelPlacementOrigin, " +
+                "c.modelMoveEastM, c.modelMoveNorthM, c.modelMoveUpM, " +
+                "m.defaultScale, m.defaultYawDeg, m.originOffsetXM, m.originOffsetYM, m.originOffsetZM " +
+                "FROM coordinates c JOIN models m ON c.modelId = m.id",
+        ).use { cursor ->
+            fun dN(i: Int): Double? = if (cursor.isNull(i)) null else cursor.getDouble(i)
+            fun sN(i: Int): String? = if (cursor.isNull(i)) null else cursor.getString(i)
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                runCatching {
+                    val placement = PlacementResolution.resolve(
+                        scale = dN(1), defaultScale = dN(13),
+                        yawDeg = dN(2), defaultYawDeg = dN(14),
+                        pitchDeg = dN(3), rollDeg = dN(4),
+                        verticalOffsetM = dN(5),
+                        originOffsetXM = dN(6), originOffsetYM = dN(7), originOffsetZM = dN(8),
+                        defaultOriginOffsetXM = dN(15), defaultOriginOffsetYM = dN(16), defaultOriginOffsetZM = dN(17),
+                        placementOrigin = sN(9),
+                        moveEastM = dN(10), moveNorthM = dN(11), moveUpM = dN(12),
+                    )
+                    CanonicalPlacement.fromResolved(placement).toColumns()
+                }.getOrNull()?.let { updates += id to it }
+            }
+        }
+        for ((id, c) in updates) {
+            db.execSQL(
+                "UPDATE coordinates SET modelQuatW=?, modelQuatX=?, modelQuatY=?, modelQuatZ=?, " +
+                    "modelAdjScale=?, modelAdjEusXM=?, modelAdjEusYM=?, modelAdjEusZM=? WHERE id=?",
+                arrayOf<Any>(
+                    c.quatW, c.quatX, c.quatY, c.quatZ, c.scale, c.eastUpSouthXM, c.eastUpSouthYM, c.eastUpSouthZM, id,
+                ),
+            )
+        }
     }
 }
