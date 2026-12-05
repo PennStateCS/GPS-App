@@ -163,7 +163,16 @@ class ReceiverDeviceManagerTest {
     @Test fun `real Emlid device polls, then stops every loop and socket on switch to Generic`() = runBlocking {
         val api = FakeApi()
         val devices = mutableListOf<EmlidReachDevice>()
-        val m = manager { v -> if (v == ReceiverVendor.EMLID) EmlidReachDevice(api).also { devices += it } else GenericNmeaDevice }
+        // Run the device's poll/corrections coroutines inline (Unconfined) via the existing newScope seam,
+        // matching the manager's own Unconfined scope, so start() connects and stop() tears down the
+        // corrections socket deterministically on this thread. Otherwise the corrections link is set up on
+        // Dispatchers.IO and can still be transiently `connected` when the stop assertion runs — a flaky
+        // cross-thread TOCTOU. Test-only; no production/connection/NMEA behaviour changes.
+        val m = manager { v ->
+            if (v == ReceiverVendor.EMLID)
+                EmlidReachDevice(api) { CoroutineScope(SupervisorJob() + Dispatchers.Unconfined) }.also { devices += it }
+            else GenericNmeaDevice
+        }
         withTimeout(5_000) { m.battery.first { it != null } }
         assertEquals(64, m.battery.value?.percent)
         assertTrue(m.battery.value!!.isCharging)
