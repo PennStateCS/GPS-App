@@ -2,6 +2,8 @@ package app.surrealar.data.local.db
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.PlacementResolution
 
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -220,5 +222,226 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS registration_generation (id INTEGER NOT NULL, token TEXT NOT NULL, PRIMARY KEY(id))")
         db.execSQL("ALTER TABLE placement_save_receipts ADD COLUMN databaseGeneration TEXT")
+    }
+}
+
+/**
+ * v18 — the canonical, durable model placement (Phase 2, Milestone B).
+ *
+ * Adds the eight nullable columns of the [CanonicalPlacement] representation — a unit quaternion
+ * (`modelQuatW/X/Y/Z`), a uniform physical scale (`modelAdjScale`) and a translation in the anchor
+ * East-Up-South working frame (`modelAdjEusXM/YM/ZM`) — and **freezes** every existing model-linked
+ * placement into it, so the quaternion representation becomes the persisted source of truth without
+ * changing any model's physical position.
+ *
+ * The scalar placement columns (`modelScale`, `modelYawDeg/PitchDeg/RollDeg`, `modelMove*`) are left in
+ * place for this version: they remain readable so the app can fall back to deriving the canonical
+ * placement for any row this migration did not populate (and a later version drops them once nothing
+ * reads them). The origin metadata (`modelPlacementOrigin`, `modelOriginOffset*`, `modelVerticalOffsetM`)
+ * is retained permanently — it is model/anchor authoring metadata that reconstructs the derived base.
+ *
+ * Population is the exact production resolution ([PlacementResolution.resolve], per-coordinate override →
+ * model default) followed by [CanonicalPlacement.fromResolved], so the frozen quaternion maps model
+ * points to the identical physical coordinates (pinned by the migration tests, which compare transformed
+ * points). Only rows whose `modelId` resolves to an existing model are populated — a coordinate with no
+ * (or a dangling) model renders nothing, so its placement is left unset. Each row is converted
+ * defensively: a row that cannot be converted is left unset rather than aborting the whole upgrade, and
+ * the read path still derives its placement from the retained scalars. No survey data (latitude,
+ * longitude, altitude or any quality field) is read or written.
+ */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelQuatW REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelQuatX REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelQuatY REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelQuatZ REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelAdjScale REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelAdjEusXM REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelAdjEusYM REAL")
+        db.execSQL("ALTER TABLE coordinates ADD COLUMN modelAdjEusZM REAL")
+
+        // Collect first, then update, so the table is not modified while its SELECT cursor is open.
+        val updates = ArrayList<Pair<String, CanonicalPlacement.Columns>>()
+        db.query(
+            "SELECT c.id, c.modelScale, c.modelYawDeg, c.modelPitchDeg, c.modelRollDeg, c.modelVerticalOffsetM, " +
+                "c.modelOriginOffsetXM, c.modelOriginOffsetYM, c.modelOriginOffsetZM, c.modelPlacementOrigin, " +
+                "c.modelMoveEastM, c.modelMoveNorthM, c.modelMoveUpM, " +
+                "m.defaultScale, m.defaultYawDeg, m.originOffsetXM, m.originOffsetYM, m.originOffsetZM " +
+                "FROM coordinates c JOIN models m ON c.modelId = m.id",
+        ).use { cursor ->
+            fun dN(i: Int): Double? = if (cursor.isNull(i)) null else cursor.getDouble(i)
+            fun sN(i: Int): String? = if (cursor.isNull(i)) null else cursor.getString(i)
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                runCatching {
+                    val placement = PlacementResolution.resolve(
+                        scale = dN(1), defaultScale = dN(13),
+                        yawDeg = dN(2), defaultYawDeg = dN(14),
+                        pitchDeg = dN(3), rollDeg = dN(4),
+                        verticalOffsetM = dN(5),
+                        originOffsetXM = dN(6), originOffsetYM = dN(7), originOffsetZM = dN(8),
+                        defaultOriginOffsetXM = dN(15), defaultOriginOffsetYM = dN(16), defaultOriginOffsetZM = dN(17),
+                        placementOrigin = sN(9),
+                        moveEastM = dN(10), moveNorthM = dN(11), moveUpM = dN(12),
+                    )
+                    CanonicalPlacement.fromResolved(placement).toColumns()
+                }.getOrNull()?.let { updates += id to it }
+            }
+        }
+        for ((id, c) in updates) {
+            db.execSQL(
+                "UPDATE coordinates SET modelQuatW=?, modelQuatX=?, modelQuatY=?, modelQuatZ=?, " +
+                    "modelAdjScale=?, modelAdjEusXM=?, modelAdjEusYM=?, modelAdjEusZM=? WHERE id=?",
+                arrayOf<Any>(
+                    c.quatW, c.quatX, c.quatY, c.quatZ, c.scale, c.eastUpSouthXM, c.eastUpSouthYM, c.eastUpSouthZM, id,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * v19 — drop the superseded scalar model-placement columns (Phase 2, Milestone B5).
+ *
+ * The canonical placement columns ([CanonicalPlacement]) have been the live read/write authority since
+ * v18 (frozen there, and every write path writes them). The seven scalar columns `modelScale`,
+ * `modelYawDeg`/`modelPitchDeg`/`modelRollDeg` and `modelMoveEastM`/`modelMoveNorthM`/`modelMoveUpM` are
+ * now redundant and removed. The origin metadata (`modelPlacementOrigin`, `modelOriginOffset*M`,
+ * `modelVerticalOffsetM`) is retained permanently — it is anchoring metadata, not the adjustment.
+ *
+ * **Freeze first (no placement lost):** any model-linked row that still has *no* canonical columns (all
+ * eight NULL) but does have scalar placement is converted — exactly as [MIGRATION_17_18] does
+ * ([PlacementResolution.resolve] → [CanonicalPlacement.fromResolved]) — before the columns are dropped.
+ * After v18 every such row is already frozen, so this is defensive; it reads scalar + model-default
+ * values only and writes the canonical columns only.
+ *
+ * **Fail-safe before the destructive drop (§6):** a pre-drop guard then verifies that every row the freeze
+ * step *attempted* — a model-linked row whose model still exists, so the JOIN reached it — was actually
+ * frozen. A row that was reached but produced no canonical columns means its conversion failed; dropping
+ * the scalar columns would then erase a placement that could have been preserved, so the migration throws,
+ * Room rolls the transaction back, and the original v18 database (schema and data) is left intact. No
+ * default is ever substituted (that would reinterpret, not preserve). `PlacementResolution.resolve` →
+ * `CanonicalPlacement.of` is total, so by construction this never fires today; it is the structural net
+ * against a future non-total conversion. Rows whose `modelId` no longer resolves to a model are not guarded
+ * here: the freeze JOIN never reached them, and the established contract (v17→v18, and the v19 schema the
+ * byte-identity migration test pins) drops their inert scalar placement — there is no model to render.
+ *
+ * **Rebuild, not DROP COLUMN:** `minSdk` is 24 and `ALTER TABLE … DROP COLUMN` is SQLite 3.35 (Android
+ * 12+) only, so the table is rebuilt: create the v19 table (the exact DDL the Room tooling exported to
+ * `app/schemas/.../19.json`, renamed to a temp table), copy every kept column verbatim, drop the old
+ * table, rename, and recreate all six indices. The primary key is preserved; the table has no foreign
+ * keys. No survey field (lat/lon/alt or any quality field) is read or written.
+ */
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // 1. Freeze any remaining model-linked scalar-only placement into the canonical columns. The JOIN
+        //    reaches only rows whose model still exists; `attempted` records each so the §6 guard below can
+        //    confirm every reached row was actually frozen before the scalar columns are dropped.
+        val updates = ArrayList<Pair<String, CanonicalPlacement.Columns>>()
+        val attempted = ArrayList<Pair<String, String?>>()
+        db.query(
+            "SELECT c.id, c.modelScale, c.modelYawDeg, c.modelPitchDeg, c.modelRollDeg, c.modelVerticalOffsetM, " +
+                "c.modelOriginOffsetXM, c.modelOriginOffsetYM, c.modelOriginOffsetZM, c.modelPlacementOrigin, " +
+                "c.modelMoveEastM, c.modelMoveNorthM, c.modelMoveUpM, " +
+                "m.defaultScale, m.defaultYawDeg, m.originOffsetXM, m.originOffsetYM, m.originOffsetZM, c.modelId " +
+                "FROM coordinates c JOIN models m ON c.modelId = m.id " +
+                "WHERE c.modelQuatW IS NULL AND c.modelQuatX IS NULL AND c.modelQuatY IS NULL AND c.modelQuatZ IS NULL " +
+                "AND c.modelAdjScale IS NULL AND c.modelAdjEusXM IS NULL AND c.modelAdjEusYM IS NULL AND c.modelAdjEusZM IS NULL",
+        ).use { cursor ->
+            fun dN(i: Int): Double? = if (cursor.isNull(i)) null else cursor.getDouble(i)
+            fun sN(i: Int): String? = if (cursor.isNull(i)) null else cursor.getString(i)
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                attempted += id to sN(18)
+                runCatching {
+                    val placement = PlacementResolution.resolve(
+                        scale = dN(1), defaultScale = dN(13),
+                        yawDeg = dN(2), defaultYawDeg = dN(14),
+                        pitchDeg = dN(3), rollDeg = dN(4),
+                        verticalOffsetM = dN(5),
+                        originOffsetXM = dN(6), originOffsetYM = dN(7), originOffsetZM = dN(8),
+                        defaultOriginOffsetXM = dN(15), defaultOriginOffsetYM = dN(16), defaultOriginOffsetZM = dN(17),
+                        placementOrigin = sN(9),
+                        moveEastM = dN(10), moveNorthM = dN(11), moveUpM = dN(12),
+                    )
+                    CanonicalPlacement.fromResolved(placement).toColumns()
+                }.getOrNull()?.let { updates += id to it }
+            }
+        }
+        for ((id, c) in updates) {
+            db.execSQL(
+                "UPDATE coordinates SET modelQuatW=?, modelQuatX=?, modelQuatY=?, modelQuatZ=?, " +
+                    "modelAdjScale=?, modelAdjEusXM=?, modelAdjEusYM=?, modelAdjEusZM=? WHERE id=?",
+                arrayOf<Any>(
+                    c.quatW, c.quatX, c.quatY, c.quatZ, c.scale, c.eastUpSouthXM, c.eastUpSouthYM, c.eastUpSouthZM, id,
+                ),
+            )
+        }
+
+        // 1b. Fail-safe before the destructive drop (§6). Step 2 removes the seven scalar placement columns,
+        //     so every row the freeze step ATTEMPTED (its model exists, so the JOIN reached it) must have been
+        //     frozen. A reached row that produced no canonical columns means its conversion failed; dropping
+        //     the scalar columns would then erase a placement that could have been preserved, so the migration
+        //     ABORTS — Room rolls the whole transaction back and the v18 database (schema and data) is left
+        //     intact. No default is ever substituted (that would reinterpret, not preserve). By construction
+        //     `PlacementResolution.resolve` -> `CanonicalPlacement.of` is total, so this never fires today; it
+        //     is the structural net against a future non-total conversion. Rows whose `modelId` no longer
+        //     resolves to a model are deliberately NOT guarded here: the freeze JOIN never reached them and the
+        //     established contract drops their inert scalar placement (no model to render). Diagnostics name
+        //     the coordinate and model ids only, never the surveyed position.
+        val frozen = updates.mapTo(HashSet()) { it.first }
+        val unconverted = attempted.filter { it.first !in frozen }
+        check(unconverted.isEmpty()) {
+            "MIGRATION_18_19 aborted to preserve data: ${unconverted.size} model-linked coordinate(s) whose " +
+                "model exists could not be frozen into the canonical placement columns, so dropping the scalar " +
+                "columns would lose their placement. Resolve the issue, then retry the upgrade. " +
+                "Affected (coordinate->model): ${unconverted.joinToString(", ") { "${it.first}->model:${it.second}" }}"
+        }
+
+        // 2. Rebuild `coordinates` without the seven superseded scalar columns (minSdk 24: no DROP COLUMN).
+        //    This CREATE TABLE is the v19 schema the Room tooling exported (app/schemas/.../19.json),
+        //    renamed to the temp table.
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `coordinates_new` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`latitude` REAL NOT NULL, `longitude` REAL NOT NULL, `altitude` REAL NOT NULL, " +
+                "`timestamp` INTEGER NOT NULL, `icon` TEXT NOT NULL, `color` INTEGER NOT NULL, " +
+                "`provider` TEXT NOT NULL, `rtkStatus` TEXT, `satsUsed` INTEGER, `satsVisible` INTEGER, " +
+                "`hdop` REAL, `vDop` REAL, `pDop` REAL, `horizontalAccuracyM` REAL, `verticalAccuracyM` REAL, " +
+                "`correctionSource` TEXT, `correctionAgeS` REAL, `correctionStationId` TEXT, `speedMps` REAL, " +
+                "`courseDeg` REAL, `timestampSource` TEXT, `multipathIndex` REAL, `altitudeMsl` REAL, " +
+                "`geoidSeparationM` REAL, `antennaHeightM` REAL, `crsEpsg` INTEGER, `easting` REAL, " +
+                "`northing` REAL, `utmZone` TEXT, `note` TEXT, `captureMethod` TEXT, `averagedSamples` INTEGER, " +
+                "`averageDurationMs` INTEGER, `stdLatM` REAL, `stdLonM` REAL, `stdAltM` REAL, `sourceDevice` TEXT, " +
+                "`appVersion` TEXT, `modelId` TEXT, `iconKey` TEXT, `renderEnabled` INTEGER NOT NULL DEFAULT 1, " +
+                "`createdAt` INTEGER NOT NULL DEFAULT 0, `updatedAt` INTEGER NOT NULL DEFAULT 0, " +
+                "`modelVerticalOffsetM` REAL, `modelOriginOffsetXM` REAL, `modelOriginOffsetYM` REAL, " +
+                "`modelOriginOffsetZM` REAL, `modelPlacementOrigin` TEXT, `sourceFrame` TEXT, `receiverFrame` TEXT, " +
+                "`coordinateEpoch` REAL, `orthometricHeightSource` TEXT, `orthometricModel` TEXT, " +
+                "`measurementSummaryJson` TEXT, `modelQuatW` REAL, `modelQuatX` REAL, `modelQuatY` REAL, " +
+                "`modelQuatZ` REAL, `modelAdjScale` REAL, `modelAdjEusXM` REAL, `modelAdjEusYM` REAL, " +
+                "`modelAdjEusZM` REAL, PRIMARY KEY(`id`))",
+        )
+        val keptColumns = "`id`, `name`, `latitude`, `longitude`, `altitude`, `timestamp`, `icon`, `color`, " +
+            "`provider`, `rtkStatus`, `satsUsed`, `satsVisible`, `hdop`, `vDop`, `pDop`, `horizontalAccuracyM`, " +
+            "`verticalAccuracyM`, `correctionSource`, `correctionAgeS`, `correctionStationId`, `speedMps`, " +
+            "`courseDeg`, `timestampSource`, `multipathIndex`, `altitudeMsl`, `geoidSeparationM`, `antennaHeightM`, " +
+            "`crsEpsg`, `easting`, `northing`, `utmZone`, `note`, `captureMethod`, `averagedSamples`, " +
+            "`averageDurationMs`, `stdLatM`, `stdLonM`, `stdAltM`, `sourceDevice`, `appVersion`, `modelId`, " +
+            "`iconKey`, `renderEnabled`, `createdAt`, `updatedAt`, `modelVerticalOffsetM`, `modelOriginOffsetXM`, " +
+            "`modelOriginOffsetYM`, `modelOriginOffsetZM`, `modelPlacementOrigin`, `sourceFrame`, `receiverFrame`, " +
+            "`coordinateEpoch`, `orthometricHeightSource`, `orthometricModel`, `measurementSummaryJson`, " +
+            "`modelQuatW`, `modelQuatX`, `modelQuatY`, `modelQuatZ`, `modelAdjScale`, `modelAdjEusXM`, " +
+            "`modelAdjEusYM`, `modelAdjEusZM`"
+        db.execSQL("INSERT INTO `coordinates_new` ($keptColumns) SELECT $keptColumns FROM `coordinates`")
+        db.execSQL("DROP TABLE `coordinates`")
+        db.execSQL("ALTER TABLE `coordinates_new` RENAME TO `coordinates`")
+
+        // 3. Recreate every index the v19 schema declares (names verbatim from the exported schema).
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_coordinates_timestamp` ON `coordinates` (`timestamp`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_coordinates_provider` ON `coordinates` (`provider`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_coordinates_latitude_longitude` ON `coordinates` (`latitude`, `longitude`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_coordinates_rtkStatus` ON `coordinates` (`rtkStatus`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_coordinates_icon` ON `coordinates` (`icon`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_coordinates_horizontalAccuracyM` ON `coordinates` (`horizontalAccuracyM`)")
     }
 }

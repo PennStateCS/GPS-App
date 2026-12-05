@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.repository.mapper.toDomain
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import app.surrealar.ui.openinar.placement.CanonicalWriteBase
+import app.surrealar.ui.openinar.placement.canonicalWriteBase
 import app.surrealar.domain.repository.ArDisplaySettingsRepository
 import app.surrealar.domain.repository.ArVisibilitySettingsRepository
 import app.surrealar.domain.repository.GnssReceiverSettingsRepository
@@ -79,8 +82,18 @@ data class CoordWithModel(
     val coordinate: CoordinateEntity,
     val modelId: String?,
     val modelFilePath: String?,
-    /** Resolved AR placement (per-coordinate override → model default → identity). */
+    /**
+     * Resolved AR placement as the scalar operator-input/gesture view (per-coordinate override → model
+     * default → identity). Non-authoritative: the AR screen keeps it for gesture state, change
+     * detection and display; the render transform comes from [resolved].
+     */
     val placement: ModelPlacement = ModelPlacement(),
+    /**
+     * The authoritative render-path placement (Milestone B5): the double-precision [CanonicalPlacement]
+     * plus anchoring metadata. The renderer builds its correction matrix from this, not from [placement].
+     */
+    val resolved: app.surrealar.ui.openinar.placement.ResolvedPlacement =
+        app.surrealar.ui.openinar.placement.ResolvedPlacement.IDENTITY,
     val plottedPosition: io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition = app.surrealar.coords.StoredDatum.plot(coordinate)
 )
 
@@ -152,9 +165,22 @@ class OpenInARViewModel @Inject constructor(
         }
 
     internal fun saveJournaledMove(request:MoveSessionController.SaveRequest,
-        journal:RegistrationDraftStore.SaveJournal,fallbackYawDeg:Float,
+        journal:RegistrationDraftStore.SaveJournal,
         provenance:MoveSaveProvenance,onResult:(Result<Long>)->Unit) {
         val id=request.id
+        // Resolve the authoritative base the move composes onto BEFORE claiming the save lease or writing
+        // a journal (§7): a torn or invalid stored canonical record is refused here rather than silently
+        // reconstructed into a valid-looking placement and persisted. Only a never-written (absent) record
+        // falls back to the model-aware default.
+        val expected=journal.anchor.toDomain()
+        val baseCanonical=when(val b=expected.canonicalWriteBase { CanonicalPlacement.fromResolved(journal.placement.base) }) {
+            is CanonicalWriteBase.Usable -> b.placement
+            is CanonicalWriteBase.Rejected -> {
+                onResult(Result.failure(IllegalStateException(
+                    "Cannot save placement: the stored placement is ${b.reason}. Reset or reassign the model placement, then try again.")))
+                return
+            }
+        }
         if(!RegistrationDraftStore.claimSave(id)) {
             onResult(Result.failure(IllegalStateException("Placement save already in progress")));return
         }
@@ -169,9 +195,11 @@ class OpenInARViewModel @Inject constructor(
                     RegistrationDraftStore.prepareSave(journal.context,journal.anchor,journal.modelId,
                         journal.hash,journal.pairs,journal.placement,operation,journal.generation)
                     prepared=true
+                    // The move composes onto the point's authoritative canonical placement (baseCanonical,
+                    // resolved and integrity-checked above before the lease/journal were taken).
                     val receipt=saveModelMoveUseCase.saveJournaled(operation,
-                        journal.anchor.toDomain(),request.move,fallbackYawDeg,
-                        maxOf(System.currentTimeMillis(),request.startedAtMs),journal.generation)
+                        expected,request.move,
+                        maxOf(System.currentTimeMillis(),request.startedAtMs),journal.generation,baseCanonical)
                     // Commit is authoritative even if cleanup fails; the journal remains recoverable.
                     runCatching {
                         RegistrationDraftStore.reconcileClaimedSave(journal.context,id,::registrationGeneration) { op ->

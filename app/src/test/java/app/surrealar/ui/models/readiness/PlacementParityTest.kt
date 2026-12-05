@@ -1,14 +1,17 @@
 package app.surrealar.ui.models.readiness
 
-import io.github.pennstatecs.geokit.ar.model.PlacementResolution
-
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.ModelEntity
+import app.surrealar.data.repository.mapper.toDomain
 import app.surrealar.domain.model.FileType
 import app.surrealar.domain.model.Model
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import app.surrealar.ui.openinar.placement.modelDefaultCanonical
+import app.surrealar.ui.openinar.placement.resolveDisplayPlacement
 import app.surrealar.ui.openinar.resolve
 import io.github.pennstatecs.geokit.ar.model.ModelBounds
 import io.github.pennstatecs.geokit.ar.model.ModelCorrectionMatrix
+import io.github.pennstatecs.geokit.ar.model.ModelMove
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 import io.github.pennstatecs.geokit.ar.model.ModelTransform
@@ -18,8 +21,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The placement the renderer draws, the readiness preview shows and readiness evaluates come from one resolution
- * (PlacementResolution) and one maths (geokit-ar ModelTransform), saved moves included (2026-11-28).
+ * The placement the renderer draws, the readiness preview shows and readiness evaluates come from one
+ * resolution and one maths (geokit-ar ModelTransform), saved moves included. DB v19: the per-point
+ * adjustment (scale/rotation/move) lives in the canonical columns; anchoring metadata (origin preset,
+ * origin/vertical offsets) stays on the retained columns.
  */
 class PlacementParityTest {
 
@@ -28,32 +33,55 @@ class PlacementParityTest {
     private val model = Model(id = "m", name = "M", fileName = "m.glb", filePath = "/m.glb", fileSize = 1, dateAdded = 0,
         fileType = FileType.values().first(), defaultScale = 1.5, defaultYawDeg = 10.0, originOffsetXM = 0.2, originOffsetYM = 0.0, originOffsetZM = -0.3)
 
-    private fun entity(origin: String?, scale: Double? = null, yaw: Double? = null, pitch: Double? = null, roll: Double? = null,
-                       vo: Double? = null, ox: Double? = null, oy: Double? = null, oz: Double? = null,
-                       me: Double? = null, mn: Double? = null, mu: Double? = null) = CoordinateEntity(
-        id = "c", name = "C", latitude = 41.0, longitude = -76.0, altitude = 100.0, timestamp = 0, icon = "ic_pin", color = 0,
-        modelPlacementOrigin = origin, modelScale = scale, modelYawDeg = yaw, modelPitchDeg = pitch, modelRollDeg = roll,
-        modelVerticalOffsetM = vo, modelOriginOffsetXM = ox, modelOriginOffsetYM = oy, modelOriginOffsetZM = oz,
-        modelMoveEastM = me, modelMoveNorthM = mn, modelMoveUpM = mu,
-    )
+    /** The model's default pose as a canonical placement (scale 1.5, yaw 10), the base operator moves compose onto. */
+    private val defaultCanonical = modelDefaultCanonical(model)
 
-    /** The same stored values as readiness sees them (LinkFacts gets the model's origin defaults from the repository). */
-    private fun link(e: CoordinateEntity) = LinkFacts(
-        coordinateId = e.id, coordinateName = e.name, placementOrigin = e.modelPlacementOrigin, scale = e.modelScale,
-        yawDeg = e.modelYawDeg, pitchDeg = e.modelPitchDeg, rollDeg = e.modelRollDeg, verticalOffsetM = e.modelVerticalOffsetM,
-        originOffsetXM = e.modelOriginOffsetXM ?: model.originOffsetXM, originOffsetYM = e.modelOriginOffsetYM ?: model.originOffsetYM,
-        originOffsetZM = e.modelOriginOffsetZM ?: model.originOffsetZM,
-        moveUpM = e.modelMoveUpM, moveEastM = e.modelMoveEastM, moveNorthM = e.modelMoveNorthM,
-    )
+    /** A coordinate: anchoring metadata on the retained columns, the adjustment (if any) in the canonical columns. */
+    private fun entity(
+        origin: String? = null,
+        vo: Double? = null, ox: Double? = null, oy: Double? = null, oz: Double? = null,
+        canonical: CanonicalPlacement? = null,
+    ): CoordinateEntity {
+        val base = CoordinateEntity(
+            id = "c", name = "C", latitude = 41.0, longitude = -76.0, altitude = 100.0, timestamp = 0, icon = "ic_pin", color = 0,
+            modelPlacementOrigin = origin, modelVerticalOffsetM = vo,
+            modelOriginOffsetXM = ox, modelOriginOffsetYM = oy, modelOriginOffsetZM = oz,
+        )
+        val k = canonical?.toColumns() ?: return base
+        return base.copy(
+            modelQuatW = k.quatW, modelQuatX = k.quatX, modelQuatY = k.quatY, modelQuatZ = k.quatZ,
+            modelAdjScale = k.scale, modelAdjEusXM = k.eastUpSouthXM, modelAdjEusYM = k.eastUpSouthYM, modelAdjEusZM = k.eastUpSouthZM,
+        )
+    }
+
+    /** The model default pose with an operator move folded in — exactly how a saved AR move is stored. */
+    private fun moved(e: Float = 0f, n: Float = 0f, u: Float = 0f, yaw: Float = 0f) =
+        defaultCanonical.applyMove(ModelMove(eastM = e, northM = n, upM = u, yawDeg = yaw))
+
+    private fun absolute(p: ModelPlacement) = CanonicalPlacement.fromResolved(p)
+
+    /** LinkFacts exactly as the repository builds them: the display resolution of the stored columns. */
+    private fun link(e: CoordinateEntity): LinkFacts {
+        val p = e.toDomain().resolveDisplayPlacement(model)
+        return LinkFacts(
+            coordinateId = e.id, coordinateName = e.name, placementOrigin = e.modelPlacementOrigin,
+            scale = p.scale.toDouble(), yawDeg = p.yawDeg.toDouble(), pitchDeg = p.pitchDeg.toDouble(), rollDeg = p.rollDeg.toDouble(),
+            verticalOffsetM = p.verticalOffsetM.toDouble(),
+            originOffsetXM = p.originOffsetXM.toDouble(), originOffsetYM = p.originOffsetYM.toDouble(), originOffsetZM = p.originOffsetZM.toDouble(),
+            moveUpM = p.moveUpM.toDouble(), moveEastM = p.moveEastM.toDouble(), moveNorthM = p.moveNorthM.toDouble(),
+        )
+    }
 
     private val cases = listOf(
         entity(null),
         entity("ORIGIN"), entity("CENTER"), entity("BOTTOM_CENTER"),
         entity("CUSTOM", ox = 0.4, oy = -0.1, oz = 0.25),
-        entity("BOTTOM_CENTER", me = 1.2),                        // horizontal move east
-        entity("BOTTOM_CENTER", mn = -0.7),                       // horizontal move north
-        entity("BOTTOM_CENTER", mu = 0.35),                       // vertical move
-        entity("CUSTOM", ox = 0.1, me = 0.5, mn = 0.8, mu = -0.2, yaw = 47.0, pitch = -90.0, roll = 12.0, scale = 2.0, vo = 0.15),
+        entity("BOTTOM_CENTER", canonical = moved(e = 1.2f)),                        // horizontal move east
+        entity("BOTTOM_CENTER", canonical = moved(n = -0.7f)),                       // horizontal move north
+        entity("BOTTOM_CENTER", canonical = moved(u = 0.35f)),                       // vertical move
+        entity("CUSTOM", ox = 0.1, vo = 0.15, canonical = absolute(ModelPlacement(
+            scale = 2.0f, yawDeg = 47.0f, pitchDeg = -90.0f, rollDeg = 12.0f,
+            moveEastM = 0.5f, moveNorthM = 0.8f, moveUpM = -0.2f))),
     )
 
     @Test fun `renderer and preview resolve the same placement from the same stored values`() {
@@ -94,22 +122,24 @@ class PlacementParityTest {
     @Test fun `a saved move east shifts the preview by exactly the move, once`() {
         val bounds = ModelBounds(Vec3(-1f, 0f, -1f), Vec3(1f, 1f, 1f))
         val still = ArPlacementPreview(bounds, ArPlacementPreview.placementFor(link(entity("BOTTOM_CENTER")), model))
-        val moved = ArPlacementPreview(bounds, ArPlacementPreview.placementFor(link(entity("BOTTOM_CENTER", me = 1.0)), model))
+        val moved = ArPlacementPreview(bounds, ArPlacementPreview.placementFor(link(entity("BOTTOM_CENTER", canonical = moved(e = 1.0f))), model))
         // A world point 1 m east of the surveyed point in the moved placement is the surveyed point of the unmoved one.
         val a = moved.toLocal(Vec3(1f, 0f, 0f)); val b = still.toLocal(Vec3(0f, 0f, 0f))
         assertEquals(b.x, a.x, 1e-5f); assertEquals(b.y, a.y, 1e-5f); assertEquals(b.z, a.z, 1e-5f)
     }
 
-    @Test fun `invalid stored values resolve identically and safely everywhere`() {
-        val bad = entity("CENTER", scale = 1e40, yaw = Double.NaN, pitch = Double.POSITIVE_INFINITY, roll = -0.0, vo = Double.NaN,
-            ox = Double.NaN, me = Double.NaN, mn = 1e300, mu = Double.NEGATIVE_INFINITY)
+    @Test fun `an invalid canonical adjustment falls back to the model default, identically everywhere`() {
+        // Every canonical column set but not a usable similarity (non-finite translation): both the renderer
+        // entity path and the preview LinkFacts path fall back to the model default pose; invalid anchoring
+        // offsets are sanitised to finite values.
+        val bad = entity("CENTER", vo = Double.NaN, ox = Double.NaN).copy(
+            modelQuatW = 1.0, modelQuatX = 0.0, modelQuatY = 0.0, modelQuatZ = 0.0,
+            modelAdjScale = 1.0, modelAdjEusXM = Double.NaN, modelAdjEusYM = 0.0, modelAdjEusZM = 0.0)
         val p = ModelPlacement.resolve(bad, modelEntity)
         assertEquals(p, ArPlacementPreview.placementFor(link(bad), model))
-        assertEquals("overflowing scale → 1", 1f, p.scale)
-        assertEquals("non-finite yaw → model default", 10f, p.yawDeg)
+        assertEquals("invalid canonical → model default scale", 1.5f, p.scale)
+        assertEquals("invalid canonical → model default yaw", 10f, p.yawDeg)
         for (v in listOf(p.pitchDeg, p.rollDeg, p.verticalOffsetM, p.originOffsetXM, p.moveEastM, p.moveNorthM, p.moveUpM)) assertTrue(v.isFinite())
-        // An invalid per-point scale is drawn at 1 (as before), not silently replaced by the model default.
-        for (sc in listOf(0.0, -2.0, Double.NaN)) assertEquals("$sc", 1f, ModelPlacement.resolve(entity("CENTER", scale = sc), modelEntity).scale)
     }
 
     @Test fun `no link uses the model defaults`() {

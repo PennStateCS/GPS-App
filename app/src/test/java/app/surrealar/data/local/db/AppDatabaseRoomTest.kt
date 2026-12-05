@@ -88,9 +88,11 @@ class AppDatabaseRoomTest {
         averagedSamples = 150, averageDurationMs = 60_000L,
         stdLatM = 0.01, stdLonM = 0.011, stdAltM = 0.02, sourceDevice = "RS2+", appVersion = "1.0",
         modelId = "m1", iconKey = "ic_pin", renderEnabled = false, createdAt = 1_000L, updatedAt = 2_000L,
-        modelScale = 2.5, modelYawDeg = 90.0, modelPitchDeg = 1.0, modelRollDeg = 2.0,
         modelVerticalOffsetM = 1.5, modelOriginOffsetXM = 0.1, modelOriginOffsetYM = 0.2, modelOriginOffsetZM = 0.3,
-            modelMoveEastM = 1.25, modelMoveNorthM = -0.5, modelMoveUpM = 0.1
+        modelPlacementOrigin = "BOTTOM_CENTER",
+        // Canonical placement (DB v19): yaw 90° about Up, scale 2.5, EUS translation (east 1.25, up 0.1, −north 0.5).
+        modelQuatW = 0.7071067811865476, modelQuatX = 0.0, modelQuatY = 0.7071067811865476, modelQuatZ = 0.0,
+        modelAdjScale = 2.5, modelAdjEusXM = 1.25, modelAdjEusYM = 0.1, modelAdjEusZM = 0.5,
     )
 
     @Test

@@ -25,6 +25,8 @@ import app.surrealar.domain.model.EmbeddedModelLocation
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.model.ModelLocationConfidence
 import app.surrealar.ui.models.ModelPickerActivity
+import app.surrealar.ui.openinar.placement.withCanonicalAdjustment
+import app.surrealar.ui.openinar.placement.withPlacementCleared
 import app.surrealar.util.GlbGeoreferenceDetector
 import io.github.pennstatecs.geokit.projection.Utm
 import com.google.android.material.button.MaterialButton
@@ -127,9 +129,14 @@ class EditCoordinateDialogFragment(
         val editOffZ = view.findViewById<EditText>(R.id.edit_model_offz)
         placementSectionRef = placementSection
 
+        // The adjustment (scale/yaw/pitch/roll) is prefilled from the resolved canonical placement — the
+        // coordinate's own pose if assigned, else the model default; the anchoring offsets are the
+        // retained columns. Editing a field sets an absolute value; clearing it falls back to the default.
+        val prefillModel = coordinate.linkedModelId?.let { id -> dbModels.firstOrNull { it.id == id } }
+        val prefillPose = prefillModel?.let { CoordinateModelPlacementDetails.resolve(coordinate, it) }
         fun prefill(e: EditText?, v: Double?) { if (v != null) e?.setText(v.toString()) }
-        prefill(editScale, coordinate.modelScale); prefill(editYaw, coordinate.modelYawDeg)
-        prefill(editPitch, coordinate.modelPitchDeg); prefill(editRoll, coordinate.modelRollDeg)
+        prefill(editScale, prefillPose?.scale?.toDouble()); prefill(editYaw, prefillPose?.yawDeg?.toDouble())
+        prefill(editPitch, prefillPose?.pitchDeg?.toDouble()); prefill(editRoll, prefillPose?.rollDeg?.toDouble())
         prefill(editVOff, coordinate.modelVerticalOffsetM)
         prefill(editOffX, coordinate.modelOriginOffsetXM); prefill(editOffY, coordinate.modelOriginOffsetYM)
         prefill(editOffZ, coordinate.modelOriginOffsetZM)
@@ -212,8 +219,14 @@ class EditCoordinateDialogFragment(
                     Toast.makeText(requireContext(), "Ignored invalid placement: ${warnings.joinToString()}", Toast.LENGTH_LONG).show()
                 }
 
-                val placementChanged = newScale != coordinate.modelScale || newYaw != coordinate.modelYawDeg ||
-                    newPitch != coordinate.modelPitchDeg || newRoll != coordinate.modelRollDeg ||
+                // Placement dirty check against the current *resolved* pose (same display values used to
+                // prefill, so an untouched field compares equal — a stable Float-domain comparison). A
+                // model change always counts as a placement change (the pose is re-frozen to the new model).
+                val linkedModel = linkedModelId?.let { id -> dbModels.firstOrNull { it.id == id } }
+                val currentPose = linkedModel?.let { CoordinateModelPlacementDetails.resolve(coordinate, it) }
+                val placementChanged = linkedModelId != coordinate.linkedModelId ||
+                    newScale != currentPose?.scale?.toDouble() || newYaw != currentPose?.yawDeg?.toDouble() ||
+                    newPitch != currentPose?.pitchDeg?.toDouble() || newRoll != currentPose?.rollDeg?.toDouble() ||
                     newVOff != coordinate.modelVerticalOffsetM || newOffX != coordinate.modelOriginOffsetXM ||
                     newOffY != coordinate.modelOriginOffsetYM || newOffZ != coordinate.modelOriginOffsetZM ||
                     newPlacementOrigin != coordinate.modelPlacementOrigin
@@ -230,12 +243,12 @@ class EditCoordinateDialogFragment(
                     val locationMoved = lat != coordinate.latitude || lon != coordinate.longitude || alt != coordinate.altitude
                     // Recompute the projected UTM snapshot when the position moved (e.g. "Use
                     // Model Location"); otherwise keep the existing values to avoid needless churn.
+                    // Only the anchoring metadata is set here; the adjustment goes through the canonical
+                    // columns below.
                     val base = coordinate.copy(
                         name = name, icon = icon, note = note,
                         modelId = linkedModelId, iconKey = builtinIconKey,
                         updatedAt = System.currentTimeMillis(),
-                        modelScale = newScale, modelYawDeg = newYaw,
-                        modelPitchDeg = newPitch, modelRollDeg = newRoll,
                         modelVerticalOffsetM = newVOff,
                         modelOriginOffsetXM = newOffX, modelOriginOffsetYM = newOffY, modelOriginOffsetZM = newOffZ,
                         modelPlacementOrigin = newPlacementOrigin
@@ -258,7 +271,24 @@ class EditCoordinateDialogFragment(
                     } else {
                         base
                     }
-                    onCoordinateEdited(updated)
+                    // B5: the edited absolute pose becomes authoritative in the canonical columns the
+                    // renderer reads (the existing EUS move is preserved); unlinking clears every
+                    // placement column. A null scale/angle field falls back to the model default.
+                    val placed = if (linkedModel != null)
+                        updated.withCanonicalAdjustment(linkedModel, newScale, newYaw, newPitch, newRoll)
+                    else updated.withPlacementCleared()
+                    // §7: withCanonicalAdjustment returns null when the stored canonical record is torn or
+                    // invalid — editing would silently overwrite the fault with a valid-looking pose and
+                    // drop the unreadable move translation. Surface it and leave the record for repair.
+                    if (placed == null) {
+                        Toast.makeText(
+                            requireContext(),
+                            "Stored model placement is corrupt; reset or reassign the model before editing its placement.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    } else {
+                        onCoordinateEdited(placed)
+                    }
                 }
             }
             .setNegativeButton("Cancel", null)

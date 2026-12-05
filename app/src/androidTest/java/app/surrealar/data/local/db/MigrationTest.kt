@@ -119,6 +119,110 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate17To18_freezesPlacement_andKeepsPoint() {
+        helper.createDatabase(testDb, 17).apply {
+            execSQL(
+                "INSERT INTO models (id,name,fileName,filePath,fileSize,dateAdded,defaultScale,defaultYawDeg) " +
+                    "VALUES ('m1','M','m.glb','/m.glb',1,0,1.5,10.0)"
+            )
+            execSQL(
+                "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider,modelId," +
+                    "modelScale,modelYawDeg,modelPitchDeg,modelRollDeg,modelPlacementOrigin,modelMoveEastM) " +
+                    "VALUES ('p','Pt',41.0,-76.0,10.0,555,'',-1,'INTERNAL','m1',2.0,30.0,5.0,-8.0,'BOTTOM_CENTER',1.2)"
+            )
+            execSQL(
+                "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider) " +
+                    "VALUES ('n','NoModel',42.0,-77.0,11.0,666,'ic_pin',-1,'INTERNAL')"
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(testDb, 18, true, MIGRATION_17_18)
+        // The model-linked placement is frozen into the canonical quaternion columns; the point is untouched.
+        db.query(
+            "SELECT latitude, modelScale, modelQuatW, modelAdjScale, modelAdjEusXM FROM coordinates WHERE id='p'"
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(41.0, c.getDouble(0), 0.0)            // survey position untouched
+            assertEquals(2.0, c.getDouble(1), 0.0)             // legacy scalar retained this version
+            assertTrue(!c.isNull(2) && !c.isNull(3) && !c.isNull(4))   // canonical placement written
+        }
+        // A coordinate with no model is left unset.
+        db.query("SELECT modelQuatW, modelAdjScale FROM coordinates WHERE id='n'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0) && c.isNull(1))
+        }
+        db.close()
+    }
+
+    @Test
+    fun migrate18To19_dropsScalarColumns_keepsCanonicalPlacementAndPoint() {
+        // Seed a v18 database as it stands after the v17->v18 freeze: the scalar placement columns are
+        // still present and the canonical columns are already written (the authority). v19 must drop the
+        // seven scalar columns while keeping every surveyed value, the canonical placement byte-identical,
+        // and the anchoring metadata (origin preset + offsets). The canonical columns here carry a combined
+        // rotation, a non-unit scale and a non-zero EUS translation — the §11 placement cases.
+        helper.createDatabase(testDb, 18).apply {
+            execSQL(
+                "INSERT INTO models (id,name,fileName,filePath,fileSize,dateAdded,defaultScale,defaultYawDeg) " +
+                    "VALUES ('m1','M','m.glb','/m.glb',1,0,1.5,10.0)"
+            )
+            execSQL(
+                "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider,modelId," +
+                    "modelScale,modelYawDeg,modelPitchDeg,modelRollDeg,modelVerticalOffsetM," +
+                    "modelOriginOffsetXM,modelOriginOffsetYM,modelOriginOffsetZM,modelPlacementOrigin," +
+                    "modelMoveEastM,modelMoveNorthM,modelMoveUpM," +
+                    "modelQuatW,modelQuatX,modelQuatY,modelQuatZ,modelAdjScale,modelAdjEusXM,modelAdjEusYM,modelAdjEusZM) " +
+                    "VALUES ('p','Pt',41.0,-76.0,10.0,555,'',-1,'INTERNAL','m1'," +
+                    "2.0,30.0,5.0,-8.0,0.15,1.25,-0.5,3.0,'BOTTOM_CENTER',1.2,-0.7,0.3," +
+                    "0.8923991008,0.0616284,0.4396797,0.0841786,2.0,1.2,0.3,0.7)"
+            )
+            // A row with no model keeps unset canonical columns.
+            execSQL(
+                "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider) " +
+                    "VALUES ('n','NoModel',42.0,-77.0,11.0,666,'ic_pin',-1,'INTERNAL')"
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(testDb, 19, true, MIGRATION_18_19)
+        // Surveyed position, canonical placement and anchoring metadata all survive byte-for-byte.
+        db.query(
+            "SELECT latitude, altitude, modelQuatW, modelQuatZ, modelAdjScale, modelAdjEusXM, modelAdjEusZM, " +
+                "modelVerticalOffsetM, modelOriginOffsetXM, modelPlacementOrigin FROM coordinates WHERE id='p'"
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(41.0, c.getDouble(0), 0.0)
+            assertEquals(10.0, c.getDouble(1), 0.0)
+            assertEquals(0.8923991008, c.getDouble(2), 0.0)
+            assertEquals(0.0841786, c.getDouble(3), 0.0)
+            assertEquals(2.0, c.getDouble(4), 0.0)
+            assertEquals(1.2, c.getDouble(5), 0.0)
+            assertEquals(0.7, c.getDouble(6), 0.0)
+            assertEquals(0.15, c.getDouble(7), 0.0)
+            assertEquals(1.25, c.getDouble(8), 0.0)
+            assertEquals("BOTTOM_CENTER", c.getString(9))
+        }
+        db.query("SELECT modelQuatW, modelAdjScale FROM coordinates WHERE id='n'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0) && c.isNull(1))
+        }
+        // The seven superseded scalar placement columns are gone.
+        db.query("PRAGMA table_info(coordinates)").use { c ->
+            val names = mutableSetOf<String>()
+            while (c.moveToNext()) names += c.getString(c.getColumnIndexOrThrow("name"))
+            for (col in listOf("modelScale", "modelYawDeg", "modelPitchDeg", "modelRollDeg",
+                "modelMoveEastM", "modelMoveNorthM", "modelMoveUpM")) {
+                assertTrue("$col should be dropped by v19", col !in names)
+            }
+            // The anchoring and canonical columns remain.
+            for (col in listOf("modelVerticalOffsetM", "modelOriginOffsetXM", "modelPlacementOrigin",
+                "modelQuatW", "modelAdjScale", "modelAdjEusXM")) {
+                assertTrue("$col should be retained", col in names)
+            }
+        }
+        db.close()
+    }
+
+    @Test
     fun fullChain_3To10_isContiguous() {
         // The earliest exported schema is v3; it must upgrade all the way to v10 without a
         // destructive fallback (exercises the 3->4 and 6->7 no-op bridges).

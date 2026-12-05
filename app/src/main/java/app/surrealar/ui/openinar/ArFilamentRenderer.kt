@@ -27,7 +27,7 @@ import io.github.pennstatecs.geokit.ar.model.ModelCorrectionMatrix
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelPlacementOrigin
 import io.github.pennstatecs.geokit.ar.model.ModelTransform
-import io.github.pennstatecs.geokit.ar.model.Vec3
+import app.surrealar.ui.openinar.placement.ResolvedPlacement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -127,10 +127,16 @@ class ArFilamentRenderer {
          */
         var correctionMatrix: FloatArray? = null,
         /**
-         * Per-coordinate placement (scale/rotation/offset) folded into [correctionMatrix]. Replaced by
-         * [updatePlacement]; the matrix is then recomputed on the next scene add.
+         * Per-coordinate scalar placement — the non-authoritative gesture/change-detection/relink key.
+         * Replaced by [updatePlacement]. The rendered matrix comes from [resolved], not this.
          */
         var placement: ModelPlacement = ModelPlacement(),
+        /**
+         * The authoritative render-path placement (canonical quaternion + anchoring metadata) folded into
+         * [correctionMatrix] via [ResolvedPlacement.correctionMatrix]. Replaced by [updatePlacement]; the
+         * matrix is recomputed on the next scene add. A non-renderable value keeps the model out of the scene.
+         */
+        var resolved: ResolvedPlacement = ResolvedPlacement.IDENTITY,
         /** The GLB this asset was loaded from. A different file for the same key (relink) reloads. */
         val filePath: String = "",
         /**
@@ -411,12 +417,20 @@ class ArFilamentRenderer {
 
     /** File each in-flight real-model load was started with (main thread). */
     private val loadingPaths = HashMap<String, String>()
-    /** Latest preload request that arrived while that key was loading: file, placement, scope (main thread). */
-    private val pendingPreloads = HashMap<String, Triple<String, ModelPlacement, CoroutineScope>>()
+    /** Latest preload request that arrived while that key was loading: file, placement, resolved, scope (main thread). */
+    private data class PendingPreload(
+        val filePath: String,
+        val placement: ModelPlacement,
+        val resolved: ResolvedPlacement,
+        val scope: CoroutineScope,
+    )
+    private val pendingPreloads = HashMap<String, PendingPreload>()
     /** Wanted file + generation per real-model key: discards loads that finish after a delete/relink (main thread). */
     private val loadTracker = ModelLoadTracker()
     // Main-thread placement authority, including edits while an asset is still loading.
     private val desiredPlacements = HashMap<String, ModelPlacement>()
+    // The authoritative render-path placement, in step with desiredPlacements (main thread).
+    private val desiredResolved = HashMap<String, ResolvedPlacement>()
 
     /**
      * Applies a new per-coordinate placement (scale / yaw / pitch / roll / origin / offsets) to an
@@ -424,15 +438,15 @@ class ArFilamentRenderer {
      * added to the scene, so the model is taken out of the scene here and the normal re-add path (the
      * same one hide/unhide uses) recomputes it from the new placement on the next frame. Main thread.
      */
-    fun updatePlacement(key: String, placement: ModelPlacement) {
+    fun updatePlacement(key: String, placement: ModelPlacement, resolved: ResolvedPlacement) {
         if (!initialized) return
         desiredPlacements[key] = placement
-        pendingPreloads[key]?.let { (path, _, scope) ->
-            pendingPreloads[key] = Triple(path, placement, scope)
-        }
+        desiredResolved[key] = resolved
+        pendingPreloads[key]?.let { pendingPreloads[key] = it.copy(placement = placement, resolved = resolved) }
         val cached = anchorAssets[key] ?: return
-        if (cached.placement == placement) return
+        if (cached.placement == placement && cached.resolved == resolved) return
         cached.placement = placement
+        cached.resolved = resolved
         cached.poseTick = -1L
         cached.pickMatrix = null
         worldBounds.remove(key)
@@ -453,6 +467,7 @@ class ArFilamentRenderer {
         if (isTestKey(key)) return
         pendingPreloads.remove(key)
         desiredPlacements.remove(key)
+        desiredResolved.remove(key)
         loadTracker.forget(key)   // a load still in flight for it is discarded when it finishes
         val cached = anchorAssets.remove(key) ?: return
         worldBounds.remove(key)
@@ -479,6 +494,7 @@ class ArFilamentRenderer {
         anchorAssets.keys.filter { !isTestKey(it) && it !in keys }.forEach(::forgetModel)
         pendingPreloads.keys.retainAll(keys)
         desiredPlacements.keys.removeAll { !isTestKey(it) && it !in keys }
+        desiredResolved.keys.removeAll { !isTestKey(it) && it !in keys }
         loadTracker.retain(keys)   // also covers keys whose first load is still in flight (not cached yet)
     }
 
@@ -531,6 +547,8 @@ class ArFilamentRenderer {
     private var testPreloadFailed = 0
     /** Key + placement + scale combos whose MODEL_* lines were logged, so hide/unhide re-adds don't re-log. */
     private val placementLogged = HashSet<String>()
+    // Keys whose canonical placement is torn/invalid (skipped, not drawn) — logged once each (§9).
+    private val unrenderableLogged = HashSet<String>()
     /** Preload start time per real-model key until it first reaches the scene or fails (stuck-loading warning). */
     private val loadStartMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Keys already reported as stuck loading. */
@@ -672,8 +690,8 @@ class ArFilamentRenderer {
             ticket?.let { loadTracker.ended(it) }   // frees the key for the next request on every outcome
             // An edit or relink that arrived while this load ran: apply it now (placement update, or
             // reload if the file changed). Skipped once the renderer is gone.
-            pendingPreloads.remove(key)?.let { (path, placement, scope) ->
-                if (initialized) preload(key, path, scope, placement)
+            pendingPreloads.remove(key)?.let { p ->
+                if (initialized) preload(key, p.filePath, p.scope, p.placement, p.resolved)
             }
             return
         }
@@ -697,7 +715,9 @@ class ArFilamentRenderer {
      * Begin async loading of the GLB at [filePath] for the anchor identified by [key].
      * Idempotent — subsequent calls with the same key are silently ignored.
      */
-    fun preload(key: String, filePath: String, scope: CoroutineScope, placement: ModelPlacement = ModelPlacement()) {
+    fun preload(key: String, filePath: String, scope: CoroutineScope,
+                placement: ModelPlacement = ModelPlacement(),
+                resolved: ResolvedPlacement = ResolvedPlacement.IDENTITY) {
         if (!initialized) {
             if (!loggedNotInitialized) {
                 loggedNotInitialized = true
@@ -706,12 +726,15 @@ class ArFilamentRenderer {
             return
         }
         desiredPlacements[key] = placement
+        desiredResolved[key] = resolved
         anchorAssets[key]?.let { cached ->
             when (if (isTestKey(key)) CachedModelAction.NONE
                   else cachedModelAction(cached.filePath, cached.placement, filePath, placement)) {
-                CachedModelAction.NONE -> return
+                // Same file + unchanged scalar key: still refresh the render transform if the authoritative
+                // resolved placement changed (placement and resolved move together, but guard anyway).
+                CachedModelAction.NONE -> { if (cached.resolved != resolved) updatePlacement(key, placement, resolved); return }
                 // Same file: no reload; the new placement must still reach the render transform.
-                CachedModelAction.UPDATE_PLACEMENT -> { updatePlacement(key, placement); return }
+                CachedModelAction.UPDATE_PLACEMENT -> { updatePlacement(key, placement, resolved); return }
                 CachedModelAction.RELOAD -> {
                     // Same coordinate, different model (relinked): the cached GLB is the old model.
                     DiagnosticsLogger.i(DIAG, "Model relinked: reloading key=$key file=${LogPrivacy.file(filePath)}")
@@ -720,6 +743,7 @@ class ArFilamentRenderer {
             }
         }
         desiredPlacements[key] = placement // forgetModel on relink clears the old intent.
+        desiredResolved[key] = resolved
         // Real models: the tracker allows one load per key and remembers the wanted file + generation
         // (loadingKeys mirrors it for the diagnostics). Test-grid pins keep the plain loadingKeys guard.
         val ticket = if (isTestKey(key)) null
@@ -728,7 +752,7 @@ class ArFilamentRenderer {
         if (!start) {
             // A load for this key is in flight; it was started with the placement/file known then.
             // Re-apply this request when it finishes so an edit or relink made meanwhile isn't lost.
-            if (!isTestKey(key)) pendingPreloads[key] = Triple(filePath, placement, scope)
+            if (!isTestKey(key)) pendingPreloads[key] = PendingPreload(filePath, placement, resolved, scope)
             DevLog.d(TAG) { "preload($key) deferred — already in loadingKeys" }
             return
         }
@@ -817,7 +841,8 @@ class ArFilamentRenderer {
                         asset.releaseSourceData()
                         val indexCost = pickIndex?.let { GeometryIndexBudget.estimate(it.mesh.vertexCount, it.mesh.triangleCount) } ?: 0L
                         val indexAllowed = pickIndex != null && admitGeometry(key, indexCost, allowEviction = false)
-                        anchorAssets[key] = CachedAsset(asset, placement = desiredPlacements[key] ?: placement, filePath = filePath,
+                        anchorAssets[key] = CachedAsset(asset, placement = desiredPlacements[key] ?: placement,
+                            resolved = desiredResolved[key] ?: resolved, filePath = filePath,
                             pickIndex = if (indexAllowed) pickIndex else null,
                             geometryAvailability = if (pickIndex != null && !indexAllowed)
                                 ModelGeometryAvailability.INDEX_CAPACITY else availability,
@@ -1008,6 +1033,14 @@ class ArFilamentRenderer {
                     continue
                 }
                 val reason = if (readyByProgress) "progress=1.0" else "ticks=${cached.ticksSinceLoad}"
+                // §9: a torn or corrupt canonical placement is not drawn (no invented placement). Surface
+                // the fault once and leave the model out of the scene (test-grid assets have no canonical).
+                if (!pose.key.startsWith(TEST_GRID_KEY_PREFIX) && !cached.resolved.renderable) {
+                    worldBounds.remove(pose.key)
+                    if (unrenderableLogged.add(pose.key)) DiagnosticsLogger.e(DIAG,
+                        "MODEL_PLACEMENT_UNRENDERABLE coordId=${pose.key} reason=\"${cached.resolved.statusReason}\"")
+                    continue
+                }
                 cached.addedToScene = true
                 cached.everAddedToScene = true
                 loadStartMs.remove(pose.key)   // logging only: no longer a stuck-loading candidate
@@ -1053,15 +1086,25 @@ class ArFilamentRenderer {
                     //   R(180°Y) · S(effScale) · T(-anchorPoint)
                     // R(180°Y) points the model's GLTF +Z toward geodetic North in ARCore's EUS frame.
                     // Column-major: diag(-eff, eff, -eff, 1) with translation (eff·ap.x, -eff·ap.y, eff·ap.z, 1).
-                    val customOffset = Vec3(placement.originOffsetXM, placement.originOffsetYM, placement.originOffsetZM)
-                    val resolved = io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform(bounds, placement, pose.coordScale, maxHalfExtent)
-                    val ap = resolved.anchorPoint
-                    val effScale = resolved.effectiveScale
-                    val nudge = resolved.nudge
+                    val customOffset = cached.resolved.originOffset
+                    // Milestone B5: the rendered (and picked) correction matrix is built directly from the
+                    // authoritative canonical placement (AuthoritativePlacement.fromCanonical, inside
+                    // ResolvedPlacement.correctionMatrix) — no quaternion→Euler→quaternion round-trip (§6),
+                    // double precision to the float[16] boundary (§8). Pinned bit-for-bit by
+                    // CanonicalPlacementParityTest; renderable was verified above so this is non-null.
+                    cached.correctionMatrix = cached.resolved.correctionMatrix(bounds, pose.coordScale, maxHalfExtent)
+                    // Diagnostic fields derived from the same metadata and the canonical scale — not a
+                    // second full transform (§25). The operator scale lives in the canonical adjustment; the
+                    // base applies normalisation × global only (item 22), so effScale = ns · opScale · global.
+                    val offsets = bounds.resolveOffsets(cached.resolved.placementOrigin, customOffset, cached.resolved.verticalOffsetM)
+                    val ap = offsets.anchorPoint
+                    val opScale = cached.resolved.canonical?.scale?.toFloat() ?: 1f
+                    val effScale = ns * opScale * pose.coordScale
+                    val nudge = offsets.nudge
                     val nudgeX = nudge.x
                     val nudgeY = nudge.y
                     val nudgeZ = nudge.z
-                    cached.correctionMatrix = resolved.correctionMatrix()
+                    val displayEuler = cached.resolved.canonical?.displayEulerDeg() ?: Triple(0.0, 0.0, 0.0)
 
                     // Scale audit: what the model will actually measure in the world. "trueScale" is the
                     // only correct state for real-world placement; anything else is called out so a
@@ -1070,13 +1113,13 @@ class ArFilamentRenderer {
                     val scaleCause = when {
                         ns != 1f -> "unit_normalized(halfExtent=${f(maxHalfExtent)}>${f(BB_NORMALIZE_THRESHOLD_M)})"
                         pose.coordScale != 1f -> "global_model_scale=${f(pose.coordScale)}"
-                        placement.scale != 1f -> "per_model_scale=${f(placement.scale)}"
+                        opScale != 1f -> "per_model_scale=${f(opScale)}"
                         else -> "trueScale"
                     }
                     if (firstPlacementLog) {
                         val scaleMsg = "MODEL_SCALE model=${LogPrivacy.file(fileName)} coordId=${pose.key} fileSizeM=${f(maxHalfExtent * 2f)} " +
                             "worldSizeM=${f(worldSizeM)} effScale=${f(effScale)} ns=${"%.6f".format(ns)} " +
-                            "perModel=${f(placement.scale)} global=${f(pose.coordScale)} state=$scaleCause"
+                            "perModel=${f(opScale)} global=${f(pose.coordScale)} state=$scaleCause"
                         if (scaleCause == "trueScale") DiagnosticsLogger.i(DIAG, scaleMsg) else DiagnosticsLogger.w(DIAG, scaleMsg)
 
                         DiagnosticsLogger.d(DIAG) { "MODEL_PLACEMENT model=${LogPrivacy.file(fileName)} coordId=${pose.key} origin=$origin " +
@@ -1084,7 +1127,7 @@ class ArFilamentRenderer {
                             "computedOffset=[${f(-ap.x)},${f(-ap.y)},${f(-ap.z)}] " +
                             "customOffset=[${f(customOffset.x)},${f(customOffset.y)},${f(customOffset.z)}] " +
                             "nudge=[${f(nudgeX)},${f(nudgeY)},${f(nudgeZ)}] scale=${f(effScale)} " +
-                            "yawCCW=${f(placement.yawDeg)} pitch=${f(placement.pitchDeg)} roll=${f(placement.rollDeg)} " +
+                            "yawCCW=${f(displayEuler.first.toFloat())} pitch=${f(displayEuler.second.toFloat())} roll=${f(displayEuler.third.toFloat())} " +
                             "anchorType=geospatial transformSource=anchor-driven" }
                     }
                 }
@@ -1303,12 +1346,14 @@ class ArFilamentRenderer {
         loadingPaths.clear()
         pendingPreloads.clear()
         desiredPlacements.clear()
+        desiredResolved.clear()
         protectedGeometryKey = null
         geometryReservation = 0L
         worldBounds.clear()
         loadStartMs.clear()
         stuckLogged.clear()
         placementLogged.clear()
+        unrenderableLogged.clear()
         DiagnosticsLogger.resetThrottles("ar.notransform.")
         DiagnosticsLogger.resetThrottles("ar.light.")
         synchronized(testBatchLock) { testPreloadPending = 0; testPreloadOk = 0; testPreloadFailed = 0 }

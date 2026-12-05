@@ -27,9 +27,10 @@ class CoordinateMappersTest {
         averagedSamples = 150, averageDurationMs = 60_000L,
         stdLatM = 0.01, stdLonM = 0.011, stdAltM = 0.02, sourceDevice = "RS2+", appVersion = "1.0",
         modelId = "m1", iconKey = "ic_pin", renderEnabled = false, createdAt = 1_000L, updatedAt = 2_000L,
-        modelScale = 2.5, modelYawDeg = 90.0, modelPitchDeg = 1.0, modelRollDeg = 2.0,
         modelVerticalOffsetM = 1.5, modelOriginOffsetXM = 0.1, modelOriginOffsetYM = 0.2, modelOriginOffsetZM = 0.3,
-            modelMoveEastM = 1.25, modelMoveNorthM = -0.5, modelMoveUpM = 0.1,
+        // Canonical placement (DB v19): a 45° yaw about Up, scale 2.5, EUS move translation.
+        modelQuatW = 0.9238795325112867, modelQuatX = 0.0, modelQuatY = 0.3826834323650898, modelQuatZ = 0.0,
+        modelAdjScale = 2.5, modelAdjEusXM = 1.25, modelAdjEusYM = 0.1, modelAdjEusZM = -0.5,
         sourceFrame = "wgs84-as-itrf2014", receiverFrame = "nad83-2011", coordinateEpoch = 2026.8986301369863,
         orthometricHeightSource = "RECEIVER_GGA", orthometricModel = "GEOID18",
     )
@@ -79,17 +80,19 @@ class CoordinateMappersTest {
         assertEquals(rich.renderEnabled, back.renderEnabled)
         assertEquals(rich.createdAt, back.createdAt)
         assertEquals(rich.updatedAt, back.updatedAt)
-        assertEquals(rich.modelScale, back.modelScale)
-        assertEquals(rich.modelYawDeg, back.modelYawDeg)
-        assertEquals(rich.modelPitchDeg, back.modelPitchDeg)
-        assertEquals(rich.modelRollDeg, back.modelRollDeg)
         assertEquals(rich.modelVerticalOffsetM, back.modelVerticalOffsetM)
         assertEquals(rich.modelOriginOffsetXM, back.modelOriginOffsetXM)
         assertEquals(rich.modelOriginOffsetYM, back.modelOriginOffsetYM)
         assertEquals(rich.modelOriginOffsetZM, back.modelOriginOffsetZM)
-        assertEquals(rich.modelMoveEastM, back.modelMoveEastM)
-        assertEquals(rich.modelMoveNorthM, back.modelMoveNorthM)
-        assertEquals(rich.modelMoveUpM, back.modelMoveUpM)
+        // Canonical placement columns (DB v19 authority)
+        assertEquals(rich.modelQuatW, back.modelQuatW)
+        assertEquals(rich.modelQuatX, back.modelQuatX)
+        assertEquals(rich.modelQuatY, back.modelQuatY)
+        assertEquals(rich.modelQuatZ, back.modelQuatZ)
+        assertEquals(rich.modelAdjScale, back.modelAdjScale)
+        assertEquals(rich.modelAdjEusXM, back.modelAdjEusXM)
+        assertEquals(rich.modelAdjEusYM, back.modelAdjEusYM)
+        assertEquals(rich.modelAdjEusZM, back.modelAdjEusZM)
         // v14 provenance
         assertEquals(rich.sourceFrame, back.sourceFrame)
         assertEquals(rich.receiverFrame, back.receiverFrame)

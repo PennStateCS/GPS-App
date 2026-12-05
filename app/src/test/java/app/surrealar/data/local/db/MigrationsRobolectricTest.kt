@@ -5,6 +5,13 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.test.core.app.ApplicationProvider
+import app.surrealar.ui.openinar.resolve
+import app.surrealar.ui.openinar.placement.AuthoritativePlacement
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.ModelBounds
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
+import io.github.pennstatecs.geokit.ar.model.ResolvedModelTransform
+import io.github.pennstatecs.geokit.ar.model.Vec3
 import io.github.pennstatecs.geokit.gnss.model.Provider
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -34,7 +41,7 @@ class MigrationsRobolectricTest {
     /** Same chain, same order as AppDatabase.getDatabase. */
     private val allMigrations: Array<Migration> = arrayOf(
         MIGRATION_2_3, MIGRATION_3_4, Migration4To5(), MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
+        MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
     )
 
     @Before fun clean() { ctx.databaseList().forEach { ctx.deleteDatabase(it) } }
@@ -92,7 +99,7 @@ class MigrationsRobolectricTest {
 
     @Test
     fun everyExportedVersion_migratesToCurrent_andKeepsItsRows() = runBlocking {
-        for (v in 3..16) {
+        for (v in 3..18) {
             val name = "from-$v.db"
             createAt(name, v) { db ->
                 db.insertBasicCoordinate("c$v", "ic_pin", 1_000L + v)
@@ -107,8 +114,59 @@ class MigrationsRobolectricTest {
             val m = room.modelDao().getModelById("m$v") ?: error("model lost migrating from v$v")
             assertEquals(4_000_000_000L, m.fileSize)
             assertEquals("/models/m$v.glb", m.filePath)
-            assertEquals(17, room.openHelper.readableDatabase.version)
+            assertEquals(19, room.openHelper.readableDatabase.version)
             room.close()
+        }
+    }
+
+    @Test
+    fun migrate18To19_freezesUnfrozenModelPlacement_soItIsNotLostWhenScalarColumnsDrop() = runBlocking {
+        // §6 "freeze first (no placement lost)": a model-linked row whose model still exists but whose
+        // canonical columns are NULL (as if it predated the v18 freeze) carries a meaningful scalar
+        // placement. MIGRATION_18_19 must freeze it into the canonical columns BEFORE dropping the scalar
+        // columns, so the placement survives the drop rather than being silently discarded.
+        createAt("preserve-18.db", schemaVersion = 18) { db ->
+            db.insertBasicCoordinate("placed", "ic_pin", 100L)
+            db.insertBasicModel("mdl")
+            db.execSQL("UPDATE coordinates SET modelId=?, modelScale=?, modelYawDeg=? WHERE id=?",
+                arrayOf<Any>("mdl", 2.0, 30.0, "placed"))
+        }
+
+        val room = openMigrated("preserve-18.db") // db is at v18, so only MIGRATION_18_19 runs
+        val sql = room.openHelper.readableDatabase
+        assertEquals(19, sql.version)
+        sql.query(
+            "SELECT modelQuatW,modelQuatX,modelQuatY,modelQuatZ,modelAdjScale,modelAdjEusXM,modelAdjEusYM,modelAdjEusZM " +
+                "FROM coordinates WHERE id='placed'",
+        ).use { c ->
+            assertTrue("placed row present", c.moveToFirst())
+            fun d(i: Int): Double? = if (c.isNull(i)) null else c.getDouble(i)
+            val state = CanonicalPlacement.readColumns(d(0), d(1), d(2), d(3), d(4), d(5), d(6), d(7))
+            assertTrue("meaningful placement was frozen, was $state", state is CanonicalPlacement.ColumnState.Present)
+            val p = (state as CanonicalPlacement.ColumnState.Present).placement
+            assertEquals("scale preserved", 2.0, p.scale, 1e-6)
+            assertEquals("yaw preserved", 30.0, p.displayEulerDeg().first, 1e-4)
+        }
+    }
+
+    @Test
+    fun migrate18To19_dropsInertPlacementForDanglingModel_withoutAborting() = runBlocking {
+        // A row whose modelId no longer resolves to a model is NOT guarded: the freeze JOIN never reaches it
+        // and the established contract drops its inert scalar placement (there is no model to render). The
+        // migration must complete — never abort — and keep the modelId while the scalar columns are gone.
+        createAt("dangling-18.db", schemaVersion = 18) { db ->
+            db.insertBasicCoordinate("dangling", "ic_pin", 4242L)
+            db.execSQL("UPDATE coordinates SET modelId=?, modelScale=?, modelYawDeg=? WHERE id=?",
+                arrayOf<Any>("ghost-model", 2.5, 37.0, "dangling"))
+        }
+
+        val room = openMigrated("dangling-18.db")
+        val sql = room.openHelper.readableDatabase
+        assertEquals(19, sql.version)
+        assertEquals("ghost-model", room.coordinateDao().getById("dangling")!!.modelId)
+        sql.query("SELECT modelQuatW,modelAdjScale FROM coordinates WHERE id='dangling'").use { c ->
+            assertTrue("dangling row present", c.moveToFirst())
+            assertTrue("no canonical placement frozen for a dangling model", c.isNull(0) && c.isNull(1))
         }
     }
 
@@ -166,10 +224,16 @@ class MigrationsRobolectricTest {
         assertEquals(1_763_900_000_123L, s.createdAt)
         assertEquals(1_763_900_000_123L, s.updatedAt)
         assertEquals(null, s.antennaHeightM)
-        assertEquals(null, s.modelScale)
         assertEquals(null, s.modelPlacementOrigin)
-        assertEquals(null, s.modelMoveEastM)
-        assertEquals(null, s.modelMoveUpM)
+        // 's' is model-linked (icon "model:bridge" → modelId "bridge") with no explicit override, so the
+        // v17->v18 freeze captured the model default (scale 1.0, yaw 0°) into the canonical columns, carried
+        // through v19 (which drops only the scalar columns).
+        val sCanonical = CanonicalPlacement.fromColumns(
+            s.modelQuatW, s.modelQuatX, s.modelQuatY, s.modelQuatZ,
+            s.modelAdjScale, s.modelAdjEusXM, s.modelAdjEusYM, s.modelAdjEusZM,
+        ) ?: error("model-linked row should be frozen to its model default")
+        assertEquals(1.0, sCanonical.scale, 1e-9)
+        assertEquals(0.0, sCanonical.displayEulerDeg().first, 1e-9)
         // v14 provenance: unknown for every legacy row
         assertEquals(null, s.sourceFrame)
         assertEquals(null, s.receiverFrame)
@@ -193,13 +257,14 @@ class MigrationsRobolectricTest {
     }
 
     @Test
-    fun fromVersion12_keepsPlacementData_andAddsNullMoveOffset() = runBlocking {
+    fun fromVersion12_freezesScalarPlacementIntoCanonical_andKeepsAnchoring() = runBlocking {
         createAt("from-12.db", 12) { db ->
             db.execSQL(
                 "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider," +
                     "modelId,renderEnabled,createdAt,updatedAt,modelScale,modelYawDeg,antennaHeightM,modelPlacementOrigin) " +
                     "VALUES ('p','Placed',41.0,-76.0,300.5,10,'ic_pin',0,'EXTERNAL_TCP','m1',0,11,12,2.5,-45.0,1.8,'BOTTOM_CENTER')"
             )
+            db.insertBasicModel("m1")   // the model must exist for the freeze to resolve the placement
         }
         val room = openMigrated("from-12.db")
         val p = room.coordinateDao().getById("p")!!
@@ -207,20 +272,23 @@ class MigrationsRobolectricTest {
         assertEquals(false, p.renderEnabled)
         assertEquals(11L, p.createdAt)
         assertEquals(12L, p.updatedAt)
-        assertEquals(2.5, p.modelScale!!, 0.0)
-        assertEquals(-45.0, p.modelYawDeg!!, 0.0)
         assertEquals(1.8, p.antennaHeightM!!, 0.0)
         assertEquals("BOTTOM_CENTER", p.modelPlacementOrigin)
-        assertEquals(null, p.modelMoveEastM)
-        assertEquals(null, p.modelMoveNorthM)
-        assertEquals(null, p.modelMoveUpM)
+        // The scalar placement (scale 2.5, yaw −45°) was frozen into the canonical columns by the
+        // v17->v18 freeze and carried through v19, which drops the scalar columns.
+        val canonical = CanonicalPlacement.fromColumns(
+            p.modelQuatW, p.modelQuatX, p.modelQuatY, p.modelQuatZ,
+            p.modelAdjScale, p.modelAdjEusXM, p.modelAdjEusYM, p.modelAdjEusZM,
+        ) ?: error("placement was not frozen into the canonical representation")
+        assertEquals(2.5, canonical.scale, 1e-9)
+        assertEquals(-45.0, canonical.displayEulerDeg().first, 1e-4)
     }
 
     @Test
     fun migratedDatabase_carriesTheCurrentIdentityHash() {
         createAt("hash.db", 9) { it.insertBasicCoordinate("h", "ic_pin", 1L) }
         val room = openMigrated("hash.db")
-        val expected = schemaJson(17).getJSONObject("database").getString("identityHash")
+        val expected = schemaJson(19).getJSONObject("database").getString("identityHash")
         room.openHelper.readableDatabase.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use {
             assertTrue(it.moveToFirst())
             assertEquals(expected, it.getString(0))
@@ -297,7 +365,13 @@ class MigrationsRobolectricTest {
 
     @Test
     fun fromVersion13_keepsEveryStoredValueByteIdentical_andProvenanceIsNull() = runBlocking {
+        // v19 drops the seven scalar placement columns, so byte-identity is asserted over the retained
+        // columns; the dropped columns are checked to exist at v13 and to be gone after v19 below.
+        val droppedV19 = setOf("modelScale", "modelYawDeg", "modelPitchDeg", "modelRollDeg",
+            "modelMoveEastM", "modelMoveNorthM", "modelMoveUpM")
         val coordCols = schemaColumns(13, "coordinates")
+        val keptCoordCols = coordCols.filterNot { it in droppedV19 }
+        assertEquals("every v19-dropped column exists at v13", 7, coordCols.count { it in droppedV19 })
         val modelCols = schemaColumns(13, "models")
         var coordsBefore = emptyList<String>()
         var modelsBefore = emptyList<String>()
@@ -310,15 +384,16 @@ class MigrationsRobolectricTest {
                     "VALUES ('d-crs-null','No CRS',40.0,-77.0,-0.0,9,'',0,'INTERNAL',NULL)"
             )
             db.insertBasicModel("m13")
-            coordsBefore = snapshot({ db.rawQuery(it, null) }, "coordinates", coordCols)
+            coordsBefore = snapshot({ db.rawQuery(it, null) }, "coordinates", keptCoordCols)
             modelsBefore = snapshot({ db.rawQuery(it, null) }, "models", modelCols)
         }
         assertEquals(4, coordsBefore.size)
 
         val room = openMigrated("from-13.db")
         val sql = room.openHelper.readableDatabase
-        assertEquals(17, sql.version)
-        assertEquals(coordsBefore, snapshot({ sql.query(it) }, "coordinates", coordCols))
+        assertEquals(19, sql.version)
+        // Every retained column is byte-identical; the seven scalar placement columns were dropped by v19.
+        assertEquals(coordsBefore, snapshot({ sql.query(it) }, "coordinates", keptCoordCols))
         assertEquals(modelsBefore, snapshot({ sql.query(it) }, "models", modelCols))
 
         // New columns: NULL on every row (no back-fill), nullable, no default.
@@ -337,7 +412,9 @@ class MigrationsRobolectricTest {
                     c.getInt(c.getColumnIndexOrThrow("notnull")) to c.getString(c.getColumnIndexOrThrow("dflt_value"))
             }
             for (col in v14ProvenanceColumns) assertEquals("$col nullable, no default", 0 to null, seen[col])
-            assertEquals(coordCols.size + v14ProvenanceColumns.size + 1, seen.size)
+            for (col in droppedV19) assertTrue("$col dropped by v19", col !in seen)
+            // v13 columns − 7 (v19 dropped) + 5 (v14 provenance) + 1 (v15 measurementSummaryJson) + 8 (v18 canonical).
+            assertEquals(coordCols.size - droppedV19.size + v14ProvenanceColumns.size + 1 + 8, seen.size)
         }
 
         // Room maps the migrated rows (schema validated) and unknown stays unknown.
@@ -371,6 +448,93 @@ class MigrationsRobolectricTest {
     @Test
     fun migrations_declareAContiguousChain() {
         val steps = allMigrations.map { it.startVersion to it.endVersion }
-        assertEquals((2 until 17).map { it to it + 1 }, steps)
+        assertEquals((2 until 19).map { it to it + 1 }, steps)
+    }
+
+    // ── v17 -> v18: freeze existing model placements into the canonical quaternion representation ──────
+
+    private fun SQLiteDatabase.insertModelWithDefaults(id: String) = execSQL(
+        "INSERT INTO models (id,name,fileName,filePath,fileSize,dateAdded,defaultScale,defaultYawDeg," +
+            "originOffsetXM,originOffsetYM,originOffsetZM) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        arrayOf<Any>(id, "Model $id", "$id.glb", "/models/$id.glb", 1_000L, 7L, 1.5, 10.0, 0.2, -0.1, 0.4),
+    )
+
+    /**
+     * §11: the migration must freeze every existing model-linked placement into the canonical
+     * representation so the model's physical position is preserved. We verify by reconstructing the
+     * renderer transform from the frozen quaternion columns and comparing both the full correction
+     * matrix and transformed model points against the legacy scalar placement — a point comparison, not
+     * a field comparison. A null-override row inherits the model defaults; a row with no model stays unset.
+     */
+    @Test
+    fun fromVersion17_freezesModelPlacements_preservingPhysicalPosition() = runBlocking {
+        createAt("from-17.db", 17) { db ->
+            db.insertModelWithDefaults("m1")
+            // Fully-overridden placement, non-default on every axis.
+            db.execSQL(
+                "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider,modelId," +
+                    "modelScale,modelYawDeg,modelPitchDeg,modelRollDeg,modelVerticalOffsetM," +
+                    "modelOriginOffsetXM,modelOriginOffsetYM,modelOriginOffsetZM,modelPlacementOrigin," +
+                    "modelMoveEastM,modelMoveNorthM,modelMoveUpM) VALUES " +
+                    "('placed','P',41.0,-76.0,10.0,100,'',0,'INTERNAL','m1',2.0,30.0,5.0,-8.0,0.15,1.25,-0.5,3.0,'BOTTOM_CENTER',1.2,-0.7,0.3)",
+            )
+            // Linked but no overrides → inherits the model defaults.
+            db.execSQL(
+                "INSERT INTO coordinates (id,name,latitude,longitude,altitude,timestamp,icon,color,provider,modelId) " +
+                    "VALUES ('inherit','I',42.0,-77.0,11.0,200,'',0,'INTERNAL','m1')",
+            )
+            // No model → placement left unset.
+            db.insertBasicCoordinate("nomodel", "ic_pin", 300L)
+        }
+        val room = openMigrated("from-17.db")
+        val dao = room.coordinateDao()
+        val model = room.modelDao().getModelById("m1")!!
+        assertEquals(19, room.openHelper.readableDatabase.version)
+
+        // A representative bounds (structure far from its origin exercises anchorPoint + nudge).
+        val bounds = ModelBounds.fromMinMax(43.56f, 132.13f, -72.29f, 52.74f, 137.16f, -64.15f)
+        val maxHalf = maxOf(bounds.size.x, bounds.size.y, bounds.size.z) / 2f
+        val probes = listOf(Vec3(44f, 133f, -70f), Vec3(50f, 136f, -66f), Vec3(48.1f, 134.7f, -68.2f))
+
+        for (id in listOf("placed", "inherit")) {
+            val e = dao.getById(id)!!
+            val canonical = CanonicalPlacement.fromColumns(
+                e.modelQuatW, e.modelQuatX, e.modelQuatY, e.modelQuatZ,
+                e.modelAdjScale, e.modelAdjEusXM, e.modelAdjEusYM, e.modelAdjEusZM,
+            ) ?: error("$id was not frozen into the canonical representation")
+            val resolved: ModelPlacement = ModelPlacement.resolve(e, model)
+            val expected = ResolvedModelTransform(bounds, resolved, 1f, maxHalf).correctionMatrix()
+            val actual = AuthoritativePlacement.fromCanonical(
+                canonical, bounds, 1f, resolved.placementOrigin,
+                Vec3(resolved.originOffsetXM, resolved.originOffsetYM, resolved.originOffsetZM),
+                resolved.verticalOffsetM, maxHalf,
+            ).rendererColumnMajor()
+            for (i in 0 until 16) {
+                val s = maxOf(1.0, kotlin.math.abs(expected[i].toDouble()))
+                assertTrue("$id matrix element $i: ${expected[i]} vs ${actual[i]}",
+                    kotlin.math.abs(expected[i].toDouble() - actual[i].toDouble()) / s <= 1e-3)
+            }
+            // Transformed model points coincide (the physical position is preserved).
+            for (p in probes) {
+                val ex = io.github.pennstatecs.geokit.ar.frame.ArFrames.transformPoint(expected, p.x.toDouble(), p.y.toDouble(), p.z.toDouble())
+                val ac = io.github.pennstatecs.geokit.ar.frame.ArFrames.transformPoint(actual, p.x.toDouble(), p.y.toDouble(), p.z.toDouble())
+                for (k in 0..2) assertEquals("$id point axis $k", ex[k], ac[k], 1e-3)
+            }
+        }
+
+        // The inherited row froze the model defaults (scale 1.5, yaw 10°), not the hard defaults.
+        val inherit = CanonicalPlacement.fromColumns(
+            dao.getById("inherit")!!.let { it.modelQuatW }, dao.getById("inherit")!!.modelQuatX,
+            dao.getById("inherit")!!.modelQuatY, dao.getById("inherit")!!.modelQuatZ,
+            dao.getById("inherit")!!.modelAdjScale, dao.getById("inherit")!!.modelAdjEusXM,
+            dao.getById("inherit")!!.modelAdjEusYM, dao.getById("inherit")!!.modelAdjEusZM,
+        )!!
+        assertEquals(1.5, inherit.scale, 1e-9)
+        val (yaw, pitch, roll) = inherit.displayEulerDeg()
+        assertEquals(10.0, yaw, 1e-6); assertEquals(0.0, pitch, 1e-6); assertEquals(0.0, roll, 1e-6)
+
+        // A coordinate with no model is left unset (null canonical columns).
+        val none = dao.getById("nomodel")!!
+        assertTrue(none.modelQuatW == null && none.modelAdjScale == null && none.modelAdjEusXM == null)
     }
 }

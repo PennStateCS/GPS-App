@@ -5,6 +5,9 @@ import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.model.FileType
 import app.surrealar.settings.model.*
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import app.surrealar.ui.openinar.placement.withCanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -34,12 +37,15 @@ class CoordinateScreenReferenceTest {
     @Test fun modelDefaultsAndOverridesUseRendererResolver() {
         val model=Model(id="m",name="Model",fileName="m.glb",filePath="m.glb",fileSize=0L,dateAdded=0L,
             fileType=FileType.MESH_MODEL,defaultScale=2.0,defaultYawDeg=15.0,originOffsetXM=1.0)
-        val placement=CoordinateModelPlacementDetails.resolve(c.copy(modelYawDeg=25.0,modelMoveEastM=.125,
-            modelPlacementOrigin="BOTTOM_CENTER"),model)
-        assertEquals(2f,placement.scale,0f)
-        assertEquals(25f,placement.yawDeg,0f)
+        // The adjustment (default scale 2, yaw-override 25, move east .125) is stored canonically; the
+        // origin preset and the model's default origin offset come from the retained metadata.
+        val point=c.copy(modelPlacementOrigin="BOTTOM_CENTER").withCanonicalPlacement(
+            CanonicalPlacement.fromResolved(ModelPlacement(scale=2f,yawDeg=25f,moveEastM=.125f)))
+        val placement=CoordinateModelPlacementDetails.resolve(point,model)
+        assertEquals(2f,placement.scale,1e-5f)
+        assertEquals(25f,placement.yawDeg,1e-3f)
         assertEquals(1f,placement.originOffsetXM,0f)
-        assertEquals(.125f,placement.moveEastM,0f)
+        assertEquals(.125f,placement.moveEastM,1e-5f)
         assertEquals("BOTTOM_CENTER",placement.placementOrigin.name)
     }
 }

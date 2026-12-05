@@ -48,16 +48,20 @@ class ProviderMappingTest {
     fun newFields_roundTripThroughMapper() {
         val c = coord("fused").copy(
             modelId = "m1", iconKey = null, renderEnabled = false,
-            createdAt = 111L, updatedAt = 222L, modelScale = 2.5,
-            modelYawDeg = 90.0, modelVerticalOffsetM = 1.5
+            createdAt = 111L, updatedAt = 222L, modelVerticalOffsetM = 1.5,
+            // Canonical placement columns (DB v19): a 45° yaw, scale 2.5, EUS east translation.
+            modelQuatW = 0.9238795325112867, modelQuatX = 0.0, modelQuatY = 0.3826834323650898, modelQuatZ = 0.0,
+            modelAdjScale = 2.5, modelAdjEusXM = 1.25, modelAdjEusYM = 0.0, modelAdjEusZM = 0.0,
         )
         val back = c.toEntity().toDomain()
         assertEquals("m1", back.modelId)
         assertEquals(false, back.renderEnabled)
         assertEquals(111L, back.createdAt)
         assertEquals(222L, back.updatedAt)
-        assertEquals(2.5, back.modelScale!!, 1e-9)
-        assertEquals(90.0, back.modelYawDeg!!, 1e-9)
+        assertEquals(2.5, back.modelAdjScale!!, 1e-9)
+        assertEquals(0.9238795325112867, back.modelQuatW!!, 1e-12)
+        assertEquals(0.3826834323650898, back.modelQuatY!!, 1e-12)
+        assertEquals(1.25, back.modelAdjEusXM!!, 1e-9)
         assertEquals(1.5, back.modelVerticalOffsetM!!, 1e-9)
     }
 

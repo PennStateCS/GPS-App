@@ -20,6 +20,14 @@ import org.json.JSONObject
  * `receiverFrame`, `coordinateEpoch`, `orthometricHeightSource`, `orthometricModel`. A [SCHEMA_VERSION] bump is
  * reserved for changes in the meaning of existing keys, so a backup with a higher version than this app knows is
  * rejected with a message ([schemaVersionOf]), never read as an older one.
+ *
+ * The DB v19 scalar-column drop keeps [SCHEMA_VERSION] = 1: the canonical placement keys (`modelQuat*`,
+ * `modelAdjScale`, `modelAdjEus*M`) are now the authority and the only placement keys exported; the
+ * superseded scalar keys (`modelScale`, `modelYawDeg`/`Pitch`/`Roll`, `modelMove*`) are no longer written
+ * but are still **read on import** to reconstruct the canonical adjustment for a pre-canonical backup
+ * ([jsonToCoord]). No existing key changed meaning, and dropped output keys stay compatible by contract,
+ * so old backups still import and backups this app writes still import into app builds that read the
+ * scalar keys.
  */
 object CoordinateBackup {
 
@@ -158,19 +166,24 @@ object CoordinateBackup {
         put("renderEnabled", c.renderEnabled)
         put("createdAt", c.createdAt)
         put("updatedAt", c.updatedAt)
-        // per-coordinate model placement
-        putN("modelScale", c.modelScale)
-        putN("modelYawDeg", c.modelYawDeg)
-        putN("modelPitchDeg", c.modelPitchDeg)
-        putN("modelRollDeg", c.modelRollDeg)
+        // Model-anchoring metadata (retained columns). The operator adjustment (scale/rotation/move) is
+        // the canonical placement below — the superseded scalar keys (modelScale/Yaw/Pitch/Roll/Move*)
+        // are no longer written (v19). They are still read on import from older backups (see jsonToCoord).
         putN("modelVerticalOffsetM", c.modelVerticalOffsetM)
         putN("modelOriginOffsetXM", c.modelOriginOffsetXM)
         putN("modelOriginOffsetYM", c.modelOriginOffsetYM)
         putN("modelOriginOffsetZM", c.modelOriginOffsetZM)
         putN("modelPlacementOrigin", c.modelPlacementOrigin)
-        putN("modelMoveEastM", c.modelMoveEastM)
-        putN("modelMoveNorthM", c.modelMoveNorthM)
-        putN("modelMoveUpM", c.modelMoveUpM)
+        // v18 canonical placement (authoritative; absent in older backups → reconstructed from the legacy
+        // scalar keys on import). Preserves the exact quaternion/scale/EUS-translation across a round-trip.
+        putN("modelQuatW", c.modelQuatW)
+        putN("modelQuatX", c.modelQuatX)
+        putN("modelQuatY", c.modelQuatY)
+        putN("modelQuatZ", c.modelQuatZ)
+        putN("modelAdjScale", c.modelAdjScale)
+        putN("modelAdjEusXM", c.modelAdjEusXM)
+        putN("modelAdjEusYM", c.modelAdjEusYM)
+        putN("modelAdjEusZM", c.modelAdjEusZM)
         // v14 provenance (optional keys; absent in older backups → null = unknown)
         putN("sourceFrame", c.sourceFrame)
         putN("receiverFrame", c.receiverFrame)
@@ -205,9 +218,23 @@ object CoordinateBackup {
         // A full backup without a coordinate list is damaged, not empty (an empty backup has "coordinates": []).
         val arr = root.optJSONArray("coordinates")
             ?: throw UnsupportedBackupException("This backup file has no coordinate list (damaged or not a SurReal backup). Nothing was changed.")
-        val backupModelIds = root.optJSONArray("models")?.let { arr ->
-            (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("id")?.takeIf { id -> id.isNotBlank() } }
-        }?.toHashSet() ?: hashSetOf()
+        // Model defaults from the backup's model list, used to reconstruct the canonical placement for a
+        // pre-canonical backup whose coordinate carries only legacy scalar overrides (jsonToCoord).
+        val modelDefaults = HashMap<String, BackupModelDefaults>()
+        root.optJSONArray("models")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val mo = arr.optJSONObject(i) ?: continue
+                val id = mo.optString("id").takeIf { it.isNotBlank() } ?: continue
+                modelDefaults[id] = BackupModelDefaults(
+                    defaultScale = mo.optDoubleN("defaultScale"),
+                    defaultYawDeg = mo.optDoubleN("defaultYawDeg"),
+                    originOffsetXM = mo.optDoubleN("originOffsetXM"),
+                    originOffsetYM = mo.optDoubleN("originOffsetYM"),
+                    originOffsetZM = mo.optDoubleN("originOffsetZM"),
+                )
+            }
+        }
+        val backupModelIds = modelDefaults.keys.toHashSet()
 
         val coordinates = mutableListOf<Coordinate>()
         val skipped = mutableListOf<String>()
@@ -229,7 +256,7 @@ object CoordinateBackup {
                     skipped += "'$label' (${o.optString("id").ifBlank { "#$i" }}): no altitude in backup"
                     continue
                 }
-                jsonToCoord(o)
+                jsonToCoord(o, modelDefaults)
             } catch (e: Exception) {
                 skipped += "entry #$i: malformed (${e.javaClass.simpleName})"
                 continue
@@ -279,12 +306,64 @@ object CoordinateBackup {
     /** A backup this app must not import (newer schema, damaged structure). The message is user-facing. */
     class UnsupportedBackupException(message: String) : IllegalArgumentException(message)
 
-    private fun jsonToCoord(o: JSONObject): Coordinate? {
+    /** Model defaults read from a backup's model list, for reconstructing legacy scalar placements. */
+    private data class BackupModelDefaults(
+        val defaultScale: Double?, val defaultYawDeg: Double?,
+        val originOffsetXM: Double?, val originOffsetYM: Double?, val originOffsetZM: Double?,
+    )
+
+    private fun jsonToCoord(o: JSONObject, modelDefaults: Map<String, BackupModelDefaults>): Coordinate? {
         val id = o.optString("id").takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString()
         val name = o.optString("name", id)
         val lat = o.optDoubleN("latitude") ?: return null
         val lon = o.optDoubleN("longitude") ?: return null
         val ts = o.optLongN("timestamp") ?: System.currentTimeMillis()
+        val modelId = o.optStringN("modelId")
+        // Retained anchoring metadata.
+        val verticalOffset = o.optDoubleN("modelVerticalOffsetM")
+        val originOffsetX = o.optDoubleN("modelOriginOffsetXM")
+        val originOffsetY = o.optDoubleN("modelOriginOffsetYM")
+        val originOffsetZ = o.optDoubleN("modelOriginOffsetZM")
+        val placementOrigin = o.optStringN("modelPlacementOrigin")
+        // Canonical placement columns (authoritative). An invalid stored quaternion/scale is caught by
+        // readColumns at render/validation time and surfaced, never silently reinterpreted (§9).
+        var quatW = o.optDoubleN("modelQuatW"); var quatX = o.optDoubleN("modelQuatX")
+        var quatY = o.optDoubleN("modelQuatY"); var quatZ = o.optDoubleN("modelQuatZ")
+        var adjScale = o.optDoubleN("modelAdjScale")
+        var eusX = o.optDoubleN("modelAdjEusXM"); var eusY = o.optDoubleN("modelAdjEusYM"); var eusZ = o.optDoubleN("modelAdjEusZM")
+        val canonicalPresent = listOf(quatW, quatX, quatY, quatZ, adjScale, eusX, eusY, eusZ).any { it != null }
+        if (!canonicalPresent) {
+            // Pre-canonical backup: the superseded scalar keys are import-only (§8, backup restoration).
+            // Reconstruct the canonical adjustment from an explicit override so no model placement is
+            // lost; a model-linked coordinate with no override is left unset and inherits the model
+            // default at render time (ResolvedPlacement.resolve), so the result is identical.
+            val legacyScale = o.optDoubleN("modelScale")
+            val legacyYaw = o.optDoubleN("modelYawDeg")
+            val legacyPitch = o.optDoubleN("modelPitchDeg")
+            val legacyRoll = o.optDoubleN("modelRollDeg")
+            val legacyMoveE = o.optDoubleN("modelMoveEastM")
+            val legacyMoveN = o.optDoubleN("modelMoveNorthM")
+            val legacyMoveU = o.optDoubleN("modelMoveUpM")
+            val hasOverride = listOf(legacyScale, legacyYaw, legacyPitch, legacyRoll, legacyMoveE, legacyMoveN, legacyMoveU).any { it != null }
+            if (hasOverride && modelId != null) {
+                val d = modelDefaults[modelId]
+                val resolved = io.github.pennstatecs.geokit.ar.model.PlacementResolution.resolve(
+                    scale = legacyScale, defaultScale = d?.defaultScale,
+                    yawDeg = legacyYaw, defaultYawDeg = d?.defaultYawDeg,
+                    pitchDeg = legacyPitch, rollDeg = legacyRoll,
+                    verticalOffsetM = verticalOffset,
+                    originOffsetXM = originOffsetX, originOffsetYM = originOffsetY, originOffsetZM = originOffsetZ,
+                    defaultOriginOffsetXM = d?.originOffsetXM, defaultOriginOffsetYM = d?.originOffsetYM, defaultOriginOffsetZM = d?.originOffsetZM,
+                    placementOrigin = placementOrigin,
+                    moveEastM = legacyMoveE, moveNorthM = legacyMoveN, moveUpM = legacyMoveU,
+                )
+                runCatching { app.surrealar.ui.openinar.placement.CanonicalPlacement.fromResolved(resolved).toColumns() }
+                    .getOrNull()?.let { k ->
+                        quatW = k.quatW; quatX = k.quatX; quatY = k.quatY; quatZ = k.quatZ
+                        adjScale = k.scale; eusX = k.eastUpSouthXM; eusY = k.eastUpSouthYM; eusZ = k.eastUpSouthZM
+                    }
+            }
+        }
         return Coordinate(
             id = id,
             name = name,
@@ -328,23 +407,16 @@ object CoordinateBackup {
             stdAltM = o.optDoubleN("stdAltM"),
             sourceDevice = o.optStringN("sourceDevice"),
             appVersion = o.optStringN("appVersion"),
-            modelId = o.optStringN("modelId"),
+            modelId = modelId,
             iconKey = o.optStringN("iconKey"),
             renderEnabled = o.optBooleanN("renderEnabled") ?: true,
             createdAt = o.optLongN("createdAt") ?: ts,
             updatedAt = o.optLongN("updatedAt") ?: ts,
-            modelScale = o.optDoubleN("modelScale"),
-            modelYawDeg = o.optDoubleN("modelYawDeg"),
-            modelPitchDeg = o.optDoubleN("modelPitchDeg"),
-            modelRollDeg = o.optDoubleN("modelRollDeg"),
-            modelVerticalOffsetM = o.optDoubleN("modelVerticalOffsetM"),
-            modelOriginOffsetXM = o.optDoubleN("modelOriginOffsetXM"),
-            modelOriginOffsetYM = o.optDoubleN("modelOriginOffsetYM"),
-            modelOriginOffsetZM = o.optDoubleN("modelOriginOffsetZM"),
-            modelPlacementOrigin = o.optStringN("modelPlacementOrigin"),
-            modelMoveEastM = o.optDoubleN("modelMoveEastM"),
-            modelMoveNorthM = o.optDoubleN("modelMoveNorthM"),
-            modelMoveUpM = o.optDoubleN("modelMoveUpM"),
+            modelVerticalOffsetM = verticalOffset,
+            modelOriginOffsetXM = originOffsetX,
+            modelOriginOffsetYM = originOffsetY,
+            modelOriginOffsetZM = originOffsetZ,
+            modelPlacementOrigin = placementOrigin,
             // v14 provenance: absent (older backup) or null → unknown. Never inferred on import.
             sourceFrame = o.optStringN("sourceFrame"),
             receiverFrame = o.optStringN("receiverFrame"),
@@ -355,6 +427,16 @@ object CoordinateBackup {
             orthometricModel = o.optStringN("orthometricModel"),
             measurementSummaryJson = app.surrealar.domain.model.MeasurementSummaryCodec.validated(
                 o.optStringN("measurementSummaryJson"),o.optIntN("averagedSamples")),
+            // v18 canonical placement (authoritative): the stored columns, or — for a pre-canonical
+            // backup carrying only legacy scalar overrides — the adjustment reconstructed from them above.
+            modelQuatW = quatW,
+            modelQuatX = quatX,
+            modelQuatY = quatY,
+            modelQuatZ = quatZ,
+            modelAdjScale = adjScale,
+            modelAdjEusXM = eusX,
+            modelAdjEusYM = eusY,
+            modelAdjEusZM = eusZ,
         )
     }
 }
