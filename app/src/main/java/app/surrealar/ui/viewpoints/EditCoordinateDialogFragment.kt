@@ -25,6 +25,7 @@ import app.surrealar.domain.model.EmbeddedModelLocation
 import app.surrealar.domain.model.Model
 import app.surrealar.domain.model.ModelLocationConfidence
 import app.surrealar.ui.models.ModelPickerActivity
+import app.surrealar.ui.openinar.placement.withCanonicalFromScalars
 import app.surrealar.util.GlbGeoreferenceDetector
 import io.github.pennstatecs.geokit.projection.Utm
 import com.google.android.material.button.MaterialButton
@@ -258,7 +259,11 @@ class EditCoordinateDialogFragment(
                     } else {
                         base
                     }
-                    onCoordinateEdited(updated)
+                    // B5: the edited scalar pose (or cleared placement when unlinked) is made
+                    // authoritative by freezing it into the canonical columns the renderer reads;
+                    // a stale canonical quaternion from a previous pose must not win.
+                    val linkedModel = linkedModelId?.let { id -> dbModels.firstOrNull { it.id == id } }
+                    onCoordinateEdited(updated.withCanonicalFromScalars(linkedModel))
                 }
             }
             .setNegativeButton("Cancel", null)

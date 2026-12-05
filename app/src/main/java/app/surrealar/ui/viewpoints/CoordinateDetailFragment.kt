@@ -46,6 +46,8 @@ import app.surrealar.domain.model.ModelLocationConfidence
 import app.surrealar.ui.map.MapThemeHelper
 import app.surrealar.ui.models.ModelPickerActivity
 import app.surrealar.ui.models.ModelViewerActivity
+import app.surrealar.ui.openinar.placement.withCanonicalFromScalars
+import app.surrealar.ui.openinar.placement.withPlacementCleared
 import app.surrealar.util.DiagnosticsLogger
 import app.surrealar.util.GlbGeoreferenceDetector
 import io.github.pennstatecs.geokit.projection.Utm
@@ -1196,7 +1198,7 @@ class CoordinateDetailFragment : Fragment() {
 
     private fun linkModel(modelId: String, embedded: EmbeddedModelLocation?, useModelLocation: Boolean) {
         val coord = lastCoordinate ?: return
-        val updated = if (useModelLocation && embedded != null) {
+        val linked = if (useModelLocation && embedded != null) {
             val lat = embedded.latitude
             val lon = embedded.longitude
             val alt = embedded.altitudeMeters ?: coord.altitude
@@ -1220,14 +1222,22 @@ class CoordinateDetailFragment : Fragment() {
                 updatedAt = System.currentTimeMillis()
             )
         }
-        viewModel.updateCoordinate(updated) { result ->
-            result.userMessage?.let { showSnackbar(it); return@updateCoordinate }
-            if (view == null) return@updateCoordinate
-            lastCoordinate = updated
-            bindCoordinate(updated)
-            DiagnosticsLogger.i(DiagTags.MODEL, "Model linked to coordinate modelId=$modelId coordinateId=${updated.id} " +
-                "useModelLocation=$useModelLocation")
-            showSnackbar(if (useModelLocation) "Model linked · coordinate moved to model location" else "Model linked")
+        // B5 §13: freeze the model's current default pose into the coordinate's canonical columns at
+        // assignment, so the placed model keeps that pose even if the shared model default is later
+        // edited. Without this the just-linked row has no canonical placement and would track the
+        // live default.
+        viewLifecycleOwner.lifecycleScope.launch {
+            val model = modelRepository.getModelById(modelId)
+            val updated = linked.withCanonicalFromScalars(model)
+            viewModel.updateCoordinate(updated) { result ->
+                result.userMessage?.let { showSnackbar(it); return@updateCoordinate }
+                if (view == null) return@updateCoordinate
+                lastCoordinate = updated
+                bindCoordinate(updated)
+                DiagnosticsLogger.i(DiagTags.MODEL, "Model linked to coordinate modelId=$modelId coordinateId=${updated.id} " +
+                    "useModelLocation=$useModelLocation")
+                showSnackbar(if (useModelLocation) "Model linked · coordinate moved to model location" else "Model linked")
+            }
         }
     }
 
@@ -1244,14 +1254,11 @@ class CoordinateDetailFragment : Fragment() {
 
     private fun removeLink() {
         val coord = lastCoordinate ?: return
-        // Clearing the model link also clears every per-coordinate placement override so a future
-        // re-link starts from the model's defaults rather than stale values.
-        val updated = coord.copy(
+        // Clearing the model link also clears every per-coordinate placement override — the scalar
+        // fields and the canonical columns (B5) — so a future re-link starts from the model's defaults
+        // rather than stale values.
+        val updated = coord.withPlacementCleared().copy(
             icon = "", modelId = null, iconKey = null, updatedAt = System.currentTimeMillis(),
-            modelScale = null, modelYawDeg = null, modelPitchDeg = null, modelRollDeg = null,
-            modelVerticalOffsetM = null,
-            modelOriginOffsetXM = null, modelOriginOffsetYM = null, modelOriginOffsetZM = null,
-            modelMoveEastM = null, modelMoveNorthM = null, modelMoveUpM = null,
         )
         val priorModelId = coord.modelId
         viewModel.updateCoordinate(updated) { result ->

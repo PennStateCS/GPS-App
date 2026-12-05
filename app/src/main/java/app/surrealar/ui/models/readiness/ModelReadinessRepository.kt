@@ -5,6 +5,7 @@ import app.surrealar.domain.model.Model
 import app.surrealar.domain.model.linkedModelId
 import app.surrealar.domain.repository.CoordinateRepository
 import app.surrealar.domain.repository.ModelRepository
+import app.surrealar.ui.openinar.placement.withCanonicalFromScalars
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -108,11 +109,20 @@ class ModelReadinessRepository internal constructor(
         val changed = mutableListOf<String>()
         for (c in targets) {
             val updated = when (check.fixAction) {
+                // Origin preset and vertical offset are anchoring metadata resolved at render time, not
+                // part of the canonical placement, so these fixes leave the canonical columns untouched.
                 FixAction.USE_BOTTOM_CENTER -> c.copy(modelPlacementOrigin = BOTTOM_CENTER)
                 FixAction.SET_VERTICAL_OFFSET -> check.fixValue?.let { c.copy(modelVerticalOffsetM = it) }
-                FixAction.ROTATE_UP_AXIS -> c.copy(
-                    modelPitchDeg = if (c.modelPitchDeg == UPRIGHT_PITCH_DEG) 0.0 else UPRIGHT_PITCH_DEG,
-                )
+                // Pitch is part of the canonical rotation: after toggling it, refreeze the canonical
+                // columns the renderer reads from the rotated scalar pose (B5). If the model row is gone
+                // the rotated scalars stand on their own.
+                FixAction.ROTATE_UP_AXIS -> {
+                    val rotated = c.copy(
+                        modelPitchDeg = if (c.modelPitchDeg == UPRIGHT_PITCH_DEG) 0.0 else UPRIGHT_PITCH_DEG,
+                    )
+                    val model = c.linkedModelId?.let { models.getModelById(it) }
+                    if (model != null) rotated.withCanonicalFromScalars(model) else rotated
+                }
                 FixAction.NONE, FixAction.LINK_POINT -> null
             } ?: continue
             coordinates.update(updated.copy(updatedAt = now))
