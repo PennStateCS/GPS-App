@@ -191,4 +191,53 @@ class CanonicalPlacementTest {
         runCatching { CanonicalPlacement.of(r, -1.0, Vector3.ZERO) }.let { assertTrue(it.isFailure) }
         runCatching { CanonicalPlacement.of(r, Double.POSITIVE_INFINITY, Vector3.ZERO) }.let { assertTrue(it.isFailure) }
     }
+
+    // ── §9: readColumns distinguishes absent / incomplete / invalid / present ──────────────────────
+
+    @Test
+    fun readColumns_distinguishesAbsentIncompleteInvalidPresent() {
+        // Absent: none of the eight columns set (never written → inherit the model default).
+        assertTrue(CanonicalPlacement.readColumns(null, null, null, null, null, null, null, null)
+            is CanonicalPlacement.ColumnState.Absent)
+        // Incomplete: a torn write — some set, some null. Counts the present columns.
+        val inc = CanonicalPlacement.readColumns(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, null)
+        assertTrue(inc is CanonicalPlacement.ColumnState.Incomplete)
+        assertEquals(7, (inc as CanonicalPlacement.ColumnState.Incomplete).presentCount)
+        // Invalid: all set but not a usable similarity — zero-norm quaternion, non-positive scale,
+        // non-finite translation. None may become a valid-looking placement.
+        assertTrue(CanonicalPlacement.readColumns(0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)
+            is CanonicalPlacement.ColumnState.Invalid)
+        assertTrue(CanonicalPlacement.readColumns(1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0)
+            is CanonicalPlacement.ColumnState.Invalid)
+        assertTrue(CanonicalPlacement.readColumns(1.0, 0.0, 0.0, 0.0, 1.0, Double.NaN, 0.0, 0.0)
+            is CanonicalPlacement.ColumnState.Invalid)
+        // Present: a valid similarity.
+        val pres = CanonicalPlacement.readColumns(1.0, 0.0, 0.0, 0.0, 1.25, 0.1, -0.75, -0.2)
+        assertTrue(pres is CanonicalPlacement.ColumnState.Present)
+        assertEquals(1.25, (pres as CanonicalPlacement.ColumnState.Present).placement.scale, 0.0)
+    }
+
+    // ── §8: canonical precision — repeated small moves and near-gimbal-lock ────────────────────────
+
+    @Test
+    fun applyMove_repeatedMillimetreMoves_accumulateExactly() {
+        // 100 successive 1 mm east steps equal one 100 mm move: the EUS translation accumulates in Double
+        // without the drift a Float scalar `moveEastM += …` would show.
+        var acc = CanonicalPlacement.IDENTITY
+        repeat(100) { acc = acc.applyMove(ModelMove(eastM = 0.001f)) }
+        // The step is a Float, so its own value is 0.001f.toDouble(); the invariant is that 100 of them
+        // accumulate in Double with no rounding beyond that single input quantization — i.e. exactly the
+        // Double sum, not a Float running total (which would drift off by ~1e-7 after 100 adds).
+        assertEquals(100.0 * 0.001f.toDouble(), acc.translation.x, 1e-12)
+        assertEquals(0.1, acc.translation.x, 1e-6)
+    }
+
+    @Test
+    fun nearGimbalLock_pitch90_composesProperRotation() {
+        // Pitch 90° is the Euler Y-X-Z gimbal-lock seam. Composing a yaw step keeps a proper unit
+        // quaternion (Ry(45)·Ry(30)·Rx(90) = Ry(75)·Rx(90)); no NaN from any Euler detour.
+        val p = CanonicalPlacement.fromResolved(ModelPlacement(yawDeg = 30f, pitchDeg = 90f))
+        val moved = p.applyMove(ModelMove(yawDeg = 45f))
+        assertTrue(moved.rotation.isClose(AuthoritativePlacement.fromDisplayEulerDeg(75.0, 90.0, 0.0), 1e-9))
+    }
 }

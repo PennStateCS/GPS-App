@@ -3361,6 +3361,37 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
     private fun effectivePlacement(item: CoordWithModel): ModelPlacement =
         moveSession.effectivePlacement(item.coordinate.id, item.placement, item.coordinate.updatedAt)
 
+    /**
+     * The authoritative render-path placement the renderer draws: the row's canonical placement with the
+     * net operator move (pending saves + session move) composed onto it (Milestone B5). The quaternion
+     * stays authoritative; no Euler round-trip. Mirrors [effectivePlacement].
+     */
+    private fun effectiveResolved(item: CoordWithModel): app.surrealar.ui.openinar.placement.ResolvedPlacement =
+        item.resolved.withMove(moveSession.netMove(item.coordinate.id, item.coordinate.updatedAt))
+
+    /**
+     * The [app.surrealar.ui.openinar.placement.ResolvedPlacement] matching an effective scalar [placement]
+     * that was derived from this [item]'s stored placement by operator moves only (east/north/up/yaw —
+     * gestures and the yaw+translation registration preview). The move delta is recovered and composed
+     * onto the authoritative canonical base, so the rendered matrix never goes through Euler.
+     */
+    private fun resolvedOf(item: CoordWithModel, placement: ModelPlacement): app.surrealar.ui.openinar.placement.ResolvedPlacement =
+        item.resolved.withMove(io.github.pennstatecs.geokit.ar.model.ModelMove(
+            eastM = placement.moveEastM - item.placement.moveEastM,
+            northM = placement.moveNorthM - item.placement.moveNorthM,
+            upM = placement.moveUpM - item.placement.moveUpM,
+            yawDeg = placement.yawDeg - item.placement.yawDeg,
+        ))
+
+    /**
+     * The render placement for an effective scalar [placement] under coordinate [id]: via [resolvedOf]
+     * when the model is still linked, else a transient display conversion (the model is gone, so nothing
+     * is drawn) — the one place a scalar placement is turned back into canonical, for a corner case only.
+     */
+    private fun resolvedFor(id: String, placement: ModelPlacement): app.surrealar.ui.openinar.placement.ResolvedPlacement =
+        moveItem(id)?.let { resolvedOf(it, placement) }
+            ?: app.surrealar.ui.openinar.placement.ResolvedPlacement.fromDisplay(placement)
+
     private fun moveItem(id: String): CoordWithModel? =
         geoItems.firstOrNull { it.coordWithModel.coordinate.id == id }?.coordWithModel?.takeIf { it.modelFilePath != null }
 
@@ -4425,8 +4456,9 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 precisionMove.constrained(proposal.original,proposal.candidate) == proposal.candidate
         }
         fun render(correct: Boolean) {
-            previewRenderedPlacement = if (correct) proposal.candidatePlacement else proposal.originalPlacement
-            filamentRenderer?.updatePlacement(id,requireNotNull(previewRenderedPlacement))
+            val p = if (correct) proposal.candidatePlacement else proposal.originalPlacement
+            previewRenderedPlacement = p
+            filamentRenderer?.updatePlacement(id, p, resolvedFor(id, p))
         }
         if (!current()) { showMoveMessage("Registration inputs changed; recalculate"); return }
         val warningText = if (warnings.isEmpty()) "" else "\n" + warnings.joinToString("\n")
@@ -4445,8 +4477,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 // Fall back to the proposal's own snapshot: moveItem returns null once the
                 // coordinate loses its model link, and skipping the restore would leave the
                 // renderer sitting at the candidate placement.
-                if (!applied) filamentRenderer?.updatePlacement(id,
-                    moveItem(id)?.let { effectivePlacement(it) } ?: proposal.originalPlacement)
+                if (!applied) {
+                    val p = moveItem(id)?.let { effectivePlacement(it) } ?: proposal.originalPlacement
+                    filamentRenderer?.updatePlacement(id, p, resolvedFor(id, p))
+                }
             }
         }
         previewCleanup = cleanup
@@ -5053,7 +5087,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if(restore) precisionMove.start() else precisionMove.finishGesture(after)
         validController?.let { checkpointRegistrationDraft(id,it,includePlacement=true) }
         leaveMoveMode()
-        if (restore) moveItem(id)?.let { filamentRenderer?.updatePlacement(id, effectivePlacement(it)) }
+        if (restore) moveItem(id)?.let { filamentRenderer?.updatePlacement(id, effectivePlacement(it), effectiveResolved(it)) }
         DiagnosticsLogger.i(DIAG, "AR model move ended coordinateId=$id reason=$reason moved=${!move.isZero} " +
             "sessionOnly=${!after.isZero}")
     }
@@ -5143,7 +5177,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                 } else null
                 leaveMoveMode()
                 // The move is now a pending save: the model stays where it is on screen.
-                item?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it)) }
+                item?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it), effectiveResolved(it)) }
                 // A twist is added to the point's own yaw; this is the yaw used when it has none.
                 val fallbackYaw = item?.placement?.yawDeg ?: 0f
                 val provenance = MoveSaveProvenance(lastArQualityGood, lastGeoHAccM, lastGeoYawAccDeg, lastPlacedByTimeout)
@@ -5164,7 +5198,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                             return@saveJournaledMove
                         }
                         moveSession.saveFailed(req.id, req.token)
-                        moveItem(req.id)?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it)) }
+                        moveItem(req.id)?.let { filamentRenderer?.updatePlacement(req.id, effectivePlacement(it), effectiveResolved(it)) }
                         if (req.id == moveTargetId) updateMovePanel()
                         showMoveMessage("Not saved (${err.message ?: err.javaClass.simpleName}): kept for this session")
                     }
@@ -5190,7 +5224,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
         if(id==moveTargetId && !precisionMove.gestureInProgress && !moveSession.hasPendingSave(id)) surveyReferences?.let { controller ->
             if(currentControlSession(id,controller)) checkpointRegistrationDraft(id,controller)
         }
-        moveItem(id)?.let { filamentRenderer?.updatePlacement(id, effectivePlacement(it)) }
+        moveItem(id)?.let { filamentRenderer?.updatePlacement(id, effectivePlacement(it), effectiveResolved(it)) }
         if (id == moveTargetId) updateMovePanel()
     }
 
@@ -5575,7 +5609,7 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
             // (names, placement, updatedAt…) is already published; a placement edit (scale, rotation,
             // origin, offsets) still has to reach the rendered model.
             items.forEach { item ->
-                if (item.modelFilePath != null) filamentRenderer?.updatePlacement(item.coordinate.id, effectivePlacement(item))
+                if (item.modelFilePath != null) filamentRenderer?.updatePlacement(item.coordinate.id, effectivePlacement(item), effectiveResolved(item))
             }
             return   // nothing else changed — avoid spurious anchor rebuild
         }
@@ -5644,9 +5678,10 @@ class OpenInARFragment : Fragment(), GLSurfaceView.Renderer {
                         // all makes toggling a model on instant (no reload) with no anchor rebuild.
                         ArSessionDiagnostics.recordModel(coord.id, coord.name, item.modelId, basename,
                             exists, sizeBytes, ArSessionDiagnostics.ModelStatus.QUEUED)
-                        filamentRenderer?.preload(coord.id, path, scope,
+                        val preloadPlacement =
                             if (coord.id == moveTargetId) previewRenderedPlacement ?: effectivePlacement(item)
-                            else effectivePlacement(item))
+                            else effectivePlacement(item)
+                        filamentRenderer?.preload(coord.id, path, scope, preloadPlacement, resolvedOf(item, preloadPlacement))
                     }
                 }
             }

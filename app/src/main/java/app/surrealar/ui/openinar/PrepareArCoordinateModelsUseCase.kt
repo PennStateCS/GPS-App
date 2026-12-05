@@ -3,6 +3,7 @@ package app.surrealar.ui.openinar
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.ModelEntity
 import app.surrealar.domain.model.CoordinateModelLink
+import app.surrealar.ui.openinar.placement.ResolvedPlacement
 import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import javax.inject.Inject
 
@@ -32,6 +33,7 @@ class PrepareArCoordinateModelsUseCase @Inject constructor() {
                 modelId = modelId,
                 modelFilePath = model?.filePath,
                 placement = ModelPlacement.resolve(entity, model),
+                resolved = ResolvedPlacement.resolve(entity, model),
             )
         }
     }

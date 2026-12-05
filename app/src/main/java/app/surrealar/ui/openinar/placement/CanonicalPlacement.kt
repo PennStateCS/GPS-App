@@ -107,6 +107,26 @@ class CanonicalPlacement private constructor(
         val eastUpSouthXM: Double, val eastUpSouthYM: Double, val eastUpSouthZM: Double,
     )
 
+    /**
+     * The outcome of reading a row's eight durable placement columns (Milestone B5, §9). The states are
+     * kept distinct so an invalid or torn record can never silently masquerade as an unwritten one and
+     * fall through to a made-up placement:
+     *  - [Present] — all eight columns are set and describe a valid similarity (the live placement);
+     *  - [Absent] — none is set: the placement was never written, so the caller inherits the model
+     *    default (an intentionally-unassigned placement, not an error);
+     *  - [Incomplete] — some are set and some are not: a partial/torn write, which is a data-integrity
+     *    fault and must be surfaced, never resolved to a placement;
+     *  - [Invalid] — all are set but the stored transform is not a usable similarity (non-finite or
+     *    zero-norm quaternion, non-positive or non-finite scale, non-finite translation), likewise a
+     *    fault to surface, never silently reinterpreted.
+     */
+    sealed interface ColumnState {
+        data class Present(val placement: CanonicalPlacement) : ColumnState
+        object Absent : ColumnState
+        data class Incomplete(val presentCount: Int) : ColumnState
+        data class Invalid(val reason: String) : ColumnState
+    }
+
     companion object {
         /** The no-op placement: identity rotation, unit scale, no translation. */
         val IDENTITY: CanonicalPlacement = CanonicalPlacement(Rotation3.IDENTITY, 1.0, Vector3.ZERO)
@@ -140,25 +160,42 @@ class CanonicalPlacement private constructor(
         }
 
         /**
-         * Load and validate the durable fields. Returns null when any field is absent (the placement was
-         * never written — the caller inherits the model default) or when the stored transformation is
-         * invalid (non-finite, zero-norm quaternion, non-positive scale), so an invalid record can never
-         * become live state.
+         * Read and classify the durable fields into a [ColumnState] (Milestone B5, §9) — the single
+         * place the eight columns are validated. [Rotation3] already rejects a non-finite or zero-norm
+         * quaternion and [of] a non-positive/non-finite scale or non-finite translation, so a thrown
+         * message is the invalidity reason; nothing here re-implements quaternion or matrix maths.
+         */
+        fun readColumns(
+            quatW: Double?, quatX: Double?, quatY: Double?, quatZ: Double?,
+            scale: Double?,
+            eastUpSouthXM: Double?, eastUpSouthYM: Double?, eastUpSouthZM: Double?,
+        ): ColumnState {
+            val fields = listOf(quatW, quatX, quatY, quatZ, scale, eastUpSouthXM, eastUpSouthYM, eastUpSouthZM)
+            val present = fields.count { it != null }
+            if (present == 0) return ColumnState.Absent
+            if (present < fields.size) return ColumnState.Incomplete(present)
+            return runCatching {
+                val rotation = Rotation3.fromQuaternion(quatW!!, quatX!!, quatY!!, quatZ!!)
+                of(rotation, scale!!, Vector3(eastUpSouthXM!!, eastUpSouthYM!!, eastUpSouthZM!!))
+            }.fold(
+                onSuccess = { ColumnState.Present(it) },
+                onFailure = { ColumnState.Invalid(it.message ?: "invalid canonical transform") },
+            )
+        }
+
+        /**
+         * The valid placement held by the eight fields, or null for any non-[ColumnState.Present] state
+         * (absent, incomplete or invalid). Use this only where "fall back to deriving the placement" is
+         * the correct response to a missing record — the one-time migration freeze and the first-save
+         * base reconstruction. The runtime read path uses [readColumns] so a torn or corrupt record is
+         * surfaced rather than silently reinterpreted.
          */
         fun fromColumns(
             quatW: Double?, quatX: Double?, quatY: Double?, quatZ: Double?,
             scale: Double?,
             eastUpSouthXM: Double?, eastUpSouthYM: Double?, eastUpSouthZM: Double?,
-        ): CanonicalPlacement? {
-            if (quatW == null || quatX == null || quatY == null || quatZ == null || scale == null ||
-                eastUpSouthXM == null || eastUpSouthYM == null || eastUpSouthZM == null
-            ) {
-                return null
-            }
-            return runCatching {
-                val rotation = Rotation3.fromQuaternion(quatW, quatX, quatY, quatZ)
-                of(rotation, scale, Vector3(eastUpSouthXM, eastUpSouthYM, eastUpSouthZM))
-            }.getOrNull()
-        }
+        ): CanonicalPlacement? =
+            (readColumns(quatW, quatX, quatY, quatZ, scale, eastUpSouthXM, eastUpSouthYM, eastUpSouthZM)
+                as? ColumnState.Present)?.placement
     }
 }

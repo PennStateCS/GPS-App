@@ -80,8 +80,18 @@ data class CoordWithModel(
     val coordinate: CoordinateEntity,
     val modelId: String?,
     val modelFilePath: String?,
-    /** Resolved AR placement (per-coordinate override → model default → identity). */
+    /**
+     * Resolved AR placement as the scalar operator-input/gesture view (per-coordinate override → model
+     * default → identity). Non-authoritative: the AR screen keeps it for gesture state, change
+     * detection and display; the render transform comes from [resolved].
+     */
     val placement: ModelPlacement = ModelPlacement(),
+    /**
+     * The authoritative render-path placement (Milestone B5): the double-precision [CanonicalPlacement]
+     * plus anchoring metadata. The renderer builds its correction matrix from this, not from [placement].
+     */
+    val resolved: app.surrealar.ui.openinar.placement.ResolvedPlacement =
+        app.surrealar.ui.openinar.placement.ResolvedPlacement.IDENTITY,
     val plottedPosition: io.github.pennstatecs.geokit.ellipsoid.GeodeticPosition = app.surrealar.coords.StoredDatum.plot(coordinate)
 )
 

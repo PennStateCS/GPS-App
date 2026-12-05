@@ -181,22 +181,39 @@ class MoveSessionController(private val testCubeId: String) {
     }
 
     /**
-     * The point's saved placement: the database's [dbPlacement] plus saves it doesn't show yet. A save
-     * is shown once the row's [dbUpdatedAtMs] reaches the updatedAt it wrote (or its start time, if
-     * the database emitted before the save reported back; one save per point is in flight at a time).
-     * A save that hasn't reported back stays listed, so a late failure can still return it to the session.
+     * The move made by saves the database does not show yet (relative to the row's placement): a save is
+     * dropped once the row's [dbUpdatedAtMs] reaches the updatedAt it wrote (or its start time, if the
+     * database emitted before the save reported back; one save per point is in flight at a time). A save
+     * that hasn't reported back stays listed, so a late failure can still return it to the session. This
+     * is the single source of the pending fold shared by [basePlacement] and [netMove].
      */
-    fun basePlacement(id: String, dbPlacement: ModelPlacement, dbUpdatedAtMs: Long): ModelPlacement {
-        val list = pending[id] ?: return dbPlacement
+    private fun pendingMove(id: String, dbUpdatedAtMs: Long): ModelMove {
+        val list = pending[id] ?: return ModelMove()
         list.removeAll { s -> s.savedUpdatedAtMs?.let { dbUpdatedAtMs >= it } == true }
-        if (list.isEmpty()) { pending.remove(id); return dbPlacement }
+        if (list.isEmpty()) { pending.remove(id); return ModelMove() }
         return list.filter { dbUpdatedAtMs < (it.savedUpdatedAtMs ?: it.startedAtMs) }
-            .fold(dbPlacement) { p, s -> p + s.move }
+            .fold(ModelMove()) { m, s -> m + s.move }
     }
+
+    /**
+     * The point's saved placement: the database's [dbPlacement] plus saves it doesn't show yet (see
+     * [pendingMove]). `ModelPlacement + ModelMove` adds the shift and yaw per axis, so folding the summed
+     * [pendingMove] is identical to folding each save in turn.
+     */
+    fun basePlacement(id: String, dbPlacement: ModelPlacement, dbUpdatedAtMs: Long): ModelPlacement =
+        dbPlacement + pendingMove(id, dbUpdatedAtMs)
 
     /** What the renderer shows: the saved placement plus this session's move. */
     fun effectivePlacement(id: String, dbPlacement: ModelPlacement, dbUpdatedAtMs: Long): ModelPlacement =
         basePlacement(id, dbPlacement, dbUpdatedAtMs) + sessionMove(id)
+
+    /**
+     * The net operator move on top of the row's stored placement — pending-but-unshown saves plus this
+     * session's move — for composing onto the authoritative [app.surrealar.ui.openinar.placement.CanonicalPlacement]
+     * (`ResolvedPlacement.withMove`) on the render path (Milestone B5). Mirrors [effectivePlacement]: the
+     * effective canonical is the row's canonical with this move applied, matching `dbPlacement + this`.
+     */
+    fun netMove(id: String, dbUpdatedAtMs: Long): ModelMove = pendingMove(id, dbUpdatedAtMs) + sessionMove(id)
 
     private fun finish() {
         targetId = null
