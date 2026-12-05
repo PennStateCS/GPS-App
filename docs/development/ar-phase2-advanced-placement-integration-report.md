@@ -1,0 +1,158 @@
+# SurReal AR — Phase 2 Advanced Placement Architecture and Integration
+
+**Branch:** `feature/ar-phase2-advanced-placement-integration` (cut from `main` at `923538f1`, after PR #51 merged).
+**Status:** in progress — foundation (Milestone A) under construction.
+**Author:** Claude Opus 4.8 (autonomous local development session), reviewed against the live source tree.
+
+> This report is updated as work lands. It records what is **actually integrated**, not what is
+> planned. A milestone is only marked complete when it is wired through the paths named in its row.
+> Device verification (ARCore / Filament / real GNSS) is tracked separately in
+> [§7 Device verification](#7-device-verification) — JVM/Robolectric parity is necessary but not
+> sufficient to call a rendering/placement path "working".
+
+---
+
+## 1. Milestone progress
+
+| ID | Milestone | State | Integrated through |
+|----|-----------|-------|--------------------|
+| A | Authoritative transformation representation + conventions | **Calculation** | `AuthoritativePlacement`; unit-tested, parity with the live renderer pinned |
+| B | Persistence + Room migration | Not started | — |
+| C | Journals / receipts / recovery / undo–redo | Not started | — |
+| D | Renderer composition + model coordinate mapping | Not started | — |
+| E | Full rigid registration | Not started | — |
+| F | Similarity registration + scale acknowledgement | Not started | — |
+| G | Remove superseded code + docs | Not started | — |
+
+State vocabulary: *Not started* · *In progress* · *Calculation* (math layer done + unit-tested) ·
+*Wired* (used by production code paths, builds green) · *Device-verified* (confirmed on the tablet) ·
+*Complete* (wired + device-verified + superseded code removed).
+
+---
+
+## 2. Established repository state
+
+- PR #51 (`feature/geokit-phase3-6-foundations`) is **merged** into `main`; `main` head `923538f1`.
+- This branch was created from that head. Untracked maintainer files (`benchmarks/`,
+  `scripts/bench/*.txt`) were preserved, not committed.
+- The GeoKit math foundations referenced throughout this assignment are therefore present in `main`
+  and available to the app as published-library coordinates
+  (`io.github.pennstatecs.geokit:geokit-core`, `…:geokit-ar`).
+- Constraints honoured for the whole effort: do not merge PR #51; do not merge this branch into
+  `main`; do not force-push; do not destroy survey data or clear installed app data; do not silently
+  reinterpret stored coordinates, placements or registration records; data integrity is a
+  requirement.
+
+---
+
+## 3. The authoritative placement representation (Milestone A)
+
+### 3.1 What it replaces
+
+The renderer today composes a model's correction from **independent Euler angles** accumulated in the
+East-Up-South (EUS) anchor frame
+(`io.github.pennstatecs.geokit.ar.model.ModelTransform.compose`):
+
+```
+correction = T(nudge) · Ry(yaw) · Rx(pitch) · Rz(roll) · cm
+cm         = R(180° about Y) · S(effScale) · T(−anchorPoint)
+world      = anchorWorld · correction
+```
+
+with translation carried as ENU `moveEastM / moveNorthM / moveUpM` folded into `nudge` via
+`ArFrames.enuToAnchor`. Rotation is three separately stored degrees (`yaw`, `pitch`, `roll`). This is
+the "three independent accumulated Euler-angle deltas" representation the assignment forbids: it has
+no single composition, no exact inverse across all three axes, and no proper pivot/scale algebra.
+
+### 3.2 The replacement — GeoKit types, no new in-app math
+
+Milestone A introduces **one** authoritative in-app representation backed entirely by GeoKit. No new
+quaternion, matrix or transform mathematics is written in the app.
+
+- **User/designer adjustment** → `io.github.pennstatecs.geokit.geometry.PivotAdjustment`
+  (pivot + proper 3D rotation `Rotation3` + uniform positive scale + translation, all in the working
+  frame). Absolute↔incremental via `PivotAdjustment.frameIncrement` / `modelIncrement`; composition
+  via `then`; exact inverse via `inverse`; re-pivot via `aboutPivot`.
+- **Rotation** → `io.github.pennstatecs.geokit.geometry.Rotation3` (unit quaternion, **authoritative**).
+  Euler angles are produced only for display/input via `Rotation3.toEuler(EulerSequence.YAW_PITCH_ROLL)`
+  and consumed only via `Rotation3.fromEuler(...)`. They are never stored as the source of truth and
+  never accumulated.
+- **Full placement chain** → `io.github.pennstatecs.geokit.georef.ModelPlacementPipeline` with the
+  canonical stage roles `EMBEDDED_TRANSFORM → MODEL_UNITS → MODEL_AXES → GEOREFERENCING →
+  MODEL_ADJUSTMENT → REGISTRATION_CORRECTION → TARGET_PLACEMENT`. Composition reads right-to-left and
+  works relative to a **working origin** so site-sized values keep nanometre resolution even over a
+  projected grid.
+- **Composition / normals / bounds** → `io.github.pennstatecs.geokit.geometry.Affine3`
+  (`composite`, `applyNormal` via cofactor, `transformBox`, `rebased`).
+- **Frame flip** → `io.github.pennstatecs.geokit.ar.frame.ArFrames` is the single place for the
+  anchor EUS ⇄ ENU conversion (`east=+X, up=+Y, north=−Z`).
+
+### 3.3 Conventions (fixed; grounded in the library API)
+
+These are set by the GeoKit libraries and do not change:
+
+1. **Quaternion ordering:** scalar-first `(w, x, y, z)`, canonical sign (non-negative `w`).
+   `Rotation3.apply(v) = R·v`; `fromQuaternion(w,x,y,z)`.
+2. **Multiplication / composition order:** right-to-left, `(a * b).apply(v) == a.apply(b.apply(v))`,
+   consistent across `Rotation3`, `RigidTransform3`, `SimilarityTransform3`, `Affine3` and the
+   pipeline's stage fold.
+3. **Matrix layout at the ARCore/Filament boundary:** column-major `float[16]`
+   (`homogeneousColumnMajor()`), translation in elements 12–14 — the layout `ArFrames` and
+   `android.opengl.Matrix` already use.
+4. **Source → target direction:** every transform maps *source* frame to *target* frame; a placement
+   chain maps model-local → working-frame (relative to the working origin) → absolute target.
+5. **Working origin:** a target-frame point near the site; all stages from `GEOREFERENCING` onward act
+   on offsets from it. Rebasing via `ModelPlacementPipeline.withWorkingOrigin` /
+   `Affine3.rebased` preserves every model point's absolute position.
+6. **Pivot frame:** the working (ENU, metres) frame. The model-adjustment pivot is the model's
+   reference point expressed there.
+7. **Coordinate conversion vs physical adjustment:** kept distinct (`PlacementStageKind`). A user move
+   is a `MODEL_ADJUSTMENT` (physical); a registration refinement is a `REGISTRATION_CORRECTION`
+   (coordinate conversion). They are never merged, so refining georeferencing later does not silently
+   move the model.
+8. **Precision types:** geodetic / accuracy maths in `Double`; only the final renderer matrix narrows
+   to `Float` at the `float[16]` boundary.
+
+### 3.4 Parity obligation
+
+The renderer's existing output is pinned bit-for-bit by `ModelTransformGoldenTest` (app, Robolectric)
+and `ModelTransform` mirrors `android.opengl.Matrix` operation-for-operation. The authoritative
+representation must **reproduce the current composition** before any cutover: Milestone A adds a
+parity test proving the `PivotAdjustment`/`Affine3` path yields the same `float[16]` (to float
+rounding) as `ModelTransform.compose` for the same yaw/pitch/roll/scale/nudge, so the migration is
+provably behaviour-preserving rather than a blind rewrite of field-tested code.
+
+---
+
+## 4. Scope boundaries (deferred, per assignment §25)
+
+Not touched by this effort: automatic authoritative geographic placement UI, new import formats,
+LandXML operator workflows, terrain/earthwork UI, live tracking/drift, multi-model streaming, new GNSS
+receiver functionality, broad visual redesign. GNSS coordinate capture and receiver lifecycle are **not**
+modified because the placement architecture is changing.
+
+---
+
+## 5. §18 — Android runtime-API guard
+
+A plan for a permanent automated check that catches unsupported Android runtime APIs in GeoKit (the
+`Math.fma` minSdk-24 blind spot fixed in PR #51) is recorded in
+[§6](#6-android-runtime-api-guard-plan) and will be expanded; implementation is lower priority than the
+placement milestones.
+
+---
+
+## 6. Android runtime-API guard plan
+
+_(to be detailed — candidate approaches: Animal Sniffer against the Android API-24 signature set in the
+`libs` build; a lint/ktlint rule denylisting `java.lang.Math.fma`/`Math.multiplyFull`/etc. not present
+below minSdk; a desugaring-aware check. Must run in the `libraries` CI job with no Android SDK.)_
+
+---
+
+## 7. Device verification
+
+A tablet is being connected for this session, so the rendering/placement paths can be checked on
+device rather than left JVM-only. Pending checks will be listed here as milestones reach the
+*Wired* state (anchor placement, move/rotate/scale gestures, registration apply, persistence round-trip
+and recovery after an interrupted save).
