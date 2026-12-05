@@ -5,12 +5,18 @@ import app.surrealar.domain.model.Model
 import app.surrealar.domain.model.linkedModelId
 import app.surrealar.domain.repository.CoordinateRepository
 import app.surrealar.domain.repository.ModelRepository
+import app.surrealar.ui.openinar.placement.AuthoritativePlacement
+import app.surrealar.ui.openinar.placement.currentCanonicalPlacement
+import app.surrealar.ui.openinar.placement.modelDefaultCanonical
+import app.surrealar.ui.openinar.placement.resolveDisplayPlacement
+import app.surrealar.ui.openinar.placement.withCanonicalPlacement
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 /**
  * Gathers [ModelFacts] for a model (its row, the points that link it, and what the glTF file says)
@@ -108,11 +114,26 @@ class ModelReadinessRepository internal constructor(
         val changed = mutableListOf<String>()
         for (c in targets) {
             val updated = when (check.fixAction) {
+                // Origin preset and vertical offset are anchoring metadata resolved at render time, not
+                // part of the canonical placement, so these fixes leave the canonical columns untouched.
                 FixAction.USE_BOTTOM_CENTER -> c.copy(modelPlacementOrigin = BOTTOM_CENTER)
                 FixAction.SET_VERTICAL_OFFSET -> check.fixValue?.let { c.copy(modelVerticalOffsetM = it) }
-                FixAction.ROTATE_UP_AXIS -> c.copy(
-                    modelPitchDeg = if (c.modelPitchDeg == UPRIGHT_PITCH_DEG) 0.0 else UPRIGHT_PITCH_DEG,
-                )
+                // Pitch is part of the canonical rotation. Toggle the model's up-axis by composing a ±90°
+                // pitch (about East) in the model frame onto the authoritative canonical rotation,
+                // preserving yaw, roll, scale and translation. This check is only offered when the model
+                // is not already pitched/rolled (ModelReadinessEvaluator.upAxis), so the toggle lands at
+                // exactly upright or flat. Needs the model's defaults for an as-yet-unassigned placement;
+                // skipped if the model row is gone.
+                FixAction.ROTATE_UP_AXIS -> {
+                    val model = c.linkedModelId?.let { models.getModelById(it) }
+                    if (model == null) null else {
+                        val current = c.currentCanonicalPlacement() ?: modelDefaultCanonical(model)
+                        val flipped = abs(current.displayEulerDeg().second - UPRIGHT_PITCH_DEG) < 1.0
+                        val deltaPitchDeg = if (flipped) -UPRIGHT_PITCH_DEG else UPRIGHT_PITCH_DEG
+                        val delta = AuthoritativePlacement.fromDisplayEulerDeg(0.0, deltaPitchDeg, 0.0)
+                        c.withCanonicalPlacement(current.with(rotation = current.rotation * delta))
+                    }
+                }
                 FixAction.NONE, FixAction.LINK_POINT -> null
             } ?: continue
             coordinates.update(updated.copy(updatedAt = now))
@@ -153,22 +174,29 @@ class ModelReadinessRepository internal constructor(
         const val UPRIGHT_PITCH_DEG = -90.0
         const val GLTF_CACHE_SIZE = 16
 
-        /** As AR resolves it (ModelPlacement.resolve): per-point values, else the model's defaults, plus the saved move. */
-        fun Coordinate.toLinkFacts(model: Model? = null): LinkFacts = LinkFacts(
-            coordinateId = id,
-            coordinateName = name,
-            placementOrigin = modelPlacementOrigin,
-            scale = modelScale,
-            yawDeg = modelYawDeg,
-            pitchDeg = modelPitchDeg,
-            rollDeg = modelRollDeg,
-            verticalOffsetM = modelVerticalOffsetM,
-            originOffsetXM = modelOriginOffsetXM ?: model?.originOffsetXM,
-            originOffsetYM = modelOriginOffsetYM ?: model?.originOffsetYM,
-            originOffsetZM = modelOriginOffsetZM ?: model?.originOffsetZM,
-            moveUpM = modelMoveUpM,
-            moveEastM = modelMoveEastM,
-            moveNorthM = modelMoveNorthM,
-        )
+        /**
+         * As AR resolves it ([resolveDisplayPlacement]): the adjustment (scale, yaw/pitch/roll, move) from
+         * the authoritative canonical columns, the anchoring metadata from the retained columns + the
+         * model's defaults. Adjustment facts are null when no model is given (no pose to resolve against).
+         */
+        fun Coordinate.toLinkFacts(model: Model? = null): LinkFacts {
+            val p = model?.let { resolveDisplayPlacement(it) }
+            return LinkFacts(
+                coordinateId = id,
+                coordinateName = name,
+                placementOrigin = modelPlacementOrigin,
+                scale = p?.scale?.toDouble(),
+                yawDeg = p?.yawDeg?.toDouble(),
+                pitchDeg = p?.pitchDeg?.toDouble(),
+                rollDeg = p?.rollDeg?.toDouble(),
+                verticalOffsetM = p?.verticalOffsetM?.toDouble() ?: modelVerticalOffsetM,
+                originOffsetXM = p?.originOffsetXM?.toDouble() ?: modelOriginOffsetXM,
+                originOffsetYM = p?.originOffsetYM?.toDouble() ?: modelOriginOffsetYM,
+                originOffsetZM = p?.originOffsetZM?.toDouble() ?: modelOriginOffsetZM,
+                moveUpM = p?.moveUpM?.toDouble(),
+                moveEastM = p?.moveEastM?.toDouble(),
+                moveNorthM = p?.moveNorthM?.toDouble(),
+            )
+        }
     }
 }

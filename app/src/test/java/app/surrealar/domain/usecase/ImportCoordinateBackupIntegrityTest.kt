@@ -5,6 +5,8 @@ import app.surrealar.data.export.CoordinateBackup
 import app.surrealar.domain.model.Coordinate
 import app.surrealar.domain.model.FileType
 import app.surrealar.domain.model.Model
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,18 +31,24 @@ class ImportCoordinateBackupIntegrityTest {
         timestamp = 1_000L, icon = "ic_pin", color = 0, modelId = modelId,
     )
 
-    private fun surveyed(id: String = "s1") = Coordinate(
-        id = id, name = "Monument $id", latitude = 41.246813579246813, longitude = -75.88112233445566,
-        altitude = 187.12345678901234, timestamp = 1_763_900_000_123L, icon = "model:m1", color = -16_776_961,
-        provider = "RS2_TCP", rtkStatus = "FIX", satsUsed = 24, satsVisible = 31, hdop = 0.6,
-        horizontalAccuracyM = 0.011, verticalAccuracyM = 0.019, correctionSource = "NTRIP", correctionAgeS = 1.0,
-        altitudeMsl = 219.4567, geoidSeparationM = -32.3332, antennaHeightM = 2.0, crsEpsg = 4326,
-        captureMethod = "AVERAGED", averagedSamples = 300, averageDurationMs = 300_000L,
-        stdLatM = 0.003, stdLonM = 0.004, stdAltM = 0.008, sourceDevice = "Emlid Reach RS2+",
-        modelId = "m1", renderEnabled = true, createdAt = 10L, updatedAt = 20L,
-        modelScale = 1.5, modelYawDeg = 33.0, modelVerticalOffsetM = -0.4,
-        modelPlacementOrigin = "BOTTOM_CENTER", modelMoveEastM = 0.25, modelMoveNorthM = -0.125, modelMoveUpM = 0.0,
-    )
+    private fun surveyed(id: String = "s1"): Coordinate {
+        // Canonical placement (DB v19): scale 1.5, yaw 33°, EUS move (east 0.25, north -0.125, up 0).
+        val k = CanonicalPlacement.fromResolved(ModelPlacement(
+            scale = 1.5f, yawDeg = 33f, moveEastM = 0.25f, moveNorthM = -0.125f, moveUpM = 0f)).toColumns()
+        return Coordinate(
+            id = id, name = "Monument $id", latitude = 41.246813579246813, longitude = -75.88112233445566,
+            altitude = 187.12345678901234, timestamp = 1_763_900_000_123L, icon = "model:m1", color = -16_776_961,
+            provider = "RS2_TCP", rtkStatus = "FIX", satsUsed = 24, satsVisible = 31, hdop = 0.6,
+            horizontalAccuracyM = 0.011, verticalAccuracyM = 0.019, correctionSource = "NTRIP", correctionAgeS = 1.0,
+            altitudeMsl = 219.4567, geoidSeparationM = -32.3332, antennaHeightM = 2.0, crsEpsg = 4326,
+            captureMethod = "AVERAGED", averagedSamples = 300, averageDurationMs = 300_000L,
+            stdLatM = 0.003, stdLonM = 0.004, stdAltM = 0.008, sourceDevice = "Emlid Reach RS2+",
+            modelId = "m1", renderEnabled = true, createdAt = 10L, updatedAt = 20L,
+            modelVerticalOffsetM = -0.4, modelPlacementOrigin = "BOTTOM_CENTER",
+            modelQuatW = k.quatW, modelQuatX = k.quatX, modelQuatY = k.quatY, modelQuatZ = k.quatZ,
+            modelAdjScale = k.scale, modelAdjEusXM = k.eastUpSouthXM, modelAdjEusYM = k.eastUpSouthYM, modelAdjEusZM = k.eastUpSouthZM,
+        )
+    }
 
     private fun localModel(id: String) = Model(
         id = id, name = "M", fileName = "$id.glb", filePath = "/$id.glb", fileSize = 1L, dateAdded = 0L,
@@ -72,13 +80,14 @@ class ImportCoordinateBackupIntegrityTest {
         assertEquals("Imported 1 · 1 missing model(s) · merged", plan.summaryMessage())
     }
 
-    @Test fun fullBackup_withNonPositiveModelScale_neverReachesTheRepository() = runTest {
+    @Test fun fullBackup_withNonPositiveCanonicalScale_neverReachesTheRepository() = runTest {
         val repo = FakeCoordinateRepository()
-        val raw = backupOf(surveyed("bad").copy(modelScale = 0.0), surveyed("good"))
+        // A non-positive canonical scale is an Invalid placement record (§9), rejected by the save gate.
+        val raw = backupOf(surveyed("bad").copy(modelAdjScale = 0.0), surveyed("good"))
         val plan = useCase(repo, FakeModelRepository(listOf(localModel("m1"))))(raw, replace = false)
         assertEquals(listOf("good"), repo.store.map { it.id })
         assertEquals(1, plan.skippedInvalid.size)
-        assertTrue(plan.skippedInvalid.single(), "Model scale must be a positive number" in plan.skippedInvalid.single())
+        assertTrue(plan.skippedInvalid.single(), "Scale must be finite and positive" in plan.skippedInvalid.single())
     }
 
     @Test fun fullBackup_pointWithNoRecordedCrs_isRestoredWithNoCrs() = runTest {

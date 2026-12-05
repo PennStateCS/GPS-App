@@ -4,6 +4,8 @@ import app.surrealar.data.local.dao.CoordinateDao
 import app.surrealar.data.local.dao.ModelDao
 import app.surrealar.data.local.entity.CoordinateEntity
 import app.surrealar.data.local.entity.ModelEntity
+import app.surrealar.ui.openinar.placement.CanonicalPlacement
+import io.github.pennstatecs.geokit.ar.model.ModelPlacement
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -21,14 +23,23 @@ import org.mockito.Mockito
  */
 class ObserveArCoordinateModelsUseCaseTest {
 
+    // A per-point scale override now lives in the canonical columns (DB v19), not a scalar field.
     private fun coord(
         id: String, icon: String = "ic_pin", modelId: String? = null,
-        modelScale: Double? = null, renderEnabled: Boolean = true,
-    ) = CoordinateEntity(
-        id = id, name = "P-$id", latitude = 41.0, longitude = -76.0, altitude = 100.0,
-        timestamp = 1_000L, icon = icon, color = 0, modelId = modelId, modelScale = modelScale,
-        renderEnabled = renderEnabled,
-    )
+        canonicalScale: Double? = null, renderEnabled: Boolean = true,
+    ): CoordinateEntity {
+        val base = CoordinateEntity(
+            id = id, name = "P-$id", latitude = 41.0, longitude = -76.0, altitude = 100.0,
+            timestamp = 1_000L, icon = icon, color = 0, modelId = modelId, renderEnabled = renderEnabled,
+        )
+        val k = (canonicalScale ?: return base).let {
+            CanonicalPlacement.fromResolved(ModelPlacement(scale = it.toFloat())).toColumns()
+        }
+        return base.copy(
+            modelQuatW = k.quatW, modelQuatX = k.quatX, modelQuatY = k.quatY, modelQuatZ = k.quatZ,
+            modelAdjScale = k.scale, modelAdjEusXM = k.eastUpSouthXM, modelAdjEusYM = k.eastUpSouthYM, modelAdjEusZM = k.eastUpSouthZM,
+        )
+    }
 
     private fun model(id: String, defaultScale: Double = 2.0) = ModelEntity(
         id = id, name = "M-$id", fileName = "$id.glb", filePath = "/models/$id.glb",
@@ -54,8 +65,8 @@ class ObserveArCoordinateModelsUseCaseTest {
     }
 
     @Test fun perCoordinateScale_overridesModelDefault() = runTest {
-        val out = boundary(MutableStateFlow(listOf(coord("a", modelId = "m1", modelScale = 3.0))), listOf(model("m1", 2.0)))().first()
-        assertEquals(3.0f, out[0].placement.scale, 0f)        // override wins
+        val out = boundary(MutableStateFlow(listOf(coord("a", modelId = "m1", canonicalScale = 3.0))), listOf(model("m1", 2.0)))().first()
+        assertEquals(3.0f, out[0].placement.scale, 0f)        // canonical override wins
     }
 
     @Test fun missingModel_keepsCoordinateWithNullPath() = runTest {

@@ -43,7 +43,15 @@ import app.surrealar.data.local.entity.PlacementSaveReceipt
     //      bounded JSON via MeasurementSummaryCodec; nullable, NULL = unknown/legacy).
     // v16: durable receipts for atomic AR placement saves.
     // v17: persistent registration generation, invalidated by coordinate backup imports.
-    version = 17,
+    // v18: canonical model placement (Phase 2, Milestone B) — coordinates gained the durable
+    //      quaternion/scale/EUS-translation columns (modelQuat*, modelAdjScale, modelAdjEus*M);
+    //      existing model-linked placements frozen into them, legacy scalar columns retained as a
+    //      read fallback for this version.
+    // v19: dropped the seven superseded scalar model-placement columns (modelScale, modelYawDeg/
+    //      PitchDeg/RollDeg, modelMoveEastM/NorthM/UpM) via a table rebuild; the canonical columns are
+    //      the sole placement authority. Anchoring metadata (modelPlacementOrigin, modelOriginOffset*M,
+    //      modelVerticalOffsetM) is retained.
+    version = 19,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -61,7 +69,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    // Full, contiguous migration chain v2 -> v17. Every step has an explicit
+                    // Full, contiguous migration chain v2 -> v19. Every step has an explicit
                     // migration (3->4 and 6->7 are documented no-op bridges), so release builds
                     // upgrade existing installs without ever losing saved coordinates/models.
                     .addMigrations(
@@ -79,7 +87,9 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_13_14,
                         MIGRATION_14_15,
                         MIGRATION_15_16,
-                        MIGRATION_16_17
+                        MIGRATION_16_17,
+                        MIGRATION_17_18,
+                        MIGRATION_18_19
                     )
                     // Destructive fallback is OPT-IN only (Gradle property
                     // ALLOW_DESTRUCTIVE_MIGRATION, default false). Field testers run debug builds,

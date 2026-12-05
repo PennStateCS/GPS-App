@@ -28,7 +28,6 @@ class DataHealthCheckerTest {
         icon: String = "ic_pin",
         modelId: String? = null,
         horizontalAccuracyM: Double? = null,
-        modelScale: Double? = null,
         altitude: Double = 100.0,
         altitudeMsl: Double? = null,
         geoidSeparationM: Double? = null
@@ -36,7 +35,7 @@ class DataHealthCheckerTest {
         id = id, name = "P-$id", latitude = lat, longitude = lon, altitude = altitude,
         timestamp = timestamp, icon = icon, color = 0, provider = provider,
         captureMethod = captureMethod, horizontalAccuracyM = horizontalAccuracyM, modelId = modelId,
-        modelScale = modelScale, altitudeMsl = altitudeMsl, geoidSeparationM = geoidSeparationM
+        altitudeMsl = altitudeMsl, geoidSeparationM = geoidSeparationM
     )
 
     private fun model(id: String = "m1", filePath: String = "/no/such/file.glb", thumb: String? = null) =
@@ -83,8 +82,17 @@ class DataHealthCheckerTest {
         assertTrue(report.issues.none { it.message.contains("links missing model") })
     }
 
-    @Test fun flagsInvalidModelScale() =
-        assertTrue(analyze(listOf(coord(modelScale = 0.0))).has(HealthSeverity.WARNING, "invalid modelScale"))
+    @Test fun flagsTornCanonicalPlacement() =
+        // A partial canonical write (1/8 columns) is a data-integrity fault; the model will not render.
+        assertTrue(analyze(listOf(coord().copy(modelQuatW = 1.0)))
+            .has(HealthSeverity.ERROR, "torn canonical placement"))
+
+    @Test fun flagsInvalidCanonicalPlacement() =
+        // Every column set but not a usable similarity (non-positive scale) → flagged, never reinterpreted.
+        assertTrue(analyze(listOf(coord().copy(
+            modelQuatW = 1.0, modelQuatX = 0.0, modelQuatY = 0.0, modelQuatZ = 0.0,
+            modelAdjScale = 0.0, modelAdjEusXM = 0.0, modelAdjEusYM = 0.0, modelAdjEusZM = 0.0)))
+            .has(HealthSeverity.ERROR, "invalid canonical placement"))
 
     @Test fun flagsModelWithMissingFile() =
         assertTrue(analyze(emptyList(), listOf(model(filePath = "/no/such/file.glb"))).has(HealthSeverity.ERROR, "file is missing on disk"))

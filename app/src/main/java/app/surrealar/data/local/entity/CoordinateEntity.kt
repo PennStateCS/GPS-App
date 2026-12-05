@@ -88,12 +88,11 @@ data class CoordinateEntity(
     @ColumnInfo(defaultValue = "0") val createdAt: Long = 0L,
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0L,
 
-    // ─── v10: per-coordinate model placement overrides (nullable; renderer falls back to
-    // the model's defaults, then hard defaults). Unset for coordinates without a model. ───
-    val modelScale: Double? = null,
-    val modelYawDeg: Double? = null,
-    val modelPitchDeg: Double? = null,
-    val modelRollDeg: Double? = null,
+    // ─── Model-anchoring metadata (nullable; renderer falls back to the model's defaults, then hard
+    // defaults). Retained permanently: these reconstruct the derived render base and are NOT part of
+    // the canonical adjustment (v18+). The operator adjustment (scale, rotation, move) that these used
+    // to accompany was the seven scalar columns, dropped in v19 — it now lives only in the canonical
+    // columns below. Unset for coordinates without a model. ───
     val modelVerticalOffsetM: Double? = null,
     val modelOriginOffsetXM: Double? = null,
     val modelOriginOffsetYM: Double? = null,
@@ -103,12 +102,6 @@ data class CoordinateEntity(
     // Null → the renderer's historical CENTER behavior, so existing coordinates do not shift. ───
     val modelPlacementOrigin: String? = null,
 
-    // ─── v13: AR "move model" offset (metres east / north / up of the surveyed point, nullable).
-    // A world-frame shift of the rendered model only; latitude/longitude/altitude never change. ───
-    val modelMoveEastM: Double? = null,
-    val modelMoveNorthM: Double? = null,
-    val modelMoveUpM: Double? = null,
-
     // ─── v14: coordinate provenance (all nullable; NULL = unknown/legacy, never back-filled).
     // Tokens: app.surrealar.domain.model.FrameTokens / OrthometricHeightSource / OrthometricModel. ───
     val sourceFrame: String? = null,             // frame of latitude/longitude/altitude (geokit ReferenceFrame id)
@@ -117,4 +110,22 @@ data class CoordinateEntity(
     val orthometricHeightSource: String? = null, // provenance of altitudeMsl/geoidSeparationM
     val orthometricModel: String? = null,        // geoid model of altitudeMsl when known
     val measurementSummaryJson: String? = null,
+
+    // ─── v18: canonical model placement (Phase 2, Milestone B) — the durable SOLE source of truth for
+    // the operator's physical adjustment (v19 dropped the superseded scalar columns). It is a GeoKit
+    // similarity in the anchor East-Up-South (EUS) working frame: a unit quaternion (modelQuat*), a
+    // uniform physical scale (modelAdjScale) and an EUS translation in metres (modelAdjEus*M: x = east,
+    // y = up, z = −north). All eight nullable: all NULL = no placement written → the resolver inherits
+    // the model default (an intentionally-unassigned placement); a partial set is a torn record and is
+    // surfaced, never silently reinterpreted (CanonicalPlacement.readColumns, §9). The origin metadata
+    // (modelPlacementOrigin, modelOriginOffset*, modelVerticalOffsetM) is retained permanently as
+    // derived-base metadata. See app.surrealar.ui.openinar.placement.CanonicalPlacement. ───
+    val modelQuatW: Double? = null,
+    val modelQuatX: Double? = null,
+    val modelQuatY: Double? = null,
+    val modelQuatZ: Double? = null,
+    val modelAdjScale: Double? = null,
+    val modelAdjEusXM: Double? = null,
+    val modelAdjEusYM: Double? = null,
+    val modelAdjEusZM: Double? = null,
 )
