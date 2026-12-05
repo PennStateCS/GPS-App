@@ -171,6 +171,16 @@ object CoordinateBackup {
         putN("modelMoveEastM", c.modelMoveEastM)
         putN("modelMoveNorthM", c.modelMoveNorthM)
         putN("modelMoveUpM", c.modelMoveUpM)
+        // v18 canonical placement (authoritative; absent in older backups → restored from the scalar
+        // fields above). Preserves the exact quaternion/scale/EUS-translation across a backup round-trip.
+        putN("modelQuatW", c.modelQuatW)
+        putN("modelQuatX", c.modelQuatX)
+        putN("modelQuatY", c.modelQuatY)
+        putN("modelQuatZ", c.modelQuatZ)
+        putN("modelAdjScale", c.modelAdjScale)
+        putN("modelAdjEusXM", c.modelAdjEusXM)
+        putN("modelAdjEusYM", c.modelAdjEusYM)
+        putN("modelAdjEusZM", c.modelAdjEusZM)
         // v14 provenance (optional keys; absent in older backups → null = unknown)
         putN("sourceFrame", c.sourceFrame)
         putN("receiverFrame", c.receiverFrame)
@@ -355,6 +365,17 @@ object CoordinateBackup {
             orthometricModel = o.optStringN("orthometricModel"),
             measurementSummaryJson = app.surrealar.domain.model.MeasurementSummaryCodec.validated(
                 o.optStringN("measurementSummaryJson"),o.optIntN("averagedSamples")),
+            // v18 canonical placement: absent (older backup) or null → restored from the scalar
+            // fields; an invalid quaternion/scale is rejected by CanonicalPlacement.fromColumns at read
+            // time and falls back to the scalar mirror, so a bad record can never become live state.
+            modelQuatW = o.optDoubleN("modelQuatW"),
+            modelQuatX = o.optDoubleN("modelQuatX"),
+            modelQuatY = o.optDoubleN("modelQuatY"),
+            modelQuatZ = o.optDoubleN("modelQuatZ"),
+            modelAdjScale = o.optDoubleN("modelAdjScale"),
+            modelAdjEusXM = o.optDoubleN("modelAdjEusXM"),
+            modelAdjEusYM = o.optDoubleN("modelAdjEusYM"),
+            modelAdjEusZM = o.optDoubleN("modelAdjEusZM"),
         )
     }
 }

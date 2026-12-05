@@ -48,6 +48,9 @@ class CoordinateBackupFidelityTest {
         modelMoveEastM = 0.1, modelMoveNorthM = -0.2, modelMoveUpM = 0.30000000000000004,
         sourceFrame = "wgs84-as-itrf2014", receiverFrame = "nad83-2011", coordinateEpoch = 2026.8986301369863,
         orthometricHeightSource = "RECEIVER_GGA", orthometricModel = "EGM2008",
+        // v18 canonical placement — a valid yaw-30° unit quaternion, non-unit scale, EUS translation.
+        modelQuatW = 0.9659258262890683, modelQuatX = 0.0, modelQuatY = 0.25881904510252074, modelQuatZ = 0.0,
+        modelAdjScale = 1.25, modelAdjEusXM = 0.1, modelAdjEusYM = -0.75, modelAdjEusZM = -0.2,
     )
 
     /** Only the required fields; every nullable one null. */
@@ -121,6 +124,8 @@ class CoordinateBackupFidelityTest {
         assertNull(nulls.modelVerticalOffsetM)
         assertNull(nulls.modelPlacementOrigin)
         assertNull(nulls.modelMoveEastM)
+        assertNull(nulls.modelQuatW)
+        assertNull(nulls.modelAdjScale)
 
         val zeros = minimal("z").copy(
             altitudeMsl = 0.0, antennaHeightM = 0.0, modelYawDeg = 0.0, modelVerticalOffsetM = 0.0,
@@ -298,6 +303,9 @@ class CoordinateBackupFidelityTest {
         assertNull(c.modelPlacementOrigin)
         assertNull(c.modelMoveEastM)
         assertNull(c.modelId)
+        // A pre-v18 backup has no canonical columns; they restore as null and resolve falls back to scalar.
+        assertNull(c.modelQuatW)
+        assertNull(c.modelAdjScale)
     }
 
     @Test
