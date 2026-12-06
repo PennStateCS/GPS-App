@@ -65,7 +65,8 @@ discarded and counted).
 | Endpoint re-resolved per attempt | `suspend () -> Pair<host,port>?` | `RfcommTransport.prepare()` (device MAC/address, resolved from `suspend () -> String?`) |
 | Read-stall detection | `Socket.soTimeout` → `SocketTimeoutException` | `BluetoothSocket` stream has **no read timeout**; a watchdog coroutine closes the socket after `noDataTimeoutMs`, which unblocks the blocked `read()` |
 | Connect timeout | `Socket.connect(timeoutMs)` | structured coroutine child (monotonic `connectTimeoutMs`) that closes the socket, cancelled the instant connect returns — no lingering/accumulating watchdogs |
-| Cancellation of a blocked **connect or read** | child coroutine closes socket on cancel | same pattern — the attempt's socket is published to `activeSocket` **before** the blocking connect, so `stop()` and job cancellation abort an in-flight connect, not only a blocked read |
+| Cancellation of a blocked **connect or read** | child coroutine closes socket on cancel | same pattern, but the attempt's socket is held by a **per-session `SocketOwner`** (adopted **before** the blocking connect), so `stop()` and job cancellation abort an in-flight connect, not only a blocked read — and a superseded session's cleanup can only ever close its **own** socket, never a newer session's (see §3a) |
+| Stream validity | `soTimeout`/read error ends the read | a **checksum-valid** NMEA sentence (via geokit's `NmeaFraming.check`) refreshes the health clock; a continuous stream of garbage or bad-checksum `$`-lines is dropped as "no valid NMEA", while valid no-fix NMEA keeps the link healthy (see §3b) |
 | Permission | none | `BLUETOOTH_CONNECT` (API 31+) / legacy `BLUETOOTH` (API 24–30), checked in `RfcommTransport`; missing → attempt ends, adapter retries |
 | Fix provenance / generation guard | identical | identical (copied bit-for-bit) |
 
@@ -80,6 +81,38 @@ inject a fake, which makes the connect / read / cancel lifecycle deterministical
 reasons (no device / no permission / BT off / bad device), which the source maps to its diagnostic
 lines; the primary constructor takes a transport, and a secondary (context) constructor builds the
 Android one so the DI wiring and the hardware test are unchanged.
+
+### 3a. Session-owned socket lifecycle (no cross-session close)
+
+Each `start()` creates a fresh `SocketOwner` bound to that connection generation and stores it in
+`currentOwner`. The connect/read coroutine and its single cancellation closer reference **their own**
+owner — never a shared field. An attempt's socket is `adopt()`ed by the owner *before* the blocking
+`connect()`, so `stop()` (`currentOwner.close()`) and job cancellation (the closer calls
+`owner.close()`) both abort an in-flight connect. `adopt()` is atomic with the owner's closed flag, so
+if a concurrent `stop()`/new `start()` closed the owner between the generation check and taking
+ownership, the fresh socket is closed immediately instead of leaking. Because cleanup always targets
+the session's **own** owner, a superseded session whose cancellation runs late can only ever close its
+own (already-closed) socket — it can never close the socket of a newer session, even under rapid
+receiver switching. `SocketOwner.close()` is idempotent.
+
+### 3b. Stream-validity tiers (a live link must carry real NMEA)
+
+The source tracks distinct freshness signals rather than conflating "bytes arriving" with "a working
+receiver":
+
+- **Last byte received** drives the no-data watchdog (closes a silent socket after `noDataTimeoutMs`).
+- **Last checksum-valid NMEA sentence** drives the no-valid-NMEA watchdog: only a sentence that passes
+  geokit-gnss's strict `NmeaFraming.check` (framing **and** checksum) refreshes it. A continuous
+  stream of garbage bytes or well-framed-but-bad-checksum `$`-lines keeps bytes flowing yet never
+  refreshes this clock, so the link is correctly declared dead and reconnected — it can no longer look
+  healthy forever. Valid **no-fix** NMEA (e.g. a quality-0 GGA) *does* refresh it: valid NMEA without a
+  position is successful transport streaming, so the lack of an RTK fix never triggers a reconnect.
+
+Fusion input is unchanged: every `$`-prefixed line is still handed to the (off-limits) fuser exactly
+as before — `NmeaFraming` gates only the app-side health decision, never what the fuser parses (the
+fuser/registry checksum policy is deliberately more lenient, so the gate never starves fusion). The
+fourth conceptual tier — a valid **position** going stale ⇒ not capture-eligible — is a
+capture/presentation concern decided downstream, not by the transport source.
 
 ## 4. The connect-retry requirement (hardware-verified)
 

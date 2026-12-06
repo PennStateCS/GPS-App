@@ -67,6 +67,20 @@ class GnssSourceCoordinator @Inject constructor(
     @Volatile var activeExternalBtAddress: String? = null
         private set
 
+    /** Serializes the check-and-flip of the active provider so the selection-revision guard is atomic. */
+    private val activationLock = Any()
+
+    /**
+     * Selection revision: bumped by every operator-initiated source activation (the public
+     * `activate…Provider` methods). [restoreSavedSourceOnStartup] snapshots it before reading
+     * settings and, under [activationLock], refuses to activate when it has changed — so a source the
+     * operator chose during the (async, sub-second) startup window is never overridden by the stale
+     * restore decision. This is the "selection revision" ownership mechanism #5 asks for: the newest
+     * selection always wins, and the check-and-flip is atomic, so there is no window between the guard
+     * and the provider flip in which a concurrent selection can be clobbered.
+     */
+    @Volatile private var selectionEpoch = 0L
+
     /**
      * Called once per process at app launch. Restores the live provider from the persisted selected
      * source WITHOUT requiring the user to open Settings or rotate the device. For a saved External
@@ -77,6 +91,7 @@ class GnssSourceCoordinator @Inject constructor(
      * window, it stays/returns to Internal rather than silently substituting the device GNSS.
      */
     suspend fun restoreSavedSourceOnStartup() {
+        val epoch = selectionEpoch   // selection-revision snapshot: the newest operator choice wins
         val selected = readOr("selected source", LocationSourceType.INTERNAL) { settingsRepository.locationSource.first() }
         val active = sourceSettings.activeProvider.value
         DiagnosticsLogger.i("GNSS", "GNSS source restore started selectedSource=$selected activeProvider=$active")
@@ -100,29 +115,52 @@ class GnssSourceCoordinator @Inject constructor(
                     "GNSS source restore kept Device GNSS: external receiver not restored selected=EXTERNAL " +
                         "active=INTERNAL transport=$connType reason=${mismatch.reason}")
             }
-            activateInternalProvider(reason = decision.reason)
+            synchronized(activationLock) {
+                if (selectionEpoch != epoch) { logRestoreSuperseded(); return }
+                activateInternalLocked(reason = decision.reason)
+            }
             return
         }
 
         // The "Startup selectedSource=…" line above already has the sources; just the decision here.
         DiagnosticsLogger.i("GNSS", "GNSS source restore reconnecting saved external receiver transport=$connType")
 
-        // Re-check the selected source immediately before flipping the live provider. If the user
-        // switched to Internal during the (sub-second) startup window, abort so this restore can't
-        // override their choice and activate External afterwards.
-        val stillExternal = readOr("selected source (re-check)", LocationSourceType.INTERNAL) {
-            settingsRepository.locationSource.first()
-        } == LocationSourceType.EXTERNAL
-        if (!stillExternal) {
-            DiagnosticsLogger.i("GNSS", "GNSS source restore aborted: source changed before activation")
-            return
+        // Coherent re-read immediately before activation. If the persisted selection, transport OR
+        // endpoint changed during the (async, sub-second) startup window — the operator switched
+        // source, switched BT⇄TCP, or picked a different receiver — then the first decision is stale.
+        // Together with the [selectionEpoch] guard below (which catches an operator activation that
+        // left the persisted config unchanged), restore defers entirely: it never overrides a newer
+        // selection, never activates a stale TCP endpoint over a BT receiver, and never the reverse.
+        val freshSelected = readOr("selected source (re-check)", LocationSourceType.INTERNAL) { settingsRepository.locationSource.first() }
+        val freshConnType = readOr("external transport (re-check)", ExternalConnectionType.DEFAULT) { settingsRepository.externalConnType.first() }
+        val freshHost = readOr<String?>("external host (re-check)", null) { settingsRepository.externalTcpHost.first() }
+        val freshPort = readOr<Int?>("external port (re-check)", null) { settingsRepository.externalTcpPort.first() }
+        val freshBt = readOr<String?>("external bt address (re-check)", null) { settingsRepository.externalBtAddress.first() }
+        val freshDecision = SourceRoutingDecisions.resolveStartupProvider(freshSelected, freshConnType, freshHost, freshPort, freshBt)
+        // The resolution reason, not the endpoint, is what StartupResolution carries, so compare the
+        // endpoint explicitly too: a receiver swap on the same transport must also abort the restore.
+        val endpointChanged = when (decision.provider) {
+            ProviderChoice.EXTERNAL_BT  -> freshBt != btAddress
+            ProviderChoice.EXTERNAL_TCP -> freshHost != host || freshPort != port
+            else -> true
         }
-        when (decision.provider) {
-            // Non-null: decision == EXTERNAL_BT implies externalBtConfigUsable(btAddress) was true.
-            ProviderChoice.EXTERNAL_BT -> activateExternalBtProvider(btAddress!!, reason = decision.reason)
-            // Non-null: decision == EXTERNAL_TCP implies externalConfigUsable(host, port) was true.
-            else -> activateExternalTcpProvider(host!!, port!!, reason = decision.reason)
+
+        synchronized(activationLock) {
+            if (selectionEpoch != epoch || freshDecision.provider != decision.provider || endpointChanged) {
+                logRestoreSuperseded()
+                return
+            }
+            when (decision.provider) {
+                // Non-null: decision == EXTERNAL_BT implies externalBtConfigUsable(btAddress) was true.
+                ProviderChoice.EXTERNAL_BT -> activateExternalBtLocked(btAddress!!, reason = decision.reason)
+                // Non-null: decision == EXTERNAL_TCP implies externalConfigUsable(host, port) was true.
+                else -> activateExternalTcpLocked(host!!, port!!, reason = decision.reason)
+            }
         }
+    }
+
+    private fun logRestoreSuperseded() {
+        DiagnosticsLogger.i("GNSS", "GNSS source restore aborted: source changed before activation (newer selection wins)")
     }
 
     /** A DataStore read with a logged fallback (never a silent one); cancellation is rethrown. */
@@ -140,7 +178,12 @@ class GnssSourceCoordinator @Inject constructor(
      * Makes Internal the **active provider** (`setActiveProvider(INTERNAL)`) and logs the reason.
      * Does NOT persist the selected source or disable mock publishing — callers own that.
      */
-    fun activateInternalProvider(reason: String) {
+    fun activateInternalProvider(reason: String): Unit = synchronized(activationLock) {
+        selectionEpoch++   // operator-initiated: later wins over an in-flight startup restore
+        activateInternalLocked(reason)
+    }
+
+    private fun activateInternalLocked(reason: String) {
         // The switch itself is logged once at I by GnssFeedTracker ("Source A → B"); this is detail.
         DiagnosticsLogger.d("GNSS") { "GNSS source set to Device GNSS reason=\"$reason\"" }
         sourceSettings.setActiveProvider(ProviderChoice.INTERNAL)
@@ -182,7 +225,12 @@ class GnssSourceCoordinator @Inject constructor(
      * the External TCP activation order in the class KDoc). Connection validation/retry is delegated
      * to the external adapter the switchboard binds.
      */
-    fun activateExternalTcpProvider(host: String, port: Int, reason: String) {
+    fun activateExternalTcpProvider(host: String, port: Int, reason: String): Unit = synchronized(activationLock) {
+        selectionEpoch++   // operator-initiated: later wins over an in-flight startup restore
+        activateExternalTcpLocked(host, port, reason)
+    }
+
+    private fun activateExternalTcpLocked(host: String, port: Int, reason: String) {
         DiagnosticsLogger.d("RECEIVER") { "External receiver source activation requested host=$host port=$port reason=\"$reason\"" }
         val target = host to port
         if (sourceSettings.activeProvider.value == ProviderChoice.EXTERNAL_TCP) {
@@ -209,7 +257,12 @@ class GnssSourceCoordinator @Inject constructor(
      * the switchboard binds. Mirrors [activateExternalTcpProvider]: re-activating the same address while
      * already on Bluetooth reconnects only when the address changed, so re-validating never drops a stream.
      */
-    fun activateExternalBtProvider(address: String, reason: String) {
+    fun activateExternalBtProvider(address: String, reason: String): Unit = synchronized(activationLock) {
+        selectionEpoch++   // operator-initiated: later wins over an in-flight startup restore
+        activateExternalBtLocked(address, reason)
+    }
+
+    private fun activateExternalBtLocked(address: String, reason: String) {
         DiagnosticsLogger.d("RECEIVER") { "External receiver Bluetooth source activation requested reason=\"$reason\"" }
         if (sourceSettings.activeProvider.value == ProviderChoice.EXTERNAL_BT) {
             if (address != activeExternalBtAddress) {

@@ -13,6 +13,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Plain-JVM (no Robolectric) tests for [GnssSourceCoordinator]: startup restore for every saved
@@ -126,6 +128,73 @@ class GnssSourceCoordinatorJvmTest {
         }
         coordinator(repo(source = source, host = flowOf("h"), port = flowOf(9000))).restoreSavedSourceOnStartup()
         assertEquals(ProviderChoice.INTERNAL, providerFlow.value)
+    }
+
+    // ── #5 / #33: startup restore cannot override a newer selection ────────────
+
+    /** A flow emitting [first] on its first collection and [second] on every later collection. */
+    private fun <T> switching(first: T, second: T): Flow<T> {
+        val n = AtomicInteger(0)
+        return flow { emit(if (n.getAndIncrement() == 0) first else second) }
+    }
+
+    @Test fun restore_savedTcpWithStaleBtAddress_activatesTcpNotBt() = runBlocking {
+        // TCP transport with a usable host/port; a stale BT address from an earlier receiver is also
+        // present. Restore must honour TCP and never activate the stale BT receiver.
+        val c = coordinator(repo(
+            source = flowOf(LocationSourceType.EXTERNAL),
+            connType = flowOf(ExternalConnectionType.TCP),
+            host = flowOf("192.168.42.1"), port = flowOf(9001),
+            btAddress = flowOf("AA:BB:CC:DD:EE:FF"),
+        ))
+        c.restoreSavedSourceOnStartup()
+        assertEquals(ProviderChoice.EXTERNAL_TCP, providerFlow.value)
+        assertEquals("the stale BT receiver must never be activated", null, c.activeExternalBtAddress)
+    }
+
+    @Test fun restore_tcpEndpointChangedDuringWindow_aborts() = runBlocking {
+        // Same transport (TCP) but the operator picked a different receiver mid-startup: host h1 → h2.
+        val c = coordinator(repo(
+            source = flowOf(LocationSourceType.EXTERNAL),
+            connType = flowOf(ExternalConnectionType.TCP),
+            host = switching("h1", "h2"), port = flowOf(9001),
+        ))
+        c.restoreSavedSourceOnStartup()
+        assertEquals("a receiver swap during startup must abort the restore", ProviderChoice.INTERNAL, providerFlow.value)
+        assertEquals(null, c.activeExternalTarget)
+    }
+
+    @Test fun restore_btToTcpSwitchDuringWindow_doesNotActivateStaleBt() = runBlocking {
+        // The operator switched BT → TCP during startup: first read sees BT (addr, no host), the
+        // re-read sees TCP (host, no addr). Restore must defer, not activate the stale BT receiver.
+        val c = coordinator(repo(
+            source = flowOf(LocationSourceType.EXTERNAL),
+            connType = switching(ExternalConnectionType.BT, ExternalConnectionType.TCP),
+            host = switching(null, "192.168.42.9"), port = switching(null, 9001),
+            btAddress = switching("AA:BB:CC:DD:EE:FF", null),
+        ))
+        c.restoreSavedSourceOnStartup()
+        assertEquals(ProviderChoice.INTERNAL, providerFlow.value)   // defers; the operator's own activate wins
+        assertEquals(null, c.activeExternalBtAddress)
+    }
+
+    @Test fun restore_concurrentOperatorActivation_winsOverStaleRestore() = runBlocking {
+        lateinit var c: GnssSourceCoordinator
+        val fired = AtomicBoolean(false)
+        // When restore reads the BT address, simulate the operator concurrently picking a TCP
+        // receiver: that bumps the selection revision, so the (stale) BT restore decision must defer.
+        val bt = flow {
+            if (fired.compareAndSet(false, true)) c.activateExternalTcpProvider("10.0.0.5", 9000, "operator mid-startup")
+            emit("AA:BB:CC:DD:EE:FF")
+        }
+        c = coordinator(repo(
+            source = flowOf(LocationSourceType.EXTERNAL),
+            connType = flowOf(ExternalConnectionType.BT),
+            btAddress = bt,
+        ))
+        c.restoreSavedSourceOnStartup()
+        assertEquals("the operator's concurrent selection must win", ProviderChoice.EXTERNAL_TCP, providerFlow.value)
+        assertEquals("restore must not activate the stale BT receiver", null, c.activeExternalBtAddress)
     }
 
     // ── activate ─────────────────────────────────────────────────────────────

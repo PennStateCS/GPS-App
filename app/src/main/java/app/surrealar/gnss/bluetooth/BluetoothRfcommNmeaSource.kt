@@ -14,6 +14,8 @@ import io.github.pennstatecs.geokit.gnss.log.NmeaDebugSampler
 import io.github.pennstatecs.geokit.gnss.model.Fix
 import io.github.pennstatecs.geokit.gnss.model.FixProvenance
 import io.github.pennstatecs.geokit.gnss.model.Provider
+import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaFrameStatus
+import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaFraming
 import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -199,7 +201,13 @@ public class BluetoothRfcommNmeaSource(
 
     private val lifecycleLock = Any()
     @Volatile private var connectionJob: Job? = null
-    @Volatile private var activeSocket: RfcommConnection? = null
+    /**
+     * The socket holder of the CURRENT connection session. Each [start] creates a fresh [SocketOwner]
+     * bound to that generation; the connect/read coroutine and its cancellation closer reference
+     * **their own** owner, never this shared field — so a stale closer from a superseded session can
+     * only ever close its own (already-closed) socket, never a newer session's (the #4 fix).
+     */
+    @Volatile private var currentOwner: SocketOwner? = null
     override fun isConnectionActive(): Boolean = connectionJob?.isActive == true
     @Volatile private var started = false
     @Volatile private var firstDataLogged = false
@@ -208,6 +216,8 @@ public class BluetoothRfcommNmeaSource(
         if (started || connectionJob?.isActive == true) return
         GnssLog.d(TAG) { "Starting Bluetooth RFCOMM NMEA source (single-connect)" }
         val myGeneration = ++generation
+        val owner = SocketOwner(myGeneration)
+        currentOwner = owner
         fuser.reset()
         _fixes.resetReplayCache()
         hostCallback("generation") { onConnectionGeneration?.invoke(myGeneration) }
@@ -227,7 +237,7 @@ public class BluetoothRfcommNmeaSource(
                         linkLog.logOnChange(TAG_RECEIVER, RETRY + "connecting", prepared.deviceTag) {
                             "External receiver connecting over Bluetooth RFCOMM"
                         }
-                        connectAndRead(prepared.deviceTag, prepared.open, myGeneration)
+                        connectAndRead(prepared.deviceTag, prepared.open, myGeneration, owner)
                     }
                 }
             } catch (ce: CancellationException) {
@@ -277,8 +287,8 @@ public class BluetoothRfcommNmeaSource(
             firstDataLogged = false
             connectionJob?.cancel()
             connectionJob = null
-            activeSocket?.let { runCatching { it.close() } }
-            activeSocket = null
+            currentOwner?.close()   // closes THIS session's socket; idempotent, unblocks a blocked connect/read
+            currentOwner = null
             fuser.reset()
             _fixes.resetReplayCache()
         }
@@ -304,7 +314,12 @@ public class BluetoothRfcommNmeaSource(
         }
     }
 
-    private suspend fun connectAndRead(deviceTag: String, open: () -> RfcommConnection, myGeneration: Long) {
+    private suspend fun connectAndRead(
+        deviceTag: String,
+        open: () -> RfcommConnection,
+        myGeneration: Long,
+        owner: SocketOwner,
+    ) {
         readerGeneration.set(myGeneration)
         var socket: RfcommConnection? = null
         var closer: Job? = null
@@ -312,31 +327,30 @@ public class BluetoothRfcommNmeaSource(
         var watchdog: Job? = null
         var socketConnected = false
         try {
-            // One cancellation closer for the whole connect+read phase: it closes whatever socket is
-            // currently published to `activeSocket`. stop() closes `activeSocket` directly; job
-            // cancellation runs this. Because each attempt's socket is published to `activeSocket`
-            // BEFORE the blocking connect (below), either path aborts an in-flight connect — not only
-            // a blocked read. This is the fix for the defect where `activeSocket` was set only after a
-            // successful connect, leaving a hung connect uncancellable.
+            // One cancellation closer for the whole connect+read phase. It closes THIS session's
+            // [owner] (never a shared field), so a stale closer from a superseded session can only
+            // ever close its own socket — never a newer session's (the #4 ownership fix). owner.close()
+            // is idempotent and, by closing the socket, unblocks an in-flight connect() or read().
+            // Because each attempt's socket is handed to [owner] BEFORE the blocking connect (below),
+            // stop()/job cancellation abort an in-flight connect too, not only a blocked read.
             closer = CoroutineScope(coroutineContext).launch {
-                try { awaitCancellation() } finally { runCatching { activeSocket?.close() } }
+                try { awaitCancellation() } finally { owner.close() }
             }
 
             val errors = ArrayList<String>()
             for (i in 1..connectAttempts) {
                 synchronized(lifecycleLock) { if (myGeneration != generation) return }
                 val attempt = open()
-                // Publish BEFORE connecting so stop()/cancellation can close the connecting socket.
-                val owned = synchronized(lifecycleLock) {
-                    if (myGeneration != generation) { runCatching { attempt.close() }; return }
-                    activeSocket = attempt
-                    attempt
-                }
-                val e = connectWithTimeout(owned)
-                if (e == null) { socket = owned; break }
-                // Failed: drop this attempt's socket, then back off and retry.
-                runCatching { owned.close() }
-                synchronized(lifecycleLock) { if (activeSocket === owned) activeSocket = null }
+                // Hand the fresh socket to this session's owner BEFORE connecting. adopt() atomically
+                // refuses — and immediately closes [attempt] — if the owner was already closed by a
+                // concurrent stop()/new start(), so there is no ownership gap between the generation
+                // check above and taking ownership (the trap the #4 note warns against).
+                if (!owner.adopt(attempt)) return
+                val e = connectWithTimeout(attempt)
+                if (e == null) { socket = attempt; break }
+                // Failed attempt: release it from the owner and close it, then back off and retry fresh.
+                owner.release(attempt)
+                runCatching { attempt.close() }
                 errors += "attempt#$i: ${e.message ?: e.javaClass.simpleName}"
                 GnssLog.d(TAG) { "BT secure connect attempt $i failed: ${e.message ?: e.javaClass.simpleName}" }
                 if (i < connectAttempts) delay(connectBackoffMs)
@@ -347,9 +361,10 @@ public class BluetoothRfcommNmeaSource(
                 }
                 return
             }
-            // `activeSocket` is already `connectedSocket` (published pre-connect); re-check generation.
+            // [owner] already holds `connectedSocket` (adopted pre-connect); re-check generation (the
+            // finally closes the owner, and so the socket, on return).
             synchronized(lifecycleLock) {
-                if (myGeneration != generation) { runCatching { connectedSocket.close() }; return }
+                if (myGeneration != generation) return
             }
             socketConnected = true
             linkLog.logOnChange(TAG_RECEIVER, RETRY + "socket", deviceTag) {
@@ -381,7 +396,15 @@ public class BluetoothRfcommNmeaSource(
             val input: InputStream = connectedSocket.inputStream()
             val framer = ByteLineFramer(MAX_RECORD_CHARS)
             val buf = ByteArray(4096)
-            var lastValidSentenceMs = monotonicNowMs()
+            // Transport-health freshness tiers (see #6). Byte arrival (`lastRxMs`, above) drives the
+            // no-data watchdog; a checksum-VALID NMEA sentence (`lastValidNmeaMs`) drives the
+            // no-valid-NMEA watchdog here. A continuous stream of framed-but-garbage or bad-checksum
+            // $-lines keeps bytes flowing yet never refreshes `lastValidNmeaMs`, so the link is
+            // correctly declared dead rather than appearing healthy forever. (The fourth tier — a
+            // valid POSITION becoming stale ⇒ not capture-eligible — is decided downstream by the
+            // capture/presentation layer, not by the transport source.)
+            var lastValidNmeaMs = monotonicNowMs()
+            var invalidFrames = 0L
             val invalidStreamLimitMs = noDataTimeoutMs
             while (coroutineContext.isActive) {
                 val n = try {
@@ -407,38 +430,48 @@ public class BluetoothRfcommNmeaSource(
                     val arrivalMs = monotonicNowMs()
                     if (myGeneration != generation) return
                     val clean = line.trim()
-                    if (clean.isEmpty() || clean[0] != '$') {
-                        if (arrivalMs - lastValidSentenceMs >= invalidStreamLimitMs) {
+                    // Tier 3 health: ONLY a checksum-VALID sentence proves the link carries real NMEA.
+                    // Reuses geokit-gnss's strict framing/checksum check (NmeaFraming) — no second parser.
+                    val valid = clean.isNotEmpty() && NmeaFraming.check(clean) == NmeaFrameStatus.VALID
+                    if (valid) {
+                        lastValidNmeaMs = arrivalMs
+                    } else {
+                        invalidFrames++
+                        if (arrivalMs - lastValidNmeaMs >= invalidStreamLimitMs) {
                             linkLog.logOnChange(TAG_RECEIVER, RETRY + "invalidstream", true, LinkLogLevel.WARN) {
-                                "External receiver Bluetooth stream carries no NMEA sentences, reconnecting discarded=${framer.discardedRecords}"
+                                "External receiver Bluetooth stream carries no valid NMEA, reconnecting " +
+                                    "discarded=${framer.discardedRecords} invalid=$invalidFrames"
                             }
                             return
                         }
-                        line = framer.poll()
-                        continue
                     }
-                    lastValidSentenceMs = arrivalMs
-                    if (!firstDataLogged) {
-                        firstDataLogged = true
-                        linkLog.i(TAG_RECEIVER, "External receiver first NMEA sentence received over Bluetooth")
-                    }
-                    try {
-                        if (myGeneration == generation) {
-                            hostCallback("line") { onLine?.invoke(clean) }
-                            if (myGeneration == generation) hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
+                    // Fusion input is UNCHANGED: every $-prefixed line is still handed to the (off-limits)
+                    // fuser exactly as before — the fuser/registry make the authoritative parse decision,
+                    // and their checksum policy is deliberately more lenient than NmeaFraming's, so the
+                    // health gate above never starves fusion of a line the registry would have accepted.
+                    if (clean.isNotEmpty() && clean[0] == '$') {
+                        if (!firstDataLogged) {
+                            firstDataLogged = true
+                            linkLog.i(TAG_RECEIVER, "External receiver first NMEA sentence received over Bluetooth")
                         }
-                        synchronized(lifecycleLock) {
+                        try {
                             if (myGeneration == generation) {
-                                _rawNmea.tryEmit(Unit)
-                                fuser.accept(clean, arrivalMs, myGeneration)
-                                debugSampler.accept(clean) { "bt:$deviceTag" }
+                                hostCallback("line") { onLine?.invoke(clean) }
+                                if (myGeneration == generation) hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
                             }
-                        }
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (e: Exception) {
-                        linkLog.every(TAG_NMEA, "bt.sentence.error", 60_000L, LinkLogLevel.ERROR, throwable = e) {
-                            "External receiver NMEA processing failed: sentence dropped, repeats suppressed for 60 s"
+                            synchronized(lifecycleLock) {
+                                if (myGeneration == generation) {
+                                    _rawNmea.tryEmit(Unit)
+                                    fuser.accept(clean, arrivalMs, myGeneration)
+                                    debugSampler.accept(clean) { "bt:$deviceTag" }
+                                }
+                            }
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            linkLog.every(TAG_NMEA, "bt.sentence.error", 60_000L, LinkLogLevel.ERROR, throwable = e) {
+                                "External receiver NMEA processing failed: sentence dropped, repeats suppressed for 60 s"
+                            }
                         }
                     }
                     line = framer.poll()
@@ -449,9 +482,9 @@ public class BluetoothRfcommNmeaSource(
             watchdog?.cancel()
             holdTicker?.cancel()
             closer?.cancel()
-            runCatching { socket?.close() }
+            owner.close()   // releases this session's socket (closes `socket` too); idempotent
             synchronized(lifecycleLock) {
-                if (activeSocket === socket) activeSocket = null
+                if (currentOwner === owner) currentOwner = null
                 if (myGeneration == generation) started = false
             }
             readerGeneration.remove()
@@ -460,6 +493,47 @@ public class BluetoothRfcommNmeaSource(
                     "External receiver Bluetooth disconnected"
                 }
             }
+        }
+    }
+
+    /**
+     * A single connection session's exclusive socket holder (the #4 ownership fix). Each [start]
+     * creates one bound to its [generation]; the connect/read coroutine and its cancellation closer
+     * reference **this** owner, never a shared field — so a superseded session's delayed cleanup can
+     * only ever close its own socket, never a newer session's. All state is guarded by [lock]; [close]
+     * is idempotent and, once closed, [adopt] refuses (and immediately closes) any late socket, so
+     * there is no window between a generation check and taking ownership in which a socket can leak.
+     */
+    private class SocketOwner(val generation: Long) {
+        private val lock = Any()
+        private var socket: RfcommConnection? = null
+        private var closed = false
+
+        /**
+         * Take ownership of a freshly opened, not-yet-connected [connection]. Returns false — and
+         * closes [connection] at once — if this session was already closed by a concurrent
+         * stop()/new start(), so the caller must abandon the attempt.
+         */
+        fun adopt(connection: RfcommConnection): Boolean = synchronized(lock) {
+            if (closed) {
+                runCatching { connection.close() }
+                false
+            } else {
+                socket = connection
+                true
+            }
+        }
+
+        /** Drop [connection] if it is still the held socket (retiring a failed attempt). */
+        fun release(connection: RfcommConnection): Unit = synchronized(lock) {
+            if (socket === connection) socket = null
+        }
+
+        /** Idempotently close the held socket and refuse further [adopt]s (unblocks a blocked connect/read). */
+        fun close(): Unit = synchronized(lock) {
+            closed = true
+            socket?.let { runCatching { it.close() } }
+            socket = null
         }
     }
 }

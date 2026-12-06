@@ -22,13 +22,17 @@ import java.util.concurrent.atomic.AtomicInteger
  * the P0 guarantees:
  *
  *  - **An in-flight connect is immediately cancellable** — [stop] and job cancellation both abort a
- *    blocking `connect()` by closing the socket that was published to `activeSocket` *before* the
- *    connect, not only a blocked read. (Regression guard: before the fix `activeSocket` was set only
- *    after a successful connect, so a hung connect waited out the full connect watchdog.)
+ *    blocking `connect()` by closing the socket that was handed to the session's `SocketOwner`
+ *    *before* the connect, not only a blocked read.
+ *  - **Each session exclusively owns its sockets (#4)** — a superseded session's delayed cleanup can
+ *    never close a newer session's socket, because cleanup closes that session's own `SocketOwner`,
+ *    not a shared field.
  *  - **The connect watchdog fires on its deadline and never lingers** — a hung connect is closed
  *    after `connectTimeoutMs`; a fast connect proceeds well within it (the watchdog is cancelled the
  *    instant connect returns, so none accumulate across retries).
  *  - **The no-data watchdog** closes the socket after `noDataTimeoutMs` with no bytes.
+ *  - **Stream validity (#6)** — only a checksum-VALID NMEA sentence keeps the link healthy; a
+ *    continuous stream of garbage or bad-checksum $-lines is dropped, while valid no-fix NMEA is not.
  *  - **A valid NMEA stream is fused and published** through the Bluetooth path.
  *
  * These use real threads (Dispatchers.IO) and short real timeouts with generous await margins, so a
@@ -199,6 +203,117 @@ class BluetoothRfcommNmeaSourceLifecycleTest {
         assertTrue("a fix is published through the fuser", awaitTrue(3_000L) { src.parsedFixes().replayCache.isNotEmpty() })
         val fix = src.parsedFixes().replayCache.first()
         assertEquals(Provider.EXTERNAL_BT, fix.provider)
+        src.stop()
+    }
+
+    // ── #4: session-exclusive socket ownership ───────────────────────────────────────────────────
+
+    /** Builds a well-framed NMEA sentence with the CORRECT checksum from [body] (no leading `$`/`*`). */
+    private fun nmea(body: String): ByteArray {
+        var sum = 0
+        for (c in body) sum = sum xor c.code
+        val cs = sum.toString(16).uppercase().padStart(2, '0')
+        return "\$$body*$cs\r\n".toByteArray()
+    }
+
+    @Test fun `a superseded session's cleanup never closes the new session's socket`() {
+        // connA blocks connecting; stop() supersedes session A; connB blocks connecting as session B.
+        val connA = FakeConn(blockConnect = true)
+        val connB = FakeConn(blockConnect = true)
+        val src = source(FakeTransport(listOf(connA, connB)), connectTimeoutMs = 60_000L)
+        src.start()
+        assertTrue("A begins connecting", connA.connectEntered.await(2, TimeUnit.SECONDS))
+        src.stop()                                   // supersede A: its own SocketOwner (connA) is closed
+        assertTrue("stop closes the old session's socket", awaitTrue { connA.closeCalls.get() >= 1 })
+        src.start()                                  // new session B on a fresh SocketOwner
+        assertTrue("B begins connecting", connB.connectEntered.await(2, TimeUnit.SECONDS))
+        // Give any stale cleanup from A ample time to (wrongly) fire, then prove B's socket is untouched.
+        // With a shared socket field this fails: A's closer would close whatever socket is "active" now.
+        Thread.sleep(250)
+        assertEquals("the new session's connecting socket must not be closed by the old session",
+            0, connB.closeCalls.get())
+        assertTrue("B is the active session", src.isConnectionActive())
+        src.stop()
+    }
+
+    @Test fun `rapid receiver switching never closes the live session's socket`() {
+        // Six fresh sockets; switch rapidly. Each new session's connecting socket must survive the
+        // teardown of the one before it. (Exercises the ownership invariant under repeated churn.)
+        val conns = List(6) { FakeConn(blockConnect = true) }
+        val src = source(FakeTransport(conns), connectTimeoutMs = 60_000L)
+        for (i in conns.indices) {
+            src.start()
+            assertTrue("conn $i begins connecting", conns[i].connectEntered.await(2, TimeUnit.SECONDS))
+            if (i > 0) assertEquals("prior teardown must not close the now-live socket $i",
+                0, conns[i].closeCalls.get())
+            src.stop()
+            assertTrue("conn $i is closed by its own stop", awaitTrue { conns[i].closeCalls.get() >= 1 })
+        }
+    }
+
+    @Test fun `stop closes the socket during a blocking read`() {
+        val conn = FakeConn(blockConnect = false)    // connects at once, then read() blocks on the empty stream
+        val src = source(FakeTransport(conn), noDataTimeoutMs = 60_000L)
+        src.start()
+        assertTrue("connected", awaitTrue { conn.connectCalls.get() == 1 })
+        assertTrue("reached the reading state", awaitTrue { src.isConnectionActive() })
+        src.stop()                                   // must close the socket to unblock the blocked read()
+        assertTrue("stop closes the reading socket", awaitTrue { conn.closeCalls.get() >= 1 })
+        assertTrue("read loop ends", awaitTrue { !src.isConnectionActive() })
+    }
+
+    // ── #6: stream validity ──────────────────────────────────────────────────────────────────────
+
+    /** Feeds [bytes] every 20 ms for up to [forMs] on a daemon thread; stops when the socket closes. */
+    private fun feedRepeatedly(conn: FakeConn, bytes: ByteArray, forMs: Long = 2_000L): Thread =
+        Thread {
+            val deadline = System.currentTimeMillis() + forMs
+            while (System.currentTimeMillis() < deadline && !conn.closed) {
+                conn.stream.feed(bytes)
+                Thread.sleep(20)
+            }
+        }.apply { isDaemon = true; start() }
+
+    @Test fun `a continuous non-NMEA garbage stream is dropped as no valid NMEA`() {
+        val conn = FakeConn(blockConnect = false)
+        // noDataTimeout == invalidStreamLimit; bytes keep flowing (no-data watchdog never fires), but
+        // none are valid NMEA, so the no-valid-NMEA watchdog must drop the link.
+        val src = source(FakeTransport(conn), noDataTimeoutMs = 300L)
+        src.start()
+        assertTrue("connected", awaitTrue { conn.connectCalls.get() == 1 })
+        val feeder = feedRepeatedly(conn, "garbage not a sentence\r\n".toByteArray())
+        assertTrue("garbage-only stream is dropped", awaitTrue(3_000L) { conn.closeCalls.get() >= 1 })
+        feeder.join(500)
+        src.stop()
+    }
+
+    @Test fun `a continuous bad-checksum NMEA stream is dropped as no valid NMEA`() {
+        val conn = FakeConn(blockConnect = false)
+        val src = source(FakeTransport(conn), noDataTimeoutMs = 300L)
+        src.start()
+        assertTrue("connected", awaitTrue { conn.connectCalls.get() == 1 })
+        // Well-framed $GPGGA but with a deliberately WRONG checksum (*00): a sentence structurally,
+        // but NmeaFraming.check == CHECKSUM_MISMATCH, so it must NOT count as valid NMEA.
+        val bad = "\$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*00\r\n".toByteArray()
+        val feeder = feedRepeatedly(conn, bad)
+        assertTrue("bad-checksum-only stream is dropped", awaitTrue(3_000L) { conn.closeCalls.get() >= 1 })
+        feeder.join(500)
+        src.stop()
+    }
+
+    @Test fun `valid no-fix NMEA keeps the link healthy past the invalid-stream limit`() {
+        val conn = FakeConn(blockConnect = false)
+        val src = source(FakeTransport(conn), noDataTimeoutMs = 300L)
+        src.start()
+        assertTrue("connected", awaitTrue { conn.connectCalls.get() == 1 })
+        // A checksum-VALID GGA reporting NO position fix (quality 0). Valid NMEA without a position is
+        // successful transport streaming — it must NOT trigger a reconnect (#6: lack of a fix != dead link).
+        val noFix = nmea("GPGGA,123519,,,,,0,00,,,M,,M,,")
+        val feeder = feedRepeatedly(conn, noFix, forMs = 900L)
+        Thread.sleep(700)                             // well past the 300 ms invalid-stream limit
+        assertEquals("valid no-fix NMEA must keep the link healthy", 0, conn.closeCalls.get())
+        assertTrue("the session is still live", src.isConnectionActive())
+        feeder.join(500)
         src.stop()
     }
 }
