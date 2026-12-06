@@ -128,6 +128,14 @@ class ReceiverPickerSheet : BottomSheetDialogFragment() {
                     getString(R.string.picker_manual_subtitle), null, R.drawable.ic_edit_24) { openManual() }
             })
         }
+        // Bluetooth transport (Part V): a static section appended here rather than in the pure ReceiverPickerRows
+        // model — the paired-device list needs a Context (and the BLUETOOTH_CONNECT runtime request), so it lives in
+        // its own BluetoothReceiverDialog.
+        container.addView((inflater.inflate(R.layout.item_receiver_picker_header, container, false) as TextView).apply {
+            setText(R.string.picker_section_bluetooth)
+        })
+        container.addView(row(inflater, container, getString(R.string.picker_bluetooth),
+            getString(R.string.picker_bluetooth_subtitle), null, R.drawable.ic_bluetooth_24) { openBluetooth() })
     }
 
     private fun header(inflater: LayoutInflater, parent: ViewGroup, h: PickerItem.Header): View =
@@ -242,6 +250,11 @@ class ReceiverPickerSheet : BottomSheetDialogFragment() {
     /** M5: one manual dialog only (tag check + showNow, so a double tap finds the first one). */
     private fun openManual() {
         showOnce(parentFragmentManager, ManualReceiverDialog.TAG) { ManualReceiverDialog() }
+    }
+
+    /** Part V: the Bluetooth paired-receiver picker (permission request + bonded-device list live there). */
+    private fun openBluetooth() {
+        showOnce(parentFragmentManager, BluetoothReceiverDialog.TAG) { BluetoothReceiverDialog() }
     }
 
     companion object {

@@ -144,6 +144,9 @@ class ReceiverConnectionController(
         observe("externalTcpHost", { settings.externalTcpHost }) { v -> savedHost = v; publishTarget() }
         observe("externalTcpPort", { settings.externalTcpPort }) { v -> savedPort = v; publishTarget() }
         observe("externalTcpName", { settings.externalTcpName }) { v -> _state.update { it.copy(savedName = v?.takeIf { n -> n.isNotBlank() }) } }
+        observe("externalConnType", { settings.externalConnType }) { v -> _state.update { it.copy(connType = v) } }
+        observe("externalBtAddress", { settings.externalBtAddress }) { v -> _state.update { it.copy(savedBtAddress = v?.takeIf { a -> a.isNotBlank() }) } }
+        observe("externalBtName", { settings.externalBtName }) { v -> _state.update { it.copy(savedBtName = v?.takeIf { n -> n.isNotBlank() }) } }
         observe("externalReceiverProfile", { settings.externalReceiverProfile }) { v -> _state.update { it.copy(profile = v) } }
         observe("externalReceiverProfileOrigin", { settings.externalReceiverProfileOrigin }) { v -> _state.update { it.copy(profileOrigin = v) } }
         observe("externalRecentReceivers", { settings.externalRecentReceivers }) { v -> _state.update { it.copy(recent = v) } }
@@ -320,10 +323,12 @@ class ReceiverConnectionController(
      */
     suspend fun reconnectSaved(confirmCaptureStop: Boolean = false): ConnectStart {
         val source = read("locationSource") { settings.locationSource.first() }
+        if (source != LocationSourceType.EXTERNAL) return ConnectStart.NOTHING_SAVED
         val type = read("externalConnType") { settings.externalConnType.first() }
+        if (type == ExternalConnectionType.BT) return reconnectBluetoothSaved(confirmCaptureStop)
         val host = read("externalTcpHost") { settings.externalTcpHost.first() }
         val port = read("externalTcpPort") { settings.externalTcpPort.first() }
-        if (source != LocationSourceType.EXTERNAL || type != ExternalConnectionType.TCP || host.isNullOrBlank() || port == null) {
+        if (type != ExternalConnectionType.TCP || host.isNullOrBlank() || port == null) {
             return ConnectStart.NOTHING_SAVED
         }
         return start(ConnectRequest(host, port), confirmCaptureStop, forceReconnect = true)
@@ -556,6 +561,117 @@ class ReceiverConnectionController(
                     throw e
                 } catch (e: Exception) {
                     DiagnosticsLogger.e(DiagTags.SETTINGS, "Settings save failed section=locationSource", e)
+                }
+            }
+        }
+    }
+
+    // ───────────────────────────── Bluetooth ─────────────────────────────
+
+    /** True when External Bluetooth is the active provider and streaming from [address] (case-insensitive). */
+    private fun isActiveBt(address: String): Boolean =
+        activeProvider.value == ProviderChoice.EXTERNAL_BT &&
+            coordinator.activeExternalBtAddress?.trim().equals(address, ignoreCase = true)
+
+    /**
+     * Connects a PAIRED (bonded) Bluetooth receiver: persists it ([SettingsRepository.setExternalBt], connection
+     * type Bluetooth, selected source External) and makes External Bluetooth the active provider. Unlike the TCP
+     * flow there is NO pre-connect probe — the Bluetooth RFCOMM adapter validates by connecting (it retries and
+     * reports its own connection state), so this keeps the flow simple and robust. A running capture is confirmed
+     * first ([ConnectStart.NEEDS_CAPTURE_CONFIRMATION]: call again with [confirmCaptureStop] = true). Returns at
+     * once; any running TCP test is superseded (it can never save or activate after this). [address] blank → INVALID.
+     */
+    fun connectBluetooth(address: String, name: String = "", confirmCaptureStop: Boolean = false): ConnectStart {
+        val addr = address.trim()
+        if (addr.isEmpty()) return ConnectStart.INVALID
+        val id: Int
+        synchronized(lock) {
+            if (captureActive.value && !confirmCaptureStop && !isActiveBt(addr)) return ConnectStart.NEEDS_CAPTURE_CONFIRMATION
+            id = beginExternalSwitch()
+            DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth receiver connect started attempt=$id")
+            job = scope.launch { commitBluetooth(id, addr, name.trim(), forceReconnect = false) }
+        }
+        return ConnectStart.STARTED
+    }
+
+    /**
+     * Reconnects the saved External Bluetooth receiver (re-activates it; if it is already the active target the
+     * adapter is told to reconnect). [ConnectStart.NOTHING_SAVED] when the saved source is not External Bluetooth or
+     * no address is saved. Called by [reconnectSaved] (Retry / automatic reconnect on opening Settings).
+     */
+    private suspend fun reconnectBluetoothSaved(confirmCaptureStop: Boolean): ConnectStart {
+        val address = read("externalBtAddress") { settings.externalBtAddress.first() }
+        if (address.isNullOrBlank()) return ConnectStart.NOTHING_SAVED
+        val name = read("externalBtName") { settings.externalBtName.first() }
+        val addr = address.trim()
+        val id: Int
+        synchronized(lock) {
+            if (captureActive.value && !confirmCaptureStop && !isActiveBt(addr)) return ConnectStart.NEEDS_CAPTURE_CONFIRMATION
+            id = beginExternalSwitch()
+            DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth receiver reconnect started attempt=$id")
+            job = scope.launch { commitBluetooth(id, addr, name?.trim().orEmpty(), forceReconnect = true) }
+        }
+        return ConnectStart.STARTED
+    }
+
+    /**
+     * Starts an External switch (Bluetooth): a new attempt id that supersedes any running TCP test and clears its
+     * attempt line. The device-GNSS guards ([lastActivationSeq]/[lastActivationExternal]) are set only when the switch
+     * actually activates, in [commitBluetooth] (item 6 parity). Must be called while holding [lock].
+     */
+    private fun beginExternalSwitch(): Int {
+        val id = ++attemptSeq
+        job?.cancel()
+        job = null
+        _state.update { it.copy(attempt = ConnectionAttempt.Idle) }
+        return id
+    }
+
+    /**
+     * Persists the Bluetooth receiver and activates it, unless superseded before it got here. One settings
+     * transaction order mirrors TCP: address/name → connection type Bluetooth → selected source External, then
+     * activate (and, for a reconnect of the already-active address, reconnect the adapter). Runs under [switchLock]
+     * and [NonCancellable] so a newer request cancelling this job never leaves a half-saved receiver.
+     */
+    private suspend fun commitBluetooth(id: Int, address: String, name: String, forceReconnect: Boolean) {
+        switchLock.withLock {
+            synchronized(lock) {
+                if (id != attemptSeq) {
+                    DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth connect ignored: superseded attempt=$id")
+                    return
+                }
+            }
+            withContext(NonCancellable) {
+                val saved = try {
+                    settings.setExternalBt(address, name)
+                    settings.setExternalConnType(ExternalConnectionType.BT)
+                    settings.setLocationSource(LocationSourceType.EXTERNAL)
+                    DiagnosticsLogger.i(DiagTags.GNSS, "External Bluetooth receiver settings saved attempt=$id")
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    DiagnosticsLogger.e(DiagTags.SETTINGS, "Settings save failed section=externalBt", e)
+                    _state.update { it.copy(selectionSaveError =
+                        "Couldn't save the Bluetooth receiver (${e.javaClass.simpleName}). Try selecting it again.") }
+                    false
+                }
+                val activated = saved && synchronized(lock) {
+                    if (internalSeq > id) false
+                    else {
+                        val sameActive = isActiveBt(address)
+                        fenceIdentity("bluetooth receiver switched")
+                        coordinator.activateExternalBtProvider(address, reason = "settings-connect-bt #$id")
+                        if (forceReconnect && sameActive) coordinator.reconnectExternalBtProvider("reconnect saved bluetooth receiver #$id")
+                        lastActivationSeq = id
+                        lastActivationExternal = true
+                        _state.update { it.copy(selectionSaveError = null) }
+                        publishLiveSource()
+                        true
+                    }
+                }
+                if (saved && !activated) {
+                    DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth not activated: device GNSS selected meanwhile attempt=$id")
                 }
             }
         }

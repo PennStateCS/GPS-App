@@ -313,6 +313,63 @@ class ReceiverConnectionControllerTest {
         assertEquals(1, probe.tcpCalls)
     }
 
+    // ── Bluetooth (Part V: no probe; persist + activate EXTERNAL_BT) ────────────
+
+    @Test fun `connectBluetooth persists the paired receiver and activates Bluetooth without any probe`() = runTest {
+        val c = controller()
+        assertEquals(ConnectStart.STARTED, c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach RS2+"))
+        runCurrent()
+        assertEquals("no TCP probe runs for Bluetooth", 0, probe.tcpCalls)
+        assertEquals(ProviderChoice.EXTERNAL_BT, provider.value)
+        assertEquals("AA:BB:CC:DD:EE:FF", coordinator.activeExternalBtAddress)
+        assertEquals("AA:BB:CC:DD:EE:FF", settings.btAddress.value)
+        assertEquals("Reach RS2+", settings.btName.value)
+        assertEquals(ExternalConnectionType.BT, settings.connType.value)
+        assertEquals(LocationSourceType.EXTERNAL, settings.source.value)
+        assertEquals(listOf("bt=AA:BB:CC:DD:EE:FF", "connType=BT", "source=EXTERNAL"), settings.writes.toList())
+        // The selection state reflects the saved Bluetooth receiver.
+        assertEquals("AA:BB:CC:DD:EE:FF", c.state.value.savedBtAddress)
+        assertEquals(ExternalConnectionType.BT, c.state.value.connType)
+    }
+
+    @Test fun `a blank Bluetooth address is rejected`() = runTest {
+        val c = controller()
+        assertEquals(ConnectStart.INVALID, c.connectBluetooth("   "))
+        runCurrent()
+        assertEquals(emptyList<String>(), settings.writes.toList())
+    }
+
+    @Test fun `switching to Bluetooth during a capture needs confirmation, then connects`() = runTest {
+        workingExternal()
+        capture.value = true
+        val c = controller()
+        assertEquals(ConnectStart.NEEDS_CAPTURE_CONFIRMATION, c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach"))
+        assertEquals(emptyList<String>(), settings.writes.toList())
+        assertEquals(ProviderChoice.EXTERNAL_TCP, provider.value)
+
+        assertEquals(ConnectStart.STARTED, c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach", confirmCaptureStop = true))
+        runCurrent()
+        assertEquals(ProviderChoice.EXTERNAL_BT, provider.value)
+    }
+
+    @Test fun `reconnectSaved for a saved Bluetooth receiver activates Bluetooth, and reconnects when already active`() = runTest {
+        settings.source.value = LocationSourceType.EXTERNAL
+        settings.connType.value = ExternalConnectionType.BT
+        settings.btAddress.value = "AA:BB:CC:DD:EE:FF"
+        settings.btName.value = "Reach RS4 Pro"
+        val c = controller()
+        assertEquals(ConnectStart.STARTED, c.reconnectSaved())
+        runCurrent()
+        assertEquals(ProviderChoice.EXTERNAL_BT, provider.value)
+        assertEquals("AA:BB:CC:DD:EE:FF", coordinator.activeExternalBtAddress)
+        reconnects.clear()
+
+        // Already the active Bluetooth target: reconnectSaved tells the adapter to reconnect.
+        assertEquals(ConnectStart.STARTED, c.reconnectSaved())
+        runCurrent()
+        assertTrue("adapter reconnect requested", reconnects.any { it.contains("reconnect saved bluetooth", ignoreCase = true) })
+    }
+
     // ── Emlid-only HTTP ───────────────────────────────────────────────────────
 
     @Test fun `a Generic NMEA receiver gets no HTTP probe`() = runTest {

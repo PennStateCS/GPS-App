@@ -48,6 +48,40 @@ class ReceiverCardPresenterTest {
         assertNull(present(connected(), fix(Provider.INTERNAL)).fix)
     }
 
+    /** A saved Bluetooth receiver (no TCP target), active and streaming. */
+    private fun bluetooth(active: Boolean = true) = app.surrealar.receiver.selection.ReceiverSelectionState(
+        selectedSource = LocationSourceType.EXTERNAL,
+        connType = app.surrealar.domain.model.ExternalConnectionType.BT,
+        savedBtAddress = "AA:BB:CC:DD:EE:FF", savedBtName = "Reach RS2+",
+        activeProvider = if (active) ProviderChoice.EXTERNAL_BT else ProviderChoice.INTERNAL,
+    )
+
+    @Test fun `a connected Bluetooth receiver shows its name, a BT fix and no TCP target or attempt line`() {
+        val m = present(bluetooth(active = true), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        assertTrue(m.external)
+        assertEquals("Reach RS2+", m.receiverName)
+        assertNull("Bluetooth has no host:port", m.target)
+        assertEquals(CardConnection.Connected, m.connection)
+        assertTrue(m.streaming)
+        assertEquals(CardFix.FIX, m.fix)
+        assertNull("no probe attempt line for Bluetooth", m.attemptLine)
+        assertNull("no HTTP identity mismatch for Bluetooth", m.mismatch)
+    }
+
+    @Test fun `a saved Bluetooth receiver that is not active shows Selected and offers retry`() {
+        val m = present(bluetooth(active = false))
+        assertEquals(CardConnection.Selected, m.connection)
+        assertFalse(m.streaming)
+        assertNull(m.fix)
+        assertTrue("retry offered when not connected", m.canRetry)
+    }
+
+    @Test fun `an active Bluetooth receiver without a fix yet shows Connecting`() {
+        val m = present(bluetooth(active = true), f = null)
+        assertEquals(CardConnection.Connecting, m.connection)
+        assertFalse(m.streaming)
+    }
+
     /** The saved receiver selected but not streaming (Retry / automatic reconnect / first connect). */
     private fun savedNotStreaming() = connected().copy(activeProvider = ProviderChoice.INTERNAL, link = ConnectionState.DISCONNECTED)
 
