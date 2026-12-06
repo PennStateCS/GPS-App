@@ -409,13 +409,31 @@ class ReceiverConnectionControllerTest {
         assertFalse(c.state.value.btModelUnconfirmed)
     }
 
-    @Test fun `connecting a Bluetooth device with no remembered model leaves it unconfirmed and changes no profile`() = runTest {
-        settings.profile.value = ExternalReceiverProfile.REACH_RS2_PLUS
+    @Test fun `connecting a Bluetooth device with no remembered model and the default active keeps the default, unconfirmed`() = runTest {
+        settings.profile.value = ExternalReceiverProfile.REACH_RS2_PLUS   // == DEFAULT: nothing to reset
         val c = controller()
         c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
         runCurrent()
-        assertEquals("connecting never guesses a model", ExternalReceiverProfile.REACH_RS2_PLUS, settings.profile.value)
+        assertEquals("connecting never guesses a model", ExternalReceiverProfile.DEFAULT, settings.profile.value)
         assertTrue(c.state.value.btModelUnconfirmed)
+        assertEquals("connecting records nothing on its own", emptyMap<String, String>(), settings.btProfiles.value)
+    }
+
+    @Test fun `connecting a Bluetooth device with no remembered model leaves a TCP receiver's profile untouched`() = runTest {
+        // The external receiver profile is ONE setting shared by TCP and Bluetooth. A previous TCP receiver left RS4
+        // active (the user's choice, origin USER). Connecting an unconfirmed Bluetooth device must NOT overwrite it:
+        // doing so would silently change the TCP receiver's antenna offset on the next TCP reconnect. The device is
+        // still flagged unconfirmed from the per-MAC map, and a capture over it forces the default offset + an
+        // acknowledgment (CaptureViewModel), so the height is safe without clobbering the shared setting.
+        settings.profile.value = ExternalReceiverProfile.REACH_RS4
+        settings.origin.value = ProfileOrigin.USER
+        val c = controller()
+        c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
+        runCurrent()
+        assertEquals("the TCP receiver's profile is preserved, not clobbered",
+            ExternalReceiverProfile.REACH_RS4, settings.profile.value)
+        assertEquals("and its user origin is preserved", ProfileOrigin.USER, settings.origin.value)
+        assertTrue("the Bluetooth device is still unconfirmed (no per-MAC model)", c.state.value.btModelUnconfirmed)
         assertEquals("connecting records nothing on its own", emptyMap<String, String>(), settings.btProfiles.value)
     }
 

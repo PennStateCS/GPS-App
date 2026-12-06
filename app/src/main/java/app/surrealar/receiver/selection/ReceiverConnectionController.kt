@@ -164,7 +164,18 @@ class ReceiverConnectionController(
             }
         }
         externalBtLink?.let { btLink ->
-            observe("externalBtLink", { btLink }) { v -> _state.update { it.copy(btLink = v) } }
+            observe("externalBtLink", { btLink }) { v ->
+                val previous = _state.value.btLink
+                _state.update { it.copy(btLink = v) }
+                // The Bluetooth link (re)connected: the fix held right now came from before the drop. Fence it so a
+                // stale position from the previous connection is never presented as live during the reconnect window
+                // (the card and details sheet read this attributed fix). No device restart — Bluetooth cannot identify.
+                if (v == ReconnectingNmeaAdapter.ConnectionState.CONNECTED && previous != null &&
+                    previous != ReconnectingNmeaAdapter.ConnectionState.CONNECTED) {
+                    fencedFix = liveFix.value
+                    publishLiveSource()
+                }
+            }
         }
         observe("captureActive", { captureActive }) { v -> _state.update { it.copy(captureActive = v) } }
         observe("deviceInfo", { deviceInfo }) { _ -> }
@@ -689,14 +700,26 @@ class ReceiverConnectionController(
     }
 
     /**
-     * Restores the receiver model the user confirmed for this Bluetooth device ([SettingsRepository.externalBtProfiles],
-     * keyed by MAC), so its antenna phase-centre offset is right on reconnect. A device with no remembered model is left
-     * unconfirmed (the card warns, [ReceiverSelectionState.btModelConfirmed]) rather than inheriting whatever profile
-     * another receiver left active — Bluetooth cannot self-identify, so the model is only ever a per-device user choice.
+     * Applies the receiver model for this Bluetooth device from [SettingsRepository.externalBtProfiles] (keyed by MAC),
+     * so its antenna phase-centre offset is right on reconnect. Bluetooth cannot self-identify, so the model is only ever
+     * a per-device user choice:
+     * - a device WITH a confirmed model gets exactly that profile (origin USER);
+     * - a device WITHOUT one is left [ReceiverSelectionState.btModelUnconfirmed] (derived from the per-MAC map, NOT from
+     *   the active profile), and the global profile is left UNTOUCHED. A capture over an unconfirmed device never trusts
+     *   the active profile: it forces the DEFAULT antenna offset and an explicit acknowledgment
+     *   (`CaptureViewModel.isUnconfirmedBtOccupation`), so the height is safe without a reset. Overwriting the shared
+     *   `externalReceiverProfile` here would silently clobber the profile a TCP receiver keeps (one global setting,
+     *   shared across transports) — the defect this no longer does.
+     * On a failed read of the stored map the active profile is left untouched (the capture-side acknowledgment gate is
+     * the backstop).
      */
     private suspend fun restoreBtProfile(address: String) {
         try {
             val map = read("externalBtProfiles") { settings.externalBtProfiles.first() } ?: return
+            // No confirmed model for this device: leave the global profile UNTOUCHED. The device is flagged unconfirmed
+            // from the per-MAC map (not the active profile), and a capture over it forces the DEFAULT antenna offset and
+            // an acknowledgment regardless of the active profile. Resetting the shared setting here would silently
+            // clobber the profile a TCP receiver keeps (one global setting, shared across transports).
             val key = app.surrealar.settings.model.BtReceiverProfilesCodec.profileKeyFor(map, address) ?: return
             val remembered = ExternalReceiverProfile.fromPrefKey(key)
             val current = read("externalReceiverProfile") { settings.externalReceiverProfile.first() }
