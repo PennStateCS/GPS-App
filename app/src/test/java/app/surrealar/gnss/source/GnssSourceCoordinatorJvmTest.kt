@@ -164,6 +164,45 @@ class GnssSourceCoordinatorJvmTest {
         assertTrue(reconnects.isEmpty())
     }
 
+    // ── activate Bluetooth + transport parity / source switching ───────────────
+
+    @Test fun activateExternalBt_twiceSameAddress_doesNotReconnect() {
+        val c = coordinator()
+        c.activateExternalBtProvider("AA:BB:CC:DD:EE:FF", "settings")
+        c.activateExternalBtProvider("AA:BB:CC:DD:EE:FF", "settings again")
+        assertEquals(ProviderChoice.EXTERNAL_BT, providerFlow.value)
+        assertTrue(reconnects.isEmpty())
+    }
+
+    @Test fun activateExternalBt_newAddressWhileActive_reconnectsOncePerChange() {
+        val c = coordinator()
+        c.activateExternalBtProvider("AA:BB:CC:DD:EE:FF", "a")
+        c.activateExternalBtProvider("11:22:33:44:55:66", "b")
+        c.activateExternalBtProvider("11:22:33:44:55:66", "b again")
+        assertEquals(listOf("receiver changed (bluetooth)"), reconnects)
+    }
+
+    @Test fun reconnectExternalBt_isNoOpUnlessBluetoothActive() {
+        val c = coordinator()
+        c.reconnectExternalBtProvider("while internal")   // active provider is INTERNAL
+        assertTrue(reconnects.isEmpty())
+        c.activateExternalBtProvider("AA:BB:CC:DD:EE:FF", "a")
+        c.reconnectExternalBtProvider("user reconnect")
+        assertEquals(listOf("user reconnect"), reconnects)
+    }
+
+    @Test fun switchingBetweenTcpAndBluetooth_flipsTheActiveProvider() {
+        val c = coordinator()
+        c.activateExternalTcpProvider("h", 9000, "tcp")
+        assertEquals(ProviderChoice.EXTERNAL_TCP, providerFlow.value)
+        c.activateExternalBtProvider("AA:BB:CC:DD:EE:FF", "to bt")
+        assertEquals(ProviderChoice.EXTERNAL_BT, providerFlow.value)
+        c.activateInternalProvider("to internal")
+        assertEquals(ProviderChoice.INTERNAL, providerFlow.value)
+        c.activateExternalBtProvider("AA:BB:CC:DD:EE:FF", "back to bt")
+        assertEquals(ProviderChoice.EXTERNAL_BT, providerFlow.value)
+    }
+
     // ── replay ───────────────────────────────────────────────────────────────
 
     @Test fun replay_startReturnsPrevious_andEndRestoresIt() {
