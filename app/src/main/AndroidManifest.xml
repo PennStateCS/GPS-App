@@ -49,14 +49,23 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <!--
-        BLUETOOTH_CONNECT is required on Android 12+ (API 31) to read bonded device
-        names/addresses — used only in LogZip diagnostic reporting. The code already
-        catches SecurityException gracefully so the app runs fine without it, but
-        declaring it here prevents the SecurityException entirely when the user grants it.
-        maxSdkVersion is not set so it is requested on all future API levels too.
+        Bluetooth. BLUETOOTH_CONNECT (Android 12+ / API 31) is the runtime permission needed to read
+        bonded (paired) device names/addresses and to open an RFCOMM/SPP socket to a paired GNSS
+        receiver (External receiver → Bluetooth transport). No maxSdkVersion, so it is requested on
+        every API level from 31 up. It is also used, best-effort, by LogZip diagnostic reporting
+        (which catches SecurityException so the app runs fine when it is not granted).
+
+        On Android 11 and below (API ≤ 30) reading bonded devices and connecting RFCOMM needs the
+        legacy install-time BLUETOOTH permission instead; BLUETOOTH_ADMIN is kept for parity. Both are
+        capped at maxSdkVersion 30 because API 31+ replaces them with the runtime permission above.
+        We only use already-paired devices (no discovery), so BLUETOOTH_SCAN is intentionally NOT
+        declared.
     -->
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"
-        android:minSdkVersion="31" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
 
     <application
         android:name=".SurRealApplication"

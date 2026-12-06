@@ -1,5 +1,6 @@
 package app.surrealar.ui.settings.receiver
 
+import app.surrealar.domain.model.ExternalConnectionType
 import app.surrealar.domain.model.LocationSourceType
 import app.surrealar.gnss.source.SourceSettings.ProviderChoice
 import app.surrealar.receiver.selection.ConnectError
@@ -117,6 +118,9 @@ object ReceiverCardPresenter {
         capabilities: ReceiverCapabilities,
     ): ReceiverCardModel {
         val external = s.selectedSource == LocationSourceType.EXTERNAL
+        // Bluetooth is a separate, probe-less transport: its card has no TCP host/port, no HTTP identity/mismatch and
+        // no test-before-switch attempt line. (TCP is the default connType, so the TCP path below is unchanged.)
+        if (external && s.connType == ExternalConnectionType.BT) return presentBluetooth(s, fix, sky, battery, capabilities)
         val connection = connection(s, external)
         val streaming = connection == CardConnection.DeviceGnss || connection == CardConnection.Connected ||
             connection == CardConnection.Reconnecting
@@ -159,6 +163,57 @@ object ReceiverCardPresenter {
             canRetry = external && s.savedTarget != null && !s.busy &&
                 (connection == CardConnection.Unavailable || connection == CardConnection.Selected ||
                     connection is CardConnection.Failed),
+            busy = s.busy,
+            selectionSaveError = s.selectionSaveError,
+        )
+    }
+
+    /**
+     * The receiver card for the Bluetooth transport. There is no [io.github.pennstatecs.geokit.gnss.link.ReconnectingNmeaAdapter.ConnectionState]
+     * wired through the selection core for Bluetooth, so the connection state is derived from the active provider and a
+     * live Bluetooth fix: streaming (Connected) when EXTERNAL_BT is active and a valid external position is arriving,
+     * Connecting while active but not yet streaming, Selected when a device is saved but Bluetooth is not active, and
+     * Unavailable otherwise. No HTTP identity/mismatch and no probe attempt line apply.
+     */
+    private fun presentBluetooth(
+        s: ReceiverSelectionState,
+        fix: Fix?,
+        sky: SkySnapshot?,
+        battery: ReceiverBattery?,
+        capabilities: ReceiverCapabilities,
+    ): ReceiverCardModel {
+        val active = s.activeProvider == ProviderChoice.EXTERNAL_BT
+        val liveFix = fix?.takeIf { f -> active && validLatLon(f) && f.provider != Provider.INTERNAL }
+        val connection = when {
+            liveFix != null -> CardConnection.Connected
+            active -> CardConnection.Connecting
+            s.savedBtAddress != null -> CardConnection.Selected
+            else -> CardConnection.Unavailable
+        }
+        val used = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalUsed ?: liveFix?.satsUsed
+        val visible = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalVisible ?: liveFix?.satsVisible ?: used
+        val modelOrigin = when (s.profileOrigin) {
+            ProfileOrigin.USER -> ValueOrigin.SET_BY_USER
+            ProfileOrigin.DEFAULT -> ValueOrigin.DEFAULT
+            ProfileOrigin.RECEIVER -> ValueOrigin.EARLIER_REPORT
+        }
+        val showBattery = active && capabilities.hasBattery && battery != null
+        return ReceiverCardModel(
+            external = true,
+            receiverName = s.savedBtName ?: s.savedBtAddress,
+            target = null,
+            modelLabel = s.profile.label,
+            modelOrigin = modelOrigin,
+            connection = connection,
+            streaming = connection == CardConnection.Connected && liveFix != null,
+            fix = liveFix?.let { fixOf(it.rtkStatus) },
+            satsUsed = if (liveFix != null) used else null,
+            satsVisible = if (liveFix != null) visible else null,
+            batteryPercent = if (showBattery) battery!!.percent else null,
+            batteryCharging = showBattery && battery!!.isCharging,
+            mismatch = null,
+            attemptLine = null,
+            canRetry = s.savedBtAddress != null && !s.busy && connection != CardConnection.Connected,
             busy = s.busy,
             selectionSaveError = s.selectionSaveError,
         )
