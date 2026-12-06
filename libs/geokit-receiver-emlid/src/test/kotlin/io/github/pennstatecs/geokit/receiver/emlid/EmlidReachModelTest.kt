@@ -12,8 +12,9 @@ class EmlidReachModelTest {
         assertEquals(0.095, EmlidReachModel.RS4.phaseCenterOffsetM!!, 0.0)
     }
 
-    @Test fun `RS4 Pro offset is unknown`() {
-        assertNull(EmlidReachModel.RS4_PRO.phaseCenterOffsetM)
+    @Test fun `RS4 Pro L1 offset is Emlid's published 95 mm`() {
+        // https://docs.emlid.com/reachrs4/specifications/specs/ : ARP->APC L1 = 95 mm (same as RS4).
+        assertEquals(0.095, EmlidReachModel.RS4_PRO.phaseCenterOffsetM!!, 0.0)
     }
 
     // ── fromReportedModel ──────────────────────────────────────────────────────

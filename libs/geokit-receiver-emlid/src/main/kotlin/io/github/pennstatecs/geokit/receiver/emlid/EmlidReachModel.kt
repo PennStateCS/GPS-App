@@ -21,8 +21,14 @@ public enum class EmlidReachModel(
     RS2_PLUS("Reach RS2+", 0.134, hasImu = false),
     /** Reach RS4. Emlid RS4 specs: L1 phase-centre offset 95 mm. */
     RS4("Reach RS4", 0.095, hasImu = true),
-    /** Reach RS4 Pro. Not confirmed separately from the RS4, so unknown. */
-    RS4_PRO("Reach RS4 Pro", null, hasImu = true);
+    /**
+     * Reach RS4 Pro. Emlid's combined RS4 / RS4 Pro specification page publishes an ARP→APC L1
+     * phase-centre offset of 95 mm (L2 77 mm, L5 80 mm), with the ARP on the bottom of the receiver
+     * and the offsets from NGS calibration; the same page explicitly points RS4 Pro users to that
+     * antenna's ANTEX file. The L1 value matches the RS4. Source (verified 2026-12-05):
+     * https://docs.emlid.com/reachrs4/specifications/specs/ (see docs/development/emlid-rs4pro-antenna-research.md).
+     */
+    RS4_PRO("Reach RS4 Pro", 0.095, hasImu = true);
 
     public companion object {
         private val SEPARATORS = Regex("[\\s_\\-./]+")
