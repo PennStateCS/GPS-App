@@ -1,14 +1,6 @@
 package app.surrealar.gnss.bluetooth
 
-import android.Manifest
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
-import android.bluetooth.BluetoothSocket
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.content.ContextCompat
-import app.surrealar.util.DiagnosticsLogger
 import io.github.pennstatecs.geokit.gnss.bus.adapters.GsvMessage
 import io.github.pennstatecs.geokit.gnss.bus.adapters.NmeaFuser
 import io.github.pennstatecs.geokit.gnss.bus.adapters.NmeaSource
@@ -31,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -39,9 +32,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.InputStream
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.concurrent.thread
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -67,10 +58,19 @@ import kotlin.coroutines.coroutineContext
  *   socket after [noDataTimeoutMs] with no bytes, which unblocks the blocked `read()` and lets the
  *   adapter reconnect. A blocked read is also aborted on cancellation by closing the socket.
  *
+ * **Cancellable connect (mirrors `TcpNmeaSource`).** Each attempt's socket is published to
+ * `activeSocket` **before** the blocking connect, and a cancellation `closer` closes `activeSocket`,
+ * so [stop] (which closes it directly) and job cancellation both abort an in-flight connect — not
+ * only a blocked read. The per-attempt connect deadline is a structured coroutine child cancelled
+ * the instant connect returns (success or failure), so no watchdog outlives its attempt.
+ *
+ * The one Android dependency — resolving the paired device and opening `BluetoothSocket`s — is
+ * behind [RfcommTransport]; the primary constructor takes one (tests inject a fake), and the
+ * secondary (context) constructor builds an [AndroidRfcommTransport] for production.
+ *
  * (`@OptIn(ExperimentalCoroutinesApi)` for `MutableSharedFlow.resetReplayCache`, as in TcpNmeaSource.)
  *
- * @param deviceAddress the paired receiver's Bluetooth MAC/address, asked once per connection
- *   attempt; null/blank means none is configured and the attempt ends at once (logged once per outage).
+ * @param transport resolves the saved receiver and opens fresh RFCOMM connections to it.
  * @param onLine called with every NMEA sentence (trimmed, starting with `$`) before it is parsed.
  * @param linkLog where connection lines go; share one instance with the [ReconnectingNmeaAdapter].
  * @param monotonicNowMs host monotonic clock for fixes, before publication.
@@ -79,13 +79,11 @@ import kotlin.coroutines.coroutineContext
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 public class BluetoothRfcommNmeaSource(
-    context: Context,
     private val scope: CoroutineScope,
-    private val deviceAddress: suspend () -> String?,
+    private val transport: RfcommTransport,
     registry: NmeaRegistry,
     private val linkLog: LinkLog,
     private val provider: Provider = Provider.EXTERNAL_BT,
-    private val sppUuid: UUID = DEFAULT_SPP_UUID,
     private val onLine: ((String) -> Unit)? = null,
     private val monotonicNowMs: () -> Long = { System.nanoTime() / 1_000_000L },
     private val onConnectionGeneration: ((Long) -> Unit)? = null,
@@ -95,6 +93,45 @@ public class BluetoothRfcommNmeaSource(
     private val connectTimeoutMs: Long = DEFAULT_CONNECT_TIMEOUT_MS,
     private val noDataTimeoutMs: Long = DEFAULT_NO_DATA_TIMEOUT_MS,
 ) : NmeaSource {
+
+    /**
+     * Production constructor: builds an [AndroidRfcommTransport] from [context] for the saved
+     * [deviceAddress] on [sppUuid]. Call sites are unchanged from before the [RfcommTransport] seam.
+     *
+     * @param deviceAddress the paired receiver's Bluetooth address, read once per [prepare]
+     *   (null/blank = none configured; the attempt ends at once, logged once per outage).
+     */
+    public constructor(
+        context: Context,
+        scope: CoroutineScope,
+        deviceAddress: suspend () -> String?,
+        registry: NmeaRegistry,
+        linkLog: LinkLog,
+        provider: Provider = Provider.EXTERNAL_BT,
+        sppUuid: UUID = DEFAULT_SPP_UUID,
+        onLine: ((String) -> Unit)? = null,
+        monotonicNowMs: () -> Long = { System.nanoTime() / 1_000_000L },
+        onConnectionGeneration: ((Long) -> Unit)? = null,
+        onTaggedLine: ((String, Long) -> Unit)? = null,
+        connectAttempts: Int = DEFAULT_CONNECT_ATTEMPTS,
+        connectBackoffMs: Long = DEFAULT_CONNECT_BACKOFF_MS,
+        connectTimeoutMs: Long = DEFAULT_CONNECT_TIMEOUT_MS,
+        noDataTimeoutMs: Long = DEFAULT_NO_DATA_TIMEOUT_MS,
+    ) : this(
+        scope = scope,
+        transport = AndroidRfcommTransport(context, deviceAddress, sppUuid),
+        registry = registry,
+        linkLog = linkLog,
+        provider = provider,
+        onLine = onLine,
+        monotonicNowMs = monotonicNowMs,
+        onConnectionGeneration = onConnectionGeneration,
+        onTaggedLine = onTaggedLine,
+        connectAttempts = connectAttempts,
+        connectBackoffMs = connectBackoffMs,
+        connectTimeoutMs = connectTimeoutMs,
+        noDataTimeoutMs = noDataTimeoutMs,
+    )
 
     public companion object {
         private const val TAG = "BtRfcommNmeaSource"
@@ -138,10 +175,6 @@ public class BluetoothRfcommNmeaSource(
     override fun nmeaTimingStats(): NmeaFuser.FuserTimingStats = fuser.timingStats
     override fun nmeaExtraStats(): NmeaFuser.ExtraSentenceStats = fuser.extraSentenceStats
 
-    private val appContext: Context = context.applicationContext
-    private val btManager: BluetoothManager? =
-        appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-
     // Identical provenance/generation guard to TcpNmeaSource: a fix is published only if the
     // connection that DELIVERED it is still current (not whichever reader or ticker released it),
     // and keeps its original arrival time.
@@ -166,7 +199,7 @@ public class BluetoothRfcommNmeaSource(
 
     private val lifecycleLock = Any()
     @Volatile private var connectionJob: Job? = null
-    @Volatile private var activeSocket: BluetoothSocket? = null
+    @Volatile private var activeSocket: RfcommConnection? = null
     override fun isConnectionActive(): Boolean = connectionJob?.isActive == true
     @Volatile private var started = false
     @Volatile private var firstDataLogged = false
@@ -180,43 +213,23 @@ public class BluetoothRfcommNmeaSource(
         hostCallback("generation") { onConnectionGeneration?.invoke(myGeneration) }
         connectionJob = scope.launch(Dispatchers.IO) {
             try {
-                val address = deviceAddress()
-                if (address.isNullOrBlank()) {
-                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "nodevice", true, LinkLogLevel.WARN) {
-                        "External receiver connect skipped: no Bluetooth device configured"
+                when (val prepared = transport.prepare()) {
+                    is Prepared.Unavailable -> {
+                        logUnavailable(prepared.reason)
+                        return@launch
                     }
-                    return@launch
-                }
-                if (!hasBluetoothConnectPermission()) {
-                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "noperm", true, LinkLogLevel.WARN) {
-                        "External receiver Bluetooth connect skipped: BLUETOOTH_CONNECT not granted"
+                    is Prepared.Ready -> {
+                        synchronized(lifecycleLock) {
+                            if (myGeneration != generation) return@launch
+                            started = true
+                            firstDataLogged = false
+                        }
+                        linkLog.logOnChange(TAG_RECEIVER, RETRY + "connecting", prepared.deviceTag) {
+                            "External receiver connecting over Bluetooth RFCOMM"
+                        }
+                        connectAndRead(prepared.deviceTag, prepared.open, myGeneration)
                     }
-                    return@launch
                 }
-                val adapter = btManager?.adapter
-                if (adapter == null || !adapter.isEnabled) {
-                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "btoff", true, LinkLogLevel.WARN) {
-                        "External receiver Bluetooth connect skipped: Bluetooth is off or unavailable"
-                    }
-                    return@launch
-                }
-                val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull()
-                if (device == null) {
-                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "baddev", true, LinkLogLevel.WARN) {
-                        "External receiver Bluetooth connect skipped: address not a valid device"
-                    }
-                    return@launch
-                }
-
-                synchronized(lifecycleLock) {
-                    if (myGeneration != generation) return@launch
-                    started = true
-                    firstDataLogged = false
-                }
-                linkLog.logOnChange(TAG_RECEIVER, RETRY + "connecting", device.addressTag()) {
-                    "External receiver connecting over Bluetooth RFCOMM"
-                }
-                connectAndRead(device, myGeneration)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
@@ -228,6 +241,21 @@ public class BluetoothRfcommNmeaSource(
                 synchronized(lifecycleLock) { if (myGeneration == generation) started = false }
             }
         }
+    }
+
+    /** Maps a pre-connect [Prepared.Reason] to its (unchanged) throttle key + diagnostic line. */
+    private fun logUnavailable(reason: Prepared.Reason) {
+        val (key, message) = when (reason) {
+            Prepared.Reason.NO_DEVICE ->
+                "nodevice" to "External receiver connect skipped: no Bluetooth device configured"
+            Prepared.Reason.NO_PERMISSION ->
+                "noperm" to "External receiver Bluetooth connect skipped: BLUETOOTH_CONNECT not granted"
+            Prepared.Reason.BT_OFF ->
+                "btoff" to "External receiver Bluetooth connect skipped: Bluetooth is off or unavailable"
+            Prepared.Reason.BAD_DEVICE ->
+                "baddev" to "External receiver Bluetooth connect skipped: address not a valid device"
+        }
+        linkLog.logOnChange(TAG_RECEIVER, RETRY + key, true, LinkLogLevel.WARN) { message }
     }
 
     private inline fun hostCallback(kind: String, block: () -> Unit) {
@@ -256,36 +284,61 @@ public class BluetoothRfcommNmeaSource(
         }
     }
 
-    /** One blocking connect() with a watchdog that closes the socket if connect() hangs past [connectTimeoutMs]. */
-    private fun connectOnce(makeSocket: () -> BluetoothSocket): Pair<BluetoothSocket?, String?> {
-        val socket = makeSocket()
-        val connected = AtomicBoolean(false)
-        val watchdog = thread(start = true) {
-            val deadline = System.currentTimeMillis() + connectTimeoutMs
-            while (System.currentTimeMillis() < deadline && !connected.get()) Thread.sleep(50)
-            if (!connected.get()) runCatching { socket.close() }
+    /**
+     * One blocking connect() with a monotonic deadline implemented by closing the socket; returns the
+     * failure (or null on success). The deadline is a **structured coroutine child** cancelled the
+     * instant connect() returns — success OR failure — so no watchdog lingers past its attempt and
+     * none accumulate across retries. Cancellation of the enclosing coroutine also closes the socket
+     * (via the connectAndRead `closer`, which closes `activeSocket` == this [connection]), unblocking
+     * the blocking connect() and propagating out as cancellation.
+     */
+    private suspend fun connectWithTimeout(connection: RfcommConnection): Throwable? = coroutineScope {
+        val watchdog = launch {
+            delay(connectTimeoutMs)
+            runCatching { connection.close() }   // deadline hit: close to unblock the blocking connect()
         }
-        val err = runCatching { socket.connect(); connected.set(true) }.exceptionOrNull()
-        watchdog.join(300)
-        return if (connected.get()) socket to null
-        else { runCatching { socket.close() }; null to (err?.message ?: "unknown") }
+        try {
+            runCatching { connection.connect() }.exceptionOrNull()
+        } finally {
+            watchdog.cancel()
+        }
     }
 
-    private suspend fun connectAndRead(device: BluetoothDevice, myGeneration: Long) {
+    private suspend fun connectAndRead(deviceTag: String, open: () -> RfcommConnection, myGeneration: Long) {
         readerGeneration.set(myGeneration)
-        var socket: BluetoothSocket? = null
+        var socket: RfcommConnection? = null
         var closer: Job? = null
         var holdTicker: Job? = null
         var watchdog: Job? = null
         var socketConnected = false
         try {
+            // One cancellation closer for the whole connect+read phase: it closes whatever socket is
+            // currently published to `activeSocket`. stop() closes `activeSocket` directly; job
+            // cancellation runs this. Because each attempt's socket is published to `activeSocket`
+            // BEFORE the blocking connect (below), either path aborts an in-flight connect — not only
+            // a blocked read. This is the fix for the defect where `activeSocket` was set only after a
+            // successful connect, leaving a hung connect uncancellable.
+            closer = CoroutineScope(coroutineContext).launch {
+                try { awaitCancellation() } finally { runCatching { activeSocket?.close() } }
+            }
+
             val errors = ArrayList<String>()
             for (i in 1..connectAttempts) {
                 synchronized(lifecycleLock) { if (myGeneration != generation) return }
-                val (s, e) = connectOnce { device.createRfcommSocketToServiceRecord(sppUuid) }
-                if (s != null) { socket = s; break }
-                errors += "attempt#$i: $e"
-                GnssLog.d(TAG) { "BT secure connect attempt $i failed: $e" }
+                val attempt = open()
+                // Publish BEFORE connecting so stop()/cancellation can close the connecting socket.
+                val owned = synchronized(lifecycleLock) {
+                    if (myGeneration != generation) { runCatching { attempt.close() }; return }
+                    activeSocket = attempt
+                    attempt
+                }
+                val e = connectWithTimeout(owned)
+                if (e == null) { socket = owned; break }
+                // Failed: drop this attempt's socket, then back off and retry.
+                runCatching { owned.close() }
+                synchronized(lifecycleLock) { if (activeSocket === owned) activeSocket = null }
+                errors += "attempt#$i: ${e.message ?: e.javaClass.simpleName}"
+                GnssLog.d(TAG) { "BT secure connect attempt $i failed: ${e.message ?: e.javaClass.simpleName}" }
                 if (i < connectAttempts) delay(connectBackoffMs)
             }
             val connectedSocket = socket ?: run {
@@ -294,18 +347,13 @@ public class BluetoothRfcommNmeaSource(
                 }
                 return
             }
+            // `activeSocket` is already `connectedSocket` (published pre-connect); re-check generation.
             synchronized(lifecycleLock) {
                 if (myGeneration != generation) { runCatching { connectedSocket.close() }; return }
-                activeSocket = connectedSocket
             }
             socketConnected = true
-            linkLog.logOnChange(TAG_RECEIVER, RETRY + "socket", device.addressTag()) {
+            linkLog.logOnChange(TAG_RECEIVER, RETRY + "socket", deviceTag) {
                 "External receiver Bluetooth RFCOMM socket connected"
-            }
-
-            // Close the socket on cancellation to unblock a blocked read()/connect().
-            closer = CoroutineScope(coroutineContext).launch {
-                try { awaitCancellation() } finally { runCatching { connectedSocket.close() } }
             }
             // GST hold cap in time (read() blocks, so it can't rely on the next sentence).
             holdTicker = scope.launch(Dispatchers.IO + readerGeneration.asContextElement(myGeneration)) {
@@ -330,7 +378,7 @@ public class BluetoothRfcommNmeaSource(
                 }
             }
 
-            val input: InputStream = connectedSocket.inputStream
+            val input: InputStream = connectedSocket.inputStream()
             val framer = ByteLineFramer(MAX_RECORD_CHARS)
             val buf = ByteArray(4096)
             var lastValidSentenceMs = monotonicNowMs()
@@ -383,7 +431,7 @@ public class BluetoothRfcommNmeaSource(
                             if (myGeneration == generation) {
                                 _rawNmea.tryEmit(Unit)
                                 fuser.accept(clean, arrivalMs, myGeneration)
-                                debugSampler.accept(clean) { "bt:${device.addressTag()}" }
+                                debugSampler.accept(clean) { "bt:$deviceTag" }
                             }
                         }
                     } catch (ce: CancellationException) {
@@ -408,23 +456,11 @@ public class BluetoothRfcommNmeaSource(
             }
             readerGeneration.remove()
             if (socketConnected) {
-                linkLog.logOnChange(TAG_RECEIVER, RETRY + "disconnected", device.addressTag()) {
+                linkLog.logOnChange(TAG_RECEIVER, RETRY + "disconnected", deviceTag) {
                     "External receiver Bluetooth disconnected"
                 }
             }
         }
-    }
-
-    private fun hasBluetoothConnectPermission(): Boolean {
-        val perm = if (Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_CONNECT
-        else Manifest.permission.BLUETOOTH
-        return ContextCompat.checkSelfPermission(appContext, perm) == PackageManager.PERMISSION_GRANTED
-    }
-
-    /** A stable, non-identifying key for a device (last 2 bytes of the MAC) for throttle-key diffing and debug. */
-    private fun BluetoothDevice.addressTag(): String {
-        val a = runCatching { address }.getOrNull() ?: return "bt?"
-        return "bt…" + a.takeLast(5)
     }
 }
 
