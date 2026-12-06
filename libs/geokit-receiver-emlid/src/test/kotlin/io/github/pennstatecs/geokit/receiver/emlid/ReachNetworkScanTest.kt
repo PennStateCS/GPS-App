@@ -3,6 +3,7 @@ package io.github.pennstatecs.geokit.receiver.emlid
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.Reader
 
 /**
  * [ReachNetworkScan.scanReachIndicators] must recognise a Reach device even when the identifying token
@@ -65,5 +66,69 @@ class ReachNetworkScanTest {
     fun `stops within the byte budget on a flood with no indicator`() {
         val flood = "HTTP/1.1 200 OK\r\n\r\n" + "x".repeat(ReachNetworkScan.MAX_SCAN_CHARS * 4)
         assertFalse(scan(flood))
+    }
+
+    @Test
+    fun `detects an indicator in a single long line body with no newline`() {
+        // One header line, then a 4 KB single-line body with the indicator in the middle: no newline
+        // to lean on, well within MAX_SCAN_CHARS.
+        val body = "x".repeat(2000) + "<title>Reach Panel</title>" + "y".repeat(2000)
+        assertTrue(scan("HTTP/1.1 200 OK\r\n\r\n$body"))
+    }
+
+    @Test
+    fun `detects an indicator split across a read-buffer boundary`() {
+        // Place "reach" so it straddles the READ_CHUNK_CHARS boundary: the carry-over between chunks
+        // must reconstruct it. 'reach' starts two chars before the boundary.
+        val boundary = ReachNetworkScan.READ_CHUNK_CHARS
+        val sb = StringBuilder()
+        sb.append("z".repeat(boundary - 2))  // first chunk ends with "...zzre"
+        sb.append("reach")                    // 're' in chunk 1, 'ach' in chunk 2
+        sb.append("z".repeat(50))
+        assertTrue("split indicator must still be found", scan(sb.toString()))
+    }
+
+    @Test
+    fun `does not find an indicator that begins only after MAX_SCAN_CHARS`() {
+        val past = "q".repeat(ReachNetworkScan.MAX_SCAN_CHARS + 10) + "emlid"
+        assertFalse("content past the scan cap is never read", scan(past))
+    }
+
+    @Test
+    fun `EOF with no indicator is not a Reach`() {
+        assertFalse(scan(""))
+    }
+
+    @Test
+    fun `within the read-phase deadline the indicator is found`() {
+        val future = System.nanoTime() + 5_000_000_000L
+        assertTrue(ReachNetworkScan.scanReachIndicators("Server: Reach\r\n\r\n".reader(), future))
+    }
+
+    @Test
+    fun `an already-expired deadline stops the scan before reading`() {
+        val expired = System.nanoTime() - 1
+        assertFalse("past-deadline scan must not read",
+            ReachNetworkScan.scanReachIndicators("Server: Reach\r\n\r\nReach Panel".reader(), expired))
+    }
+
+    @Test
+    fun `slow fragmented reader that yields one char at a time still finds the indicator`() {
+        val oneCharAtATime = object : Reader() {
+            private val data = "....Reach....".toCharArray()
+            private var pos = 0
+            override fun read(cbuf: CharArray, off: Int, len: Int): Int {
+                if (pos >= data.size) return -1
+                cbuf[off] = data[pos++]
+                return 1  // one character per read, however large len is
+            }
+            override fun close() {}
+        }
+        assertTrue(ReachNetworkScan.scanReachIndicators(oneCharAtATime))
+    }
+
+    @Test
+    fun `rs4 is recognised as an indicator`() {
+        assertTrue(scan("HTTP/1.1 200 OK\r\n\r\n<title>RS4 Pro</title>"))
     }
 }
