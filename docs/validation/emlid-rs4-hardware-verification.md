@@ -1,7 +1,15 @@
 # Emlid Reach RS4 Pro — hardware verification of SurReal AR's GNSS integration
 
-**Status:** live-hardware verification performed 2026-12-05. Indoor / RTK-FLOAT only; see
+**Status:** live-hardware verification performed 2026-12-05 (TCP); extended 2026-12-05 with a
+**Bluetooth** transport and the RS4 Pro antenna phase-centre offset. Indoor / RTK-FLOAT only; see
 [Remaining limitations](#remaining-limitations) for what still needs an outdoor open-sky session.
+
+> **Bluetooth:** this report covers the **TCP (port 9001)** transport. The Bluetooth Classic
+> RFCOMM/SPP transport added alongside it is verified separately — against **both** the RS4 Pro and an
+> RS2 — in [`emlid-bluetooth-hardware-verification.md`](./emlid-bluetooth-hardware-verification.md),
+> including the production `BluetoothRfcommNmeaSource` publishing RTK-FIX fixes end-to-end. Positioning
+> is transport-agnostic below the source seam (same `NmeaFuser`), so §4–§5 below hold for both
+> transports; only the link layer differs.
 
 This report records a hands-on verification of SurReal AR's GNSS receiver integration against a **real
 Emlid Reach RS4 Pro**, not a code review. Communication was established with the live receiver, real
@@ -11,7 +19,9 @@ justified corrections below were implemented and tested.
 Privacy: the operator's real position, the RTK base position, the receiver serial/IMEI and the exact LAN
 address are **not** committed. The one committed capture
 (`libs/geokit-receiver-emlid/src/test/resources/nmea/captured/reach_rs4pro_capture_sanitized.nmea`) is
-relocated by a whole-degree offset with recomputed checksums (see that folder's `README.md`).
+relocated to a private synthetic reference by a **non-reversible** transform (local-ENU + seed rotation
++ re-anchor) with recomputed checksums — metre structure preserved, absolute position and bearing
+randomized (see that folder's `README.md`).
 
 ---
 
@@ -59,9 +69,9 @@ the app uses was probed directly:
 | Model detection | `device.type="ReachRS4Pro"` → `EmlidReachModel.fromReportedModel` → **`RS4_PRO`** (hasImu=true) | correct (the `reach(?=rs)` token split handles the glued name) |
 | socket.io `broadcast` (corrections) | `EIO=3` handshake OK; `navigation` + `stream_status` broadcasts present | parsed correctly by `ReachCorrectionsService`; see §5 |
 
-**Model note:** the borrowed unit is an RS4 **Pro**. `EmlidReachModel.RS4_PRO.phaseCenterOffsetM` is
-`null` ("not confirmed separately from the RS4"), so the app requires the user to enter the antenna
-height — which is correct behaviour, not a defect. See Finding F3.
+**Model note:** the borrowed unit is an RS4 **Pro**. `EmlidReachModel.RS4_PRO.phaseCenterOffsetM` is now
+**0.095 m** (L1 antenna phase-centre, per Emlid's published RS4-family spec), applied by the app profile
+for height reduction; see Finding F3 (resolved) for the sourcing and the field-confirmation caveat.
 
 ## 4. Position-streaming NMEA — VERIFIED
 
@@ -156,24 +166,33 @@ See the outdoor plan in §11.
   dead on RS4-class firmware but is harmless and still useful for older Reach units.
 - **Correction:** none. Documented here so a future reader does not mistake the 404 for a defect.
 
-### F3 — RS4 Pro antenna phase-centre offset is unknown in code *(documented; data gap)*
+### F3 — RS4 Pro antenna phase-centre offset *(resolved; set to 0.095 m — field-confirm)*
 
-- **Severity:** low (data completeness; affects height reduction only if the user relies on a built-in
-  offset).
-- **Observed:** the unit is an RS4 **Pro**; `EmlidReachModel.RS4_PRO.phaseCenterOffsetM == null`.
-- **Expected:** a published ARP→L1 APC offset, if Emlid documents one distinct from the RS4's 95 mm.
-- **Root cause:** Emlid had not published an RS4 Pro-specific value when the enum was written; the code
-  conservatively returns `null` (user enters antenna height), which the Panel also requires for tilt.
-- **Correction:** none made (must not fabricate a phase-centre value). Action item: confirm the RS4 Pro
-  APC offset from Emlid's RS4 Pro spec and, if distinct, set `RS4_PRO.phaseCenterOffsetM`.
+- **Severity:** low (data completeness; affects height reduction only when the profile offset is used).
+- **Observed (then):** the unit is an RS4 **Pro**; `EmlidReachModel.RS4_PRO.phaseCenterOffsetM` was
+  `null`, so the app required the user to enter the antenna height.
+- **Resolution:** Emlid's published RS4-family spec gives an **L1 antenna phase-centre offset of 95 mm**,
+  shared by the RS4 and RS4 Pro (same antenna assembly). `EmlidReachModel.RS4_PRO.phaseCenterOffsetM` is
+  now **0.095 m**; `ExternalReceiverProfile.REACH_RS4_PRO` surfaces it (`offsetFromProfile = true`) and
+  `AntennaSetupTest` pins it.
+- **⚠ Behaviour change to field-confirm:** RS4 Pro captures now apply a **9.5 cm** phase-centre offset in
+  height reduction where they previously applied **0**. The value is well-sourced (Emlid spec, L1 = 95 mm,
+  matches the RS4), but the NGS ANTEX raw was not independently retrieved. Confirm the reduced height
+  against a known benchmark outdoors before relying on it for levelling-grade work; see the outdoor plan.
 
-### Observation — committed NMEA fixtures contain real site coordinates *(flagged to maintainer)*
+### Observation — committed NMEA fixtures contain real site coordinates *(partially addressed)*
 
-Not a code defect, but relevant to the "going public" checklist: the existing captured fixtures
-(`geokit-gnss/.../nmea/reach_nmea_capture.txt`, `reach_nmea_rs2_capture.txt`, `reach_nmea_withimu.txt`)
-contain what appear to be the operator's real site / base coordinates. These are off-limits precision
-fixtures and were **not** modified here, but they would become public with the repo. Recommend reviewing
-whether to sanitize them (as the new RS4 Pro fixture is) before publishing.
+Relevant to the "going public" checklist:
+
+- **RS4 Pro capture** (`.../nmea/captured/reach_rs4pro_capture_sanitized.nmea`): the earlier version used
+  a reversible whole-degree offset. It has been **re-sanitized with the non-reversible tool** (commit on
+  this branch) — no real site coordinate remains, and the test is reference/bearing-independent.
+- **Still open:** the geokit-gnss fixtures (`geokit-gnss/.../nmea/reach_nmea_capture.txt`,
+  `reach_nmea_rs2_capture.txt`, `reach_nmea_withimu.txt`) still contain what appear to be the operator's
+  real site / base coordinates. They are off-limits precision fixtures and were **not** modified here, but
+  they would become public with the repo. Recommend sanitizing them (same tool) before publishing. This
+  is tracked as a going-public item (see `CLAUDE.local.md`); old PR/history refs that already contain the
+  reversible RS4 Pro data are a separate history-scrub item, not fixed by a working-tree change.
 
 ---
 
@@ -196,15 +215,24 @@ whether to sanitize them (as the new RS4 Pro fixture is) before publishing.
 ## Determinations (handoff)
 
 1. **Network connectivity:** ✅ VERIFIED — reachable on the shared subnet; 9001 NMEA + 80 management open.
-2. **Position-streaming compatibility:** ✅ VERIFIED — TCP 9001 NMEA, GN, full message set, 0 checksum
-   errors, 5 Hz GGA, multi-constellation, FLOAT.
+2. **Position-streaming compatibility (TCP):** ✅ VERIFIED — TCP 9001 NMEA, GN, full message set, 0
+   checksum errors, 5 Hz GGA, multi-constellation. (Bluetooth SPP transport: ✅ VERIFIED separately on
+   both RS2 and RS4 Pro — see the BT doc.)
 3. **Emlid management-API compatibility:** ✅ VERIFIED — `/info` + `/battery` + socket.io `navigation` /
    `stream_status` all parse; model = RS4_PRO; EIO=3 pin holds. (`/status` 404 is a harmless fallback.)
 4. **SurReal AR receiver compatibility:** ✅ VERIFIED at protocol/parse level against real output
-   (pinned by `EmlidRs4ProHardwareFixtureTest`); ⬜ app-on-tablet end-to-end outstanding.
-5. **Receiver lifecycle reliability:** ⬜ NOT VERIFIED on hardware this session.
-6. **RTK functionality:** 🟨 PARTIAL — corrections flow and FLOAT achieved; **FIX not demonstrated**.
-7. **Surveying-accuracy validation:** ⬜ NOT VERIFIED — no independent reference; **no cm-level claim**.
+   (pinned by `EmlidRs4ProHardwareFixtureTest`); production **BluetoothRfcommNmeaSource** also VERIFIED
+   end-to-end on both units (BT doc). ⬜ Full app-on-tablet UI flow (Settings → Home/Map) outstanding.
+5. **Receiver lifecycle reliability:** ⬜ NOT VERIFIED on hardware this session (TCP); BT connect-retry
+   and fix publication exercised by the production-source test, but power-cycle/out-of-range reconnection
+   through the app UI is still outstanding.
+6. **RTK functionality:** 🟨 PARTIAL — corrections flow and FLOAT achieved over TCP indoors; **RTK FIX
+   was observed** in the later Bluetooth production-source test on both units (provider=EXTERNAL_BT,
+   rtk=FIX). Sustained outdoor FIX with tilt compensation engaged remains in the outdoor plan.
+7. **Antenna phase-centre offset:** ✅ SET to 0.095 m (L1 APC, Emlid RS4-family spec; `RS4_PRO`,
+   `AntennaSetupTest`). ⚠ Behaviour change — **field-confirm** against a benchmark before levelling-grade
+   use (Finding F3).
+8. **Surveying-accuracy validation:** ⬜ NOT VERIFIED — no independent reference; **no cm-level claim**.
 
 ---
 
