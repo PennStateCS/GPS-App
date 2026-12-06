@@ -35,12 +35,13 @@ class AntennaSetupTest {
     @Test fun `profiles take their phase-centre offsets from geokit-receiver-emlid`() {
         assertEquals(0.134, ExternalReceiverProfile.REACH_RS2_PLUS.phaseCenterOffsetM!!, 0.0)
         assertEquals(0.095, ExternalReceiverProfile.REACH_RS4.phaseCenterOffsetM!!, 0.0)
-        assertEquals(null, ExternalReceiverProfile.REACH_RS4_PRO.phaseCenterOffsetM)
+        // RS4 Pro L1 APC = 95 mm per Emlid's published specs (NGS-calibrated, same L1 as the RS4);
+        // see docs/development/emlid-rs4pro-antenna-research.md. Previously null (0 applied).
+        assertEquals(0.095, ExternalReceiverProfile.REACH_RS4_PRO.phaseCenterOffsetM!!, 0.0)
         assertEquals(null, ExternalReceiverProfile.GENERIC_NMEA_TCP.phaseCenterOffsetM)
-        // RS4 Pro: unknown, so 0 until the user enters one.
         val s = AntennaSetup.resolve(receiver, ExternalReceiverProfile.REACH_RS4_PRO)
-        assertEquals(0.0, s.phaseCenterOffsetM, 0.0)
-        assertFalse(s.offsetFromProfile)
+        assertEquals(0.095, s.phaseCenterOffsetM, 1e-12)
+        assertTrue(s.offsetFromProfile)
     }
 
     @Test fun `heights match geokit's AntennaGeometry`() {
