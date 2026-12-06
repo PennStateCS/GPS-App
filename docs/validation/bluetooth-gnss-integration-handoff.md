@@ -85,15 +85,18 @@ reference / known control point** was observed and no RTK FIX occupation was mea
 benchmark. **No cm-level / survey-grade accuracy claim is made.** Requires the outdoor plan: occupy a
 published control point and compare, plus stationary repeatability.
 
-### 9. Merge readiness — 🟨 NOT YET (draft PR only; do NOT merge)
+### 9. Merge readiness — 🟨 CODE-COMPLETE, all automated checks green; gated on on-device sign-off (draft PR only; do NOT merge)
 - ✅ Libs verification green: `-p libs test` (all modules, incl. the architecture guard, numerical
   compatibility and goldens), local publish, and the outside-consumer check — **0 failures**.
 - ✅ Python diagnostics tests: 43/43 (sanitizer non-reversibility + no-seed-leak included).
 - ✅ Fixture privacy: the committed RS4 Pro fixture is now non-reversibly sanitized (0 real-coord
   leaks); its test is reference/bearing-independent.
-- ⬜ App-half verification pending: `:app:testDebugUnitTest`, `:app:assembleDebug`, `:app:lintDebug`
-  — to run once the Part V settings/permissions UI is integrated.
-- ⬜ Part V (settings/permissions UI) integration + on-device UX, and the Part VII on-device matrix.
+- ✅ Part V (settings/permissions UI) merged into the integration branch (clean, disjoint files).
+- ✅ App-half verification green on the merged tree: `:app:testDebugUnitTest` (0 failures),
+  `:app:assembleDebug`, `:app:lintDebug` all pass.
+- ⬜ On-device UX (Part VII matrix): in-app Bluetooth selection, UI-driven reconnection after a
+  power-cycle / out-of-range, and tilt through the app with an outdoor RTK FIX — left to the operator
+  (not driven blindly over adb); the core BT stream is already hardware-verified end-to-end.
 - Process constraints (must hold): do **not** merge into `main`, do **not** force-push or rewrite
   shared history, do **not** disturb the Phase 2 placement branch / PR #52. NMEA parsing/fusion and
   the receiver connect loop stayed off-limits (additive work only).
