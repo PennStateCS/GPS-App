@@ -1,5 +1,6 @@
 package app.surrealar.gnss.source
 
+import app.surrealar.domain.model.ExternalConnectionType
 import app.surrealar.domain.model.LocationSourceType
 import app.surrealar.domain.repository.SettingsRepository
 import app.surrealar.gnss.source.SourceSettings.ProviderChoice
@@ -31,10 +32,14 @@ class GnssSourceCoordinatorJvmTest {
         source: Flow<LocationSourceType> = flowOf(LocationSourceType.INTERNAL),
         host: Flow<String?> = flowOf(null),
         port: Flow<Int?> = flowOf(null),
+        connType: Flow<ExternalConnectionType> = flowOf(ExternalConnectionType.TCP),
+        btAddress: Flow<String?> = flowOf(null),
     ): SettingsRepository = Mockito.mock(SettingsRepository::class.java).also {
         Mockito.`when`(it.locationSource).thenReturn(source)
         Mockito.`when`(it.externalTcpHost).thenReturn(host)
         Mockito.`when`(it.externalTcpPort).thenReturn(port)
+        Mockito.`when`(it.externalConnType).thenReturn(connType)
+        Mockito.`when`(it.externalBtAddress).thenReturn(btAddress)
     }
 
     private fun coordinator(repo: SettingsRepository = repo()) = GnssSourceCoordinator(sourceSettings, repo, reconnect)
@@ -65,6 +70,29 @@ class GnssSourceCoordinatorJvmTest {
     @Test fun restore_savedExternalWithoutHost_staysInternal() = runBlocking {
         coordinator(repo(source = flowOf(LocationSourceType.EXTERNAL), host = flowOf(null), port = flowOf(9001)))
             .restoreSavedSourceOnStartup()
+        assertEquals(ProviderChoice.INTERNAL, providerFlow.value)
+    }
+
+    @Test fun restore_savedExternalBluetoothWithAddress_activatesExternalBt() = runBlocking {
+        val c = coordinator(repo(
+            source = flowOf(LocationSourceType.EXTERNAL),
+            connType = flowOf(ExternalConnectionType.BT),
+            btAddress = flowOf("AA:BB:CC:DD:EE:FF"),
+        ))
+        c.restoreSavedSourceOnStartup()
+        assertEquals(ProviderChoice.EXTERNAL_BT, providerFlow.value)
+        assertEquals("AA:BB:CC:DD:EE:FF", c.activeExternalBtAddress)
+        assertTrue(reconnects.isEmpty())
+    }
+
+    @Test fun restore_savedExternalBluetoothWithoutAddress_staysInternal() = runBlocking {
+        coordinator(repo(
+            source = flowOf(LocationSourceType.EXTERNAL),
+            connType = flowOf(ExternalConnectionType.BT),
+            btAddress = flowOf(null),
+            // a stale TCP endpoint is present but must never be resurrected for a BT selection
+            host = flowOf("10.9.9.9"), port = flowOf(9001),
+        )).restoreSavedSourceOnStartup()
         assertEquals(ProviderChoice.INTERNAL, providerFlow.value)
     }
 

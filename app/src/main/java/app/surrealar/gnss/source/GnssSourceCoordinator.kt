@@ -1,5 +1,6 @@
 package app.surrealar.gnss.source
 
+import app.surrealar.domain.model.ExternalConnectionType
 import app.surrealar.domain.model.LocationSourceType
 import app.surrealar.domain.repository.SettingsRepository
 import app.surrealar.gnss.source.SourceSettings.ProviderChoice
@@ -15,8 +16,9 @@ import javax.inject.Singleton
  * - **Selected source** = the user's persisted choice (`SettingsRepository.locationSource`,
  *   `LocationSourceType` Internal/External/Simulator). Owned by [SettingsRepository] / DataStore.
  * - **Active provider** = what is actually streaming fixes right now
- *   ([SourceSettings.activeProvider], `ProviderChoice` INTERNAL / EXTERNAL_TCP). The only mutator is
- *   [SourceSettings.setActiveProvider]; this coordinator is the single place that calls it.
+ *   ([SourceSettings.activeProvider], `ProviderChoice` INTERNAL / EXTERNAL_TCP / EXTERNAL_BT / REPLAY).
+ *   The only mutator is [SourceSettings.setActiveProvider]; this coordinator is the single place that
+ *   calls it.
  *
  * ### What this coordinator owns
  * Flipping the **active provider** (and emitting the diagnostic transition logs). When it activates
@@ -67,18 +69,23 @@ class GnssSourceCoordinator @Inject constructor(
 
     /**
      * Called once per process at app launch. Restores the live provider from the persisted selected
-     * source WITHOUT requiring the user to open Settings or rotate the device. For saved External it
-     * re-activates EXTERNAL_TCP (the adapter reconnects); if there is no saved host/port, or the user
-     * switched away during the startup window, it stays/returns to Internal.
+     * source WITHOUT requiring the user to open Settings or rotate the device. For a saved External
+     * receiver it honours the saved transport: a Bluetooth receiver re-activates EXTERNAL_BT (its
+     * adapter reconnects to the paired device) and a TCP receiver re-activates EXTERNAL_TCP; in
+     * neither case does it fall back to the other transport. If the transport's config is missing
+     * (no saved host/port, or no saved BT address), or the user switched away during the startup
+     * window, it stays/returns to Internal rather than silently substituting the device GNSS.
      */
     suspend fun restoreSavedSourceOnStartup() {
         val selected = readOr("selected source", LocationSourceType.INTERNAL) { settingsRepository.locationSource.first() }
         val active = sourceSettings.activeProvider.value
         DiagnosticsLogger.i("GNSS", "GNSS source restore started selectedSource=$selected activeProvider=$active")
 
+        val connType = readOr("external transport", ExternalConnectionType.DEFAULT) { settingsRepository.externalConnType.first() }
         val host = readOr<String?>("external host", null) { settingsRepository.externalTcpHost.first() }
         val port = readOr<Int?>("external port", null) { settingsRepository.externalTcpPort.first() }
-        val decision = SourceRoutingDecisions.resolveStartupProvider(selected, host, port)
+        val btAddress = readOr<String?>("external bt address", null) { settingsRepository.externalBtAddress.first() }
+        val decision = SourceRoutingDecisions.resolveStartupProvider(selected, connType, host, port, btAddress)
 
         if (decision.provider == ProviderChoice.INTERNAL) {
             // External selected but not usable → keep Internal and record the mismatch reason so the
@@ -87,18 +94,18 @@ class GnssSourceCoordinator @Inject constructor(
             if (selected == LocationSourceType.EXTERNAL) {
                 val mismatch = SourceRoutingDecisions.classifySelectedActiveMismatch(
                     selected, ProviderChoice.INTERNAL,
-                    externalConfigured = SourceRoutingDecisions.externalConfigUsable(host, port)
+                    externalConfigured = SourceRoutingDecisions.externalConfigUsableFor(connType, host, port, btAddress)
                 )
                 DiagnosticsLogger.w("GNSS",
                     "GNSS source restore kept Device GNSS: external receiver not restored selected=EXTERNAL " +
-                        "active=INTERNAL reason=${mismatch.reason}")
+                        "active=INTERNAL transport=$connType reason=${mismatch.reason}")
             }
             activateInternalProvider(reason = decision.reason)
             return
         }
 
         // The "Startup selectedSource=…" line above already has the sources; just the decision here.
-        DiagnosticsLogger.i("GNSS", "GNSS source restore reconnecting saved external receiver")
+        DiagnosticsLogger.i("GNSS", "GNSS source restore reconnecting saved external receiver transport=$connType")
 
         // Re-check the selected source immediately before flipping the live provider. If the user
         // switched to Internal during the (sub-second) startup window, abort so this restore can't
@@ -110,8 +117,12 @@ class GnssSourceCoordinator @Inject constructor(
             DiagnosticsLogger.i("GNSS", "GNSS source restore aborted: source changed before activation")
             return
         }
-        // Non-null: decision == EXTERNAL_TCP implies externalConfigUsable(host, port) was true.
-        activateExternalTcpProvider(host!!, port!!, reason = decision.reason)
+        when (decision.provider) {
+            // Non-null: decision == EXTERNAL_BT implies externalBtConfigUsable(btAddress) was true.
+            ProviderChoice.EXTERNAL_BT -> activateExternalBtProvider(btAddress!!, reason = decision.reason)
+            // Non-null: decision == EXTERNAL_TCP implies externalConfigUsable(host, port) was true.
+            else -> activateExternalTcpProvider(host!!, port!!, reason = decision.reason)
+        }
     }
 
     /** A DataStore read with a logged fallback (never a silent one); cancellation is rethrown. */

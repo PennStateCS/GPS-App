@@ -1,5 +1,6 @@
 package app.surrealar.gnss.source
 
+import app.surrealar.domain.model.ExternalConnectionType
 import app.surrealar.domain.model.LocationSourceType
 import app.surrealar.gnss.source.SourceRoutingDecisions.MismatchKind
 import app.surrealar.gnss.source.SourceSettings.ProviderChoice
@@ -27,35 +28,105 @@ class SourceRoutingDecisionsTest {
         assertFalse("both missing", SourceRoutingDecisions.externalConfigUsable(null, null))
     }
 
+    // ── externalBtConfigUsable ──────────────────────────────────────────────────────────────────
+
+    @Test fun `bt config usable only with a non-blank address`() {
+        assertTrue(SourceRoutingDecisions.externalBtConfigUsable("AA:BB:CC:DD:EE:FF"))
+        assertFalse("null address", SourceRoutingDecisions.externalBtConfigUsable(null))
+        assertFalse("blank address", SourceRoutingDecisions.externalBtConfigUsable("   "))
+    }
+
+    @Test fun `externalConfigUsableFor dispatches on transport`() {
+        assertTrue(
+            "TCP uses host+port",
+            SourceRoutingDecisions.externalConfigUsableFor(ExternalConnectionType.TCP, "10.0.0.5", 9001, null)
+        )
+        assertFalse(
+            "TCP ignores a BT address",
+            SourceRoutingDecisions.externalConfigUsableFor(ExternalConnectionType.TCP, null, null, "AA:BB:CC:DD:EE:FF")
+        )
+        assertTrue(
+            "BT uses the address",
+            SourceRoutingDecisions.externalConfigUsableFor(ExternalConnectionType.BT, null, null, "AA:BB:CC:DD:EE:FF")
+        )
+        assertFalse(
+            "BT ignores a TCP host+port",
+            SourceRoutingDecisions.externalConfigUsableFor(ExternalConnectionType.BT, "10.0.0.5", 9001, null)
+        )
+    }
+
     // ── resolveStartupProvider ──────────────────────────────────────────────────────────────────
 
+    private fun resolve(
+        selected: LocationSourceType,
+        connType: ExternalConnectionType = ExternalConnectionType.TCP,
+        host: String? = null,
+        port: Int? = null,
+        btAddress: String? = null,
+    ) = SourceRoutingDecisions.resolveStartupProvider(selected, connType, host, port, btAddress)
+
     @Test fun `internal selected resolves to internal`() {
-        val r = SourceRoutingDecisions.resolveStartupProvider(LocationSourceType.INTERNAL, null, null)
+        val r = resolve(LocationSourceType.INTERNAL)
         assertEquals(ProviderChoice.INTERNAL, r.provider)
         assertEquals("startup-restore-internal", r.reason)
     }
 
     @Test fun `simulator selected resolves to internal (not external)`() {
-        val r = SourceRoutingDecisions.resolveStartupProvider(LocationSourceType.SIMULATOR, "h", 9001)
+        val r = resolve(LocationSourceType.SIMULATOR, host = "h", port = 9001)
         assertEquals(ProviderChoice.INTERNAL, r.provider)
         assertEquals("startup-restore-internal", r.reason)
     }
 
-    @Test fun `external selected with valid config resolves to external`() {
-        val r = SourceRoutingDecisions.resolveStartupProvider(LocationSourceType.EXTERNAL, "10.0.0.5", 9000)
+    @Test fun `external TCP selected with valid config resolves to external TCP`() {
+        val r = resolve(LocationSourceType.EXTERNAL, ExternalConnectionType.TCP, host = "10.0.0.5", port = 9000)
         assertEquals(ProviderChoice.EXTERNAL_TCP, r.provider)
         assertEquals("startup-restore", r.reason)
     }
 
-    @Test fun `external selected but unconfigured resolves to internal with no-host reason`() {
+    @Test fun `external TCP selected but unconfigured resolves to internal with no-host reason`() {
         listOf(
-            SourceRoutingDecisions.resolveStartupProvider(LocationSourceType.EXTERNAL, null, 9001),
-            SourceRoutingDecisions.resolveStartupProvider(LocationSourceType.EXTERNAL, "  ", 9001),
-            SourceRoutingDecisions.resolveStartupProvider(LocationSourceType.EXTERNAL, "10.0.0.5", null),
+            resolve(LocationSourceType.EXTERNAL, ExternalConnectionType.TCP, host = null, port = 9001),
+            resolve(LocationSourceType.EXTERNAL, ExternalConnectionType.TCP, host = "  ", port = 9001),
+            resolve(LocationSourceType.EXTERNAL, ExternalConnectionType.TCP, host = "10.0.0.5", port = null),
         ).forEach {
             assertEquals(ProviderChoice.INTERNAL, it.provider)   // never pretends external is active
             assertEquals("startup-restore-no-host", it.reason)
         }
+    }
+
+    @Test fun `external BT selected with a saved address resolves to external BT`() {
+        val r = resolve(LocationSourceType.EXTERNAL, ExternalConnectionType.BT, btAddress = "AA:BB:CC:DD:EE:FF")
+        assertEquals(ProviderChoice.EXTERNAL_BT, r.provider)
+        assertEquals("startup-restore-bt", r.reason)
+    }
+
+    @Test fun `external BT selected without an address resolves to internal with no-bt-address reason`() {
+        listOf(
+            resolve(LocationSourceType.EXTERNAL, ExternalConnectionType.BT, btAddress = null),
+            resolve(LocationSourceType.EXTERNAL, ExternalConnectionType.BT, btAddress = "   "),
+        ).forEach {
+            assertEquals(ProviderChoice.INTERNAL, it.provider)   // never substitutes device GNSS silently
+            assertEquals("startup-restore-no-bt-address", it.reason)
+        }
+    }
+
+    @Test fun `external BT selected never falls back to a stale saved TCP endpoint`() {
+        // Saved transport is BT but with no BT address, while a stale TCP host/port is still present.
+        val r = resolve(
+            LocationSourceType.EXTERNAL, ExternalConnectionType.BT,
+            host = "10.0.0.5", port = 9001, btAddress = null
+        )
+        assertEquals("must not resurrect the old TCP endpoint", ProviderChoice.INTERNAL, r.provider)
+        assertEquals("startup-restore-no-bt-address", r.reason)
+    }
+
+    @Test fun `external BT selected ignores stale TCP config when its address is present`() {
+        val r = resolve(
+            LocationSourceType.EXTERNAL, ExternalConnectionType.BT,
+            host = "10.0.0.5", port = 9001, btAddress = "AA:BB:CC:DD:EE:FF"
+        )
+        assertEquals(ProviderChoice.EXTERNAL_BT, r.provider)
+        assertEquals("startup-restore-bt", r.reason)
     }
 
     // ── classifySelectedActiveMismatch ──────────────────────────────────────────────────────────
@@ -99,5 +170,12 @@ class SourceRoutingDecisionsTest {
             LocationSourceType.SIMULATOR, ProviderChoice.EXTERNAL_TCP, externalConfigured = true)
         assertEquals(MismatchKind.INTERNAL_SELECTED_EXTERNAL_ACTIVE, m.kind)
         assertEquals("active_external_while_simulator_selected", m.reason)
+    }
+
+    @Test fun `internal selected but external bluetooth active is flagged`() {
+        val m = SourceRoutingDecisions.classifySelectedActiveMismatch(
+            LocationSourceType.INTERNAL, ProviderChoice.EXTERNAL_BT, externalConfigured = true)
+        assertEquals(MismatchKind.INTERNAL_SELECTED_EXTERNAL_ACTIVE, m.kind)
+        assertEquals("active_external_while_internal_selected", m.reason)
     }
 }

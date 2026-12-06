@@ -38,7 +38,9 @@ class GnssSourceCoordinatorTest {
     private class FakeSettingsRepository(
         source: LocationSourceType,
         host: String?,
-        port: Int?
+        port: Int?,
+        connType: ExternalConnectionType = ExternalConnectionType.TCP,
+        btAddress: String? = null,
     ) : SettingsRepository {
         var setLocationSourceCalls = 0
         var setExternalTcpCalls = 0
@@ -47,9 +49,10 @@ class GnssSourceCoordinatorTest {
         override val locationSource: Flow<LocationSourceType> = flowOf(source)
         override val externalTcpHost: Flow<String?> = flowOf(host)
         override val externalTcpPort: Flow<Int?> = flowOf(port)
+        override val externalConnType: Flow<ExternalConnectionType> = flowOf(connType)
+        override val externalBtAddress: Flow<String?> = flowOf(btAddress)
 
         // Unused by the coordinator — empty flows / no-op setters.
-        override val externalConnType: Flow<ExternalConnectionType> = emptyFlow()
         override val externalTcpName: Flow<String?> = emptyFlow()
         override val externalReceiverProfile: Flow<app.surrealar.settings.model.ExternalReceiverProfile> = emptyFlow()
         override val externalReceiverSettings: Flow<app.surrealar.settings.model.ExternalReceiverSettings> = emptyFlow()
@@ -96,10 +99,12 @@ class GnssSourceCoordinatorTest {
         source: LocationSourceType = LocationSourceType.INTERNAL,
         host: String? = null,
         port: Int? = null,
+        connType: ExternalConnectionType = ExternalConnectionType.TCP,
+        btAddress: String? = null,
         initialProvider: ProviderChoice = ProviderChoice.INTERNAL
     ): Pair<GnssSourceCoordinator, Pair<SourceSettings, FakeSettingsRepository>> {
         val ss = sourceSettings(initialProvider)
-        val repo = FakeSettingsRepository(source, host, port)
+        val repo = FakeSettingsRepository(source, host, port, connType, btAddress)
         return GnssSourceCoordinator(ss, repo, object : ExternalReconnectable { override fun reconnectNow(reason: String) {} }) to (ss to repo)
     }
 
@@ -185,6 +190,52 @@ class GnssSourceCoordinatorTest {
         val (c, deps) = coordinator(
             source = LocationSourceType.EXTERNAL, host = "192.168.2.174", port = null,
             initialProvider = ProviderChoice.INTERNAL
+        )
+        c.restoreSavedSourceOnStartup()
+        assertEquals(ProviderChoice.INTERNAL, deps.first.activeProvider.value)
+    }
+
+    // ── Bluetooth cold-start restore (P0: a saved BT receiver must come back, not fall to Internal) ──
+
+    @Test fun `restore - saved External Bluetooth with an address activates External BT`() = runBlocking {
+        val (c, deps) = coordinator(
+            source = LocationSourceType.EXTERNAL, connType = ExternalConnectionType.BT,
+            btAddress = "AA:BB:CC:DD:EE:FF", initialProvider = ProviderChoice.INTERNAL
+        )
+        c.restoreSavedSourceOnStartup()
+        assertEquals(ProviderChoice.EXTERNAL_BT, deps.first.activeProvider.value)
+        assertEquals("AA:BB:CC:DD:EE:FF", c.activeExternalBtAddress)
+        // restore only activates the live provider — it must not persist
+        assertEquals(0, deps.second.setLocationSourceCalls)
+        assertEquals(0, deps.second.setExternalTcpCalls)
+    }
+
+    @Test fun `restore - saved External Bluetooth never resurrects a stale TCP endpoint`() = runBlocking {
+        // Transport is BT with an address, but a stale TCP host/port is also present from an earlier
+        // TCP receiver. Restore must honour BT and must NOT activate the old TCP endpoint.
+        val (c, deps) = coordinator(
+            source = LocationSourceType.EXTERNAL, host = "10.9.9.9", port = 9001,
+            connType = ExternalConnectionType.BT, btAddress = "AA:BB:CC:DD:EE:FF",
+            initialProvider = ProviderChoice.INTERNAL
+        )
+        c.restoreSavedSourceOnStartup()
+        assertEquals(ProviderChoice.EXTERNAL_BT, deps.first.activeProvider.value)
+        assertEquals(null, c.activeExternalTarget)   // the TCP target was never touched
+    }
+
+    @Test fun `restore - saved External Bluetooth with no address stays Internal`() = runBlocking {
+        val (c, deps) = coordinator(
+            source = LocationSourceType.EXTERNAL, connType = ExternalConnectionType.BT,
+            btAddress = null, initialProvider = ProviderChoice.INTERNAL
+        )
+        c.restoreSavedSourceOnStartup()
+        assertEquals(ProviderChoice.INTERNAL, deps.first.activeProvider.value)
+    }
+
+    @Test fun `restore - saved External Bluetooth with blank address stays Internal`() = runBlocking {
+        val (c, deps) = coordinator(
+            source = LocationSourceType.EXTERNAL, connType = ExternalConnectionType.BT,
+            btAddress = "   ", initialProvider = ProviderChoice.INTERNAL
         )
         c.restoreSavedSourceOnStartup()
         assertEquals(ProviderChoice.INTERNAL, deps.first.activeProvider.value)
