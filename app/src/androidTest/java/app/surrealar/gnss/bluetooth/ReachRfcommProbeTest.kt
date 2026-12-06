@@ -37,6 +37,10 @@ import kotlin.concurrent.thread
  *   adb shell am instrument -w -e class app.surrealar.gnss.bluetooth.ReachRfcommProbeTest \
  *     app.surrealar.test/androidx.test.runner.AndroidJUnitRunner
  * Args: -e reachName Reach6 | -e reachUuid <uuid> | -e readSeconds 15 | -e allowInsecure false
+ *   | -e rawOut <filename>  — also write the captured sentences to the app external files dir
+ *     (getExternalFilesDir), for pulling + sanitizing into a replay fixture. The file holds REAL
+ *     coordinates: pull it to a scratch location and run the non-reversible sanitizer before any
+ *     commit; NEVER commit the raw file or the sanitizer's --ref/--seed.
  */
 @RunWith(AndroidJUnit4::class)
 class ReachRfcommProbeTest {
@@ -158,6 +162,12 @@ class ReachRfcommProbeTest {
         reader.join(1000)
 
         val snapshot = synchronized(lines) { lines.toList() }
+        arg("rawOut")?.let { name ->
+            val f = java.io.File(ctx.getExternalFilesDir(null), name)
+            runCatching { f.writeText(snapshot.joinToString("\n", postfix = "\n")) }
+                .onSuccess { Log.i(TAG, "rawOut wrote ${snapshot.size} lines to ${f.absolutePath}") }
+                .onFailure { Log.w(TAG, "rawOut write failed: ${it.message}") }
+        }
         val dollar = snapshot.filter { it.startsWith("$") }
         val bad = dollar.count { !checksumOk(it) }
         val types = dollar.groupingBy {
