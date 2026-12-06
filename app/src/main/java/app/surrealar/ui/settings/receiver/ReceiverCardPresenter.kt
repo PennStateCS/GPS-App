@@ -129,9 +129,11 @@ object ReceiverCardPresenter {
         val connection = connection(s, external)
         val streaming = connection == CardConnection.DeviceGnss || connection == CardConnection.Connected ||
             connection == CardConnection.Reconnecting
-        // The fix shown must come from the selected source (a stale device-GNSS fix never shows as the receiver's).
+        // The fix shown must come from the selected source and transport (a stale device-GNSS fix, a replay fix, or a
+        // fix from the other transport never shows as this receiver's). This path is TCP or device (Bluetooth is routed
+        // to presentBluetooth above), so external here means EXTERNAL_TCP exactly.
         val liveFix = fix?.takeIf { f ->
-            streaming && validLatLon(f) && (if (external) f.provider != Provider.INTERNAL else f.provider == Provider.INTERNAL)
+            streaming && validLatLon(f) && f.provider == (if (external) Provider.EXTERNAL_TCP else Provider.INTERNAL)
         }
         val used = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalUsed ?: liveFix?.satsUsed
         val visible = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalVisible ?: liveFix?.satsVisible ?: used
@@ -189,7 +191,7 @@ object ReceiverCardPresenter {
     ): ReceiverCardModel {
         val active = s.activeProvider == ProviderChoice.EXTERNAL_BT
         val connected = active && s.btLink == ConnectionState.CONNECTED
-        val liveFix = fix?.takeIf { f -> connected && validLatLon(f) && f.provider != Provider.INTERNAL }
+        val liveFix = fix?.takeIf { f -> connected && validLatLon(f) && f.provider == Provider.EXTERNAL_BT }
         val connection = btConnection(s)
         val used = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalUsed ?: liveFix?.satsUsed
         val visible = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalVisible ?: liveFix?.satsVisible ?: used

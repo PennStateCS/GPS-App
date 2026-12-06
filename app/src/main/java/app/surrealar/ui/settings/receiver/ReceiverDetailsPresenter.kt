@@ -107,7 +107,10 @@ object ReceiverDetailsPresenter {
             val c = i.corrections?.takeIf { live }
             val rows = mutableListOf<DetailRow>()
             // L9: RTK fix quality from the live fix (every external receiver; the NMEA stream reports it).
-            val liveFix = i.fix?.takeIf { live && it.provider != Provider.INTERNAL && validLatLon(it) }
+            // Only a fix from an active external transport (TCP or Bluetooth) is this receiver's; a replay or internal
+            // fix (and, via the attributed-fix feed, a fix from another receiver session) is never shown here.
+            val liveFix = i.fix?.takeIf { live && validLatLon(it) &&
+                (it.provider == Provider.EXTERNAL_TCP || it.provider == Provider.EXTERNAL_BT) }
             rows += if (liveFix == null) DetailRow(R.string.details_fix_quality, ctx.getString(R.string.receiver_fix_waiting), ValueOrigin.UNKNOWN)
             else {
                 val quality = fixText(ctx, ReceiverCardPresenter.fixOf(liveFix.rtkStatus))

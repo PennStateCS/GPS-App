@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
@@ -118,7 +119,9 @@ class ReceiverDetailsSheet : BottomSheetDialogFragment() {
             safe("battery", { d.devices?.battery }, null),
             safe("corrections", { d.devices?.corrections }, null),
             safe("capabilities", { d.devices?.profileCapabilities }, ReceiverCapabilities.NONE),
-            safe("fix", { d.fixSwitchboard?.currentFix }, null),
+            // The ATTRIBUTED live fix (fenced on a receiver switch / reconnect), not the raw switchboard fix, so the
+            // details never show a fix held from a previously selected receiver under the one now selected.
+            safe("fix", { d.connection.liveSource.map { it.fix } }, null),
         ) { info, bat, corr, caps, fix -> DevicePart(info, bat, corr, caps, fix) }
         val set = combine(
             safe("coordinates", { d.settings.coordinateSystemSettings }, CoordinateSystemSettings()),

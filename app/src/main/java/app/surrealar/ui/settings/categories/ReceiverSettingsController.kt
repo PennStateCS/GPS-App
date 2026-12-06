@@ -168,9 +168,13 @@ internal class ReceiverSettingsController(
             }
         }
         categoryScope.launch {
-            combine(connection.state, fixSwitchboard.currentFix, fixSwitchboard.sky,
-                receiverDevices.battery, receiverDevices.profileCapabilities) { s, fix, sky, battery, caps ->
-                s to ReceiverCardPresenter.present(s, fix, sky, battery, caps)
+            // The card shows the ATTRIBUTED live fix ([ReceiverConnectionController.liveSource]), not the raw
+            // switchboard fix: it is fenced on a receiver switch / reconnect / endpoint change, so a fix held from a
+            // previously selected receiver (e.g. the other Bluetooth or TCP receiver) is never shown under the one now
+            // selected. The presenter still checks the transport provider as defence-in-depth.
+            combine(connection.state, connection.liveSource, fixSwitchboard.sky,
+                receiverDevices.battery, receiverDevices.profileCapabilities) { s, live, sky, battery, caps ->
+                s to ReceiverCardPresenter.present(s, live.fix, sky, battery, caps)
             }.collect { (s, model) ->
                 try {
                     lastState = s
