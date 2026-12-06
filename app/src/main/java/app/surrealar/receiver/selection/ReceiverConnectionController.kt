@@ -212,6 +212,7 @@ class ReceiverConnectionController(
                     savedName = s.savedName,
                     attempt = s.attempt,
                     identity = s.identity,
+                    savedBtName = s.savedBtName,
                 ))
             }
         } catch (e: Exception) {
