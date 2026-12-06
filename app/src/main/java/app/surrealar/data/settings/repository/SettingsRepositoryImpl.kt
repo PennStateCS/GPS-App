@@ -90,6 +90,16 @@ class SettingsRepositoryImpl(private val local: SettingsLocalDataSource) : Setti
         local.setExternalRecentReceivers(app.surrealar.settings.model.RecentReceiversCodec.encode(list))
     }
 
+    override val externalBtProfiles: Flow<Map<String, String>> =
+        local.externalBtProfilesRaw.map { app.surrealar.settings.model.BtReceiverProfilesCodec.decode(it) }
+
+    override suspend fun setExternalBtProfile(address: String, profileKey: String) {
+        val current = app.surrealar.settings.model.BtReceiverProfilesCodec.decode(
+            local.externalBtProfilesRaw.first())
+        local.setExternalBtProfiles(app.surrealar.settings.model.BtReceiverProfilesCodec.encode(
+            app.surrealar.settings.model.BtReceiverProfilesCodec.with(current, address, profileKey)))
+    }
+
     override suspend fun setExternalReceiverSettings(settings: app.surrealar.settings.model.ExternalReceiverSettings) {
         local.editAll {
             if (it[K.EXTERNAL_RECEIVER_PROFILE] != settings.profile.prefKey) {

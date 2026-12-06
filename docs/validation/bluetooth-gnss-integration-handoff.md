@@ -197,12 +197,19 @@ full app unit suites + `:app:assembleDebug` / `:app:compileReleaseKotlin` / `:ap
   `ConnectionState` is threaded into the receiver selection state (`btLink`). The receiver card and the
   Bluetooth picker show "Connected" only when the link is genuinely CONNECTED, and "Connecting" while
   reconnecting — never a misleading "Connected" derived solely from `EXTERNAL_BT` being the *selected*
-  provider. (`ReceiverCardPresenterTest` BT cases.) The transport-independent *presentation-state
-  model* and the *unified receiver picker with a transport segmented control* (spec §12–§28) remain to
-  be built on top of this corrected state; the BT live-source attribution in `LiveSourceRules` is still
-  TCP-endpoint-shaped (BT has no host/port target), so `liveSource` labels a BT session as
-  transitioning — the receiver card uses its own BT-aware path and is correct. These are scoped UX /
-  attribution work items, not connection-state correctness defects.
+  provider. (`ReceiverCardPresenterTest` BT cases.)
+- **Unified receiver picker — BUILT and on-device verified (§12–§28).** The "Choose receiver" sheet
+  (`ReceiverPickerSheet`) now gives TCP and Bluetooth equal prominence via a Material 3 segmented
+  control; the paired Bluetooth devices are listed inline (`BluetoothPickerSection`), the former
+  `BluetoothReceiverDialog` is removed, and the rows are a pure, tested model (`ReceiverPickerRows`,
+  `ReceiverPickerRowsTest`). Switching the transport tab is presentation-only and does not disconnect.
+  On-device verified 2026-12-06 (SM-X940): the sheet opened on the saved Bluetooth transport, Reach6 read
+  "Connected" inline, a TCP↔Bluetooth tab round-trip held the live BT link at RTK Float with no drop, and
+  the TCP entry correctly read "Selected · not connected". The toggle also carries a "connected" a11y
+  label. The BT live-source attribution in `LiveSourceRules` is still TCP-endpoint-shaped (BT has no
+  host/port target), so `liveSource` labels a BT session as transitioning — the receiver card uses its
+  own BT-aware path and is correct; that attribution polish (§22) is the one remaining UX item, not a
+  connection-state correctness defect.
 
 ## On-device operator acceptance checklist (Part VII — operator, not driven blindly over adb)
 
@@ -240,14 +247,21 @@ Run on the Samsung SM-X940 with a paired Emlid Reach (RS2 and/or RS4 Pro), app i
 - The 2026-12-06 backend pass fixed the previously-documented BT limitations that were correctness
   issues: Raw-NMEA recording over BT (§9), the GNSS diagnostic feed over BT (§10), and the misleading
   BT connection state in the receiver card/picker (§15). Receiver management over BT is hardened (§11):
-  no TCP-endpoint association, and a management failure can't tear down positioning. The only remaining
-  BT limitation is inherent — Emlid HTTP battery/model/corrections need an IP host a BT-only receiver
-  has no equivalent for. The earlier capture-provenance mislabel was fixed under scoped approval (BT
-  captures record `EXTERNAL_BT`).
+  no TCP-endpoint association, and a management failure can't tear down positioning. The earlier
+  capture-provenance mislabel was fixed under scoped approval (BT captures record `EXTERNAL_BT`).
+- Field-critical BT model/antenna-offset safeguard (2026-12-06, scoped approval): because a BT-only
+  receiver can't self-identify (no IP host for Emlid HTTP identity), the app no longer silently applies
+  whatever profile another receiver left active. The confirmed model is remembered **per device, keyed
+  by MAC** (`external_bt_profiles`, mirroring the TCP per-host memory) and restored on every reconnect;
+  a device with no confirmed model is shown as **unconfirmed** — the card warns ("Set model" opens a
+  chooser), and the receiver-details Profile/phase-centre-offset rows read *Model unknown* rather than a
+  misleading "earlier report"/Default. Captures stay allowed (warn-and-remember, not block). This closes
+  the RS2+-over-BT-gets-RS4's-95 mm-offset hole. The only remaining inherent BT limitation is live
+  battery/corrections status, which genuinely need the Emlid HTTP IP channel a BT-only receiver lacks.
 - Remaining engineering (not merge-blocking correctness, but spec-requested): the unified receiver
-  picker with a transport segmented control and the transport-independent presentation-state model
-  (§12–§28), and the BT live-source attribution in `LiveSourceRules` (§22). These need on-device
-  operator verification and are tracked for the next increment.
+  picker with a transport segmented control (§12–§28) is now built and on-device verified (2026-12-06,
+  SM-X940); the one open UX item is the BT live-source attribution in `LiveSourceRules` (§22), tracked
+  for the next increment.
 - Merge is gated only on the on-device operator acceptance checklist (and, for a cm-level accuracy
   claim, the outdoor control-point check). These need the physical receivers + tablet and an operator;
   they were not driven blindly over adb.

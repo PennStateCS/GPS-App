@@ -208,6 +208,12 @@ data class ReceiverSelectionState(
     val savedBtAddress: String? = null,
     /** A friendly name stored with [savedBtAddress] (the paired device's name); null when none. */
     val savedBtName: String? = null,
+    /**
+     * The receiver model the user confirmed for each paired Bluetooth device (address(lowercase) → profile key).
+     * Bluetooth can't self-identify, so a device's model is remembered here and restored on reconnect; see
+     * [btModelConfirmed].
+     */
+    val btDeviceProfiles: Map<String, String> = emptyMap(),
     val profile: ExternalReceiverProfile = ExternalReceiverProfile.DEFAULT,
     val profileOrigin: ProfileOrigin = ProfileOrigin.USER,
     val activeProvider: ProviderChoice = ProviderChoice.INTERNAL,
@@ -229,6 +235,28 @@ data class ReceiverSelectionState(
 ) {
     /** True while a test or switch is in progress. */
     val busy: Boolean get() = attempt is ConnectionAttempt.Testing || attempt is ConnectionAttempt.Switching
+
+    /**
+     * Over Bluetooth, whether the active [profile] is the model the user confirmed for the saved Bluetooth device
+     * ([btDeviceProfiles] keyed by MAC). A Bluetooth receiver can never self-identify, so an unconfirmed model must not
+     * be trusted as this device's (its antenna offset could be wrong). Always false for TCP or when no device is saved.
+     */
+    val btModelConfirmed: Boolean
+        get() {
+            if (connType != ExternalConnectionType.BT) return false
+            val addr = savedBtAddress?.trim()?.lowercase(java.util.Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return false
+            return btDeviceProfiles[addr] == profile.prefKey
+        }
+
+    /**
+     * There is a saved Bluetooth receiver but its model was never confirmed for this device, so the active [profile]
+     * (and its antenna phase-centre offset) is only an assumption inherited from whatever was last selected — the UI
+     * must warn and let the user set the model. Always false for TCP or when no BT device is saved.
+     */
+    val btModelUnconfirmed: Boolean
+        get() = connType == ExternalConnectionType.BT &&
+            savedBtAddress?.isNotBlank() == true &&
+            !btModelConfirmed
 }
 
 /** One-off notices for the UI (snackbar). */

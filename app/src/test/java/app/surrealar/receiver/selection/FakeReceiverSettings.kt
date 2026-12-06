@@ -24,6 +24,7 @@ internal class FakeReceiverSettings(
     val name = MutableStateFlow<String?>(null)
     val btAddress = MutableStateFlow<String?>(null)
     val btName = MutableStateFlow<String?>(null)
+    val btProfiles = MutableStateFlow<Map<String, String>>(emptyMap())
     val profile = MutableStateFlow(ExternalReceiverProfile.DEFAULT)
     val origin = MutableStateFlow(ProfileOrigin.DEFAULT)
     val recent = MutableStateFlow<List<RecentReceiver>>(emptyList())
@@ -112,6 +113,11 @@ internal class FakeReceiverSettings(
         if (name.isNotBlank()) btName.value = name
     }
     override suspend fun clearExternalBt() { write("clearBt"); btAddress.value = null; btName.value = null }
+    override val externalBtProfiles: Flow<Map<String, String>> get() = btProfiles
+    override suspend fun setExternalBtProfile(address: String, profileKey: String) {
+        val addr = address.trim().lowercase(java.util.Locale.ROOT)
+        write("btProfile=$addr=$profileKey"); btProfiles.value = btProfiles.value + (addr to profileKey)
+    }
     override val externalReceiverProfile: Flow<ExternalReceiverProfile> get() = profile
     override suspend fun setExternalReceiverProfile(profile: ExternalReceiverProfile) =
         setExternalReceiverProfile(profile, ProfileOrigin.USER)

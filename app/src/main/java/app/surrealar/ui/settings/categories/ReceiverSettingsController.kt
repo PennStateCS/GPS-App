@@ -13,6 +13,7 @@ import app.surrealar.R
 import app.surrealar.SurRealApplication
 import app.surrealar.domain.model.LocationSourceType
 import app.surrealar.domain.repository.SettingsRepository
+import app.surrealar.settings.model.ExternalReceiverProfile
 import app.surrealar.gnss.bus.FixSwitchboard
 import app.surrealar.gnss.mock.AndroidMockLocationPublisher
 import app.surrealar.gnss.source.GnssSourceCoordinator
@@ -96,6 +97,8 @@ internal class ReceiverSettingsController(
     private var userActed = false
     /** Last source the category list was refreshed for. */
     private var lastSource: LocationSourceType? = null
+    /** Latest selection state (for the mismatch-banner click handlers; see the card bind loop). */
+    @Volatile private var lastState: ReceiverSelectionState? = null
 
     companion object {
         /** The "Advanced" card is expanded: remembered for the app session (process), not persisted. */
@@ -149,9 +152,17 @@ internal class ReceiverSettingsController(
                 }
             }
         }
+        // The mismatch banner serves two cases. TCP: the receiver reported a different model than the stored
+        // profile — "Use" applies the reported one, "Keep" dismisses. Bluetooth: the receiver can't self-identify,
+        // so when the model was never confirmed for this paired device the banner warns and "Set model" opens a
+        // chooser (remembered per MAC); there is no "Keep" for BT (the binder hides it — the model must be chosen).
+        // Captures stay allowed either way (the user chose warn-and-remember, not block).
         card.mismatchKeep.setOnClickListener { connection.keepCurrentProfile() }
         card.mismatchUse.setOnClickListener {
-            if (connection.applyReportedProfile() == ApplyProfileResult.NEEDS_CAPTURE_CONFIRMATION) {
+            val s = lastState
+            if (s != null && s.btModelUnconfirmed) {
+                showBtModelChooser(s.profile)
+            } else if (connection.applyReportedProfile() == ApplyProfileResult.NEEDS_CAPTURE_CONFIRMATION) {
                 ReceiverConfirmDialog.show(fragment, ReceiverConfirmDialog.Action.APPLY_PROFILE,
                     R.string.receiver_profile_confirm_message, R.string.receiver_profile_confirm_change)
             }
@@ -162,6 +173,7 @@ internal class ReceiverSettingsController(
                 s to ReceiverCardPresenter.present(s, fix, sky, battery, caps)
             }.collect { (s, model) ->
                 try {
+                    lastState = s
                     card.bind(model)
                     applySource(view, s)
                 } catch (e: Exception) {
@@ -189,6 +201,29 @@ internal class ReceiverSettingsController(
     private fun openSheet(create: () -> androidx.fragment.app.DialogFragment, tag: String) {
         if (!fragment.isAdded) return
         ReceiverPickerSheet.showOnce(fragment.childFragmentManager, tag, create)
+    }
+
+    /**
+     * Single-choice receiver-model chooser for a Bluetooth receiver (which can't self-identify). Picking a model
+     * records it for this paired device (by MAC) via [ReceiverConnectionController.setProfileByUser], so the model —
+     * and its antenna phase-centre offset — is restored on every reconnect instead of inheriting whatever profile
+     * another receiver left active.
+     */
+    private fun showBtModelChooser(current: ExternalReceiverProfile) {
+        if (!fragment.isAdded) return
+        val profiles = ExternalReceiverProfile.entries.toList()
+        val labels = profiles.map { it.label }.toTypedArray()
+        var selected = profiles.indexOf(current).coerceAtLeast(0)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(fragment.requireContext())
+            .setTitle(R.string.receiver_bt_model_set)
+            .setSingleChoiceItems(labels, selected) { _, which -> selected = which }
+            .setPositiveButton(android.R.string.ok) { d, _ ->
+                val chosen = profiles[selected]
+                fragment.lifecycleScope.launch { connection.setProfileByUser(chosen) }
+                d.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /** Shows the sections for the selected source (external: tilt + antenna; tablet: tablet antenna height). */

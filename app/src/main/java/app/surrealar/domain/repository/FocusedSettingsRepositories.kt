@@ -85,6 +85,15 @@ interface ExternalReceiverSettingsRepository {
         get() = kotlinx.coroutines.flow.flowOf(null)
     suspend fun setExternalBt(address: String, name: String = "") {}
     suspend fun clearExternalBt() {}
+
+    /**
+     * The receiver model the user confirmed for each paired Bluetooth device, by address (MAC) → profile key. A
+     * Bluetooth receiver can't self-identify, so its model (and antenna phase-centre offset) is remembered per device
+     * and restored on reconnect rather than inheriting whatever profile another receiver left active. Default: none.
+     */
+    val externalBtProfiles: Flow<Map<String, String>>
+        get() = kotlinx.coroutines.flow.flowOf(emptyMap())
+    suspend fun setExternalBtProfile(address: String, profileKey: String) {}
 }
 
 /** GNSS capture/averaging acceptance policy. */

@@ -56,7 +56,11 @@ object ReceiverDetailsPresenter {
     fun sections(ctx: Context, i: DetailsInputs): List<DetailSection> {
         val s = i.state
         val external = s.selectedSource == LocationSourceType.EXTERNAL
-        val live = external && s.activeProvider == ProviderChoice.EXTERNAL_TCP
+        // "live" gates the rows fed by the live NMEA stream (fix quality, correction age): true for an active
+        // external receiver on EITHER transport, TCP or Bluetooth. The HTTP-only rows (device info, battery,
+        // corrections, baseline) gate additionally on s.identity / a non-null value, so they stay "Not reported"
+        // over Bluetooth — which has no Emlid HTTP channel — while the NMEA-derived rows still populate.
+        val live = external && (s.activeProvider == ProviderChoice.EXTERNAL_TCP || s.activeProvider == ProviderChoice.EXTERNAL_BT)
         val info = i.deviceInfo?.takeIf { live && s.identity != null }
         val unknown = ctx.getString(R.string.details_unknown)
         val notReported = ctx.getString(R.string.details_not_reported)
@@ -79,11 +83,14 @@ object ReceiverDetailsPresenter {
                 val model = if (identity?.modelVerified == true) reported(identity.reportedModel) else reported(null)
                 receiver += DetailRow(R.string.details_model, model.value, model.origin)
             }
-            receiver += DetailRow(R.string.details_profile, s.profile.label, when (s.profileOrigin) {
-                ProfileOrigin.USER -> ValueOrigin.SET_BY_USER
-                ProfileOrigin.DEFAULT -> ValueOrigin.DEFAULT
-                ProfileOrigin.RECEIVER -> if (identity?.modelVerified == true) ValueOrigin.REPORTED else ValueOrigin.EARLIER_REPORT
-            })
+            // Over Bluetooth the receiver can't self-identify, so an unconfirmed model is only an assumption — never
+            // present it as reported/earlier-reported/default. The card's "Set model" warning is the way to confirm it.
+            receiver += DetailRow(R.string.details_profile, s.profile.label, if (s.btModelUnconfirmed) ValueOrigin.UNKNOWN
+                else when (s.profileOrigin) {
+                    ProfileOrigin.USER -> ValueOrigin.SET_BY_USER
+                    ProfileOrigin.DEFAULT -> ValueOrigin.DEFAULT
+                    ProfileOrigin.RECEIVER -> if (identity?.modelVerified == true) ValueOrigin.REPORTED else ValueOrigin.EARLIER_REPORT
+                })
             reported(info?.serial).let { receiver += DetailRow(R.string.details_serial, it.value, it.origin) }
             reported(info?.firmware).let { receiver += DetailRow(R.string.details_firmware, it.value, it.origin) }
             if (i.capabilities.hasBattery) {
@@ -147,7 +154,13 @@ object ReceiverDetailsPresenter {
                 setting(i.receiverSettings.poleHeightM == GnssReceiverSettings().poleHeightM))
             antenna += if (setup.offsetFromProfile || i.receiverSettings.phaseCenterOffsetOverrideM != null || s.profile.phaseCenterOffsetM != null)
                 DetailRow(R.string.details_pco, ctx.getString(R.string.details_meters, AntennaHeightInput.format(setup.phaseCenterOffsetM)),
-                    if (setup.offsetFromProfile) ValueOrigin.DEFAULT else ValueOrigin.SET_BY_USER,
+                    // A user override is SET_BY_USER; a profile offset is DEFAULT, but only UNKNOWN over an
+                    // unconfirmed Bluetooth model (the offset is then an assumption, not this device's).
+                    when {
+                        !setup.offsetFromProfile -> ValueOrigin.SET_BY_USER
+                        s.btModelUnconfirmed -> ValueOrigin.UNKNOWN
+                        else -> ValueOrigin.DEFAULT
+                    },
                     note = if (setup.offsetFromProfile) s.profile.label else null)
             else DetailRow(R.string.details_pco, unknown, ValueOrigin.UNKNOWN)
             // L9: tilt only exists on the RS4 / RS4 Pro. The stored value does not say who set it: the default
@@ -165,7 +178,7 @@ object ReceiverDetailsPresenter {
 
         // ── Troubleshooting
         val trouble = mutableListOf<DetailRow>()
-        val card = ReceiverCardPresenter.connection(s)
+        val card = ReceiverCardPresenter.connectionFor(s)
         trouble += DetailRow(R.string.details_link, ReceiverCardBinder.stateTextOf(ctx, card), null)
         val failed = s.attempt as? ConnectionAttempt.Failed
         trouble += DetailRow(R.string.details_last_error, failed?.error?.message ?: ctx.getString(R.string.details_none), null)

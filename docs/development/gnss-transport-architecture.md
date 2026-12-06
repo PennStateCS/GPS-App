@@ -151,6 +151,25 @@ Net-new, additive (existing TCP keys and saved configs untouched):
 `ExternalReceiverProfile` stays metadata only (`defaultPort` is TCP-centric and simply unused for
 BT); a profile never creates a source.
 
+### 5a. Unified receiver picker (one sheet, both transports)
+
+`ReceiverPickerSheet` (the "Choose receiver" bottom sheet) presents TCP and Bluetooth with equal
+prominence through a Material 3 segmented control (`MaterialButtonToggleGroup`: Wi‑Fi/TCP | Bluetooth).
+The rows are a pure, testable model — `ReceiverPickerRows.build(state, transport)`: the Tablet GNSS
+entry and the transport toggle are always present, then the selected transport swaps in either the TCP
+network/recent rows or the inline Bluetooth paired-device list (`PickerItem.BluetoothSection`, rendered
+by the host-agnostic `BluetoothPickerSection` — bonded devices only; pairing itself is done in Android
+Settings or Emlid Flow, never here). `initialTransport(state)` opens the sheet on the saved transport,
+and `connectedTransport` / `btStatus` derive each row's status (and the toggle's "connected" a11y label)
+from the real link state, never from `EXTERNAL_BT`/`EXTERNAL_TCP` merely being the *selected* provider.
+There is no longer a separate Bluetooth dialog — the former `BluetoothReceiverDialog` is removed.
+
+Switching the transport tab is **presentation only**: it re-renders the list and never disconnects the
+active source. The two adapters live in independent scopes (§6), so a live Bluetooth link keeps
+streaming while the operator views the TCP tab, and vice versa. (On-device verified 2026‑12‑06 on an
+SM‑X940: a TCP↔Bluetooth tab round-trip held the Reach6 Bluetooth link at RTK Float with no drop, while
+the TCP entry correctly read "Selected · not connected".)
+
 ## 6. Independence of transports (management vs position)
 
 Position transport (TCP / BT-RFCOMM) is **independent** of the receiver's management transport
@@ -191,7 +210,7 @@ component that cares about the live external link selects the active transport's
   logs and is swallowed — it never cancels the manager or the position stream, which live in separate
   scopes. Bluetooth receiver identity therefore follows the receiver-reported rules, never an HTTP probe.
 - **Receiver connection state in the UI** (`ReceiverSelectionState.btLink`, `ReceiverCardPresenter`,
-  `BluetoothReceiverDialog`). The Bluetooth adapter's real `ConnectionState` is threaded into the
+  `ReceiverPickerSheet` / `BluetoothPickerSection`). The Bluetooth adapter's real `ConnectionState` is threaded into the
   selection state, and the receiver card and picker show "Connected" only when the link is actually
   CONNECTED — never inferred from `EXTERNAL_BT` merely being the *selected* provider. A
   selected-but-reconnecting Bluetooth receiver reads "Connecting", and a live position additionally

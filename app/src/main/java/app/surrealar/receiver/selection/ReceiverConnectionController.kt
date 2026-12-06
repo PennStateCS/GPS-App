@@ -149,6 +149,7 @@ class ReceiverConnectionController(
         observe("externalConnType", { settings.externalConnType }) { v -> _state.update { it.copy(connType = v) } }
         observe("externalBtAddress", { settings.externalBtAddress }) { v -> _state.update { it.copy(savedBtAddress = v?.takeIf { a -> a.isNotBlank() }) } }
         observe("externalBtName", { settings.externalBtName }) { v -> _state.update { it.copy(savedBtName = v?.takeIf { n -> n.isNotBlank() }) } }
+        observe("externalBtProfiles", { settings.externalBtProfiles }) { v -> _state.update { it.copy(btDeviceProfiles = v) } }
         observe("externalReceiverProfile", { settings.externalReceiverProfile }) { v -> _state.update { it.copy(profile = v) } }
         observe("externalReceiverProfileOrigin", { settings.externalReceiverProfileOrigin }) { v -> _state.update { it.copy(profileOrigin = v) } }
         observe("externalRecentReceivers", { settings.externalRecentReceivers }) { v -> _state.update { it.copy(recent = v) } }
@@ -664,6 +665,7 @@ class ReceiverConnectionController(
                         "Couldn't save the Bluetooth receiver (${e.javaClass.simpleName}). Try selecting it again.") }
                     false
                 }
+                if (saved) restoreBtProfile(address)
                 val activated = saved && synchronized(lock) {
                     if (internalSeq > id) false
                     else {
@@ -682,6 +684,30 @@ class ReceiverConnectionController(
                     DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth not activated: device GNSS selected meanwhile attempt=$id")
                 }
             }
+        }
+    }
+
+    /**
+     * Restores the receiver model the user confirmed for this Bluetooth device ([SettingsRepository.externalBtProfiles],
+     * keyed by MAC), so its antenna phase-centre offset is right on reconnect. A device with no remembered model is left
+     * unconfirmed (the card warns, [ReceiverSelectionState.btModelConfirmed]) rather than inheriting whatever profile
+     * another receiver left active — Bluetooth cannot self-identify, so the model is only ever a per-device user choice.
+     */
+    private suspend fun restoreBtProfile(address: String) {
+        try {
+            val map = read("externalBtProfiles") { settings.externalBtProfiles.first() } ?: return
+            val key = app.surrealar.settings.model.BtReceiverProfilesCodec.profileKeyFor(map, address) ?: return
+            val remembered = ExternalReceiverProfile.fromPrefKey(key)
+            val current = read("externalReceiverProfile") { settings.externalReceiverProfile.first() }
+            if (remembered != current) {
+                settings.setExternalReceiverProfile(remembered, ProfileOrigin.USER)
+                DiagnosticsLogger.i(DiagTags.RECEIVER,
+                    "Bluetooth receiver model restored for this device profile=${remembered.prefKey}")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DiagnosticsLogger.w(DiagTags.RECEIVER, "Bluetooth receiver model not restored", e)
         }
     }
 
@@ -771,9 +797,19 @@ class ReceiverConnectionController(
         }
     }
 
-    /** The user picked [profile] (selector / manual dialog): saved with origin USER. */
+    /**
+     * The user picked [profile] (selector / manual dialog): saved with origin USER. Over Bluetooth it is also
+     * remembered for the connected device (MAC) so it is restored on reconnect and the "model not confirmed" warning
+     * clears — Bluetooth receivers can't self-identify, so the model is a per-device user choice.
+     */
     suspend fun setProfileByUser(profile: ExternalReceiverProfile) {
-        switchLock.withLock { settings.setExternalReceiverProfile(profile, ProfileOrigin.USER) }
+        switchLock.withLock {
+            settings.setExternalReceiverProfile(profile, ProfileOrigin.USER)
+            val s = _state.value
+            if (s.connType == ExternalConnectionType.BT) {
+                s.savedBtAddress?.trim()?.takeIf { it.isNotEmpty() }?.let { settings.setExternalBtProfile(it, profile.prefKey) }
+            }
+        }
     }
 
     // ───────────────────────────── recent receivers ─────────────────────────────

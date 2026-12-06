@@ -95,6 +95,11 @@ data class ReceiverCardModel(
     val batteryPercent: Int?,
     val batteryCharging: Boolean,
     val mismatch: ProfileMismatch?,
+    /**
+     * Bluetooth only: a receiver is saved but its model has not been confirmed for this device, so the shown model and
+     * antenna offset are not vouched for (Bluetooth can't self-identify). The card shows a "set the model" warning.
+     */
+    val btModelUnconfirmed: Boolean = false,
     /** A test, switch or failed switch of a receiver that is not the chip's state (null: none). */
     val attemptLine: CardAttempt?,
     /** Retry is offered when the saved receiver is not streaming. */
@@ -185,19 +190,13 @@ object ReceiverCardPresenter {
         val active = s.activeProvider == ProviderChoice.EXTERNAL_BT
         val connected = active && s.btLink == ConnectionState.CONNECTED
         val liveFix = fix?.takeIf { f -> connected && validLatLon(f) && f.provider != Provider.INTERNAL }
-        val connection = when {
-            connected -> CardConnection.Connected
-            active -> CardConnection.Connecting
-            s.savedBtAddress != null -> CardConnection.Selected
-            else -> CardConnection.Unavailable
-        }
+        val connection = btConnection(s)
         val used = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalUsed ?: liveFix?.satsUsed
         val visible = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalVisible ?: liveFix?.satsVisible ?: used
-        val modelOrigin = when (s.profileOrigin) {
-            ProfileOrigin.USER -> ValueOrigin.SET_BY_USER
-            ProfileOrigin.DEFAULT -> ValueOrigin.DEFAULT
-            ProfileOrigin.RECEIVER -> ValueOrigin.EARLIER_REPORT
-        }
+        // Bluetooth can't self-identify: the model is trusted only when the user confirmed it for THIS device
+        // (remembered by MAC). Otherwise it is unconfirmed — the card warns and the antenna offset is not vouched for.
+        val confirmed = s.btModelConfirmed
+        val modelOrigin = if (confirmed) ValueOrigin.SET_BY_USER else ValueOrigin.UNKNOWN
         val showBattery = active && capabilities.hasBattery && battery != null
         return ReceiverCardModel(
             external = true,
@@ -213,11 +212,34 @@ object ReceiverCardPresenter {
             batteryPercent = if (showBattery) battery!!.percent else null,
             batteryCharging = showBattery && battery!!.isCharging,
             mismatch = null,
+            btModelUnconfirmed = s.btModelUnconfirmed,
             attemptLine = null,
             canRetry = s.savedBtAddress != null && !s.busy && connection != CardConnection.Connected,
             busy = s.busy,
             selectionSaveError = s.selectionSaveError,
         )
+    }
+
+    /**
+     * The connection chip state, Bluetooth-aware: the real Bluetooth link when the saved transport is Bluetooth,
+     * otherwise the TCP-oriented [connection]. Use this anywhere outside [present] that needs the link state for either
+     * transport (e.g. the receiver details page), so a streaming Bluetooth link is never shown as "Selected, not
+     * connected" just because the TCP-only path does not understand it.
+     */
+    fun connectionFor(s: ReceiverSelectionState): CardConnection {
+        val external = s.selectedSource == LocationSourceType.EXTERNAL
+        return if (external && s.connType == ExternalConnectionType.BT) btConnection(s) else connection(s, external)
+    }
+
+    /** The Bluetooth adapter's link state as a chip (shared by [present]'s Bluetooth path and [connectionFor]). */
+    fun btConnection(s: ReceiverSelectionState): CardConnection {
+        val active = s.activeProvider == ProviderChoice.EXTERNAL_BT
+        return when {
+            active && s.btLink == ConnectionState.CONNECTED -> CardConnection.Connected
+            active -> CardConnection.Connecting
+            s.savedBtAddress != null -> CardConnection.Selected
+            else -> CardConnection.Unavailable
+        }
     }
 
     /**

@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -368,6 +369,54 @@ class ReceiverConnectionControllerTest {
         assertEquals(ConnectStart.STARTED, c.reconnectSaved())
         runCurrent()
         assertTrue("adapter reconnect requested", reconnects.any { it.contains("reconnect saved bluetooth", ignoreCase = true) })
+    }
+
+    // ── Bluetooth per-device model (can't self-identify; remembered by MAC) ─────
+
+    @Test fun `setProfileByUser over Bluetooth records the model for this device and confirms it`() = runTest {
+        val c = controller()
+        c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
+        runCurrent()
+        assertTrue("model unknown until the user sets it", c.state.value.btModelUnconfirmed)
+
+        c.setProfileByUser(ExternalReceiverProfile.REACH_RS4)
+        runCurrent()
+        assertEquals(ExternalReceiverProfile.REACH_RS4, settings.profile.value)
+        assertEquals(ProfileOrigin.USER, settings.origin.value)
+        assertEquals("remembered by MAC (lower-cased)", "reach_rs4", settings.btProfiles.value["aa:bb:cc:dd:ee:ff"])
+        assertFalse("now confirmed for this device", c.state.value.btModelUnconfirmed)
+    }
+
+    @Test fun `setProfileByUser over TCP records no per-device Bluetooth model`() = runTest {
+        workingExternal()
+        val c = controller()
+        c.setProfileByUser(ExternalReceiverProfile.REACH_RS4)
+        runCurrent()
+        assertEquals(ExternalReceiverProfile.REACH_RS4, settings.profile.value)
+        assertEquals(ProfileOrigin.USER, settings.origin.value)
+        assertEquals("no per-device write for TCP", emptyMap<String, String>(), settings.btProfiles.value)
+    }
+
+    @Test fun `connecting a Bluetooth device restores its remembered model over an inherited profile`() = runTest {
+        settings.btProfiles.value = mapOf("aa:bb:cc:dd:ee:ff" to ExternalReceiverProfile.REACH_RS4.prefKey)
+        settings.profile.value = ExternalReceiverProfile.REACH_RS2_PLUS   // left active by an earlier receiver
+        val c = controller()
+        c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
+        runCurrent()
+        assertEquals("the per-device model wins over whatever was active",
+            ExternalReceiverProfile.REACH_RS4, settings.profile.value)
+        assertEquals(ProfileOrigin.USER, settings.origin.value)
+        assertFalse(c.state.value.btModelUnconfirmed)
+    }
+
+    @Test fun `connecting a Bluetooth device with no remembered model leaves it unconfirmed and changes no profile`() = runTest {
+        settings.profile.value = ExternalReceiverProfile.REACH_RS2_PLUS
+        val c = controller()
+        c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
+        runCurrent()
+        assertEquals("connecting never guesses a model", ExternalReceiverProfile.REACH_RS2_PLUS, settings.profile.value)
+        assertTrue(c.state.value.btModelUnconfirmed)
+        assertEquals("connecting records nothing on its own", emptyMap<String, String>(), settings.btProfiles.value)
     }
 
     // ── Emlid-only HTTP ───────────────────────────────────────────────────────

@@ -101,6 +101,31 @@ class ReceiverCardPresenterTest {
         assertFalse(m.streaming)
     }
 
+    @Test fun `a Bluetooth receiver with no confirmed model is unconfirmed and its model origin is unknown`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTED), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        assertTrue("BT can't self-identify; the model is not confirmed for this device", m.btModelUnconfirmed)
+        assertEquals("the assumed profile is never presented as known", ValueOrigin.UNKNOWN, m.modelOrigin)
+        assertEquals("the assumed profile label is still shown", "Emlid Reach RS2+", m.modelLabel)
+    }
+
+    @Test fun `a Bluetooth receiver whose model was confirmed for this device is not unconfirmed`() {
+        val s = bluetooth().copy(btDeviceProfiles = mapOf("aa:bb:cc:dd:ee:ff" to ExternalReceiverProfile.REACH_RS2_PLUS.prefKey))
+        val m = present(s, fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        assertFalse(m.btModelUnconfirmed)
+        assertEquals("the user confirmed this model for this device", ValueOrigin.SET_BY_USER, m.modelOrigin)
+    }
+
+    @Test fun `a per-device model recorded for a different profile than the active one is still unconfirmed`() {
+        val s = bluetooth().copy(profile = ExternalReceiverProfile.REACH_RS4,
+            btDeviceProfiles = mapOf("aa:bb:cc:dd:ee:ff" to ExternalReceiverProfile.REACH_RS2_PLUS.prefKey))
+        assertTrue(present(s).btModelUnconfirmed)
+    }
+
+    @Test fun `TCP and tablet never show the Bluetooth model-unconfirmed warning`() {
+        assertFalse(present(connected()).btModelUnconfirmed)
+        assertFalse(present(ReceiverUiFixtures.internal).btModelUnconfirmed)
+    }
+
     /** The saved receiver selected but not streaming (Retry / automatic reconnect / first connect). */
     private fun savedNotStreaming() = connected().copy(activeProvider = ProviderChoice.INTERNAL, link = ConnectionState.DISCONNECTED)
 
