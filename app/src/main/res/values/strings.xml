@@ -395,9 +395,9 @@
     <string name="picker_transport_connected_cd">%1$s, connected</string>
 
     <!-- Bluetooth paired-receiver section of the receiver picker (BluetoothPickerSection) -->
-    <string name="bt_select_hint">Choose your paired receiver. Pair a new receiver in Android Settings or Emlid Flow first.</string>
-    <string name="bt_no_receiver_hint">No paired device looks like a GNSS receiver. Pick yours below, or pair it first in Android Settings or Emlid Flow.</string>
-    <string name="bt_none_paired">No paired Bluetooth devices. Pair your receiver in Android Settings (or Emlid Flow) first, then come back here.</string>
+    <string name="bt_select_hint">Choose your paired receiver.</string>
+    <string name="bt_no_receiver_hint">No paired device looks like a GNSS receiver. Pick yours below, or pair it first in Android Settings.</string>
+    <string name="bt_none_paired">No paired Bluetooth devices. Pair your receiver in Android Settings first, then come back here.</string>
     <string name="bt_no_adapter">This device has no Bluetooth.</string>
     <string name="bt_disabled">Bluetooth is off. Turn it on to see your paired receivers.</string>
     <string name="bt_permission_needed">Bluetooth permission is needed to list and connect to paired receivers.</string>
