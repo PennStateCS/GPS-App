@@ -114,7 +114,7 @@ object LiveSourceRules {
             ProviderChoice.REPLAY -> if (fix != null && fix.provider == Provider.REPLAY) {
                 kind = LiveSourceKind.REPLAY; liveFix = fix
             }
-            ProviderChoice.EXTERNAL_TCP -> {
+            ProviderChoice.EXTERNAL_TCP, ProviderChoice.EXTERNAL_BT -> {
                 val endpointMatches = !i.endpointKnown ||
                     (i.connectedEndpoint != null && sameTarget(i.connectedEndpoint, externalTarget))
                 val savedMatches = i.savedTarget == null || sameTarget(i.savedTarget, externalTarget)

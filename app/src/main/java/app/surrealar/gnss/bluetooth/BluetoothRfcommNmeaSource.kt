@@ -1,0 +1,482 @@
+package app.surrealar.gnss.bluetooth
+
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothSocket
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
+import app.surrealar.util.DiagnosticsLogger
+import io.github.pennstatecs.geokit.gnss.bus.adapters.GsvMessage
+import io.github.pennstatecs.geokit.gnss.bus.adapters.NmeaFuser
+import io.github.pennstatecs.geokit.gnss.bus.adapters.NmeaSource
+import io.github.pennstatecs.geokit.gnss.link.LinkLog
+import io.github.pennstatecs.geokit.gnss.link.LinkLog.Companion.TAG_NMEA
+import io.github.pennstatecs.geokit.gnss.link.LinkLog.Companion.TAG_RECEIVER
+import io.github.pennstatecs.geokit.gnss.link.LinkLogLevel
+import io.github.pennstatecs.geokit.gnss.link.ReconnectingNmeaAdapter
+import io.github.pennstatecs.geokit.gnss.log.GnssLog
+import io.github.pennstatecs.geokit.gnss.log.NmeaDebugSampler
+import io.github.pennstatecs.geokit.gnss.model.Fix
+import io.github.pennstatecs.geokit.gnss.model.FixProvenance
+import io.github.pennstatecs.geokit.gnss.model.Provider
+import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaRegistry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.asContextElement
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.InputStream
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
+import kotlin.coroutines.coroutineContext
+
+/**
+ * [NmeaSource] that reads NMEA sentences from an external GNSS receiver over **Bluetooth Classic
+ * RFCOMM/SPP** (the receiver's "Position streaming → Bluetooth → NMEA" output).
+ *
+ * This is the Bluetooth sibling of [io.github.pennstatecs.geokit.gnss.link.TcpNmeaSource]: it makes
+ * a **single connection attempt** (with a bounded connect retry, see below) and streams until the
+ * link drops or [stop] is called. Reconnection with exponential back-off is the responsibility of
+ * [ReconnectingNmeaAdapter], which owns the lifecycle of this source — so this class contains **no**
+ * reconnect loop of its own and never touches the off-limits connect loop or [NmeaFuser].
+ *
+ * Android's `BluetoothSocket` cannot live in the pure-JVM geokit-gnss library, so this source lives
+ * in the app module (exactly like [app.surrealar.gnss.internal.InternalNmeaSource]). It owns its own
+ * [NmeaFuser] and feeds raw lines through the single public seam `NmeaFuser.accept(...)`; sentence
+ * parsing and fusion are unchanged.
+ *
+ * Bluetooth differences from TCP (see docs/development/gnss-transport-architecture.md):
+ * - **Connect retry.** The first secure RFCOMM connect is sometimes refused (observed on the RS4
+ *   Pro); a bounded retry with back-off recovers it. The standard SPP UUID [DEFAULT_SPP_UUID] is
+ *   used with a **secure** socket (no insecure socket / reflection).
+ * - **No read timeout.** `BluetoothSocket`'s InputStream has no `soTimeout`; a watchdog closes the
+ *   socket after [noDataTimeoutMs] with no bytes, which unblocks the blocked `read()` and lets the
+ *   adapter reconnect. A blocked read is also aborted on cancellation by closing the socket.
+ *
+ * (`@OptIn(ExperimentalCoroutinesApi)` for `MutableSharedFlow.resetReplayCache`, as in TcpNmeaSource.)
+ *
+ * @param deviceAddress the paired receiver's Bluetooth MAC/address, asked once per connection
+ *   attempt; null/blank means none is configured and the attempt ends at once (logged once per outage).
+ * @param onLine called with every NMEA sentence (trimmed, starting with `$`) before it is parsed.
+ * @param linkLog where connection lines go; share one instance with the [ReconnectingNmeaAdapter].
+ * @param monotonicNowMs host monotonic clock for fixes, before publication.
+ * @param onConnectionGeneration synchronous, non-blocking notification before new data, at start and stop.
+ * @param onTaggedLine raw line and original reader generation, for connection-scoped associations.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+public class BluetoothRfcommNmeaSource(
+    context: Context,
+    private val scope: CoroutineScope,
+    private val deviceAddress: suspend () -> String?,
+    registry: NmeaRegistry,
+    private val linkLog: LinkLog,
+    private val provider: Provider = Provider.EXTERNAL_BT,
+    private val sppUuid: UUID = DEFAULT_SPP_UUID,
+    private val onLine: ((String) -> Unit)? = null,
+    private val monotonicNowMs: () -> Long = { System.nanoTime() / 1_000_000L },
+    private val onConnectionGeneration: ((Long) -> Unit)? = null,
+    private val onTaggedLine: ((String, Long) -> Unit)? = null,
+    private val connectAttempts: Int = DEFAULT_CONNECT_ATTEMPTS,
+    private val connectBackoffMs: Long = DEFAULT_CONNECT_BACKOFF_MS,
+    private val connectTimeoutMs: Long = DEFAULT_CONNECT_TIMEOUT_MS,
+    private val noDataTimeoutMs: Long = DEFAULT_NO_DATA_TIMEOUT_MS,
+) : NmeaSource {
+
+    public companion object {
+        private const val TAG = "BtRfcommNmeaSource"
+        /** Throttle keys for the connect / retry lines; the adapter resets them on a real connect. */
+        private const val RETRY = ReconnectingNmeaAdapter.RETRY_LOG_PREFIX
+        /** The well-known Serial Port Profile UUID that Emlid Reach serves NMEA on (hardware-verified). */
+        public val DEFAULT_SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805f9b34fb")
+        /** Secure RFCOMM connect attempts per connection (the first is sometimes refused on the RS4 Pro). */
+        public const val DEFAULT_CONNECT_ATTEMPTS: Int = 3
+        /** Back-off between connect attempts, milliseconds. */
+        public const val DEFAULT_CONNECT_BACKOFF_MS: Long = 700L
+        /** Watchdog cap on a single blocking connect() call, milliseconds. */
+        public const val DEFAULT_CONNECT_TIMEOUT_MS: Long = 8_000L
+        /**
+         * No bytes for this long ⇒ the link is dead (receiver powered off / out of range without
+         * closing the socket). The watchdog closes the socket so the adapter's reconnect runs; ≥ a
+         * few seconds on a ≥1 Hz stream. Tests shorten it.
+         */
+        public const val DEFAULT_NO_DATA_TIMEOUT_MS: Long = 10_000L
+        /** How often the fuser's GST hold cap (300 ms) is checked while reading. */
+        private const val HOLD_TICK_MS = 100L
+        /** How often the no-data watchdog polls. */
+        private const val WATCHDOG_TICK_MS = 500L
+        /** Hard cap on one framed record (far above NMEA 0183's 82 chars; bounds memory on a garbage stream). */
+        private const val MAX_RECORD_CHARS = 4096
+    }
+
+    private val _fixes = MutableSharedFlow<Fix>(
+        replay = 1, extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    private val _gsv = MutableSharedFlow<GsvMessage>(
+        replay = 0, extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    private val _rawNmea = MutableSharedFlow<Unit>(
+        replay = 0, extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+
+    override fun parsedFixes(): SharedFlow<Fix> = _fixes.asSharedFlow()
+    override fun gsvStream(): SharedFlow<GsvMessage> = _gsv.asSharedFlow()
+    override fun rawNmeaEvents(): SharedFlow<Unit> = _rawNmea.asSharedFlow()
+    override fun nmeaTimingStats(): NmeaFuser.FuserTimingStats = fuser.timingStats
+    override fun nmeaExtraStats(): NmeaFuser.ExtraSentenceStats = fuser.extraSentenceStats
+
+    private val appContext: Context = context.applicationContext
+    private val btManager: BluetoothManager? =
+        appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+
+    // Identical provenance/generation guard to TcpNmeaSource: a fix is published only if the
+    // connection that DELIVERED it is still current (not whichever reader or ticker released it),
+    // and keeps its original arrival time.
+    private val fuser = NmeaFuser(
+        provider = provider,
+        registry = registry,
+        onFix = { fix ->
+            val p = fix.provenance
+            val gen = p?.connectionGeneration ?: readerGeneration.get()
+            if (gen != null && gen == generation) _fixes.tryEmit(
+                if (p?.connectionGeneration != null && p.arrivalMonotonicMs != null) fix
+                else fix.copy(provenance = (p ?: FixProvenance()).copy(
+                    arrivalMonotonicMs = p?.arrivalMonotonicMs ?: monotonicNowMs(), connectionGeneration = gen))
+            )
+        },
+        onGsv = { gsv -> if (readerGeneration.get() == generation) _gsv.tryEmit(gsv) }
+    )
+
+    @Volatile private var generation = 0L
+    private val readerGeneration = ThreadLocal<Long>()
+    private val debugSampler = NmeaDebugSampler("nmea-bt")
+
+    private val lifecycleLock = Any()
+    @Volatile private var connectionJob: Job? = null
+    @Volatile private var activeSocket: BluetoothSocket? = null
+    override fun isConnectionActive(): Boolean = connectionJob?.isActive == true
+    @Volatile private var started = false
+    @Volatile private var firstDataLogged = false
+
+    override fun start(): Unit = synchronized(lifecycleLock) {
+        if (started || connectionJob?.isActive == true) return
+        GnssLog.d(TAG) { "Starting Bluetooth RFCOMM NMEA source (single-connect)" }
+        val myGeneration = ++generation
+        fuser.reset()
+        _fixes.resetReplayCache()
+        hostCallback("generation") { onConnectionGeneration?.invoke(myGeneration) }
+        connectionJob = scope.launch(Dispatchers.IO) {
+            try {
+                val address = deviceAddress()
+                if (address.isNullOrBlank()) {
+                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "nodevice", true, LinkLogLevel.WARN) {
+                        "External receiver connect skipped: no Bluetooth device configured"
+                    }
+                    return@launch
+                }
+                if (!hasBluetoothConnectPermission()) {
+                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "noperm", true, LinkLogLevel.WARN) {
+                        "External receiver Bluetooth connect skipped: BLUETOOTH_CONNECT not granted"
+                    }
+                    return@launch
+                }
+                val adapter = btManager?.adapter
+                if (adapter == null || !adapter.isEnabled) {
+                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "btoff", true, LinkLogLevel.WARN) {
+                        "External receiver Bluetooth connect skipped: Bluetooth is off or unavailable"
+                    }
+                    return@launch
+                }
+                val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull()
+                if (device == null) {
+                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "baddev", true, LinkLogLevel.WARN) {
+                        "External receiver Bluetooth connect skipped: address not a valid device"
+                    }
+                    return@launch
+                }
+
+                synchronized(lifecycleLock) {
+                    if (myGeneration != generation) return@launch
+                    started = true
+                    firstDataLogged = false
+                }
+                linkLog.logOnChange(TAG_RECEIVER, RETRY + "connecting", device.addressTag()) {
+                    "External receiver connecting over Bluetooth RFCOMM"
+                }
+                connectAndRead(adapter, device, myGeneration)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                if (!isActive) return@launch
+                val logged = linkLog.logOnChange(TAG_RECEIVER, RETRY + "bt.error", "failing", LinkLogLevel.WARN, throwable = e) {
+                    "External receiver Bluetooth connect failed (will retry)"
+                }
+                if (!logged) GnssLog.d(TAG) { "BT connect failed again: ${e.javaClass.simpleName}: ${e.message}" }
+                synchronized(lifecycleLock) { if (myGeneration == generation) started = false }
+            }
+        }
+    }
+
+    private inline fun hostCallback(kind: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            linkLog.every(TAG_NMEA, "bt.callback.$kind", 60_000L, LinkLogLevel.ERROR, throwable = e) {
+                "External receiver host callback ($kind) failed; repeats suppressed for 60 s"
+            }
+        }
+    }
+
+    override fun stop() {
+        GnssLog.d(TAG) { "Stopping Bluetooth RFCOMM NMEA source" }
+        synchronized(lifecycleLock) {
+            generation++
+            hostCallback("generation") { onConnectionGeneration?.invoke(generation) }
+            started = false
+            firstDataLogged = false
+            connectionJob?.cancel()
+            connectionJob = null
+            activeSocket?.let { runCatching { it.close() } }
+            activeSocket = null
+            fuser.reset()
+            _fixes.resetReplayCache()
+        }
+    }
+
+    /** One blocking connect() with a watchdog that closes the socket if connect() hangs past [connectTimeoutMs]. */
+    private fun connectOnce(makeSocket: () -> BluetoothSocket): Pair<BluetoothSocket?, String?> {
+        val socket = makeSocket()
+        val connected = AtomicBoolean(false)
+        val watchdog = thread(start = true) {
+            val deadline = System.currentTimeMillis() + connectTimeoutMs
+            while (System.currentTimeMillis() < deadline && !connected.get()) Thread.sleep(50)
+            if (!connected.get()) runCatching { socket.close() }
+        }
+        val err = runCatching { socket.connect(); connected.set(true) }.exceptionOrNull()
+        watchdog.join(300)
+        return if (connected.get()) socket to null
+        else { runCatching { socket.close() }; null to (err?.message ?: "unknown") }
+    }
+
+    private suspend fun connectAndRead(adapter: BluetoothAdapter, device: BluetoothDevice, myGeneration: Long) {
+        readerGeneration.set(myGeneration)
+        var socket: BluetoothSocket? = null
+        var closer: Job? = null
+        var holdTicker: Job? = null
+        var watchdog: Job? = null
+        var socketConnected = false
+        try {
+            // Discovery slows/aborts RFCOMM connects; cancel it (ignored if we lack BLUETOOTH_SCAN).
+            runCatching { adapter.cancelDiscovery() }
+
+            val errors = ArrayList<String>()
+            for (i in 1..connectAttempts) {
+                synchronized(lifecycleLock) { if (myGeneration != generation) return }
+                val (s, e) = connectOnce { device.createRfcommSocketToServiceRecord(sppUuid) }
+                if (s != null) { socket = s; break }
+                errors += "attempt#$i: $e"
+                GnssLog.d(TAG) { "BT secure connect attempt $i failed: $e" }
+                if (i < connectAttempts) delay(connectBackoffMs)
+            }
+            val connectedSocket = socket ?: run {
+                linkLog.logOnChange(TAG_RECEIVER, RETRY + "bt.connect", "failing", LinkLogLevel.WARN) {
+                    "External receiver Bluetooth RFCOMM connect failed after $connectAttempts attempts (SPP not serving? Flow holding the link?)"
+                }
+                return
+            }
+            synchronized(lifecycleLock) {
+                if (myGeneration != generation) { runCatching { connectedSocket.close() }; return }
+                activeSocket = connectedSocket
+            }
+            socketConnected = true
+            linkLog.logOnChange(TAG_RECEIVER, RETRY + "socket", device.addressTag()) {
+                "External receiver Bluetooth RFCOMM socket connected"
+            }
+
+            // Close the socket on cancellation to unblock a blocked read()/connect().
+            closer = CoroutineScope(coroutineContext).launch {
+                try { awaitCancellation() } finally { runCatching { connectedSocket.close() } }
+            }
+            // GST hold cap in time (read() blocks, so it can't rely on the next sentence).
+            holdTicker = scope.launch(Dispatchers.IO + readerGeneration.asContextElement(myGeneration)) {
+                while (isActive && myGeneration == generation) {
+                    delay(HOLD_TICK_MS)
+                    synchronized(lifecycleLock) { if (myGeneration == generation) fuser.flushIfStale() }
+                }
+            }
+            // No soTimeout on a BluetoothSocket: a watchdog closes the socket after a data stall so
+            // the blocked read() ends and the adapter reconnects.
+            val lastRxMs = AtomicLong(monotonicNowMs())
+            watchdog = scope.launch(Dispatchers.IO) {
+                while (isActive && myGeneration == generation) {
+                    delay(WATCHDOG_TICK_MS)
+                    if (monotonicNowMs() - lastRxMs.get() >= noDataTimeoutMs) {
+                        linkLog.logOnChange(TAG_RECEIVER, RETRY + "deadlink", true, LinkLogLevel.WARN) {
+                            "External receiver Bluetooth link dead: no data, reconnecting"
+                        }
+                        runCatching { connectedSocket.close() }
+                        break
+                    }
+                }
+            }
+
+            val input: InputStream = connectedSocket.inputStream
+            val framer = ByteLineFramer(MAX_RECORD_CHARS)
+            val buf = ByteArray(4096)
+            var lastValidSentenceMs = monotonicNowMs()
+            val invalidStreamLimitMs = noDataTimeoutMs
+            while (coroutineContext.isActive) {
+                val n = try {
+                    input.read(buf)
+                } catch (e: Exception) {
+                    if (!coroutineContext.isActive) break
+                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "remoteclosed", true, LinkLogLevel.WARN) {
+                        "External receiver Bluetooth connection closed"
+                    }
+                    break
+                }
+                if (n < 0) {
+                    linkLog.logOnChange(TAG_RECEIVER, RETRY + "remoteclosed", true, LinkLogLevel.WARN) {
+                        "External receiver Bluetooth connection closed by remote"
+                    }
+                    break
+                }
+                if (myGeneration != generation) break
+                lastRxMs.set(monotonicNowMs())
+                framer.offer(buf, n)
+                var line = framer.poll()
+                while (line != null) {
+                    val arrivalMs = monotonicNowMs()
+                    if (myGeneration != generation) return
+                    val clean = line.trim()
+                    if (clean.isEmpty() || clean[0] != '$') {
+                        if (arrivalMs - lastValidSentenceMs >= invalidStreamLimitMs) {
+                            linkLog.logOnChange(TAG_RECEIVER, RETRY + "invalidstream", true, LinkLogLevel.WARN) {
+                                "External receiver Bluetooth stream carries no NMEA sentences, reconnecting discarded=${framer.discardedRecords}"
+                            }
+                            return
+                        }
+                        line = framer.poll()
+                        continue
+                    }
+                    lastValidSentenceMs = arrivalMs
+                    if (!firstDataLogged) {
+                        firstDataLogged = true
+                        linkLog.i(TAG_RECEIVER, "External receiver first NMEA sentence received over Bluetooth")
+                    }
+                    try {
+                        if (myGeneration == generation) {
+                            hostCallback("line") { onLine?.invoke(clean) }
+                            if (myGeneration == generation) hostCallback("line") { onTaggedLine?.invoke(clean, myGeneration) }
+                        }
+                        synchronized(lifecycleLock) {
+                            if (myGeneration == generation) {
+                                _rawNmea.tryEmit(Unit)
+                                fuser.accept(clean, arrivalMs, myGeneration)
+                                debugSampler.accept(clean) { "bt:${device.addressTag()}" }
+                            }
+                        }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        linkLog.every(TAG_NMEA, "bt.sentence.error", 60_000L, LinkLogLevel.ERROR, throwable = e) {
+                            "External receiver NMEA processing failed: sentence dropped, repeats suppressed for 60 s"
+                        }
+                    }
+                    line = framer.poll()
+                }
+            }
+        } finally {
+            synchronized(lifecycleLock) { if (myGeneration == generation) runCatching { fuser.flush() } }
+            watchdog?.cancel()
+            holdTicker?.cancel()
+            closer?.cancel()
+            runCatching { socket?.close() }
+            synchronized(lifecycleLock) {
+                if (activeSocket === socket) activeSocket = null
+                if (myGeneration == generation) started = false
+            }
+            readerGeneration.remove()
+            if (socketConnected) {
+                linkLog.logOnChange(TAG_RECEIVER, RETRY + "disconnected", device.addressTag()) {
+                    "External receiver Bluetooth disconnected"
+                }
+            }
+        }
+    }
+
+    private fun hasBluetoothConnectPermission(): Boolean {
+        val perm = if (Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_CONNECT
+        else Manifest.permission.BLUETOOTH
+        return ContextCompat.checkSelfPermission(appContext, perm) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** A stable, non-identifying key for a device (last 2 bytes of the MAC) for throttle-key diffing and debug. */
+    private fun BluetoothDevice.addressTag(): String {
+        val a = runCatching { address }.getOrNull() ?: return "bt?"
+        return "bt…" + a.takeLast(5)
+    }
+}
+
+/**
+ * Bounded US-ASCII CR/LF line framer over raw byte chunks. LF, CRLF and lone CR all end a record;
+ * records longer than [limit] characters are discarded through their terminator and surfaced as ""
+ * (counted in [discardedRecords]) so memory is bounded on a garbage stream. App-side equivalent of
+ * geokit-gnss's internal `BoundedNmeaLines` (which operates on a Reader and is not visible here).
+ */
+internal class ByteLineFramer(private val limit: Int = 4096) {
+    init { require(limit > 0) }
+    private val pending = StringBuilder()
+    private val ready = ArrayDeque<String>()
+    private var oversized = false
+    private var skipLf = false
+    var discardedRecords: Long = 0L
+        private set
+
+    fun offer(bytes: ByteArray, len: Int) {
+        var i = 0
+        while (i < len) {
+            val c = bytes[i].toInt() and 0xFF
+            i++
+            if (skipLf) {
+                skipLf = false
+                if (c == 10) continue
+            }
+            if (c == 13 || c == 10) {
+                skipLf = c == 13
+                ready.addLast(finish())
+                continue
+            }
+            if (!oversized) {
+                if (pending.length == limit) {
+                    pending.setLength(0)
+                    oversized = true
+                } else pending.append(c.toChar())
+            }
+        }
+    }
+
+    fun poll(): String? = ready.removeFirstOrNull()
+
+    private fun finish(): String {
+        if (oversized) discardedRecords++
+        val line = if (oversized) "" else pending.toString()
+        pending.setLength(0)
+        oversized = false
+        return line
+    }
+}

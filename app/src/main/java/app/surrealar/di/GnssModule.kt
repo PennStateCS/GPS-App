@@ -231,6 +231,82 @@ object GnssModule {
     fun provideExternalReconnectable(externalAdapter: ExternalAdapter): app.surrealar.gnss.source.ExternalReconnectable =
         externalAdapter
 
+    // --- Bluetooth RFCOMM external source (receiver "Position streaming → Bluetooth → NMEA") ---
+    // A second NmeaSource alongside the TCP one; the switchboard binds whichever provider is active
+    // (never both). The Android BluetoothSocket lives here in the app, like InternalNmeaSource.
+    @Provides
+    @Singleton
+    @ExternalBtSource
+    fun provideExternalBtNmeaSource(
+        @ApplicationContext context: Context,
+        appScope: CoroutineScope,
+        settingsRepository: ExternalReceiverSettingsRepository,
+        registry: NmeaRegistry,
+        diagnosticsService: DiagnosticsService,
+        tiltMonitor: app.surrealar.receiver.tilt.ReceiverTiltMonitor,
+        rawRecorder: app.surrealar.gnss.diagnostics.raw.RawNmeaRecorder,
+    ): NmeaSource = app.surrealar.gnss.bluetooth.BluetoothRfcommNmeaSource(
+        context = context,
+        scope = appScope,
+        // Saved Bluetooth device address, read once per connection attempt; null/blank = none configured.
+        deviceAddress = { settingsRepository.externalBtAddress.first() },
+        registry = registry,
+        linkLog = DiagnosticsLinkLog,                // shared with the BT ExternalAdapter (same throttle keys)
+        // Same taps as the TCP source: raw NMEA recording, live rate/diagnostics counters, RS4 tilt (ETC) status.
+        onLine = app.surrealar.gnss.diagnostics.raw.RawNmeaTaps.externalOnLine(
+            recorder = rawRecorder,
+            recordDiagnostics = diagnosticsService::recordLine,
+            tiltMonitor = {},
+        ),
+        monotonicNowMs = { android.os.SystemClock.elapsedRealtime() },
+        onConnectionGeneration = tiltMonitor::beginConnection,
+        onTaggedLine = { line, generation ->
+            app.surrealar.gnss.diagnostics.raw.RawNmeaTaps.isolated("external.tilt") {
+                tiltMonitor.onTaggedLine(line, generation)
+            }
+        },
+    )
+
+    /** Separate satellite inventory for the Bluetooth adapter (no stale sats when switching transports). */
+    @Provides
+    @Singleton
+    @ExternalBtSatellites
+    fun provideExternalBtSatelliteInventory(): SatelliteInventory = SatelliteInventory(
+        evictionSeconds = 60.0,
+        debugName = "external-bt"
+    )
+
+    @Provides
+    @Singleton
+    @ExternalBtAdapter
+    fun provideExternalBtAdapter(
+        appScope: CoroutineScope,
+        @ExternalBtSource nmea: NmeaSource,
+        @ExternalBtSatellites btInventory: SatelliteInventory,
+        settingsRepository: ExternalReceiverSettingsRepository,
+    ): ExternalAdapter {
+        val profile = settingsRepository.externalReceiverProfile.stateIn(
+            appScope, kotlinx.coroutines.flow.SharingStarted.Eagerly,
+            app.surrealar.settings.model.ExternalReceiverProfile.DEFAULT
+        )
+        return ExternalAdapter(
+            scope = appScope,
+            nmea  = nmea,
+            inv   = btInventory,
+            currentProfile = { profile.value },
+            monotonicNowMs = { android.os.SystemClock.elapsedRealtime() },
+            linkLog = DiagnosticsLinkLog,
+        )
+    }
+
+    /** Lets GnssSourceCoordinator reconnect the Bluetooth receiver when its saved address changes. */
+    @Provides
+    @Singleton
+    @ExternalBtAdapter
+    fun provideExternalBtReconnectable(
+        @ExternalBtAdapter btAdapter: ExternalAdapter,
+    ): app.surrealar.gnss.source.ExternalReconnectable = btAdapter
+
     /**
      * Settings → Coordinates → External Receiver Datum as the feed applies it, plus which datum
      * normalised each published fix (captures accept only fixes normalised under their occupation's
@@ -255,6 +331,7 @@ object GnssModule {
         sourceSettings: SourceSettings,
         internalAdapter: InternalAdapter,
         externalAdapter: ExternalAdapter,
+        @ExternalBtAdapter externalBtAdapter: ExternalAdapter,
         replayAdapter: ReplayAdapter,
         feedDatum: app.surrealar.gnss.source.ReceiverFeedDatum,
         tiltMonitor: app.surrealar.receiver.tilt.ReceiverTiltMonitor,
@@ -267,6 +344,7 @@ object GnssModule {
             adapters       = mapOf(
                 ProviderChoice.INTERNAL     to internalAdapter,
                 ProviderChoice.EXTERNAL_TCP to externalAdapter,
+                ProviderChoice.EXTERNAL_BT  to externalBtAdapter,
                 ProviderChoice.REPLAY       to replayAdapter,
             ),
             // Non-internal fixes: FixDatumNormalizer.toWgs84 with the current receiver datum (unchanged

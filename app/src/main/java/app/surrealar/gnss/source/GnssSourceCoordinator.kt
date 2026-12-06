@@ -52,10 +52,17 @@ interface ExternalReconnectable {
 class GnssSourceCoordinator @Inject constructor(
     private val sourceSettings: SourceSettings,
     private val settingsRepository: SettingsRepository,
-    private val externalReconnect: ExternalReconnectable
+    private val externalReconnect: ExternalReconnectable,
+    // Default lets direct (test) callers omit it; Hilt always injects the @ExternalBtAdapter binding
+    // via the full constructor, so production uses the Bluetooth adapter's reconnectable.
+    @app.surrealar.di.ExternalBtAdapter private val externalBtReconnect: ExternalReconnectable = externalReconnect,
 ) {
     /** host:port the external provider was last activated for (null = not activated this process). */
     @Volatile var activeExternalTarget: Pair<String, Int>? = null
+        private set
+
+    /** Bluetooth address the external provider was last activated for (null = not activated this process). */
+    @Volatile var activeExternalBtAddress: String? = null
         private set
 
     /**
@@ -181,5 +188,34 @@ class GnssSourceCoordinator @Inject constructor(
         activeExternalTarget = target
         sourceSettings.setActiveProvider(ProviderChoice.EXTERNAL_TCP)
         DiagnosticsLogger.d("GNSS") { "External receiver source activated provider=EXTERNAL_TCP reason=\"$reason\"" }
+    }
+
+    /**
+     * Makes External Bluetooth the **active provider** (`setActiveProvider(EXTERNAL_BT)`) and logs the
+     * reason. [address] is the paired receiver's Bluetooth address — the actual connection params are
+     * read by `BluetoothRfcommNmeaSource` from [SettingsRepository], which the caller must have already
+     * persisted (`setExternalBt`). Connection validation/retry is delegated to the BT external adapter
+     * the switchboard binds. Mirrors [activateExternalTcpProvider]: re-activating the same address while
+     * already on Bluetooth reconnects only when the address changed, so re-validating never drops a stream.
+     */
+    fun activateExternalBtProvider(address: String, reason: String) {
+        DiagnosticsLogger.d("RECEIVER") { "External receiver Bluetooth source activation requested reason=\"$reason\"" }
+        if (sourceSettings.activeProvider.value == ProviderChoice.EXTERNAL_BT) {
+            if (address != activeExternalBtAddress) {
+                activeExternalBtAddress = address
+                externalBtReconnect.reconnectNow("receiver changed (bluetooth)")
+            }
+            return
+        }
+        activeExternalBtAddress = address
+        sourceSettings.setActiveProvider(ProviderChoice.EXTERNAL_BT)
+        DiagnosticsLogger.d("GNSS") { "External receiver source activated provider=EXTERNAL_BT reason=\"$reason\"" }
+    }
+
+    /** Receiver selection "Reconnect" for the active Bluetooth receiver; a no-op unless EXTERNAL_BT is active. */
+    fun reconnectExternalBtProvider(reason: String) {
+        if (sourceSettings.activeProvider.value != ProviderChoice.EXTERNAL_BT) return
+        DiagnosticsLogger.d("RECEIVER") { "External receiver Bluetooth reconnect requested reason=\"$reason\"" }
+        externalBtReconnect.reconnectNow(reason)
     }
 }

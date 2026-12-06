@@ -309,14 +309,15 @@ class RawNmeaRecorder(
 
         fun originOf(p: ProviderChoice?): RawNmeaOrigin? = when (p) {
             ProviderChoice.INTERNAL -> RawNmeaOrigin.INTERNAL
-            ProviderChoice.EXTERNAL_TCP -> RawNmeaOrigin.EXTERNAL_TCP
+            // Both external transports record through the same tap; the origin is "external receiver".
+            ProviderChoice.EXTERNAL_TCP, ProviderChoice.EXTERNAL_BT -> RawNmeaOrigin.EXTERNAL_TCP
             ProviderChoice.REPLAY, null -> null
         }
 
-        /** Raw NMEA exists only for a live source with a line hook: tablet GNSS, or a connected TCP receiver. */
+        /** Raw NMEA exists only for a live source with a line hook: tablet GNSS, or a connected external receiver. */
         fun availabilityOf(p: ProviderChoice?, link: ConnectionState?): RawNmeaAvailability = when (p) {
             ProviderChoice.INTERNAL -> RawNmeaAvailability.Available(RawNmeaOrigin.INTERNAL)
-            ProviderChoice.EXTERNAL_TCP ->
+            ProviderChoice.EXTERNAL_TCP, ProviderChoice.EXTERNAL_BT ->
                 if (link == ConnectionState.CONNECTED) RawNmeaAvailability.Available(RawNmeaOrigin.EXTERNAL_TCP)
                 else RawNmeaAvailability.Unavailable("Raw NMEA unavailable: the external receiver is not connected.")
             ProviderChoice.REPLAY ->
