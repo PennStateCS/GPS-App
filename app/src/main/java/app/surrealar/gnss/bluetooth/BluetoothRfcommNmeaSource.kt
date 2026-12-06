@@ -1,7 +1,6 @@
 package app.surrealar.gnss.bluetooth
 
 import android.Manifest
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
@@ -217,7 +216,7 @@ public class BluetoothRfcommNmeaSource(
                 linkLog.logOnChange(TAG_RECEIVER, RETRY + "connecting", device.addressTag()) {
                     "External receiver connecting over Bluetooth RFCOMM"
                 }
-                connectAndRead(adapter, device, myGeneration)
+                connectAndRead(device, myGeneration)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
@@ -272,7 +271,7 @@ public class BluetoothRfcommNmeaSource(
         else { runCatching { socket.close() }; null to (err?.message ?: "unknown") }
     }
 
-    private suspend fun connectAndRead(adapter: BluetoothAdapter, device: BluetoothDevice, myGeneration: Long) {
+    private suspend fun connectAndRead(device: BluetoothDevice, myGeneration: Long) {
         readerGeneration.set(myGeneration)
         var socket: BluetoothSocket? = null
         var closer: Job? = null
@@ -280,9 +279,6 @@ public class BluetoothRfcommNmeaSource(
         var watchdog: Job? = null
         var socketConnected = false
         try {
-            // Discovery slows/aborts RFCOMM connects; cancel it (ignored if we lack BLUETOOTH_SCAN).
-            runCatching { adapter.cancelDiscovery() }
-
             val errors = ArrayList<String>()
             for (i in 1..connectAttempts) {
                 synchronized(lifecycleLock) { if (myGeneration != generation) return }
