@@ -136,6 +136,23 @@ class LiveSourceRulesTest {
         assertEquals("an external fix while device GNSS is active is not attributed", LiveSourceKind.NONE, stray.kind)
     }
 
+    @Test fun `a Bluetooth external fix from the connected saved receiver is the live source`() {
+        // Regression: EXTERNAL_BT must be treated as an active external provider, so a live BT fix is
+        // the source and is NOT reported as ExternalNotActive (the TCP-only check used to mislabel it).
+        val i = input(provider = ProviderChoice.EXTERNAL_BT, fix = fix(Provider.EXTERNAL_BT))
+        val s = LiveSourceRules.derive(i)
+        assertEquals(LiveSourceKind.EXTERNAL, s.kind)
+        assertSame(i.fix, s.fix)
+        assertNull("a live Bluetooth receiver is never ExternalNotActive", s.transition)
+    }
+
+    @Test fun `Bluetooth active but not connected yet is a connecting state, not ExternalNotActive`() {
+        val s = LiveSourceRules.derive(input(
+            provider = ProviderChoice.EXTERNAL_BT, fix = null, link = ConnectionState.CONNECTING))
+        assertEquals(LiveSourceKind.NONE, s.kind)
+        assertEquals(SourceTransition.Connecting(A), s.transition)
+    }
+
     @Test fun `replay is its own kind and shows the saved External selection as not active`() {
         val s = LiveSourceRules.derive(input(provider = ProviderChoice.REPLAY, fix = fix(Provider.REPLAY)))
         assertEquals(LiveSourceKind.REPLAY, s.kind)

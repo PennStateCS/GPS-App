@@ -317,7 +317,10 @@ class AddCoordinateDialogFragment(
             sectionInternal?.visibility = View.GONE
             sectionExternal?.visibility = View.VISIBLE
             if (isExternalMode) {
-                if (activeProvider != SourceSettings.ProviderChoice.EXTERNAL_TCP) {
+                // Either external transport is already streaming; only show "waiting" when neither is active yet.
+                val externalActive = activeProvider == SourceSettings.ProviderChoice.EXTERNAL_TCP ||
+                    activeProvider == SourceSettings.ProviderChoice.EXTERNAL_BT
+                if (!externalActive) {
                     DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture waiting for external receiver data activeProvider=$activeProvider")
                     showExternalWaiting()
                 }

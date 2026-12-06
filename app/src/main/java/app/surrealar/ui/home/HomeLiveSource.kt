@@ -54,7 +54,9 @@ object HomeLiveSource {
      * @param externalSelected the user selected an external receiver (persisted setting)
      * @param fixProvider provider of the current live fix (null = no live fix)
      * @param fixValid the live fix has valid coordinates (fix liveness = valid lat/lon, never wall-clock age)
-     * @param externalProviderActive the GNSS coordinator's active provider is the external TCP adapter
+     * @param externalProviderActive the GNSS coordinator's active provider is an external adapter (TCP or
+     *   Bluetooth); the HTTP-identity probe below is still TCP-only, so a live BT receiver has link state
+     *   but no identity confirmation (there is no IP to identify it on)
      * @param link the external adapter's link state (null = no adapter / unknown)
      * @param attemptInProgress a connection test / switch is running for the saved receiver (or none is saved)
      * @param identityHost host the receiver-reported identity was read from (null = none reported)

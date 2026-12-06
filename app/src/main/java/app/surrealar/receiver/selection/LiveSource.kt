@@ -145,7 +145,9 @@ object LiveSourceRules {
             else -> linkTransition
                 ?: (a as? ConnectionAttempt.Failed)?.takeIf { kind != LiveSourceKind.EXTERNAL }
                     ?.let { SourceTransition.ConnectFailed(it.target, it.error) }
-                ?: if (i.activeProvider != ProviderChoice.EXTERNAL_TCP && i.selectedSource == LocationSourceType.EXTERNAL)
+                ?: if (i.activeProvider != ProviderChoice.EXTERNAL_TCP &&
+                    i.activeProvider != ProviderChoice.EXTERNAL_BT &&
+                    i.selectedSource == LocationSourceType.EXTERNAL)
                     SourceTransition.ExternalNotActive(i.savedTarget) else null
         }
         return LiveSourceState(kind, liveFix, external, transition)
