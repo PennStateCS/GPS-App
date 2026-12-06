@@ -74,12 +74,19 @@ class CaptureViewModelTest {
         receiver: GnssReceiverSettings = GnssReceiverSettings(poleHeightM = 1.8, internalAntennaHeightM = 0.5),
         profile: app.surrealar.settings.model.ExternalReceiverProfile? =
             app.surrealar.settings.model.ExternalReceiverProfile.REACH_RS2_PLUS,
+        btAddress: String? = null,
+        btProfiles: Map<String, String> = emptyMap(),
     ): SettingsRepository = Mockito.mock(SettingsRepository::class.java).also {
         if (profile != null) Mockito.`when`(it.externalReceiverProfile).thenReturn(flowOf(profile))
         Mockito.`when`(it.locationSource).thenReturn(flowOf(source))
         Mockito.`when`(it.externalTcpName).thenReturn(flowOf(tcpName))
         Mockito.`when`(it.externalTcpHost).thenReturn(flowOf(tcpHost))
         Mockito.`when`(it.gnssReceiverSettings).thenReturn(flowOf(receiver))
+        Mockito.`when`(it.externalBtAddress).thenReturn(flowOf(btAddress))
+        Mockito.`when`(it.externalBtProfiles).thenReturn(flowOf(btProfiles))
+        Mockito.`when`(it.externalConnType).thenReturn(flowOf(
+            if (btAddress != null) app.surrealar.domain.model.ExternalConnectionType.BT
+            else app.surrealar.domain.model.ExternalConnectionType.TCP))
     }
 
     private fun vm(
@@ -251,9 +258,12 @@ class CaptureViewModelTest {
     @Test
     fun save_externalBluetooth_recordsBluetoothProvenance() = runBlocking {
         // The active transport when the capture starts is Bluetooth; the saved point must record
-        // EXTERNAL_BT provenance, not be mislabelled as TCP.
+        // EXTERNAL_BT provenance, not be mislabelled as TCP. A confirmed per-MAC model (RS2+) means no
+        // unconfirmed-model acknowledgment is required, so the save proceeds.
         providerFlow.value = ProviderChoice.EXTERNAL_BT
-        val vm = vm(settings(source = LocationSourceType.EXTERNAL))
+        val vm = vm(settings(source = LocationSourceType.EXTERNAL,
+            btAddress = "AA:BB:CC:DD:EE:FF",
+            btProfiles = mapOf("aa:bb:cc:dd:ee:ff" to app.surrealar.settings.model.ExternalReceiverProfile.REACH_RS2_PLUS.prefKey)))
         vm.start(policy())
         push(fix(provider = Provider.EXTERNAL_BT))
         push(fix(provider = Provider.EXTERNAL_BT))

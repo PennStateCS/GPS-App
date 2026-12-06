@@ -29,6 +29,7 @@ import app.surrealar.ui.settings.categories.ControllerHost
 import app.surrealar.ui.settings.categories.mainScope
 import com.google.android.material.textfield.TextInputLayout
 import io.github.pennstatecs.geokit.gnss.link.ReconnectingNmeaAdapter.ConnectionState
+import io.github.pennstatecs.geokit.gnss.model.Fix
 import io.github.pennstatecs.geokit.gnss.receiver.ReceiverDeviceInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
@@ -64,6 +65,8 @@ class ReceiverSelectionUiTest {
     private val capture = MutableStateFlow(false)
     private val probe = QueuedProbe()
     private val deviceInfo = MutableStateFlow<ReceiverDeviceInfo?>(null)
+    /** The switchboard's live fix, shared as the controller's liveFix and the UI deps' fix (as in production). */
+    private val liveFix = MutableStateFlow<Fix?>(null)
     private lateinit var connection: ReceiverConnectionController
     private lateinit var deps: TestUiDeps
     private lateinit var host: ControllerHost
@@ -71,8 +74,8 @@ class ReceiverSelectionUiTest {
     @Before fun setUp() {
         connection = ReceiverConnectionController(settings, coordinator, mainScope(), probe,
             activeProvider = sourceSettings.activeProvider, externalLink = link, deviceInfo = deviceInfo,
-            captureActive = capture, clockMs = { 1_000L })
-        deps = TestUiDeps(connection, settings, deviceInfo = deviceInfo)
+            captureActive = capture, clockMs = { 1_000L }, liveFix = liveFix)
+        deps = TestUiDeps(connection, settings, fix = liveFix, deviceInfo = deviceInfo)
         ReceiverUiDeps.override = deps
         host = ControllerHost()
         idleMain()
