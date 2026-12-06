@@ -77,6 +77,8 @@ class ReceiverConnectionController(
     private val activeProvider: StateFlow<ProviderChoice> = MutableStateFlow(ProviderChoice.INTERNAL),
     /** ExternalAdapter.connectionState (null: not observed). */
     private val externalLink: StateFlow<ReconnectingNmeaAdapter.ConnectionState>? = null,
+    /** The Bluetooth ExternalAdapter.connectionState (null: not observed). The real BT link, for BT connection status. */
+    private val externalBtLink: StateFlow<ReconnectingNmeaAdapter.ConnectionState>? = null,
     /** ReceiverDeviceManager.deviceInfo: the only identification source. */
     private val deviceInfo: StateFlow<ReceiverDeviceInfo?> = MutableStateFlow(null),
     /** ActiveCaptureTracker.active. */
@@ -160,6 +162,9 @@ class ReceiverConnectionController(
                     previous != ReconnectingNmeaAdapter.ConnectionState.CONNECTED) fenceIdentity("link connected")
             }
         }
+        externalBtLink?.let { btLink ->
+            observe("externalBtLink", { btLink }) { v -> _state.update { it.copy(btLink = v) } }
+        }
         observe("captureActive", { captureActive }) { v -> _state.update { it.copy(captureActive = v) } }
         observe("deviceInfo", { deviceInfo }) { _ -> }
         externalEndpoint?.let { ep ->
@@ -190,11 +195,14 @@ class ReceiverConnectionController(
             synchronized(liveLock) {
                 val s = _state.value
                 val active = coordinator.activeExternalTarget?.let { ReceiverTarget(it.first.trim(), it.second) }
+                // The active transport's real link: the Bluetooth adapter while BT is active, otherwise TCP.
+                val activeLink = if (activeProvider.value == ProviderChoice.EXTERNAL_BT) externalBtLink?.value
+                    else externalLink?.value
                 _liveSource.value = LiveSourceRules.derive(LiveSourceRules.Input(
                     activeProvider = activeProvider.value,
                     fix = liveFix.value,
                     fencedFix = fencedFix,
-                    link = externalLink?.value,
+                    link = activeLink,
                     connectedEndpoint = connectedEndpoint,
                     endpointKnown = externalEndpoint != null,
                     activeExternalTarget = active,

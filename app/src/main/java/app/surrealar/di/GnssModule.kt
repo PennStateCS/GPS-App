@@ -111,6 +111,7 @@ object GnssModule {
         // Developer raw NMEA recording tap (non-blocking queue offer; a no-op unless recording), then the live
         // NMEA rate/diagnostics counters and the RS4 tilt status (ETC lines only; status, never a fix).
         onLine   = app.surrealar.gnss.diagnostics.raw.RawNmeaTaps.externalOnLine(
+            origin = app.surrealar.gnss.diagnostics.raw.RawNmeaOrigin.EXTERNAL_TCP,
             recorder = rawRecorder,
             recordDiagnostics = diagnosticsService::recordLine,
             tiltMonitor = {},
@@ -253,7 +254,9 @@ object GnssModule {
         registry = registry,
         linkLog = DiagnosticsLinkLog,                // shared with the BT ExternalAdapter (same throttle keys)
         // Same taps as the TCP source: raw NMEA recording, live rate/diagnostics counters, RS4 tilt (ETC) status.
+        // Tagged EXTERNAL_BT so a Bluetooth recording's provenance names Bluetooth, not TCP.
         onLine = app.surrealar.gnss.diagnostics.raw.RawNmeaTaps.externalOnLine(
+            origin = app.surrealar.gnss.diagnostics.raw.RawNmeaOrigin.EXTERNAL_BT,
             recorder = rawRecorder,
             recordDiagnostics = diagnosticsService::recordLine,
             tiltMonitor = {},
@@ -358,9 +361,12 @@ object GnssModule {
             // Tilt status: interpret each external fix; forget ETC state when the link reconnects.
             tiltMonitor.observe(it.fixes)
             // Raw NMEA recording (Developer Tools): availability, and finalize on source / receiver / link change.
+            // Both external links are passed; the active provider selects which one gates the recording, so a
+            // Bluetooth recording tracks the Bluetooth adapter's link rather than the idle TCP adapter's.
             rawRecorder.watchSource(
                 providers = sourceSettings.activeProvider,
-                links = externalAdapter.connectionState,
+                tcpLinks = externalAdapter.connectionState,
+                btLinks = externalBtAdapter.connectionState,
                 profileKeys = receiverSettings.externalReceiverProfile.map { p -> p.prefKey },
             )
         }

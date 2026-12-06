@@ -211,7 +211,10 @@ data class ReceiverSelectionState(
     val profile: ExternalReceiverProfile = ExternalReceiverProfile.DEFAULT,
     val profileOrigin: ProfileOrigin = ProfileOrigin.USER,
     val activeProvider: ProviderChoice = ProviderChoice.INTERNAL,
+    /** The TCP external adapter's real link state (null when not observed). */
     val link: ReconnectingNmeaAdapter.ConnectionState? = null,
+    /** The Bluetooth external adapter's real link state (null when not observed). Drives BT connection status. */
+    val btLink: ReconnectingNmeaAdapter.ConnectionState? = null,
     val attempt: ConnectionAttempt = ConnectionAttempt.Idle,
     val identity: ReceiverIdentity? = null,
     val mismatch: ProfileMismatch? = null,

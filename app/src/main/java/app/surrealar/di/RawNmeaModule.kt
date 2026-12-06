@@ -49,7 +49,9 @@ object RawNmeaModule {
             metadata = { origin ->
                 when (origin) {
                     RawNmeaOrigin.INTERNAL -> RawNmeaSourceMetadata(fileLabel = "Internal", appVersion = BuildConfig.VERSION_NAME)
-                    RawNmeaOrigin.EXTERNAL_TCP -> {
+                    // Same receiver metadata for both external transports (same profile/device); only the
+                    // recorded transport provenance (origin.connectionType) differs between TCP and Bluetooth.
+                    RawNmeaOrigin.EXTERNAL_TCP, RawNmeaOrigin.EXTERNAL_BT -> {
                         val p = profile.value
                         // Only what the receiver itself reported (null otherwise); never the host / IP.
                         val info = receiverDevices.deviceInfo.value

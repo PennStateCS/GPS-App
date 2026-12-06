@@ -48,16 +48,21 @@ class ReceiverCardPresenterTest {
         assertNull(present(connected(), fix(Provider.INTERNAL)).fix)
     }
 
-    /** A saved Bluetooth receiver (no TCP target), active and streaming. */
-    private fun bluetooth(active: Boolean = true) = app.surrealar.receiver.selection.ReceiverSelectionState(
-        selectedSource = LocationSourceType.EXTERNAL,
-        connType = app.surrealar.domain.model.ExternalConnectionType.BT,
-        savedBtAddress = "AA:BB:CC:DD:EE:FF", savedBtName = "Reach RS2+",
-        activeProvider = if (active) ProviderChoice.EXTERNAL_BT else ProviderChoice.INTERNAL,
-    )
+    /**
+     * A saved Bluetooth receiver (no TCP target). [active] = EXTERNAL_BT is the active provider; [btLink] = the real
+     * Bluetooth adapter link state (forced DISCONNECTED when not active, as the BT adapter stops then).
+     */
+    private fun bluetooth(active: Boolean = true, btLink: ConnectionState = ConnectionState.CONNECTED) =
+        app.surrealar.receiver.selection.ReceiverSelectionState(
+            selectedSource = LocationSourceType.EXTERNAL,
+            connType = app.surrealar.domain.model.ExternalConnectionType.BT,
+            savedBtAddress = "AA:BB:CC:DD:EE:FF", savedBtName = "Reach RS2+",
+            activeProvider = if (active) ProviderChoice.EXTERNAL_BT else ProviderChoice.INTERNAL,
+            btLink = if (active) btLink else ConnectionState.DISCONNECTED,
+        )
 
     @Test fun `a connected Bluetooth receiver shows its name, a BT fix and no TCP target or attempt line`() {
-        val m = present(bluetooth(active = true), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTED), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
         assertTrue(m.external)
         assertEquals("Reach RS2+", m.receiverName)
         assertNull("Bluetooth has no host:port", m.target)
@@ -76,8 +81,22 @@ class ReceiverCardPresenterTest {
         assertTrue("retry offered when not connected", m.canRetry)
     }
 
-    @Test fun `an active Bluetooth receiver without a fix yet shows Connecting`() {
-        val m = present(bluetooth(active = true), f = null)
+    @Test fun `an active Bluetooth receiver whose link is not yet connected shows Connecting`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTING), f = null)
+        assertEquals(CardConnection.Connecting, m.connection)
+        assertFalse(m.streaming)
+    }
+
+    @Test fun `an active Bluetooth receiver with a live link but no fix yet shows Connected, not streaming`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTED), f = null)
+        assertEquals(CardConnection.Connected, m.connection)
+        assertFalse("link up but no position yet is not streaming", m.streaming)
+        assertNull(m.fix)
+    }
+
+    @Test fun `an active Bluetooth receiver whose link dropped to reconnecting shows Connecting, never a misleading Connected`() {
+        // §15: a BT fix may still be momentarily present, but the real link is down — the card must not read Connected.
+        val m = present(bluetooth(active = true, btLink = ConnectionState.RECONNECTING), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
         assertEquals(CardConnection.Connecting, m.connection)
         assertFalse(m.streaming)
     }

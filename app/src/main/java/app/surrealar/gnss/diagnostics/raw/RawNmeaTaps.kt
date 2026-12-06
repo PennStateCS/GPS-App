@@ -17,13 +17,18 @@ object RawNmeaTaps {
     /** Repeated hook failures are logged at most this often per hook (after the first, with its stack trace). */
     internal const val HOOK_FAILURE_LOG_INTERVAL_MS = 60_000L
 
-    /** TcpNmeaSource `onLine`: raw recording tap, then the NMEA rate/diagnostics counters, then the RS4 tilt monitor. */
+    /**
+     * An external receiver `onLine` hook (TcpNmeaSource over TCP, BluetoothRfcommNmeaSource over Bluetooth):
+     * raw recording tap tagged with the transport's [origin], then the NMEA rate/diagnostics counters, then the
+     * RS4 tilt monitor. [origin] must be an external origin ([RawNmeaOrigin.isExternal]).
+     */
     fun externalOnLine(
+        origin: RawNmeaOrigin,
         recorder: RawNmeaRecorder,
         recordDiagnostics: (String) -> Unit,
         tiltMonitor: (String) -> Unit,
     ): (String) -> Unit = { line ->
-        isolated("external.recorder") { recorder.offer(RawNmeaOrigin.EXTERNAL_TCP, line) }
+        isolated("external.recorder") { recorder.offer(origin, line) }
         isolated("external.diagnostics") { recordDiagnostics(line) }
         isolated("external.tilt") { tiltMonitor(line) }
     }

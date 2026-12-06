@@ -186,12 +186,17 @@ class BluetoothReceiverDialog : DialogFragment() {
         return v
     }
 
-    /** "Connected" / "Selected" when this is the saved Bluetooth receiver; null otherwise. */
+    /**
+     * "Connected" / "Selected" when this is the saved Bluetooth receiver; null otherwise. "Connected" reflects the
+     * REAL Bluetooth link state (the adapter actually CONNECTED), not merely that EXTERNAL_BT is the selected provider:
+     * a selected-but-reconnecting receiver reads "Selected", never a misleading "Connected".
+     */
     private fun statusFor(address: String): String? {
         val s = deps.connection.state.value
         if (!s.savedBtAddress.equals(address, ignoreCase = true)) return null
-        val active = s.activeProvider == app.surrealar.gnss.source.SourceSettings.ProviderChoice.EXTERNAL_BT
-        return getString(if (active) R.string.picker_status_connected else R.string.picker_status_selected)
+        val connected = s.activeProvider == app.surrealar.gnss.source.SourceSettings.ProviderChoice.EXTERNAL_BT &&
+            s.btLink == io.github.pennstatecs.geokit.gnss.link.ReconnectingNmeaAdapter.ConnectionState.CONNECTED
+        return getString(if (connected) R.string.picker_status_connected else R.string.picker_status_selected)
     }
 
     private fun onDeviceSelected(address: String, name: String) {

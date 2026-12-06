@@ -35,7 +35,8 @@ class RawNmeaRecorderTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val provider = MutableStateFlow(ProviderChoice.INTERNAL)
-    private val link = MutableStateFlow(ConnectionState.DISCONNECTED)
+    private val link = MutableStateFlow(ConnectionState.DISCONNECTED)      // TCP external adapter link
+    private val btLink = MutableStateFlow(ConnectionState.DISCONNECTED)    // Bluetooth external adapter link
     private val profileKey = MutableStateFlow<String?>("reach_rs4_pro")
 
     private val externalMeta = RawNmeaSourceMetadata(
@@ -63,7 +64,7 @@ class RawNmeaRecorderTest {
         maxFileBytes = maxBytes,
         openOutput = openOutput,
         statsPublishIntervalMs = 0,
-    ).also { it.watchSource(provider, link, profileKey); runCurrent() }
+    ).also { it.watchSource(provider, tcpLinks = link, btLinks = btLink, profileKeys = profileKey); runCurrent() }
 
     /**
      * Not backgroundScope (advanceUntilIdle skips background work) and not a child of the test (runTest would wait
@@ -272,6 +273,86 @@ class RawNmeaRecorderTest {
         profileKey.value = "reach_rs2_plus"
         advanceUntilIdle()
         assertEquals(RawNmeaTermination.SOURCE_CHANGED, finished(r).termination)
+    }
+
+    // ── Bluetooth transport (§9: recording gate tracks the active transport, not the TCP adapter) ──
+
+    @Test fun `Bluetooth availability tracks the Bluetooth link, not the idle TCP adapter`() = runTest {
+        val r = recorder()
+        provider.value = ProviderChoice.EXTERNAL_BT; runCurrent()
+        // Bluetooth is the active transport but its link is down → not recordable.
+        assertTrue(r.availability.value is RawNmeaAvailability.Unavailable)
+        // The TCP adapter going CONNECTED must NOT make a Bluetooth session recordable.
+        link.value = ConnectionState.CONNECTED; runCurrent()
+        assertTrue(r.availability.value is RawNmeaAvailability.Unavailable)
+        // Only the Bluetooth adapter's link counts.
+        btLink.value = ConnectionState.CONNECTED; runCurrent()
+        assertEquals(RawNmeaAvailability.Available(RawNmeaOrigin.EXTERNAL_BT), r.availability.value)
+    }
+
+    @Test fun `a Bluetooth recording records under EXTERNAL_BT provenance`() = runTest {
+        provider.value = ProviderChoice.EXTERNAL_BT; btLink.value = ConnectionState.CONNECTED
+        val r = recorder()
+        assertTrue(r.start(RawNmeaDuration.MANUAL) is RawNmeaRecorder.StartResult.Started)
+        r.offer(RawNmeaOrigin.EXTERNAL_BT, gga("120000.00", "4118.0"))
+        r.stop(); advanceUntilIdle()
+        val res = finished(r)
+        assertEquals(1L, res.stats.sentences)
+        val json = res.metadataFile.readText()
+        assertTrue(json, json.contains("\"provider\": \"EXTERNAL_BT\""))
+        assertTrue(json, json.contains("\"connectionType\": \"Bluetooth\""))
+        assertFalse(json.contains("host"))
+    }
+
+    @Test fun `a Bluetooth recording ignores TCP link transitions and ends when the Bluetooth link drops`() = runTest {
+        provider.value = ProviderChoice.EXTERNAL_BT; btLink.value = ConnectionState.CONNECTED
+        val r = recorder()
+        r.start(RawNmeaDuration.S60)
+        r.offer(RawNmeaOrigin.EXTERNAL_BT, gga("120000.00", "4118.0"))
+        runCurrent()
+        // The idle TCP adapter dropping/reconnecting must not touch a Bluetooth recording.
+        link.value = ConnectionState.RECONNECTING; runCurrent()
+        assertTrue(r.state.value is RawNmeaState.Recording)
+        // The Bluetooth link dropping ends it as DISCONNECTED.
+        btLink.value = ConnectionState.RECONNECTING; advanceUntilIdle()
+        val res = finished(r)
+        assertEquals(RawNmeaTermination.DISCONNECTED, res.termination)
+        assertFalse(res.complete)
+        assertEquals(1L, res.stats.sentences)
+    }
+
+    @Test fun `a TCP recording ignores Bluetooth link transitions`() = runTest {
+        provider.value = ProviderChoice.EXTERNAL_TCP; link.value = ConnectionState.CONNECTED
+        val r = recorder()
+        r.start(RawNmeaDuration.S60)
+        r.offer(RawNmeaOrigin.EXTERNAL_TCP, gga("120000.00", "4118.0"))
+        runCurrent()
+        btLink.value = ConnectionState.RECONNECTING; runCurrent()
+        assertTrue(r.state.value is RawNmeaState.Recording)
+        link.value = ConnectionState.RECONNECTING; advanceUntilIdle()
+        assertEquals(RawNmeaTermination.DISCONNECTED, finished(r).termination)
+    }
+
+    @Test fun `switching transport from Bluetooth to TCP ends the Bluetooth recording as SOURCE_CHANGED`() = runTest {
+        provider.value = ProviderChoice.EXTERNAL_BT; btLink.value = ConnectionState.CONNECTED
+        val r = recorder()
+        r.start(RawNmeaDuration.MANUAL)
+        r.offer(RawNmeaOrigin.EXTERNAL_BT, gga("120000.00", "4118.0"))
+        runCurrent()
+        // Operator switches to TCP (which is also connected): the origin no longer matches.
+        link.value = ConnectionState.CONNECTED
+        provider.value = ProviderChoice.EXTERNAL_TCP
+        advanceUntilIdle()
+        assertEquals(RawNmeaTermination.SOURCE_CHANGED, finished(r).termination)
+    }
+
+    @Test fun `offer for the other external transport is ignored during a Bluetooth recording`() = runTest {
+        provider.value = ProviderChoice.EXTERNAL_BT; btLink.value = ConnectionState.CONNECTED
+        val r = recorder()
+        r.start(RawNmeaDuration.MANUAL)
+        r.offer(RawNmeaOrigin.EXTERNAL_TCP, gga("120000.00", "4118.0"))   // stale TCP tap
+        r.stop(); advanceUntilIdle()
+        assertEquals(0L, finished(r).stats.sentences)
     }
 
     // ── failures ─────────────────────────────────────────────────────────────────

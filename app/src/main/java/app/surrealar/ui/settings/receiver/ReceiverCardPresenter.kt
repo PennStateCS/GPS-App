@@ -169,11 +169,11 @@ object ReceiverCardPresenter {
     }
 
     /**
-     * The receiver card for the Bluetooth transport. There is no [io.github.pennstatecs.geokit.gnss.link.ReconnectingNmeaAdapter.ConnectionState]
-     * wired through the selection core for Bluetooth, so the connection state is derived from the active provider and a
-     * live Bluetooth fix: streaming (Connected) when EXTERNAL_BT is active and a valid external position is arriving,
-     * Connecting while active but not yet streaming, Selected when a device is saved but Bluetooth is not active, and
-     * Unavailable otherwise. No HTTP identity/mismatch and no probe attempt line apply.
+     * The receiver card for the Bluetooth transport. The connection state comes from the Bluetooth adapter's REAL
+     * link state ([ReceiverSelectionState.btLink]), never merely from "EXTERNAL_BT is the selected provider": Connected
+     * only when the Bluetooth link is actually CONNECTED, Connecting while EXTERNAL_BT is active but the link has not
+     * reached CONNECTED, Selected when a device is saved but Bluetooth is not active, Unavailable otherwise. "Streaming"
+     * additionally requires a valid external position. No HTTP identity/mismatch and no probe attempt line apply.
      */
     private fun presentBluetooth(
         s: ReceiverSelectionState,
@@ -183,9 +183,10 @@ object ReceiverCardPresenter {
         capabilities: ReceiverCapabilities,
     ): ReceiverCardModel {
         val active = s.activeProvider == ProviderChoice.EXTERNAL_BT
-        val liveFix = fix?.takeIf { f -> active && validLatLon(f) && f.provider != Provider.INTERNAL }
+        val connected = active && s.btLink == ConnectionState.CONNECTED
+        val liveFix = fix?.takeIf { f -> connected && validLatLon(f) && f.provider != Provider.INTERNAL }
         val connection = when {
-            liveFix != null -> CardConnection.Connected
+            connected -> CardConnection.Connected
             active -> CardConnection.Connecting
             s.savedBtAddress != null -> CardConnection.Selected
             else -> CardConnection.Unavailable
