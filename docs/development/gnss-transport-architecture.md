@@ -61,16 +61,25 @@ discarded and counted).
 
 | Concern | `TcpNmeaSource` (TCP) | `BluetoothRfcommNmeaSource` (BT) |
 |---|---|---|
-| Open | `Socket.connect(host:port)`, single attempt | `createRfcommSocketToServiceRecord(SPP_UUID)` + `connect()`, **bounded retry** (see §4) |
-| Endpoint re-resolved per attempt | `suspend () -> Pair<host,port>?` | `suspend () -> String?` (device MAC/address) |
+| Open | `Socket.connect(host:port)`, single attempt | `createRfcommSocketToServiceRecord(SPP_UUID)` + `connect()`, **bounded retry** (see §4), behind the injectable `RfcommTransport` seam |
+| Endpoint re-resolved per attempt | `suspend () -> Pair<host,port>?` | `RfcommTransport.prepare()` (device MAC/address, resolved from `suspend () -> String?`) |
 | Read-stall detection | `Socket.soTimeout` → `SocketTimeoutException` | `BluetoothSocket` stream has **no read timeout**; a watchdog coroutine closes the socket after `noDataTimeoutMs`, which unblocks the blocked `read()` |
-| Cancellation of a blocked read | child coroutine closes socket on cancel | same pattern |
-| Permission | none | `BLUETOOTH_CONNECT` (API 31+) / legacy `BLUETOOTH` (API 24–30); missing → attempt ends, adapter retries |
+| Connect timeout | `Socket.connect(timeoutMs)` | structured coroutine child (monotonic `connectTimeoutMs`) that closes the socket, cancelled the instant connect returns — no lingering/accumulating watchdogs |
+| Cancellation of a blocked **connect or read** | child coroutine closes socket on cancel | same pattern — the attempt's socket is published to `activeSocket` **before** the blocking connect, so `stop()` and job cancellation abort an in-flight connect, not only a blocked read |
+| Permission | none | `BLUETOOTH_CONNECT` (API 31+) / legacy `BLUETOOTH` (API 24–30), checked in `RfcommTransport`; missing → attempt ends, adapter retries |
 | Fix provenance / generation guard | identical | identical (copied bit-for-bit) |
 
 Everything else — generation bookkeeping, the GST hold ticker (`flushIfStale`), the fuser `onFix`
 provenance stamping, raw taps, the final `flush()` on disconnect, dropping the replay cache on
 `stop()` — is mirrored exactly so a dropped BT link behaves like a dropped TCP link.
+
+The one Android dependency — resolving the paired device and opening `BluetoothSocket`s — is behind
+the `RfcommTransport` / `RfcommConnection` seam. Production uses `AndroidRfcommTransport`; tests
+inject a fake, which makes the connect / read / cancel lifecycle deterministically testable off-radio
+(`BluetoothRfcommNmeaSourceLifecycleTest`). `RfcommTransport.prepare()` returns the pre-connect skip
+reasons (no device / no permission / BT off / bad device), which the source maps to its diagnostic
+lines; the primary constructor takes a transport, and a secondary (context) constructor builds the
+Android one so the DI wiring and the hardware test are unchanged.
 
 ## 4. The connect-retry requirement (hardware-verified)
 

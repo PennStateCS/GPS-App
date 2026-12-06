@@ -59,12 +59,19 @@ Antenna phase-centre offset now set to **0.095 m** (L1 APC, Emlid RS4-family spe
 sentence is present and decoded. ⚠ The antenna offset is a **behaviour change to field-confirm** (see
 §7 and Finding F3).
 
-### 5. Lifecycle reliability — 🟨 PARTIAL
-Connect-retry, the no-data watchdog, the generation guard (stale callbacks never update a newer
-session), replay-cache drop on stop, and fix publication are exercised by unit tests
-(`ByteLineFramerTest`) and the production-source hardware test. **Not yet verified on-device:**
-power-cycle / out-of-range reconnection, Wi-Fi-vs-BT independence under the app UI, background↔
-foreground transitions, and app restart with a saved BT receiver. Tracked for the Part VII matrix.
+### 5. Lifecycle reliability — 🟨 PARTIAL (hardened 2026-12-05; see the production-hardening pass below)
+Connect-retry, the connect/no-data watchdogs, the generation guard (stale callbacks never update a
+newer session), replay-cache drop on stop, and fix publication are now exercised by **deterministic
+concurrency tests** (`BluetoothRfcommNmeaSourceLifecycleTest`, over the new `RfcommTransport` seam)
+in addition to `ByteLineFramerTest` and the production-source hardware test. The hardening pass
+corrected two connect-path defects: an in-flight connect is now **immediately cancellable** by
+`stop()` and by job cancellation (the socket is published before the blocking connect), and the
+connect watchdog is a structured coroutine child that terminates the instant connect returns (no
+lingering/accumulating watchdogs). A **saved Bluetooth receiver is now restored on cold start** (it
+previously fell silently to the device GNSS). **Still operator-pending on-device:** power-cycle /
+out-of-range reconnection through the app UI, Wi-Fi-vs-BT independence under the UI, background↔
+foreground transitions, and app restart with a saved BT receiver actually driving a live position.
+See the on-device operator acceptance checklist.
 
 ### 6. RTK functionality — 🟨 PARTIAL
 NTRIP corrections flow (~4.6 km baseline, age ~1 s). RTK **FLOAT** was sustained over TCP indoors;
@@ -85,7 +92,7 @@ reference / known control point** was observed and no RTK FIX occupation was mea
 benchmark. **No cm-level / survey-grade accuracy claim is made.** Requires the outdoor plan: occupy a
 published control point and compare, plus stationary repeatability.
 
-### 9. Merge readiness — 🟨 CODE-COMPLETE, all automated checks green; gated on on-device sign-off (draft PR only; do NOT merge)
+### 9. Merge readiness — 🟨 MERGE-READY WITH DOCUMENTED NONBLOCKING LIMITATIONS, pending on-device operator acceptance (draft PR only; do NOT merge)
 - ✅ Libs verification green: `-p libs test` (all modules, incl. the architecture guard, numerical
   compatibility and goldens), local publish, and the outside-consumer check — **0 failures**.
 - ✅ Python diagnostics tests: 43/43 (sanitizer non-reversibility + no-seed-leak included).
@@ -100,6 +107,114 @@ published control point and compare, plus stationary repeatability.
 - Process constraints (must hold): do **not** merge into `main`, do **not** force-push or rewrite
   shared history, do **not** disturb the Phase 2 placement branch / PR #52. NMEA parsing/fusion and
   the receiver connect loop stayed off-limits (additive work only).
+
+## Production-hardening pass (2026-12-05)
+
+A focused hardening pass on the Bluetooth integration. All changes are additive to the app-side BT
+code or to provider-aware app glue; **NMEA parsing/fusion, the geokit connect loop, and GNSS math
+were not touched**, and TCP positioning is unchanged. All automated checks are green (app unit tests,
+`-p libs test`, `:app:lintDebug`, `:app:assembleDebug`).
+
+### P0 — connection lifecycle integrity (fixed + regression-covered)
+- **Cold-start restoration.** `GnssSourceCoordinator.restoreSavedSourceOnStartup` honoured only a
+  saved TCP endpoint, so a user whose saved External receiver is Bluetooth fell silently to the
+  device GNSS after every restart. `SourceRoutingDecisions.resolveStartupProvider` now takes the
+  saved transport + BT address and resolves a saved Bluetooth receiver to `EXTERNAL_BT`
+  (`startup-restore-bt`), never to a stale TCP endpoint, and never to the internal GNSS when BT is
+  selected. (`SourceRoutingDecisionsTest`, `GnssSourceCoordinatorTest`, `GnssSourceCoordinatorJvmTest`.)
+- **In-flight connect is cancellable.** Each attempt's socket is published to `activeSocket` *before*
+  the blocking connect, and a cancellation `closer` closes it, so `stop()` and job cancellation abort
+  a hung connect at once (previously `activeSocket` was set only after a successful connect, so only
+  the connect watchdog — up to 8 s — could end a hang).
+- **Connect watchdog corrected.** The per-attempt raw thread polling wall-clock time (which lingered
+  to its deadline on immediate failure and could accumulate across retries) is replaced by a
+  structured coroutine child with a monotonic deadline, cancelled the instant connect returns. A
+  stop/source-switch now also breaks the bounded inner retry promptly.
+- **Test seam.** The one Android dependency (resolving the paired device and opening
+  `BluetoothSocket` RFCOMM) is behind an injectable `RfcommTransport`/`RfcommConnection`; production
+  uses `AndroidRfcommTransport`, tests inject a fake. This makes the connect/read/cancel lifecycle
+  deterministically testable off-radio (`BluetoothRfcommNmeaSourceLifecycleTest`: stop/scope-cancel
+  aborting an in-flight connect; the connect watchdog firing per attempt and a fast connect
+  proceeding well within it; the no-data watchdog dropping a silent link; a valid GGA fused and
+  published as an `EXTERNAL_BT` fix).
+
+### P1 — application integration (fixed)
+Every `EXTERNAL_TCP`/`ProviderChoice`/`ExternalConnectionType` consumer was audited. Fixed so a
+streaming Bluetooth receiver is a first-class external source:
+- Home field status link state (was UNAVAILABLE while a BT receiver streamed).
+- `LiveSourceRules` no longer reports a live BT session as `ExternalNotActive`.
+- Toolbar status-token reset no longer treats a switch to BT as a switch to internal GNSS.
+- The Add-Coordinate dialog no longer flashes "waiting for external receiver data" on a live BT capture.
+
+### P1 — surveying correctness: antenna phase-centre offset (decision: KEEP, no change)
+Audited the RS4 Pro `phaseCenterOffsetM = 0.095` for a double-correction. **Verdict: keep as-applied.**
+The RS4 Pro L1 offset is 0.095 m (ARP→L1 APC, per Emlid's published specs). Emlid's *non-compensated*
+NMEA stream is at the antenna phase centre and is **not** pole/PCO-reduced (Emlid Flow applies the
+offset, not the firmware; Emlid Studio requires it entered manually; third-party NMEA consumers must
+add the ARP offset themselves; the live hardware test observed an antenna-referenced GGA). So the
+app subtracting `poleHeight + 0.095` once is the documented-correct reduction, not a double. The only
+catastrophic case — a receiver streaming tilt-compensated pole-tip positions — is already guarded
+(`EmlidPositionReference.classify` fails closed to UNKNOWN; `externalAntennaOffsetM` returns 0.0 for
+POLE_TIP; UNKNOWN epochs are excluded / require explicit "save as unconfirmed"). The residual — the
+APC-vs-ARP semantics rest on convergent evidence, not one verbatim Emlid statement, and are not
+benchmark-confirmed — is the already-tracked Finding F3 (outdoor known-control-point check).
+
+### Documented nonblocking limitations (no functional impact on BT positioning)
+- **Capture provenance.** A Bluetooth capture is stored with `Provider.EXTERNAL_TCP`
+  (`CaptureViewModel`, `AddCoordinateDialogFragment`). Downstream treats TCP and BT identically, so a
+  position is never affected — only the recorded provenance label. Correcting it edits the
+  **off-limits coordinate-capture workflow**, so it is flagged for a scoped approval rather than
+  changed here (the DB already supports `PROVIDER_EXTERNAL_BT`).
+- **Raw NMEA recording over BT.** The recorder's availability gate watches the *TCP* adapter's link,
+  so the developer Raw-NMEA-recording feature is unavailable while a BT source streams (BT lines are
+  tapped, only the link gate blocks it). Developer diagnostic only.
+- **Emlid receiver status over BT.** Battery / device-info / corrections come from Emlid's HTTP +
+  socket.io API over IP; a BT-only receiver has no host, so those are unavailable over BT. Inherent to
+  Emlid's management design, not a transport defect — positioning, RTK and tilt (ETC) all work over BT.
+- **GNSS diagnostic feed conn-id.** `GnssFeedLogger` annotates GNSS feed lines with a conn-id and
+  tracks link data-arrival only for the TCP adapter; wiring the BT adapter needs deeper diagnostic
+  plumbing. The live NMEA-rate chip already works for BT (shared `DiagnosticsService.recordLine` tap).
+
+## On-device operator acceptance checklist (Part VII — operator, not driven blindly over adb)
+
+Run on the Samsung SM-X940 with a paired Emlid Reach (RS2 and/or RS4 Pro), app installed from
+`:app:assembleDebug`. Instrumentation tests directly constructing the source do **not** satisfy these
+— they require real in-app operation. Record pass/fail + notes against each.
+
+1. **In-app selection.** Settings → Receiver → Bluetooth transport → pick the paired receiver; grant
+   `BLUETOOTH_CONNECT` when prompted. Confirm a live position appears on Home and Map, source shows
+   External/Bluetooth, link reads connected (not "waiting"/"unavailable").
+2. **Cold-start restoration (P0).** Fully quit and relaunch the app with the BT receiver saved as the
+   selected source. Confirm it reconnects to the **Bluetooth** receiver automatically (no reopening
+   Settings) and does **not** fall back to tablet GNSS or to an old TCP endpoint.
+3. **Stop / switch mid-connect (P0).** While the receiver is powered off or out of range (so connect
+   is retrying), switch the source to Device GNSS (and to a TCP receiver). Confirm the switch takes
+   effect promptly (no multi-second hang) and no stale BT fixes appear afterward.
+4. **Power-cycle / out-of-range reconnection.** With a live BT position, power-cycle the receiver (or
+   walk out of range and back). Confirm the no-data watchdog drops the link and the adapter
+   reconnects and resumes a live position without an app restart.
+5. **Background↔foreground.** Background the app for several minutes with BT live, then return.
+   Confirm the position resumes correctly.
+6. **TCP regression.** Repeat 1–2 for a TCP (Wi-Fi) receiver to confirm the TCP path is unchanged.
+7. **Outdoor RTK FIX + tilt (ties to §6/§7/§8).** Outdoors with corrections: confirm sustained RTK
+   FIX (GGA quality 4), time-to-fix, a full capture at FIX, and — on the RS4 Pro with an aligned IMU —
+   the tilt (ETC) compensating state through the app.
+8. **Surveying accuracy (§8).** Occupy a published control point at RTK FIX and compare; record
+   stationary repeatability. No cm-level claim until this is done.
+
+## Final handoff determination
+
+**MERGE-READY WITH DOCUMENTED NONBLOCKING LIMITATIONS — pending on-device operator acceptance; still a draft PR, do NOT merge.**
+- The code is complete and hardened: P0 connection-lifecycle integrity is fixed and regression-covered,
+  P1 application integration treats Bluetooth as a first-class external source, and the antenna offset
+  is audited (keep, no change). All automated checks are green.
+- The limitations above are documented and nonblocking (provenance label, developer Raw-NMEA over BT,
+  Emlid HTTP status over BT, diagnostic conn-id) — none affects Bluetooth positioning.
+- Merge is gated only on the on-device operator acceptance checklist (and, for a cm-level accuracy
+  claim, the outdoor control-point check). These need the physical receivers + tablet and an operator;
+  they were not driven blindly over adb.
+- Process constraints held throughout: no merge, no force-push / history rewrite, Phase 2 / PR #52
+  untouched, and NMEA parsing/fusion + the receiver connect loop stayed off-limits (additive work only).
 
 ## Going-public note (carried forward, not a merge blocker for this PR)
 The geokit-gnss `reach_nmea_*` fixtures still contain apparent real site coordinates and should be
