@@ -5,17 +5,19 @@ import io.github.pennstatecs.geokit.gnss.link.LinkLog
 import io.github.pennstatecs.geokit.gnss.log.GnssLog
 import io.github.pennstatecs.geokit.gnss.receiver.DiscoveredReceiver
 import io.github.pennstatecs.geokit.gnss.receiver.ReceiverDiscovery
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore   // suspends instead of blocking an IO thread
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.io.Reader
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
@@ -53,25 +55,60 @@ public class ReachNetworkScan(
         /** Upper bound on characters scanned for a Reach indicator (the Reach Panel page is ~1 KB). */
         internal const val MAX_SCAN_CHARS: Int = 16 * 1024
 
+        /** Characters read per [Reader.read] call: the scan reads fixed chunks, never a whole line. */
+        internal const val READ_CHUNK_CHARS: Int = 1024
+
         /**
-         * Scans an HTTP response for a Reach/Emlid/RS2 indicator, reading lines until a match, EOF, or
-         * [MAX_SCAN_CHARS]. Unlike a fixed line cap, this still finds the indicator when the body is one
-         * long line after many header lines — the real RS4 / RS4 Pro case, where the Reach Panel HTML
-         * (`<title>Reach Panel</title>`) arrives on a single line after the HTTP headers. `internal` for tests.
+         * Overall wall-clock budget for the read phase (after connect), beyond the per-read socket
+         * timeout. Bounds a server that dribbles the body across many short reads without ever matching.
          */
-        internal fun scanReachIndicators(reader: BufferedReader): Boolean {
-            val scanned = StringBuilder()
-            while (scanned.length < MAX_SCAN_CHARS) {
-                val line = reader.readLine() ?: break
-                if (indicatesReach(line)) return true
-                scanned.append(line).append('\n')
+        internal const val READ_PHASE_DEADLINE_MS: Long = 2L * HTTP_READ_TIMEOUT_MS
+
+        /** Case-insensitive substrings that identify a Reach device (RS2 / RS4 / RS4 Pro all covered). */
+        private val INDICATORS: List<String> = listOf("reach", "emlid", "rs2", "rs4")
+
+        /** Longest indicator, so the scan carries (len-1) chars between chunks to catch a split match. */
+        private val LONGEST_INDICATOR: Int = INDICATORS.maxOf { it.length }
+
+        /**
+         * Scans an HTTP response for a Reach/Emlid/RS2/RS4 indicator, reading **fixed character chunks**
+         * (never a whole line) until a match, EOF, [MAX_SCAN_CHARS], or [deadlineNanos]. Reading in chunks
+         * means:
+         *  * a single enormous line (or a body with no newline at all) can never be allocated whole — the
+         *    old `readLine()` would buffer it entirely before the length check; and
+         *  * an indicator split across two reads is still found, because the last [LONGEST_INDICATOR]-1
+         *    characters of each chunk are carried into the next.
+         *
+         * This still finds the indicator when the Reach Panel serves its HTML as one long line after the
+         * HTTP headers (real RS4 / RS4 Pro, firmware 34.8). `internal` for tests.
+         */
+        internal fun scanReachIndicators(reader: Reader, deadlineNanos: Long = Long.MAX_VALUE): Boolean {
+            val chunk = CharArray(READ_CHUNK_CHARS)
+            val carryLen = LONGEST_INDICATOR - 1
+            var carry = ""
+            var total = 0
+            while (total < MAX_SCAN_CHARS) {
+                if (System.nanoTime() > deadlineNanos) return false
+                val toRead = minOf(chunk.size, MAX_SCAN_CHARS - total)
+                val n = try {
+                    reader.read(chunk, 0, toRead)
+                } catch (_: Exception) {
+                    return false  // read timeout / reset / closed socket: not a Reach we can confirm
+                }
+                if (n < 0) break      // EOF
+                if (n == 0) continue
+                total += n
+                // carry (original case) + this chunk; indicatesReach lowercases the whole window.
+                val window = if (carry.isEmpty()) String(chunk, 0, n) else carry + String(chunk, 0, n)
+                if (indicatesReach(window)) return true
+                carry = if (window.length > carryLen) window.substring(window.length - carryLen) else window
             }
-            return indicatesReach(scanned.toString())
+            return false
         }
 
         private fun indicatesReach(text: String): Boolean {
             val lower = text.lowercase()
-            return lower.contains("reach") || lower.contains("emlid") || lower.contains("rs2")
+            return INDICATORS.any { lower.contains(it) }
         }
     }
 
@@ -146,34 +183,53 @@ public class ReachNetworkScan(
 
     // ---- HTTP validation ----
 
-    /** True if an HTTP GET / on [ip]:[port] answers with a Reach page (within 300 ms). */
-    public suspend fun validateHttpService(ip: String, port: Int): Boolean = withTimeoutOrNull(HTTP_READ_TIMEOUT_MS.toLong()) {
-        try {
-            val socket = Socket()
-            socket.soTimeout = HTTP_READ_TIMEOUT_MS
-            socket.connect(InetSocketAddress(ip, port), HTTP_CONNECT_TIMEOUT_MS)
-
-            socket.use {
-                val output = it.getOutputStream()
-                val input = BufferedReader(InputStreamReader(it.getInputStream()))
-
-                // Send tiny HTTP GET request
-                val request = "GET / HTTP/1.0\r\nHost: $ip\r\n\r\n"
-                output.write(request.toByteArray())
-                output.flush()
-
-                // Scan the response for Reach indicators, bounded by BYTES (not a fixed line count):
-                // the Reach Panel serves its HTML as one long line AFTER the HTTP headers (verified on
-                // RS4 Pro firmware 34.8: 8 header lines + blank, body on line 10), so a firmware or proxy
-                // that adds a header must not push that line past the scan limit. readLine() is blocking;
-                // socket.soTimeout bounds each read, and MAX_SCAN_CHARS bounds a runaway body.
-                scanReachIndicators(input)
+    /**
+     * True if an HTTP GET / on [ip]:[port] answers with a Reach page. The whole request is bounded:
+     * [HTTP_CONNECT_TIMEOUT_MS] to connect, [HTTP_READ_TIMEOUT_MS] per read, and [READ_PHASE_DEADLINE_MS]
+     * overall for the read phase. If the coroutine is cancelled (e.g. the [discover] timeout fires) the
+     * socket is closed immediately so any in-flight blocking read returns at once instead of running out
+     * the per-read timeout.
+     */
+    public suspend fun validateHttpService(ip: String, port: Int): Boolean = coroutineScope {
+        val socket = Socket()
+        // Close the socket the moment this scope is cancelled; a blocking Reader.read is not itself a
+        // cancellation point, so closing the socket is what unblocks it.
+        val canceller = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                runCatching { socket.close() }
             }
-        } catch (_: Exception) {
-            // Expected for almost every host in the sweep (nothing listening): no per-host log.
-            false
         }
-    } ?: false
+        try {
+            withContext(Dispatchers.IO) {
+                try {
+                    socket.soTimeout = HTTP_READ_TIMEOUT_MS
+                    socket.connect(InetSocketAddress(ip, port), HTTP_CONNECT_TIMEOUT_MS)
+                    val output = socket.getOutputStream()
+                    val input = InputStreamReader(socket.getInputStream())
+
+                    // Send tiny HTTP GET request.
+                    val request = "GET / HTTP/1.0\r\nHost: $ip\r\n\r\n"
+                    output.write(request.toByteArray())
+                    output.flush()
+
+                    // Scan the response, bounded by CHARACTERS and an overall read-phase deadline: the
+                    // Reach Panel serves its HTML as one long line AFTER the HTTP headers (verified on RS4
+                    // Pro firmware 34.8), so there is no useful line structure to lean on. socket.soTimeout
+                    // bounds each read; MAX_SCAN_CHARS and the deadline bound a runaway / dribbling body.
+                    val deadline = System.nanoTime() + READ_PHASE_DEADLINE_MS * 1_000_000L
+                    scanReachIndicators(input, deadline)
+                } catch (_: Exception) {
+                    // Expected for almost every host in the sweep (nothing listening): no per-host log.
+                    false
+                }
+            }
+        } finally {
+            canceller.cancel()
+            runCatching { socket.close() }
+        }
+    }
 
     // ---- Port probing ----
 

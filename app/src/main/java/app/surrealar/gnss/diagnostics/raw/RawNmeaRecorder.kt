@@ -83,47 +83,61 @@ class RawNmeaRecorder(
     val state: StateFlow<RawNmeaState> = _state.asStateFlow()
 
     private val provider = MutableStateFlow<ProviderChoice?>(null)
-    private val link = MutableStateFlow<ConnectionState?>(null)
+    // Each external transport's own link state; the active provider selects which one gates recording.
+    private val tcpLink = MutableStateFlow<ConnectionState?>(null)
+    private val btLink = MutableStateFlow<ConnectionState?>(null)
     private val _availability = MutableStateFlow<RawNmeaAvailability>(availabilityOf(null, null))
     val availability: StateFlow<RawNmeaAvailability> = _availability.asStateFlow()
 
     val isRecording: Boolean get() = active.get() != null
 
+    /** The link of the external transport that is currently active; null for internal/replay/none. */
+    private fun activeExternalLink(): ConnectionState? = when (provider.value) {
+        ProviderChoice.EXTERNAL_TCP -> tcpLink.value
+        ProviderChoice.EXTERNAL_BT -> btLink.value
+        else -> null
+    }
+
     /**
      * Ends a recording when the active source changes ([RawNmeaTermination.SOURCE_CHANGED]: another provider,
-     * or another external receiver profile) or the external link leaves CONNECTED
+     * or another external receiver profile) or the active transport's link leaves CONNECTED
      * ([RawNmeaTermination.DISCONNECTED]), and keeps [availability] current. Call once (GnssModule).
+     *
+     * [tcpLinks] and [btLinks] are the TCP and Bluetooth external adapters' link states; the active provider
+     * decides which one governs the current recording, so a Bluetooth recording tracks the Bluetooth link (not
+     * the idle TCP adapter) and vice versa.
      */
-    fun watchSource(providers: Flow<ProviderChoice>, links: Flow<ConnectionState>, profileKeys: Flow<String?>) {
-        scope.launch {
-            providers.collect { p ->
-                provider.value = p
-                refreshAvailability()
-                val s = active.get() ?: return@collect
-                if (originOf(p) != s.origin) requestStop(s, RawNmeaTermination.SOURCE_CHANGED)
-            }
-        }
-        scope.launch {
-            links.collect { st ->
-                link.value = st
-                refreshAvailability()
-                val s = active.get() ?: return@collect
-                if (s.origin == RawNmeaOrigin.EXTERNAL_TCP && st != ConnectionState.CONNECTED) {
-                    requestStop(s, RawNmeaTermination.DISCONNECTED)
-                }
-            }
-        }
+    fun watchSource(
+        providers: Flow<ProviderChoice>,
+        tcpLinks: Flow<ConnectionState>,
+        btLinks: Flow<ConnectionState>,
+        profileKeys: Flow<String?>,
+    ) {
+        scope.launch { providers.collect { p -> provider.value = p; onSourceStateChanged() } }
+        scope.launch { tcpLinks.collect { st -> tcpLink.value = st; onSourceStateChanged() } }
+        scope.launch { btLinks.collect { st -> btLink.value = st; onSourceStateChanged() } }
         scope.launch {
             profileKeys.collect { key ->
                 val s = active.get() ?: return@collect
-                if (s.origin == RawNmeaOrigin.EXTERNAL_TCP && key != s.meta.profileKey) {
+                if (s.origin.isExternal && key != s.meta.profileKey) {
                     requestStop(s, RawNmeaTermination.SOURCE_CHANGED)
                 }
             }
         }
     }
 
-    private fun refreshAvailability() { _availability.value = availabilityOf(provider.value, link.value) }
+    /** Re-evaluates availability and, if recording, whether the live source changed or its link dropped. */
+    private fun onSourceStateChanged() {
+        refreshAvailability()
+        val s = active.get() ?: return
+        when {
+            originOf(provider.value) != s.origin -> requestStop(s, RawNmeaTermination.SOURCE_CHANGED)
+            s.origin.isExternal && activeExternalLink() != ConnectionState.CONNECTED ->
+                requestStop(s, RawNmeaTermination.DISCONNECTED)
+        }
+    }
+
+    private fun refreshAvailability() { _availability.value = availabilityOf(provider.value, activeExternalLink()) }
 
     /**
      * The per-line tap. Cheap and non-blocking on every path: returns at once when not recording or when
@@ -183,7 +197,7 @@ class RawNmeaRecorder(
         }
         // The source may have changed while the file was being created.
         if (originOf(provider.value) != origin ||
-            (origin == RawNmeaOrigin.EXTERNAL_TCP && link.value != ConnectionState.CONNECTED)) {
+            (origin.isExternal && activeExternalLink() != ConnectionState.CONNECTED)) {
             requestStop(session, RawNmeaTermination.SOURCE_CHANGED)
         }
         return StartResult.Started(session.nmeaFile)
@@ -309,15 +323,17 @@ class RawNmeaRecorder(
 
         fun originOf(p: ProviderChoice?): RawNmeaOrigin? = when (p) {
             ProviderChoice.INTERNAL -> RawNmeaOrigin.INTERNAL
+            // Each external transport taps with its own origin so recorded provenance names the real transport.
             ProviderChoice.EXTERNAL_TCP -> RawNmeaOrigin.EXTERNAL_TCP
+            ProviderChoice.EXTERNAL_BT -> RawNmeaOrigin.EXTERNAL_BT
             ProviderChoice.REPLAY, null -> null
         }
 
-        /** Raw NMEA exists only for a live source with a line hook: tablet GNSS, or a connected TCP receiver. */
+        /** Raw NMEA exists only for a live source with a line hook: tablet GNSS, or a connected external receiver. */
         fun availabilityOf(p: ProviderChoice?, link: ConnectionState?): RawNmeaAvailability = when (p) {
             ProviderChoice.INTERNAL -> RawNmeaAvailability.Available(RawNmeaOrigin.INTERNAL)
-            ProviderChoice.EXTERNAL_TCP ->
-                if (link == ConnectionState.CONNECTED) RawNmeaAvailability.Available(RawNmeaOrigin.EXTERNAL_TCP)
+            ProviderChoice.EXTERNAL_TCP, ProviderChoice.EXTERNAL_BT ->
+                if (link == ConnectionState.CONNECTED) RawNmeaAvailability.Available(originOf(p)!!)
                 else RawNmeaAvailability.Unavailable("Raw NMEA unavailable: the external receiver is not connected.")
             ProviderChoice.REPLAY ->
                 RawNmeaAvailability.Unavailable("Raw NMEA unavailable: NMEA replay is not a live source and is never recorded.")

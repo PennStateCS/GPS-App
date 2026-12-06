@@ -24,6 +24,7 @@ class GnssFeedLogger @Inject constructor(
     private val switchboard: FixSwitchboard,
     private val sourceSettings: SourceSettings,
     private val externalAdapter: app.surrealar.gnss.external.ExternalAdapter,
+    @app.surrealar.di.ExternalBtAdapter private val externalBtAdapter: app.surrealar.gnss.external.ExternalAdapter,
     private val settingsRepository: SettingsRepository,
     private val appScope: CoroutineScope,
 ) {
@@ -32,9 +33,14 @@ class GnssFeedLogger @Inject constructor(
     private val mismatch = SourceMismatchTracker()
     @Volatile private var started = false
 
-    /** conn= for GNSS lines: only while the external receiver is the active source. */
-    private fun externalConnId(): String? =
-        if (sourceSettings.activeProvider.value == SourceSettings.ProviderChoice.EXTERNAL_TCP) link.connId else null
+    /** True while an external receiver (over TCP or Bluetooth) is the active source. */
+    private fun externalActive(): Boolean = when (sourceSettings.activeProvider.value) {
+        SourceSettings.ProviderChoice.EXTERNAL_TCP, SourceSettings.ProviderChoice.EXTERNAL_BT -> true
+        else -> false
+    }
+
+    /** conn= for GNSS lines: only while an external receiver (either transport) is the active source. */
+    private fun externalConnId(): String? = if (externalActive()) link.connId else null
 
     fun start() {
         if (started) return
@@ -53,10 +59,20 @@ class GnssFeedLogger @Inject constructor(
             switchboard.rawNmea.collect {
                 val t = now()
                 feed.onNmea(t)
-                if (sourceSettings.activeProvider.value == SourceSettings.ProviderChoice.EXTERNAL_TCP) link.onData(t)
+                if (externalActive()) link.onData(t)
             }
         }
-        appScope.launch { externalAdapter.connectionState.collect { link.onConnectionState(it.name, now()) } }
+        // The active external transport's link drives the RECEIVER lines: TCP adapter while TCP is active,
+        // the Bluetooth adapter while Bluetooth is active, so a BT session is never tracked by the idle TCP link.
+        appScope.launch {
+            combine(
+                sourceSettings.activeProvider,
+                externalAdapter.connectionState,
+                externalBtAdapter.connectionState,
+            ) { p, tcp, bt ->
+                if (p == SourceSettings.ProviderChoice.EXTERNAL_BT) bt else tcp
+            }.distinctUntilChanged().collect { link.onConnectionState(it.name, now()) }
+        }
         appScope.launch {
             while (isActive) {
                 delay(HEARTBEAT_MS)

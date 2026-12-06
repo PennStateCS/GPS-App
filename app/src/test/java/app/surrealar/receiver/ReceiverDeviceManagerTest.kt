@@ -123,6 +123,31 @@ class ReceiverDeviceManagerTest {
         assertNull(GenericNmeaDevice.corrections.value)
     }
 
+    @Test fun `a device that throws on start does not kill management (later switches still apply)`() {
+        // First Emlid device throws on every start (a management-side failure); the manager must survive and
+        // still react to later source/profile changes rather than freezing.
+        val throwing = object : ReceiverDevice {
+            override val capabilities = ReceiverCapabilities.ALL
+            override val battery = MutableStateFlow<ReceiverBattery?>(null)
+            override val deviceInfo: StateFlow<ReceiverDeviceInfo?> = MutableStateFlow(null)
+            override val corrections: StateFlow<ReceiverCorrections?> = MutableStateFlow(null)
+            override fun start(host: String) { throw RuntimeException("SYNTHETIC management start failure") }
+            override fun stop() {}
+        }
+        var made = 0
+        val m = manager { v ->
+            if (v != ReceiverVendor.EMLID) GenericNmeaDevice
+            else if (made++ == 0) throwing else FakeDevice(ReceiverCapabilities.ALL).also { created += it }
+        }
+        // The throwing start was swallowed; the collector is still alive, so switching to Generic and back works.
+        profile.value = ExternalReceiverProfile.GENERIC_NMEA_TCP
+        assertSame(GenericNmeaDevice, m.activeDevice.value)
+        profile.value = ExternalReceiverProfile.REACH_RS4
+        assertEquals(1, created.size)
+        assertTrue(created[0].running)
+        assertEquals(80, m.battery.value?.percent)
+    }
+
     @Test fun `profile capabilities follow the selected profile even when the source is internal`() {
         val m = manager()
         external.value = false

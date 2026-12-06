@@ -1,5 +1,6 @@
 package app.surrealar.receiver.selection
 
+import app.surrealar.domain.model.ExternalConnectionType
 import app.surrealar.domain.model.LocationSourceType
 import app.surrealar.gnss.source.SourceSettings.ProviderChoice
 import app.surrealar.settings.model.ExternalReceiverProfile
@@ -201,10 +202,19 @@ data class ReceiverSelectionState(
     val selectedSource: LocationSourceType = LocationSourceType.INTERNAL,
     val savedTarget: ReceiverTarget? = null,
     val savedName: String? = null,
+    /** The configured external transport (TCP or Bluetooth). Everything above describes the TCP target. */
+    val connType: ExternalConnectionType = ExternalConnectionType.TCP,
+    /** The saved paired-receiver Bluetooth address (MAC), when the transport is Bluetooth; null otherwise. */
+    val savedBtAddress: String? = null,
+    /** A friendly name stored with [savedBtAddress] (the paired device's name); null when none. */
+    val savedBtName: String? = null,
     val profile: ExternalReceiverProfile = ExternalReceiverProfile.DEFAULT,
     val profileOrigin: ProfileOrigin = ProfileOrigin.USER,
     val activeProvider: ProviderChoice = ProviderChoice.INTERNAL,
+    /** The TCP external adapter's real link state (null when not observed). */
     val link: ReconnectingNmeaAdapter.ConnectionState? = null,
+    /** The Bluetooth external adapter's real link state (null when not observed). Drives BT connection status. */
+    val btLink: ReconnectingNmeaAdapter.ConnectionState? = null,
     val attempt: ConnectionAttempt = ConnectionAttempt.Idle,
     val identity: ReceiverIdentity? = null,
     val mismatch: ProfileMismatch? = null,

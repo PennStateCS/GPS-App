@@ -384,6 +384,23 @@
     <string name="picker_forget_cd">Forget %1$s</string>
     <string name="picker_manual">Connect manually…</string>
     <string name="picker_manual_subtitle">Enter the receiver\'s IP address and NMEA port</string>
+    <string name="picker_section_bluetooth">Bluetooth</string>
+    <string name="picker_bluetooth">Connect via Bluetooth…</string>
+    <string name="picker_bluetooth_subtitle">Choose a paired receiver streaming NMEA over Bluetooth</string>
+
+    <!-- Bluetooth receiver picker (BluetoothReceiverDialog) -->
+    <string name="bt_title">Bluetooth receiver</string>
+    <string name="bt_close">Close</string>
+    <string name="bt_select_hint">Choose your paired receiver. Pair a new receiver in Android Settings or Emlid Flow first.</string>
+    <string name="bt_no_receiver_hint">No paired device looks like a GNSS receiver. Pick yours below, or pair it first in Android Settings or Emlid Flow.</string>
+    <string name="bt_none_paired">No paired Bluetooth devices. Pair your receiver in Android Settings (or Emlid Flow) first, then come back here.</string>
+    <string name="bt_no_adapter">This device has no Bluetooth.</string>
+    <string name="bt_disabled">Bluetooth is off. Turn it on to see your paired receivers.</string>
+    <string name="bt_permission_needed">Bluetooth permission is needed to list and connect to paired receivers.</string>
+    <string name="bt_grant_permission">Grant permission</string>
+    <string name="bt_open_app_settings">Open app settings</string>
+    <string name="bt_open_settings">Bluetooth settings</string>
+    <string name="bt_show_all_paired">Show all paired devices</string>
     <string name="picker_status_in_use">In use</string>
     <string name="picker_status_connected">Connected</string>
     <string name="picker_status_connecting">Connecting…</string>

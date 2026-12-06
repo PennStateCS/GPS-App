@@ -62,11 +62,15 @@ object HomeFieldStatusInputs {
             is ConnectionAttempt.Switching -> conn.savedTarget == null || a.target == conn.savedTarget
             else -> false
         }
+        // Either external transport counts as "external provider active" for the link/identity state;
+        // only the HTTP identity probe below is TCP-specific (a BT receiver has no IP to identify on).
+        val externalActive = conn?.activeProvider == ProviderChoice.EXTERNAL_TCP ||
+            conn?.activeProvider == ProviderChoice.EXTERNAL_BT
         val resolvedByProvider = HomeLiveSource.resolve(
             externalSelected = externalSelected,
             fixProvider = fixProvider,
             fixValid = fixValid,
-            externalProviderActive = conn?.activeProvider == ProviderChoice.EXTERNAL_TCP,
+            externalProviderActive = externalActive,
             link = conn?.link,
             attemptInProgress = savedTargetAttempt,
             identityHost = conn?.identity?.host,

@@ -55,7 +55,12 @@ class RawNmeaTapsTest {
         queueCapacity = capacity,
         statsPublishIntervalMs = 0,
     ).also {
-        it.watchSource(MutableStateFlow(ProviderChoice.EXTERNAL_TCP), MutableStateFlow(ConnectionState.CONNECTED), MutableStateFlow("p"))
+        it.watchSource(
+            MutableStateFlow(ProviderChoice.EXTERNAL_TCP),
+            tcpLinks = MutableStateFlow(ConnectionState.CONNECTED),
+            btLinks = MutableStateFlow(ConnectionState.DISCONNECTED),
+            profileKeys = MutableStateFlow("p"),
+        )
         runCurrent()
     }
 
@@ -63,7 +68,7 @@ class RawNmeaTapsTest {
     fun `existing hooks still get every line in order, and a full queue never blocks the caller`() = runTest {
         val r = recorder(capacity = 1)
         val calls = mutableListOf<String>()
-        val hook = RawNmeaTaps.externalOnLine(r, { calls += "diag:$it" }, { calls += "tilt:$it" })
+        val hook = RawNmeaTaps.externalOnLine(RawNmeaOrigin.EXTERNAL_TCP, r, { calls += "diag:$it" }, { calls += "tilt:$it" })
         r.start(RawNmeaDuration.MANUAL)
         val lines = (0 until 10_000).map { gga("12%04d.00".format(it % 10000), "4118.0") }
         // The writer never runs during this loop (no runCurrent), so the queue is full after one line: a
@@ -78,7 +83,7 @@ class RawNmeaTapsTest {
 
     @Test fun `a hook that throws later in the chain does not stop the line being recorded`() = runTest {
         val r = recorder(capacity = 16)
-        val hook = RawNmeaTaps.externalOnLine(r, { throw IllegalStateException("SYNTHETIC") }, { })
+        val hook = RawNmeaTaps.externalOnLine(RawNmeaOrigin.EXTERNAL_TCP, r, { throw IllegalStateException("SYNTHETIC") }, { })
         r.start(RawNmeaDuration.MANUAL)
         val line = gga("120000.00", "4118.0")
         hook(line)                                         // never throws (stabilization item 8)
@@ -90,6 +95,7 @@ class RawNmeaTapsTest {
         val r = recorder(capacity = 64)
         val calls = mutableListOf<String>()
         val hook = RawNmeaTaps.externalOnLine(
+            RawNmeaOrigin.EXTERNAL_TCP,
             r,
             recordDiagnostics = { calls += "diag:$it"; if (it.contains("120000.20")) throw IllegalStateException("SYNTHETIC diag") },
             tiltMonitor = { calls += "tilt:$it"; throw RuntimeException("SYNTHETIC tilt") },
@@ -163,6 +169,7 @@ class RawNmeaTapsTest {
             )
             val seen = java.util.Collections.synchronizedList(mutableListOf<String>())
             val guarded = RawNmeaTaps.externalOnLine(
+                RawNmeaOrigin.EXTERNAL_TCP,
                 idleRecorder,
                 recordDiagnostics = { seen += it; throw IllegalStateException("SYNTHETIC diag") },
                 tiltMonitor = { throw IllegalStateException("SYNTHETIC tilt") },
@@ -194,7 +201,7 @@ class RawNmeaTapsTest {
         val without = fuse(null)
         val r = recorder(capacity = 1_000_000)
         r.start(RawNmeaDuration.MANUAL)
-        val with = fuse(RawNmeaTaps.externalOnLine(r, { }, { }))
+        val with = fuse(RawNmeaTaps.externalOnLine(RawNmeaOrigin.EXTERNAL_TCP, r, { }, { }))
         r.stop(); advanceUntilIdle()
 
         assertTrue(without.isNotEmpty())
@@ -236,14 +243,19 @@ class RawNmeaTapsTest {
             scope = scope, ioDispatcher = Dispatchers.IO, files = RawNmeaFiles { File(tmp.root, "tcp") },
             metadata = { externalMeta }, monoClockMs = { System.nanoTime() / 1_000_000 }, statsPublishIntervalMs = 0,
         )
-        r.watchSource(MutableStateFlow(ProviderChoice.EXTERNAL_TCP), MutableStateFlow(ConnectionState.CONNECTED), MutableStateFlow("p"))
+        r.watchSource(
+            MutableStateFlow(ProviderChoice.EXTERNAL_TCP),
+            tcpLinks = MutableStateFlow(ConnectionState.CONNECTED),
+            btLinks = MutableStateFlow(ConnectionState.DISCONNECTED),
+            profileKeys = MutableStateFlow("p"),
+        )
         waitFor { r.availability.value is RawNmeaAvailability.Available }
         assertTrue(r.start(RawNmeaDuration.MANUAL) is RawNmeaRecorder.StartResult.Started)
         val diag = java.util.Collections.synchronizedList(mutableListOf<String>())
         val tcp = TcpNmeaSource(
             scope = scope, endpoint = { "127.0.0.1" to server.localPort },
             registry = DefaultNmeaRegistry.create(verifyChecksum = true, requireChecksum = true),
-            onLine = RawNmeaTaps.externalOnLine(r, { diag += it }, { }), readTimeoutMs = 2_000,
+            onLine = RawNmeaTaps.externalOnLine(RawNmeaOrigin.EXTERNAL_TCP, r, { diag += it }, { }), readTimeoutMs = 2_000,
         )
         try {
             tcp.start()

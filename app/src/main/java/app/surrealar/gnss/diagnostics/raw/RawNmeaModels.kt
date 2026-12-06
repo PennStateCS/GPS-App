@@ -7,8 +7,13 @@ import app.surrealar.gnss.diagnostics.raw.NmeaLineClassifier.SentenceType
 enum class RawNmeaOrigin(val connectionType: String, val tapPoint: String) {
     /** External receiver over TCP: TcpNmeaSource's `onLine` (GnssModule). */
     EXTERNAL_TCP("TCP", "TcpNmeaSource.onLine (after BufferedReader.readLine + String.trim; only lines starting with '$')"),
+    /** External receiver over Bluetooth Classic (RFCOMM/SPP): BluetoothRfcommNmeaSource's `onLine` (GnssModule). */
+    EXTERNAL_BT("Bluetooth", "BluetoothRfcommNmeaSource.onLine (after CR/LF framing; only lines starting with '$')"),
     /** Tablet GNSS: Android's OnNmeaMessageListener message, as InternalNmeaSource receives it. */
-    INTERNAL("INTERNAL", "InternalNmeaSource OnNmeaMessageListener message (trailing CR/LF removed)"),
+    INTERNAL("INTERNAL", "InternalNmeaSource OnNmeaMessageListener message (trailing CR/LF removed)");
+
+    /** An external receiver transport (TCP or Bluetooth) — recording availability/teardown track its live link. */
+    val isExternal: Boolean get() = this == EXTERNAL_TCP || this == EXTERNAL_BT
 }
 
 /** Why a recording ended (stored token in the companion JSON; never rename). */

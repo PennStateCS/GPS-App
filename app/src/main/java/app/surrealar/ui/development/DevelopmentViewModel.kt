@@ -63,6 +63,7 @@ class DevelopmentViewModel @Inject constructor(
             when (choice) {
                 SourceSettings.ProviderChoice.INTERNAL     -> "Internal GNSS Receiver"
                 SourceSettings.ProviderChoice.EXTERNAL_TCP -> "RS2+ External GNSS Receiver (TCP)"
+                SourceSettings.ProviderChoice.EXTERNAL_BT  -> "External GNSS Receiver (Bluetooth)"
                 SourceSettings.ProviderChoice.REPLAY       -> "NMEA Replay"
             }
         }

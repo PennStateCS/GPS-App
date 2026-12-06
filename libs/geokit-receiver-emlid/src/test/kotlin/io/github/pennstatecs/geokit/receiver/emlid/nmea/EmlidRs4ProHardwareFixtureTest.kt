@@ -1,5 +1,6 @@
 package io.github.pennstatecs.geokit.receiver.emlid.nmea
 
+import io.github.pennstatecs.geokit.ellipsoid.Geodesic
 import io.github.pennstatecs.geokit.gnss.bus.adapters.NmeaFuser
 import io.github.pennstatecs.geokit.gnss.model.Fix
 import io.github.pennstatecs.geokit.gnss.model.Provider
@@ -13,11 +14,14 @@ import org.junit.Test
 
 /**
  * Regression fixture from a **real Emlid Reach RS4 Pro** (firmware 34.8, GNSS HPG_2.00), captured from
- * its Position streaming TCP server (port 9001, NMEA, GN talker) on 2026-12-05 and sanitized: every
- * coordinate relocated by a whole-degree offset and all checksums recomputed (see
- * `nmea/captured/README.md` and `tools/diagnostics/sanitize_capture.py`). The *structure* — talkers,
- * message mix, GST shape, EBP, ETC, FLOAT quality, correction age/station — is exactly as the hardware
- * emitted it.
+ * its Position streaming TCP server (port 9001, NMEA, GN talker) on 2026-12-05 and sanitized by
+ * `tools/diagnostics/sanitize_capture.py`: the whole observation cloud is relocated to a PRIVATE
+ * synthetic reference via a non-reversible local-ENU transform (seed-driven rotation + re-anchor) and
+ * every checksum recomputed (see `nmea/captured/README.md`). The relocation **preserves the metric
+ * structure** — per-epoch jitter, field precision, the rover↔base baseline length and relative timing —
+ * but **randomizes absolute position and bearing**, so this test asserts distance/structure, never an
+ * absolute coordinate or a compass direction. The rest of the *structure* — talkers, message mix, GST
+ * shape, EBP, ETC, FLOAT quality, correction age/station — is exactly as the hardware emitted it.
  *
  * This pins the behaviours that were verified against the live receiver during the RS4 Pro hardware
  * validation (docs/validation/emlid-rs4-hardware-verification.md), so a future parser/fuser change that
@@ -50,9 +54,17 @@ class EmlidRs4ProHardwareFixtureTest {
         assertTrue("fixture produced fixes", fixes.isNotEmpty())
         // Every GGA in the capture reported quality 5 (RTK FLOAT) for the whole window.
         assertTrue("all fixes FLOAT", fixes.all { it.rtkStatus == RtkStatus.FLOAT })
-        // Sanitized location: ~39.35 N, ~ -98.02 (relocated from the real site; still a valid position).
-        assertTrue("latitude relocated near 39.3 N", fixes.all { it.latDeg in 39.0..40.0 })
-        assertTrue("longitude relocated near -98 W", fixes.all { it.lonDeg in -99.0..-97.0 })
+        // The sanitizer relocates the cloud to a PRIVATE synthetic reference and randomizes its bearing,
+        // so the absolute position is arbitrary and must not be asserted. What survives — and what a
+        // regression needs — is the metric structure: every fix is a valid geographic position, and the
+        // rover barely moved during the occupation. The raw ~2 cm RTK-FLOAT jitter is preserved to
+        // sub-mm, so all fixes cluster together; a coordinate-corruption regression would scatter them.
+        assertTrue("valid latitudes", fixes.all { it.latDeg in -90.0..90.0 })
+        assertTrue("valid longitudes", fixes.all { it.lonDeg in -180.0..180.0 })
+        val firstFix = fixes.first()
+        val maxSpreadM = fixes.maxOf { Geodesic.distanceM(firstFix.latDeg, firstFix.lonDeg, it.latDeg, it.lonDeg) }
+        assertTrue("static occupation: all fixes within 1 m of each other (raw spread was ~2 cm), got $maxSpreadM m",
+            maxSpreadM < 1.0)
         assertTrue("correction station reported", fixes.all { it.correctionStationId == "1116" })
         assertTrue("differential age present", fixes.all { it.diffAgeS != null })
     }
@@ -96,9 +108,14 @@ class EmlidRs4ProHardwareFixtureTest {
         val ebp = EbpParser().parse(body.substring(0, 5), body.split(","))
         assertNotNull("EBP parsed", ebp)
         assertNotNull("EBP base latitude", ebp!!.baseLat)
-        // Base is ~2.5 arcmin south of the rover (a ~4.6 km baseline): base latitude < every rover fix.
-        val roverMinLat = fixes.minOf { it.latDeg }
-        assertTrue("base is south of the rover (base != rover)", ebp.baseLat!! < roverMinLat)
+        assertNotNull("EBP base longitude", ebp.baseLon)
+        // The sanitizer preserves inter-point distance but randomizes bearing, so the base sits at no
+        // fixed compass direction from the rover — only the baseline LENGTH is meaningful. The real
+        // rover↔base baseline was ~4.59 km; assert that distinct, preserved separation (not a direction).
+        val rover = fixes.first()
+        val baselineM = Geodesic.distanceM(rover.latDeg, rover.lonDeg, ebp.baseLat!!, ebp.baseLon!!)
+        assertTrue("base is a distinct RTK base ~4.6 km from the rover (got $baselineM m)",
+            baselineM in 4500.0..4700.0)
     }
 
     @Test
