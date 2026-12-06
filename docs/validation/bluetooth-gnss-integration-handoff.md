@@ -167,15 +167,42 @@ APC-vs-ARP semantics rest on convergent evidence, not one verbatim Emlid stateme
 benchmark-confirmed — is the already-tracked Finding F3 (outdoor known-control-point check).
 
 ### Documented nonblocking limitations (no functional impact on BT positioning)
-- **Raw NMEA recording over BT.** The recorder's availability gate watches the *TCP* adapter's link,
-  so the developer Raw-NMEA-recording feature is unavailable while a BT source streams (BT lines are
-  tapped, only the link gate blocks it). Developer diagnostic only.
 - **Emlid receiver status over BT.** Battery / device-info / corrections come from Emlid's HTTP +
   socket.io API over IP; a BT-only receiver has no host, so those are unavailable over BT. Inherent to
   Emlid's management design, not a transport defect — positioning, RTK and tilt (ETC) all work over BT.
-- **GNSS diagnostic feed conn-id.** `GnssFeedLogger` annotates GNSS feed lines with a conn-id and
-  tracks link data-arrival only for the TCP adapter; wiring the BT adapter needs deeper diagnostic
-  plumbing. The live NMEA-rate chip already works for BT (shared `DiagnosticsService.recordLine` tap).
+  The 2026-12-06 pass made this explicit and safe: a BT session runs no HTTP management device (so the
+  saved TCP host is never polled as if it were the BT receiver), and a management-side failure can no
+  longer tear down the position stream (see below).
+
+## Follow-up BT backend pass (2026-12-06)
+
+Backend correctness follow-ups to the production-hardening pass; additive, off-limits code (NMEA
+parsing/fusion, the geokit connect loop, GNSS math) untouched, TCP unchanged. Verified by targeted and
+full app unit suites + `:app:assembleDebug` / `:app:compileReleaseKotlin` / `:app:lintDebug`.
+
+- **Raw NMEA recording over BT — FIXED (§9).** `RawNmeaRecorder.watchSource` now takes both external
+  links and gates availability/teardown on the *active* transport's link, so a Bluetooth recording
+  tracks the Bluetooth adapter, not the idle TCP adapter. A new `RawNmeaOrigin.EXTERNAL_BT` gives BT
+  recordings correct provenance (companion JSON `connectionType: "Bluetooth"`); each external source
+  taps under its own origin. (`RawNmeaRecorderTest` BT cases, `RawNmeaTapsTest`.)
+- **GNSS diagnostic feed over BT — FIXED (§10).** `GnssFeedLogger`'s conn-id, link data-arrival and
+  `RECEIVER_LINK` state now follow the active external transport (the BT adapter while BT is active),
+  reusing the existing `ReceiverLinkTracker` / `DiagnosticsService` infrastructure — no parallel BT
+  logger. (The live NMEA-rate chip already worked for BT via the shared `recordLine` tap.)
+- **Receiver management identity over BT — HARDENED (§11).** A BT session never associates the saved
+  TCP host with the receiver (it runs `GenericNmeaDevice`, no HTTP `/info` probe). Device `start()`/
+  `stop()` failures are caught, so a management-side failure cannot cancel the device manager or the
+  position stream. (`ReceiverDeviceManagerTest`.)
+- **Bluetooth connection state is real, not inferred — FIXED (§15/§22).** The Bluetooth adapter's real
+  `ConnectionState` is threaded into the receiver selection state (`btLink`). The receiver card and the
+  Bluetooth picker show "Connected" only when the link is genuinely CONNECTED, and "Connecting" while
+  reconnecting — never a misleading "Connected" derived solely from `EXTERNAL_BT` being the *selected*
+  provider. (`ReceiverCardPresenterTest` BT cases.) The transport-independent *presentation-state
+  model* and the *unified receiver picker with a transport segmented control* (spec §12–§28) remain to
+  be built on top of this corrected state; the BT live-source attribution in `LiveSourceRules` is still
+  TCP-endpoint-shaped (BT has no host/port target), so `liveSource` labels a BT session as
+  transitioning — the receiver card uses its own BT-aware path and is correct. These are scoped UX /
+  attribution work items, not connection-state correctness defects.
 
 ## On-device operator acceptance checklist (Part VII — operator, not driven blindly over adb)
 
@@ -210,9 +237,17 @@ Run on the Samsung SM-X940 with a paired Emlid Reach (RS2 and/or RS4 Pro), app i
 - The code is complete and hardened: P0 connection-lifecycle integrity is fixed and regression-covered,
   P1 application integration treats Bluetooth as a first-class external source, and the antenna offset
   is audited (keep, no change). All automated checks are green.
-- The limitations above are documented and nonblocking (developer Raw-NMEA over BT,
-  Emlid HTTP status over BT, diagnostic conn-id) — none affects Bluetooth positioning. The former
-  capture-provenance mislabel was fixed under scoped approval (BT captures now record `EXTERNAL_BT`).
+- The 2026-12-06 backend pass fixed the previously-documented BT limitations that were correctness
+  issues: Raw-NMEA recording over BT (§9), the GNSS diagnostic feed over BT (§10), and the misleading
+  BT connection state in the receiver card/picker (§15). Receiver management over BT is hardened (§11):
+  no TCP-endpoint association, and a management failure can't tear down positioning. The only remaining
+  BT limitation is inherent — Emlid HTTP battery/model/corrections need an IP host a BT-only receiver
+  has no equivalent for. The earlier capture-provenance mislabel was fixed under scoped approval (BT
+  captures record `EXTERNAL_BT`).
+- Remaining engineering (not merge-blocking correctness, but spec-requested): the unified receiver
+  picker with a transport segmented control and the transport-independent presentation-state model
+  (§12–§28), and the BT live-source attribution in `LiveSourceRules` (§22). These need on-device
+  operator verification and are tracked for the next increment.
 - Merge is gated only on the on-device operator acceptance checklist (and, for a cm-level accuracy
   claim, the outdoor control-point check). These need the physical receivers + tablet and an operator;
   they were not driven blindly over adb.

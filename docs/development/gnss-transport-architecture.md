@@ -166,3 +166,33 @@ rules (a model is "verified" only when the receiver itself reports it).
 - `ReconnectingNmeaAdapter` connect/backoff loop: **unchanged** (reused as-is).
 - `TcpNmeaSource`: **unchanged** (not refactored into a shared base — the BT source re-expresses the
   ~40 lines of generation/ticker scaffolding rather than editing the off-limits TCP source).
+
+## 8. Diagnostics, recording and receiver status are transport-aware
+
+Everything that observes "the external receiver" must follow the **active** transport, because both the
+TCP and the Bluetooth `ExternalAdapter` exist at once and only one is bound at a time. The rule is: a
+component that cares about the live external link selects the active transport's link by
+`activeProvider`, never a fixed adapter.
+
+- **Raw NMEA recording** (`RawNmeaRecorder`, developer tool). `watchSource(providers, tcpLinks, btLinks,
+  profileKeys)` tracks both external links and gates recording availability and teardown on the active
+  transport's link, so a Bluetooth recording follows the Bluetooth adapter. Each transport taps under
+  its own `RawNmeaOrigin` (`EXTERNAL_TCP` / `EXTERNAL_BT`), so the companion-JSON provenance
+  (`connectionType`) names the real transport. The off-limits fuser still receives every line unchanged.
+- **GNSS diagnostic feed** (`GnssFeedLogger`). The `conn=` id, the link data-arrival signal and the
+  `RECEIVER_LINK` state are driven by the active transport's adapter (`combine(activeProvider, tcpLink,
+  btLink)`), reusing the existing `ReceiverLinkTracker` / `DiagnosticsService` — there is no separate
+  Bluetooth logger. The Bluetooth source writes its connection lines through the same shared
+  `DiagnosticsLinkLog`, so its socket-connected signal already reaches the tracker.
+- **Receiver management status** (`ReceiverDeviceManager`). Only TCP exposes an IP endpoint for Emlid's
+  HTTP/Socket.IO management, so `externalSourceActive` is TCP-only: a Bluetooth session runs
+  `GenericNmeaDevice` (no battery/model/corrections polled) rather than polling the saved TCP host as if
+  it were the Bluetooth receiver (§6). Device `start()`/`stop()` are guarded so a management-side failure
+  logs and is swallowed — it never cancels the manager or the position stream, which live in separate
+  scopes. Bluetooth receiver identity therefore follows the receiver-reported rules, never an HTTP probe.
+- **Receiver connection state in the UI** (`ReceiverSelectionState.btLink`, `ReceiverCardPresenter`,
+  `BluetoothReceiverDialog`). The Bluetooth adapter's real `ConnectionState` is threaded into the
+  selection state, and the receiver card and picker show "Connected" only when the link is actually
+  CONNECTED — never inferred from `EXTERNAL_BT` merely being the *selected* provider. A
+  selected-but-reconnecting Bluetooth receiver reads "Connecting", and a live position additionally
+  gates "streaming".
