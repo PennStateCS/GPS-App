@@ -240,10 +240,31 @@ class CaptureViewModelTest {
         assertEquals("Corner", c.name)
         assertEquals("note", c.note)
         assertEquals("external_gnss", c.captureMethod)
+        // TCP transport → TCP provenance.
+        assertEquals(app.surrealar.data.local.db.DbConstants.PROVIDER_EXTERNAL_TCP, c.provider)
         // sourceDevice is the active profile's label (not the user's device name / host).
         assertEquals("Emlid Reach RS2+", c.sourceDevice)
         assertEquals(98.066, c.altitude, 1e-9)   // 100.0 − (1.8 m pole + 0.134 m RS2+ phase-centre offset)
         assertEquals(2, c.averagedSamples)
+    }
+
+    @Test
+    fun save_externalBluetooth_recordsBluetoothProvenance() = runBlocking {
+        // The active transport when the capture starts is Bluetooth; the saved point must record
+        // EXTERNAL_BT provenance, not be mislabelled as TCP.
+        providerFlow.value = ProviderChoice.EXTERNAL_BT
+        val vm = vm(settings(source = LocationSourceType.EXTERNAL))
+        vm.start(policy())
+        push(fix(provider = Provider.EXTERNAL_BT))
+        push(fix(provider = Provider.EXTERNAL_BT))
+        assertTrue("expected Complete, was ${vm.state.value}", vm.state.value is ObservationSession.State.Complete)
+        vm.save("BT corner", null, 0, "ic_pin")
+
+        val c = repo.store.single()
+        assertEquals("external_gnss", c.captureMethod)
+        assertEquals(app.surrealar.data.local.db.DbConstants.PROVIDER_EXTERNAL_BT, c.provider)
+        // The profile label still identifies the receiver (transport-independent).
+        assertEquals("Emlid Reach RS2+", c.sourceDevice)
     }
 
     @Test

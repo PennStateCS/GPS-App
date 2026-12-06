@@ -145,6 +145,13 @@ streaming Bluetooth receiver is a first-class external source:
 - `LiveSourceRules` no longer reports a live BT session as `ExternalNotActive`.
 - Toolbar status-token reset no longer treats a switch to BT as a switch to internal GNSS.
 - The Add-Coordinate dialog no longer flashes "waiting for external receiver data" on a live BT capture.
+- **Capture provenance (fixed under scoped approval).** A Bluetooth capture now records its real
+  transport — `Provider.EXTERNAL_BT` (stored token `external-bt`), not `EXTERNAL_TCP`. The active
+  provider that stamped the averaged fixes is threaded through `CaptureViewModel`'s capture snapshot
+  and `AddCoordinateDialogFragment`; a null/older snapshot still maps to `EXTERNAL_TCP`, so existing
+  TCP captures are unchanged. The datum is unaffected (`storedDatumEpsg` ignores the transport).
+  This touched the off-limits coordinate-capture workflow and was done under an explicit scoped
+  approval; covered by `CaptureViewModelTest` (a TCP provenance assertion plus a new BT case).
 
 ### P1 — surveying correctness: antenna phase-centre offset (decision: KEEP, no change)
 Audited the RS4 Pro `phaseCenterOffsetM = 0.095` for a double-correction. **Verdict: keep as-applied.**
@@ -160,11 +167,6 @@ APC-vs-ARP semantics rest on convergent evidence, not one verbatim Emlid stateme
 benchmark-confirmed — is the already-tracked Finding F3 (outdoor known-control-point check).
 
 ### Documented nonblocking limitations (no functional impact on BT positioning)
-- **Capture provenance.** A Bluetooth capture is stored with `Provider.EXTERNAL_TCP`
-  (`CaptureViewModel`, `AddCoordinateDialogFragment`). Downstream treats TCP and BT identically, so a
-  position is never affected — only the recorded provenance label. Correcting it edits the
-  **off-limits coordinate-capture workflow**, so it is flagged for a scoped approval rather than
-  changed here (the DB already supports `PROVIDER_EXTERNAL_BT`).
 - **Raw NMEA recording over BT.** The recorder's availability gate watches the *TCP* adapter's link,
   so the developer Raw-NMEA-recording feature is unavailable while a BT source streams (BT lines are
   tapped, only the link gate blocks it). Developer diagnostic only.
@@ -208,8 +210,9 @@ Run on the Samsung SM-X940 with a paired Emlid Reach (RS2 and/or RS4 Pro), app i
 - The code is complete and hardened: P0 connection-lifecycle integrity is fixed and regression-covered,
   P1 application integration treats Bluetooth as a first-class external source, and the antenna offset
   is audited (keep, no change). All automated checks are green.
-- The limitations above are documented and nonblocking (provenance label, developer Raw-NMEA over BT,
-  Emlid HTTP status over BT, diagnostic conn-id) — none affects Bluetooth positioning.
+- The limitations above are documented and nonblocking (developer Raw-NMEA over BT,
+  Emlid HTTP status over BT, diagnostic conn-id) — none affects Bluetooth positioning. The former
+  capture-provenance mislabel was fixed under scoped approval (BT captures now record `EXTERNAL_BT`).
 - Merge is gated only on the on-device operator acceptance checklist (and, for a cm-level accuracy
   claim, the outdoor control-point check). These need the physical receivers + tablet and an operator;
   they were not driven blindly over adb.

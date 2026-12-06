@@ -69,6 +69,12 @@ class CaptureViewModel @Inject constructor(
         val compensatedOutput: app.surrealar.settings.model.CompensatedOutputSetting? = null,
         /** Phase 5: the receiver TCP port (null when not stored or unreadable: then the port is not watched). */
         val externalTcpPort: Int? = null,
+        /**
+         * The active provider when the capture started — the transport that actually stamped the
+         * averaged fixes. Used so an external capture records its real transport provenance
+         * (EXTERNAL_TCP vs EXTERNAL_BT); null (older captures / unreadable) maps to EXTERNAL_TCP.
+         */
+        val activeProvider: app.surrealar.gnss.source.SourceSettings.ProviderChoice? = null,
     )
 
     private var startSnapshot: kotlinx.coroutines.Deferred<CaptureSettingsSnapshot>? = null
@@ -96,6 +102,7 @@ class CaptureViewModel @Inject constructor(
             compensatedOutput = if (app.surrealar.receiver.tilt.PositionReferencePolicy.appliesTo(profile))
                 readOrNull("compensatedOutput") { settingsRepository.compensatedNmeaOutput.first() } else null,
             externalTcpPort = readOrNull("externalTcpPort") { settingsRepository.externalTcpPort.first() },
+            activeProvider = sourceSettings.activeProvider.value,
         )
     }
 
@@ -881,7 +888,11 @@ class CaptureViewModel @Inject constructor(
         val src = snap?.locationSource ?: settingsRepository.locationSource.first()
         val provider = when (src) {
             LocationSourceType.INTERNAL  -> Provider.INTERNAL
-            LocationSourceType.EXTERNAL  -> Provider.EXTERNAL_TCP
+            // Record the real external transport (the active provider that stamped the averaged fixes),
+            // so a Bluetooth capture is not mislabelled as TCP. Null (older/unreadable) → TCP, as before.
+            LocationSourceType.EXTERNAL  ->
+                if (snap?.activeProvider == app.surrealar.gnss.source.SourceSettings.ProviderChoice.EXTERNAL_BT)
+                    Provider.EXTERNAL_BT else Provider.EXTERNAL_TCP
             LocationSourceType.SIMULATOR -> Provider.OTHER
         }
 

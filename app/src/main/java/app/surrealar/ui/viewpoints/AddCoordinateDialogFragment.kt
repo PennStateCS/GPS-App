@@ -811,19 +811,25 @@ class AddCoordinateDialogFragment(
                 val sourceDevice = if (!isExternalMode) "Internal GPS" else
                     snap?.externalProfileLabel?.takeIf { it.isNotBlank() } ?: "External GNSS"
 
+                // The real external transport that stamped the averaged fixes (so a Bluetooth capture
+                // is not mislabelled as TCP). Null/older snapshot → TCP, as before. The datum does not
+                // depend on the transport (storedDatumEpsg ignores it), only the stored provenance does.
+                val externalProvider =
+                    if (snap?.activeProvider == SourceSettings.ProviderChoice.EXTERNAL_BT) Provider.EXTERNAL_BT
+                    else Provider.EXTERNAL_TCP
                 // Record the datum the averaged position is in (internal GNSS → WGS84; external per
                 // Settings → Coordinates → External receiver datum) so it is converted correctly later.
                 val coordSettings = snap?.coordinateSystemSettings
                     ?: app.surrealar.settings.model.CoordinateSystemSettings()
                 val datumEpsg = coordinateSystemService.storedDatumEpsg(
-                    if (isExternalMode) Provider.EXTERNAL_TCP else Provider.INTERNAL, coordSettings)
+                    if (isExternalMode) externalProvider else Provider.INTERNAL, coordSettings)
                 val coordinate = CoordinateFactory.fromCaptureResult(
                     id            = UUID.randomUUID().toString(),
                     name          = name,
                     note          = note,
                     color         = DEFAULT_COORDINATE_COLOR,
                     iconId        = legacyIcon,
-                    provider      = if (isExternalMode) Provider.EXTERNAL_TCP else Provider.INTERNAL,
+                    provider      = if (isExternalMode) externalProvider else Provider.INTERNAL,
                     result        = completedState.result,
                     captureMethod = if (isExternalMode) captureVm.externalCaptureMethod(CaptureMethod.EXTERNAL_GNSS.storageValue)
                         else CaptureMethod.INTERNAL_GPS.storageValue,
