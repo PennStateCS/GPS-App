@@ -6,7 +6,7 @@ addresses appear here (privacy).
 
 Hardware: Emlid Reach **RS2** (BT name "Reach6", firmware 33.1) and Emlid Reach **RS4 Pro** (BT name
 "Reach", firmware 34.8). Tablet: Samsung SM-X940, Android. Emlid Flow closed during tests. Dates:
-2026-12-05.
+2026-12-05 (transport + production source) and 2026-12-06 (in-app, keyed build — §5).
 
 ## 1. Transport discovery (probe: `ReachRfcommProbeTest`)
 
@@ -53,11 +53,30 @@ the `NmeaFuser` pipeline, fix publication and the `EXTERNAL_BT` provenance stamp
 This confirms the full production path publishes valid, RTK-FIX fixes over Bluetooth on both
 receivers.
 
-## 4. Status and what remains
+## 4. In-app verification on the keyed build (2026-12-06)
+
+The full app build (release Maps key injected) was installed on the SM-X940 and exercised through the
+UI by the operator; the confirmations below are from the operator plus read-only logcat/screenshot (no
+coordinates recorded here).
+
+- **Live Bluetooth position through the app.** A live BT fix is attributed as `EXTERNAL_BT` on the Home
+  screen (`Home map first fix applied provider=EXTERNAL_BT status=FLOAT`, hAcc ~1.5 cm, 30 sats). The
+  toolbar and Field Status show a live external RS4 Pro at RTK Float (sats, HDOP, NMEA rate,
+  published-fix rate), not "Connecting…" — the unified picker, §4 attribution and §22 live-source
+  attribution confirmed end-to-end on real hardware.
+- **Home map.** Renders real Google tiles with the keyed build (`MAP_LOADED map=home`); an earlier
+  blank map was a key-less debug build, not a code defect.
+- **Unconfirmed-model surfacing (§5).** With an unconfirmed BT model, Coordinate Settings reads height
+  *receiver (model unknown)* — the default-offset path. The explicit capture → Save → "receiver model
+  not confirmed" acknowledgment dialog is still to be exercised by the operator.
+
+## 5. Status and what remains
 
 - **Verified:** transport discovery, framing/checksum integrity, sustained streaming, and the
-  production source publishing RTK-FIX fixes — on both RS2 and RS4 Pro.
-- **Pending on-device (through the app UI, not just tests):** selecting Bluetooth and a paired
-  receiver from Settings and confirming a live position on Home/Map; reconnection after the receiver
-  is powered off/on or moved out of range and back; tilt (ETC) handling on the RS4 Pro; and
-  independent surveying-accuracy checks. These are tracked for the Part VII on-device matrix.
+  production source publishing RTK-FIX fixes (both RS2 and RS4 Pro, 2026-12-05); and, in-app on the
+  keyed build (2026-12-06), a live `EXTERNAL_BT` position on Home with the correct toolbar/Field-Status
+  attribution and map render.
+- **Pending on-device (operator):** the explicit §5 capture→Save model-acknowledgment dialog;
+  reconnection after the receiver is powered off/on or moved out of range and back; tilt (ETC) handling
+  on the RS4 Pro at an outdoor FIX; and independent surveying-accuracy checks. Tracked in the Part VII
+  on-device matrix.

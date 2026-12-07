@@ -206,10 +206,66 @@ full app unit suites + `:app:assembleDebug` / `:app:compileReleaseKotlin` / `:ap
   On-device verified 2026-12-06 (SM-X940): the sheet opened on the saved Bluetooth transport, Reach6 read
   "Connected" inline, a TCP↔Bluetooth tab round-trip held the live BT link at RTK Float with no drop, and
   the TCP entry correctly read "Selected · not connected". The toggle also carries a "connected" a11y
-  label. The BT live-source attribution in `LiveSourceRules` is still TCP-endpoint-shaped (BT has no
-  host/port target), so `liveSource` labels a BT session as transitioning — the receiver card uses its
-  own BT-aware path and is correct; that attribution polish (§22) is the one remaining UX item, not a
-  connection-state correctness defect.
+  label. The BT live-source attribution (§22) was subsequently resolved — see the measurement-integrity
+  pass below.
+
+## Measurement-integrity pass (2026-12-06)
+
+Independent-review follow-ups focused on capture/measurement integrity for the Bluetooth transport.
+Additive app-side work; NMEA parsing/fusion, the geokit connect loop and GNSS math untouched; TCP
+captures unchanged. The capture-workflow touches were made under the standing scoped approval for the
+BT measurement-integrity work. Verified by targeted + full app unit suites, `:app:assembleDebug`,
+`:app:compileReleaseKotlin` and `:app:lintDebug` — all green.
+
+- **§4 Attribution is per selected receiver + session.** The receiver card and details are fed the
+  *attributed, fenced* live fix (`ReceiverConnectionController.liveSource`) instead of the raw
+  switchboard fix, so a fix held from a previously selected receiver is never shown under the one now
+  selected; the fence re-arms on a transport switch and on a BT (re)connect. The card/details presenters
+  were tightened from `provider != INTERNAL` to the exact transport (`EXTERNAL_TCP` / `EXTERNAL_BT`),
+  which also excludes a `REPLAY` fix.
+- **§5 No cross-device antenna inheritance; default-offset + acknowledge.** An unconfirmed Bluetooth
+  model (no per-MAC confirmed profile) never inherits whatever profile another receiver left active.
+  Capture falls back to the app default profile (Emlid Reach RS2+, 0.134 m phase-centre), the antenna
+  reduction uses that default, and saving requires an explicit acknowledgment. A confirmed device
+  restores its remembered per-MAC profile. The decision keys on the authoritative
+  `boundExternalProvider` (the transport that actually averaged the fixes) evaluated at save time, and
+  fails closed (an unreadable address/profile on a bound-BT occupation is treated as unconfirmed).
+- **§6 One transport per averaged capture.** An occupation binds to the first accepted external
+  transport; the other transport is never averaged into the same capture — a mid-average switch to the
+  other transport (TCP↔BT) or to a different paired BT MAC stops the occupation rather than mixing
+  sources. Closes the TCP↔BT race independent of the live `activeProvider` watcher.
+- **Independent-review follow-ups (7).** Capture provenance/label keyed on `boundExternalProvider` (no
+  TCP mislabel of a BT capture); the default antenna reduction enforced for an unconfirmed BT occupation
+  *before* the pole-tip branch; the unconfirmed decision fails closed; the global TCP receiver profile is
+  never clobbered by an unconfirmed-BT connect (safety lives in the capture path); the receiver-switch
+  watch runs for both transports when the saved connection type is unreadable; a replayed (`REPLAY`) fix
+  tears down the mock-location provider rather than freezing the last real position; and the BT link
+  observer fences the held fix on (re)connect, mirroring the TCP observer.
+
+### §22 BT live-source attribution — RESOLVED
+`LiveSource.resolve` now has a dedicated `ProviderChoice.EXTERNAL_BT` branch
+(`receiver/selection/LiveSource.kt`): because a BT session only ever connects to the one saved device,
+attribution is by the BT link plus an `EXTERNAL_BT` fix rather than a TCP host/port target, so a live BT
+session is attributed as External/Bluetooth and not "transitioning". This was the one UX item the
+2026-12-06 backend pass left open.
+
+## On-device verification on the keyed build (2026-12-06)
+
+The full P0 build (with the real Maps key) was installed on the SM-X940 and exercised by the operator;
+confirmations below are from the operator plus read-only logcat/screenshot (no coordinates recorded here).
+
+- **Home map renders.** Real Google tiles load on the Home card (`MAP_LOADED map=home`, no placeholder
+  auth timeout). An earlier blank map was traced to a key-less debug build (placeholder API key), not a
+  code defect — the signing SHA-1 already matches the Maps key's restriction, and the keyed build
+  renders.
+- **Live Bluetooth attribution.** A live BT fix is attributed as `EXTERNAL_BT` on Home
+  (`Home map first fix applied provider=EXTERNAL_BT status=FLOAT`, hAcc ~1.5 cm, 30 sats); the toolbar
+  and Field Status show a live external RS4 Pro at RTK Float (sats, HDOP, NMEA rate, published-fix rate),
+  not "Connecting…". Confirms §4/§22 end-to-end on real hardware.
+- **Unconfirmed-model surfacing.** With an unconfirmed BT model, Coordinate Settings shows the height as
+  *receiver (model unknown)* — the §5 default-offset path. **Still operator-pending:** the explicit
+  capture → Save → "receiver model not confirmed" acknowledgment dialog, the power-cycle / out-of-range
+  UI reconnection, outdoor sustained RTK FIX + tilt, and the surveying-accuracy control-point check.
 
 ## On-device operator acceptance checklist (Part VII — operator, not driven blindly over adb)
 
@@ -258,10 +314,18 @@ Run on the Samsung SM-X940 with a paired Emlid Reach (RS2 and/or RS4 Pro), app i
   misleading "earlier report"/Default. Captures stay allowed (warn-and-remember, not block). This closes
   the RS2+-over-BT-gets-RS4's-95 mm-offset hole. The only remaining inherent BT limitation is live
   battery/corrections status, which genuinely need the Emlid HTTP IP channel a BT-only receiver lacks.
-- Remaining engineering (not merge-blocking correctness, but spec-requested): the unified receiver
-  picker with a transport segmented control (§12–§28) is now built and on-device verified (2026-12-06,
-  SM-X940); the one open UX item is the BT live-source attribution in `LiveSourceRules` (§22), tracked
-  for the next increment.
+- The 2026-12-06 measurement-integrity pass (independent-review follow-ups) tightened capture integrity
+  for Bluetooth: attribution is per selected receiver + session (§4, fenced `liveSource`), an unconfirmed
+  BT model never inherits another device's antenna profile and falls back to the default offset with an
+  explicit acknowledgment (§5), and an averaged capture binds to a single transport — no TCP↔BT mixing
+  (§6), plus the seven independent-review follow-ups. The unified receiver picker (§12–§28) is built and
+  on-device verified (2026-12-06), and the BT live-source attribution (§22) is now resolved
+  (`LiveSource.resolve` has a dedicated `EXTERNAL_BT` branch). No spec-requested UX item remains open.
+- On-device on the keyed P0 build (2026-12-06, SM-X940): the Home map renders with the real Maps key
+  (`MAP_LOADED`), and a live Bluetooth fix is attributed as `EXTERNAL_BT` on Home with a live external
+  RS4 Pro toolbar/Field Status at RTK Float. Still operator-pending: the explicit §5 capture→Save
+  acknowledgment dialog, UI reconnection after power-cycle/out-of-range, and outdoor sustained RTK FIX +
+  tilt + the surveying-accuracy control-point check.
 - Merge is gated only on the on-device operator acceptance checklist (and, for a cm-level accuracy
   claim, the outdoor control-point check). These need the physical receivers + tablet and an operator;
   they were not driven blindly over adb.
