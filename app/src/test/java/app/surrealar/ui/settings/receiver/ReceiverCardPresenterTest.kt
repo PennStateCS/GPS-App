@@ -48,6 +48,105 @@ class ReceiverCardPresenterTest {
         assertNull(present(connected(), fix(Provider.INTERNAL)).fix)
     }
 
+    /**
+     * A saved Bluetooth receiver (no TCP target). [active] = EXTERNAL_BT is the active provider; [btLink] = the real
+     * Bluetooth adapter link state (forced DISCONNECTED when not active, as the BT adapter stops then).
+     */
+    private fun bluetooth(active: Boolean = true, btLink: ConnectionState = ConnectionState.CONNECTED) =
+        app.surrealar.receiver.selection.ReceiverSelectionState(
+            selectedSource = LocationSourceType.EXTERNAL,
+            connType = app.surrealar.domain.model.ExternalConnectionType.BT,
+            savedBtAddress = "AA:BB:CC:DD:EE:FF", savedBtName = "Reach RS2+",
+            activeProvider = if (active) ProviderChoice.EXTERNAL_BT else ProviderChoice.INTERNAL,
+            btLink = if (active) btLink else ConnectionState.DISCONNECTED,
+        )
+
+    @Test fun `a connected Bluetooth receiver shows its name, a BT fix and no TCP target or attempt line`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTED), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        assertTrue(m.external)
+        assertEquals("Reach RS2+", m.receiverName)
+        assertNull("Bluetooth has no host:port", m.target)
+        assertEquals(CardConnection.Connected, m.connection)
+        assertTrue(m.streaming)
+        assertEquals(CardFix.FIX, m.fix)
+        assertNull("no probe attempt line for Bluetooth", m.attemptLine)
+        assertNull("no HTTP identity mismatch for Bluetooth", m.mismatch)
+    }
+
+    @Test fun `a saved Bluetooth receiver that is not active shows Selected and offers retry`() {
+        val m = present(bluetooth(active = false))
+        assertEquals(CardConnection.Selected, m.connection)
+        assertFalse(m.streaming)
+        assertNull(m.fix)
+        assertTrue("retry offered when not connected", m.canRetry)
+    }
+
+    @Test fun `an active Bluetooth receiver whose link is not yet connected shows Connecting`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTING), f = null)
+        assertEquals(CardConnection.Connecting, m.connection)
+        assertFalse(m.streaming)
+    }
+
+    @Test fun `an active Bluetooth receiver with a live link but no fix yet shows Connected, not streaming`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTED), f = null)
+        assertEquals(CardConnection.Connected, m.connection)
+        assertFalse("link up but no position yet is not streaming", m.streaming)
+        assertNull(m.fix)
+    }
+
+    @Test fun `an active Bluetooth receiver whose link dropped to reconnecting shows Reconnecting, never a misleading Connected`() {
+        // §15/§2: a BT fix may still be momentarily present, but the real link is down — the card must not read
+        // Connected or stream. The automatic reconnect is shown as its own Reconnecting state (not a first-connect
+        // "Connecting"), matching the TCP path so the card and details chips read the same for either transport.
+        val m = present(bluetooth(active = true, btLink = ConnectionState.RECONNECTING), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        assertEquals(CardConnection.Reconnecting, m.connection)
+        assertFalse(m.streaming)
+    }
+
+    @Test fun `an active Bluetooth receiver still making its first connection shows Connecting`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTING), f = null)
+        assertEquals(CardConnection.Connecting, m.connection)
+        assertFalse(m.streaming)
+    }
+
+    @Test fun `an active Bluetooth link that is down or errored shows Unavailable and offers retry, never Connecting`() {
+        // §2: consistent with the picker row status and the TCP card path — a down/errored active link is Unavailable,
+        // not a misleading "Connecting". (The reconnect adapter normally shows RECONNECTING; ERROR/DISCONNECTED are the
+        // down states.)
+        for (down in listOf(ConnectionState.ERROR, ConnectionState.DISCONNECTED, ConnectionState.CANCELLED)) {
+            val m = present(bluetooth(active = true, btLink = down), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+            assertEquals("btLink=$down", CardConnection.Unavailable, m.connection)
+            assertFalse("btLink=$down", m.streaming)
+            assertNull("no live fix while unavailable (btLink=$down)", m.fix)
+            assertTrue("retry offered while unavailable (btLink=$down)", m.canRetry)
+        }
+    }
+
+    @Test fun `a Bluetooth receiver with no confirmed model is unconfirmed and its model origin is unknown`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTED), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        assertTrue("BT can't self-identify; the model is not confirmed for this device", m.btModelUnconfirmed)
+        assertEquals("the assumed profile is never presented as known", ValueOrigin.UNKNOWN, m.modelOrigin)
+        assertEquals("the assumed profile label is still shown", "Emlid Reach RS2+", m.modelLabel)
+    }
+
+    @Test fun `a Bluetooth receiver whose model was confirmed for this device is not unconfirmed`() {
+        val s = bluetooth().copy(btDeviceProfiles = mapOf("aa:bb:cc:dd:ee:ff" to ExternalReceiverProfile.REACH_RS2_PLUS.prefKey))
+        val m = present(s, fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        assertFalse(m.btModelUnconfirmed)
+        assertEquals("the user confirmed this model for this device", ValueOrigin.SET_BY_USER, m.modelOrigin)
+    }
+
+    @Test fun `a per-device model recorded for a different profile than the active one is still unconfirmed`() {
+        val s = bluetooth().copy(profile = ExternalReceiverProfile.REACH_RS4,
+            btDeviceProfiles = mapOf("aa:bb:cc:dd:ee:ff" to ExternalReceiverProfile.REACH_RS2_PLUS.prefKey))
+        assertTrue(present(s).btModelUnconfirmed)
+    }
+
+    @Test fun `TCP and tablet never show the Bluetooth model-unconfirmed warning`() {
+        assertFalse(present(connected()).btModelUnconfirmed)
+        assertFalse(present(ReceiverUiFixtures.internal).btModelUnconfirmed)
+    }
+
     /** The saved receiver selected but not streaming (Retry / automatic reconnect / first connect). */
     private fun savedNotStreaming() = connected().copy(activeProvider = ProviderChoice.INTERNAL, link = ConnectionState.DISCONNECTED)
 

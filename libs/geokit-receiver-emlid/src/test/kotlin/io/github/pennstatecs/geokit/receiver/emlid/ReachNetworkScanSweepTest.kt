@@ -3,6 +3,9 @@ package io.github.pennstatecs.geokit.receiver.emlid
 import io.github.pennstatecs.geokit.gnss.link.LinkLog
 import io.github.pennstatecs.geokit.gnss.link.LinkLogLevel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -99,6 +102,96 @@ class ReachNetworkScanSweepTest {
         }
         rawServer("HTTP/1.0 200 OK\r\n\r\nmodel: RS2+\r\n").use {
             assertTrue(scan.validateHttpService("127.0.0.1", it.localPort))
+        }
+    }
+
+    /** Accepts a connection and holds it open without ever responding (for the stall / timeout path). */
+    private fun silentServer(holdMs: Long = 3_000): ServerSocket {
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    c.getInputStream().read()  // consume a byte of the request, then stall
+                    Thread.sleep(holdMs)
+                }
+            }
+        }
+        return server
+    }
+
+    /** Accepts, reads the request, then dribbles non-indicator bytes slowly, keeping the socket open. */
+    private fun dribbleServer(byteGapMs: Long = 80, forMs: Long = 3_000): ServerSocket {
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    c.getInputStream().bufferedReader().readLine()
+                    val out = c.getOutputStream()
+                    val deadline = System.currentTimeMillis() + forMs
+                    while (System.currentTimeMillis() < deadline) {
+                        out.write('x'.code)   // no indicator, ever
+                        out.flush()
+                        Thread.sleep(byteGapMs)
+                    }
+                }
+            }
+        }
+        return server
+    }
+
+    /** Writes the response in small fragments with a gap, so an indicator straddles reads. */
+    private fun fragmentServer(parts: List<String>, gapMs: Long = 25): ServerSocket {
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    c.getInputStream().bufferedReader().readLine()
+                    val out = c.getOutputStream()
+                    for (p in parts) {
+                        out.write(p.toByteArray()); out.flush(); Thread.sleep(gapMs)
+                    }
+                }
+            }
+        }
+        return server
+    }
+
+    @Test fun validate_silentServer_returnsFalseBoundedByTimeout() = runBlocking {
+        silentServer().use { server ->
+            val scan = ReachNetworkScan(log = Lines())
+            val t0 = System.nanoTime()
+            val result = withContext(Dispatchers.IO) { scan.validateHttpService("127.0.0.1", server.localPort) }
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            assertFalse("a silent server is not a Reach", result)
+            assertTrue("bounded by the read timeout, took $ms ms", ms < 2_000)
+        }
+    }
+
+    @Test fun validate_cancellation_closesSocketAndReturnsPromptly() = runBlocking {
+        dribbleServer().use { server ->
+            val scan = ReachNetworkScan(log = Lines())
+            val job = launch(Dispatchers.IO) { scan.validateHttpService("127.0.0.1", server.localPort) }
+            delay(120)  // let it connect and begin reading the dribble (would run to the ~600ms deadline)
+            val t0 = System.nanoTime()
+            job.cancelAndJoin()
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            // With close-on-cancel the blocking read unblocks at once; without it the read would run
+            // until the read-phase deadline. A bound well under that proves the socket was closed.
+            assertTrue("cancel+join took $ms ms (should beat the read-phase deadline)", ms < 400)
+        }
+    }
+
+    @Test fun validate_longSingleLineBody_overSocket() = runBlocking {
+        val body = "a".repeat(3000) + "Reach Panel" + "b".repeat(3000)
+        rawServer("HTTP/1.0 200 OK\r\n\r\n$body").use {
+            assertTrue(ReachNetworkScan(log = Lines()).validateHttpService("127.0.0.1", it.localPort))
+        }
+    }
+
+    @Test fun validate_slowFragmentedIndicatorAcrossReads_withinBudget() = runBlocking {
+        // "Reach" is split across three fragments arriving 25 ms apart, well within the read budget.
+        fragmentServer(listOf("HTTP/1.0 200 OK\r\n\r\n....Rea", "c", "h....")).use {
+            assertTrue(ReachNetworkScan(log = Lines()).validateHttpService("127.0.0.1", it.localPort))
         }
     }
 

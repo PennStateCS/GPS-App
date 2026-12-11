@@ -18,7 +18,7 @@ import kotlin.concurrent.thread
  */
 class TcpNmeaSourceDeadLinkTest {
 
-    private val gga = "\$GNGGA,172424.80,4118.4448800,N,07601.0300517,W,4,22,0.8,395.539,M,-33.145,M,1.0,0001"
+    private val gga = "\$GNGGA,172424.80,4118.4448800,N,07601.0300517,W,4,22,0.8,395.539,M,-33.145,M,1.0,0001*68"
 
     /** Accepts one client and runs [script] on it; the client socket is never closed by the server. */
     private fun server(script: (Socket) -> Unit): ServerSocket {

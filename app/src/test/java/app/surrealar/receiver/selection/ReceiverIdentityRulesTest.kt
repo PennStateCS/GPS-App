@@ -108,4 +108,29 @@ class ReceiverIdentityRulesTest {
         val fresh = ProfileOrigin.resolve(null, profileStored = false)
         assertEquals(Decision.AutoApply(REACH_RS4), ReceiverIdentityRules.decide(rs4, REACH_RS2_PLUS, fresh, false))
     }
+
+    // ── recentProfileKey (stored metadata; never pushed onto the live profile) ──
+
+    @Test fun `a verified model corrects a stale stored profile key`() {
+        // A reused endpoint: the recent entry was stored as an RS2+ (0.134 m), but the unit now at this host:port
+        // verifiably reports RS4 Pro (0.095 m). The stored key follows the verified model, not the stale entry.
+        val rs4pro = ReceiverIdentityRules.identify(info("Reach RS4 Pro"), host, true)
+        assertEquals(REACH_RS4_PRO.prefKey,
+            ReceiverIdentityRules.recentProfileKey(rs4pro, existingKey = REACH_RS2_PLUS.prefKey, activeKey = REACH_RS2_PLUS.prefKey))
+    }
+
+    @Test fun `an unverified or indistinguishable model keeps the connected-with key`() {
+        val rs2 = ReceiverIdentityRules.identify(info("Reach RS2"), host, true) // can't be told from an RS2+
+        assertEquals("existing entry key kept when the model can't be verified",
+            REACH_RS2_PLUS.prefKey,
+            ReceiverIdentityRules.recentProfileKey(rs2, existingKey = REACH_RS2_PLUS.prefKey, activeKey = REACH_RS4.prefKey))
+        assertEquals("no existing entry: the active profile key is used",
+            REACH_RS4.prefKey,
+            ReceiverIdentityRules.recentProfileKey(rs2, existingKey = null, activeKey = REACH_RS4.prefKey))
+    }
+
+    @Test fun `no identity keeps the connected-with key`() {
+        assertEquals(REACH_RS4.prefKey, ReceiverIdentityRules.recentProfileKey(null, null, REACH_RS4.prefKey))
+        assertEquals(REACH_RS2_PLUS.prefKey, ReceiverIdentityRules.recentProfileKey(null, REACH_RS2_PLUS.prefKey, REACH_RS4.prefKey))
+    }
 }

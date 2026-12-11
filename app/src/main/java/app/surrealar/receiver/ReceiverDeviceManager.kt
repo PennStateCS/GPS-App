@@ -133,16 +133,34 @@ class ReceiverDeviceManager(
         val vendor = t.profile.vendor
         if (vendor != currentVendor) switchTo(vendor)
         when {
-            t.host == null -> if (currentHost != null) { current.stop(); currentHost = null }
-            t.host != currentHost -> { current.stop(); current.start(t.host); currentHost = t.host }
-            restartRequested -> { current.stop(); current.start(t.host) }
+            t.host == null -> if (currentHost != null) { guardDevice("stop") { current.stop() }; currentHost = null }
+            t.host != currentHost -> { guardDevice("stop") { current.stop() }; guardDevice("start") { current.start(t.host) }; currentHost = t.host }
+            restartRequested -> { guardDevice("stop") { current.stop() }; guardDevice("start") { current.start(t.host) } }
+        }
+    }
+
+    /**
+     * Runs a device lifecycle call so a management-side failure (e.g. an HTTP device throwing on start/stop)
+     * is logged and swallowed, never cancelling this collector and never reaching the NMEA position stream
+     * (which lives in a separate scope). Coroutine cancellation still propagates.
+     */
+    private inline fun guardDevice(op: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Throwable) {
+            app.surrealar.util.DiagnosticsLogger.w(
+                app.surrealar.util.diagnostics.DiagTags.RECEIVER,
+                "Receiver management device $op failed (position stream unaffected): ${e.javaClass.simpleName}", e,
+            )
         }
     }
 
     /** Stops the running device and makes the one for [vendor] (or none) active, not yet started. */
     private fun switchTo(vendor: ReceiverVendor?) {
         if (vendor == currentVendor && vendor != null) return
-        current.stop()
+        guardDevice("stop") { current.stop() }
         currentHost = null
         current = vendor?.let(deviceFor) ?: GenericNmeaDevice
         currentVendor = vendor

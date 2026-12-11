@@ -130,6 +130,7 @@
     <!-- Unconfirmed position reference: acknowledgment dialog buttons. -->
     <string name="capture_reference_save_unconfirmed">Save as unconfirmed</string>
     <string name="capture_reference_open_settings">Open receiver settings</string>
+    <string name="capture_model_save_default">Save with default offset</string>
     <!-- Capture save refused: the antenna/pole height setting could not be read (never save with 0 m). -->
     <string name="capture_antenna_offset_unavailable">Can\'t save: the antenna height setting couldn\'t be read. Try again.</string>
 
@@ -351,6 +352,8 @@
     <string name="receiver_mismatch">Receiver reports %1$s; profile is %2$s.</string>
     <string name="receiver_mismatch_use">Use %1$s</string>
     <string name="receiver_mismatch_keep">Keep</string>
+    <string name="receiver_bt_model_unconfirmed">Confirm this Bluetooth receiver\'s model so its antenna height is applied correctly.</string>
+    <string name="receiver_bt_model_set">Set model</string>
     <string name="receiver_change">Change receiver</string>
     <string name="receiver_details">Receiver details</string>
     <string name="receiver_retry">Retry</string>
@@ -384,6 +387,28 @@
     <string name="picker_forget_cd">Forget %1$s</string>
     <string name="picker_manual">Connect manually…</string>
     <string name="picker_manual_subtitle">Enter the receiver\'s IP address and NMEA port</string>
+
+    <!-- External receiver: the transport segmented control (TCP and Bluetooth, equal prominence). -->
+    <string name="picker_section_external">External receiver</string>
+    <string name="picker_transport_group_cd">External receiver connection</string>
+    <string name="picker_transport_tcp">Wi‑Fi / TCP</string>
+    <string name="picker_transport_bluetooth">Bluetooth</string>
+    <string name="picker_transport_connected_cd">%1$s, connected</string>
+
+    <!-- Bluetooth paired-receiver section of the receiver picker (BluetoothPickerSection) -->
+    <string name="bt_select_hint">Choose your paired receiver.</string>
+    <string name="bt_no_receiver_hint">No paired device looks like a GNSS receiver. Pick yours below, or pair it first in Android Settings.</string>
+    <string name="bt_none_paired">No paired Bluetooth devices. Pair your receiver in Android Settings first, then come back here.</string>
+    <string name="bt_no_adapter">This device has no Bluetooth.</string>
+    <string name="bt_disabled">Bluetooth is off. Turn it on to see your paired receivers.</string>
+    <string name="bt_permission_needed">Bluetooth permission is needed to list and connect to paired receivers.</string>
+    <string name="bt_grant_permission">Grant permission</string>
+    <string name="bt_open_app_settings">Open app settings</string>
+    <string name="bt_open_settings">Bluetooth settings</string>
+    <string name="bt_show_all_paired">Show all paired devices</string>
+    <string name="bt_show_receivers_only">Show receivers only</string>
+    <string name="bt_pair_another">Pair another receiver</string>
+    <string name="bt_paired">Paired</string>
     <string name="picker_status_in_use">In use</string>
     <string name="picker_status_connected">Connected</string>
     <string name="picker_status_connecting">Connecting…</string>

@@ -185,8 +185,9 @@ class ReceiverSettingsLifecycleTest {
     private fun stateChip(v: View) = v.findViewById<TextView>(R.id.chip_receiver_state).text.toString()
 
     private fun assertSingleCollectors() {
+        // One capabilities collector == one card combine (it collects state, liveSource, sky, battery and capabilities
+        // together, so a leak would show up as >1 here). liveSource is a read-only StateFlow with no subscriptionCount.
         assertEquals("capabilities collectors", 1, capabilities.subscriptionCount.value)
-        assertEquals("fix collectors", 1, currentFix.subscriptionCount.value)
     }
 
     @Test fun `leaving Receiver while its stored settings load is pending leaves the old view alone and starts nothing`() {
@@ -292,7 +293,6 @@ class ReceiverSettingsLifecycleTest {
         val c = controller(settings(storedHost = flowOf("127.0.0.1"), storedPort = deadPort))
         repeat(15) { leave(c, visit(c)) }
         assertEquals("nothing collects while Receiver is hidden", 0, capabilities.subscriptionCount.value)
-        assertEquals(0, currentFix.subscriptionCount.value)
 
         visit(c)
 

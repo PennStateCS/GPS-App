@@ -43,7 +43,8 @@ class LiveSourceRulesTest {
         name: String? = "Base",
         attempt: ConnectionAttempt = ConnectionAttempt.Idle,
         identity: ReceiverIdentity? = identity(),
-    ) = LiveSourceRules.Input(provider, fix, fenced, link, endpoint, true, active, selected, saved, name, attempt, identity)
+        btName: String? = null,
+    ) = LiveSourceRules.Input(provider, fix, fenced, link, endpoint, true, active, selected, saved, name, attempt, identity, btName)
 
     @Test fun `an external fix from the connected saved receiver carries its identity`() {
         val i = input()
@@ -134,6 +135,29 @@ class LiveSourceRulesTest {
         val stray = LiveSourceRules.derive(input(provider = ProviderChoice.INTERNAL, fix = fix(Provider.EXTERNAL_TCP),
             selected = LocationSourceType.INTERNAL))
         assertEquals("an external fix while device GNSS is active is not attributed", LiveSourceKind.NONE, stray.kind)
+    }
+
+    @Test fun `a Bluetooth external fix from the connected saved receiver is the live source`() {
+        // Regression: EXTERNAL_BT must be attributed as an active external source so a live BT fix is the live
+        // source (toolbar shows it), NOT stuck on "Connecting". Bluetooth has no host:port, so BT inputs carry
+        // null targets/endpoint/identity; attribution is by the BT link + an EXTERNAL_BT fix alone. The external
+        // target is null (no TCP endpoint) and the paired device's saved name is carried instead.
+        val i = input(provider = ProviderChoice.EXTERNAL_BT, fix = fix(Provider.EXTERNAL_BT),
+            endpoint = null, active = null, saved = null, name = null, identity = null, btName = "Reach")
+        val s = LiveSourceRules.derive(i)
+        assertEquals(LiveSourceKind.EXTERNAL, s.kind)
+        assertSame(i.fix, s.fix)
+        assertEquals(LiveExternalSource(null, "Reach", null), s.external)
+        assertNull("a live Bluetooth receiver is never a transition", s.transition)
+    }
+
+    @Test fun `Bluetooth active but not connected yet is a connecting state, not ExternalNotActive`() {
+        val s = LiveSourceRules.derive(input(provider = ProviderChoice.EXTERNAL_BT, fix = null,
+            endpoint = null, active = null, saved = null, name = null, identity = null,
+            link = ConnectionState.CONNECTING, btName = "Reach"))
+        assertEquals(LiveSourceKind.NONE, s.kind)
+        // No TCP target over Bluetooth, so the connecting transition carries null (not a spurious host:port).
+        assertEquals(SourceTransition.Connecting(null), s.transition)
     }
 
     @Test fun `replay is its own kind and shows the saved External selection as not active`() {

@@ -698,7 +698,8 @@ class MainActivity : AppCompatActivity(), app.surrealar.ui.toolbar.report.GnssSt
                 sourceSettings.activeProvider.collect { provider ->
                     if (previousProvider != null && previousProvider != provider) {
                         val isExternalLive =
-                            provider == app.surrealar.gnss.source.SourceSettings.ProviderChoice.EXTERNAL_TCP
+                            provider == app.surrealar.gnss.source.SourceSettings.ProviderChoice.EXTERNAL_TCP ||
+                                provider == app.surrealar.gnss.source.SourceSettings.ProviderChoice.EXTERNAL_BT
                         // The switch itself is logged once by GnssFeedTracker ("Source A → B"); this is detail.
                         val from = previousProvider
                         DiagnosticsLogger.d(DiagTags.GNSS) { "Toolbar reset: provider $from → $provider" }

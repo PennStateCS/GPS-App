@@ -37,6 +37,11 @@ object ReceiverModule {
         settings: ExternalReceiverSettingsRepository,
     ): ReceiverDeviceManager {
         return ReceiverDeviceManager(
+            // Only the TCP transport exposes an IP endpoint for HTTP/Socket.IO management. A Bluetooth position
+            // stream does not imply IP reachability (gnss-transport-architecture.md §6), so a BT session runs no
+            // management device — associating the saved TCP host with a Bluetooth receiver would poll an arbitrary
+            // (possibly unrelated) endpoint and surface the wrong battery/model/corrections. BT receiver identity
+            // stays governed by the receiver-reported rules, never an HTTP /info probe.
             externalSourceActive = sourceSettings.activeProvider.map { it == SourceSettings.ProviderChoice.EXTERNAL_TCP },
             profile = settings.externalReceiverProfile,
             host = settings.externalTcpHost,
@@ -65,6 +70,7 @@ object ReceiverModule {
         coordinator: app.surrealar.gnss.source.GnssSourceCoordinator,
         sourceSettings: SourceSettings,
         externalAdapter: app.surrealar.gnss.external.ExternalAdapter,
+        @ExternalBtAdapter externalBtAdapter: app.surrealar.gnss.external.ExternalAdapter,
         receiverDevices: ReceiverDeviceManager,
         captureTracker: app.surrealar.ui.capture.ActiveCaptureTracker,
         discovery: EmlidDiscovery,
@@ -77,6 +83,7 @@ object ReceiverModule {
             scope = appScope,
             activeProvider = sourceSettings.activeProvider,
             externalLink = externalAdapter.connectionState,
+            externalBtLink = externalBtAdapter.connectionState,
             deviceInfo = receiverDevices.deviceInfo,
             captureActive = captureTracker.active,
             discovery = discovery,

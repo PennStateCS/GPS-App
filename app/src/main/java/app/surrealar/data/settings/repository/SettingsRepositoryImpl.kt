@@ -38,6 +38,8 @@ class SettingsRepositoryImpl(private val local: SettingsLocalDataSource) : Setti
     override val externalTcpHost = local.externalTcpHost
     override val externalTcpPort = local.externalTcpPort
     override val externalTcpName = local.externalTcpName
+    override val externalBtAddress = local.externalBtAddress
+    override val externalBtName = local.externalBtName
     override val externalReceiverProfile =
         local.externalReceiverProfileRaw.map { app.surrealar.settings.model.ExternalReceiverProfile.fromPrefKey(it) }
 
@@ -86,6 +88,16 @@ class SettingsRepositoryImpl(private val local: SettingsLocalDataSource) : Setti
 
     override suspend fun setExternalRecentReceivers(list: List<app.surrealar.settings.model.RecentReceiver>) {
         local.setExternalRecentReceivers(app.surrealar.settings.model.RecentReceiversCodec.encode(list))
+    }
+
+    override val externalBtProfiles: Flow<Map<String, String>> =
+        local.externalBtProfilesRaw.map { app.surrealar.settings.model.BtReceiverProfilesCodec.decode(it) }
+
+    override suspend fun setExternalBtProfile(address: String, profileKey: String) {
+        val current = app.surrealar.settings.model.BtReceiverProfilesCodec.decode(
+            local.externalBtProfilesRaw.first())
+        local.setExternalBtProfiles(app.surrealar.settings.model.BtReceiverProfilesCodec.encode(
+            app.surrealar.settings.model.BtReceiverProfilesCodec.with(current, address, profileKey)))
     }
 
     override suspend fun setExternalReceiverSettings(settings: app.surrealar.settings.model.ExternalReceiverSettings) {
@@ -153,6 +165,25 @@ class SettingsRepositoryImpl(private val local: SettingsLocalDataSource) : Setti
 
     override suspend fun clearExternalTcp() {
         local.clearExternalTcp()
+    }
+
+    /**
+     * Saves the Bluetooth receiver and sets the connection type to [ExternalConnectionType.BT] in one
+     * transaction. Existing TCP keys are untouched, so a saved TCP receiver is preserved.
+     */
+    override suspend fun setExternalBt(address: String, name: String) {
+        local.editAll { prefs ->
+            prefs[K.EXTERNAL_CONN_TYPE] = ExternalConnectionType.BT.prefKey
+            prefs[K.EXTERNAL_BT_ADDRESS] = address
+            if (name.isNotBlank()) prefs[K.EXTERNAL_BT_NAME] = name
+        }
+    }
+
+    override suspend fun clearExternalBt() {
+        local.editAll { prefs ->
+            prefs.remove(K.EXTERNAL_BT_ADDRESS)
+            prefs.remove(K.EXTERNAL_BT_NAME)
+        }
     }
 
     /** One transaction (see [SettingsRepository.saveInternalSource]): a failed write changes nothing. */

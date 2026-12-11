@@ -73,6 +73,27 @@ interface ExternalReceiverSettingsRepository {
     suspend fun setExternalConnType(v: ExternalConnectionType)
     suspend fun setExternalTcp(host: String, port: Int, name: String = "")
     suspend fun clearExternalTcp()
+
+    /**
+     * Bluetooth RFCOMM/SPP transport: the paired receiver's address (MAC) and a friendly name.
+     * Defaults keep test fakes and older implementations compiling (no device, no-op setter); the
+     * real implementation persists them and sets the connection type to [ExternalConnectionType.BT].
+     */
+    val externalBtAddress: Flow<String?>
+        get() = kotlinx.coroutines.flow.flowOf(null)
+    val externalBtName: Flow<String?>
+        get() = kotlinx.coroutines.flow.flowOf(null)
+    suspend fun setExternalBt(address: String, name: String = "") {}
+    suspend fun clearExternalBt() {}
+
+    /**
+     * The receiver model the user confirmed for each paired Bluetooth device, by address (MAC) → profile key. A
+     * Bluetooth receiver can't self-identify, so its model (and antenna phase-centre offset) is remembered per device
+     * and restored on reconnect rather than inheriting whatever profile another receiver left active. Default: none.
+     */
+    val externalBtProfiles: Flow<Map<String, String>>
+        get() = kotlinx.coroutines.flow.flowOf(emptyMap())
+    suspend fun setExternalBtProfile(address: String, profileKey: String) {}
 }
 
 /** GNSS capture/averaging acceptance policy. */

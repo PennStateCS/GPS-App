@@ -74,12 +74,19 @@ class CaptureViewModelTest {
         receiver: GnssReceiverSettings = GnssReceiverSettings(poleHeightM = 1.8, internalAntennaHeightM = 0.5),
         profile: app.surrealar.settings.model.ExternalReceiverProfile? =
             app.surrealar.settings.model.ExternalReceiverProfile.REACH_RS2_PLUS,
+        btAddress: String? = null,
+        btProfiles: Map<String, String> = emptyMap(),
     ): SettingsRepository = Mockito.mock(SettingsRepository::class.java).also {
         if (profile != null) Mockito.`when`(it.externalReceiverProfile).thenReturn(flowOf(profile))
         Mockito.`when`(it.locationSource).thenReturn(flowOf(source))
         Mockito.`when`(it.externalTcpName).thenReturn(flowOf(tcpName))
         Mockito.`when`(it.externalTcpHost).thenReturn(flowOf(tcpHost))
         Mockito.`when`(it.gnssReceiverSettings).thenReturn(flowOf(receiver))
+        Mockito.`when`(it.externalBtAddress).thenReturn(flowOf(btAddress))
+        Mockito.`when`(it.externalBtProfiles).thenReturn(flowOf(btProfiles))
+        Mockito.`when`(it.externalConnType).thenReturn(flowOf(
+            if (btAddress != null) app.surrealar.domain.model.ExternalConnectionType.BT
+            else app.surrealar.domain.model.ExternalConnectionType.TCP))
     }
 
     private fun vm(
@@ -240,10 +247,34 @@ class CaptureViewModelTest {
         assertEquals("Corner", c.name)
         assertEquals("note", c.note)
         assertEquals("external_gnss", c.captureMethod)
+        // TCP transport → TCP provenance.
+        assertEquals(app.surrealar.data.local.db.DbConstants.PROVIDER_EXTERNAL_TCP, c.provider)
         // sourceDevice is the active profile's label (not the user's device name / host).
         assertEquals("Emlid Reach RS2+", c.sourceDevice)
         assertEquals(98.066, c.altitude, 1e-9)   // 100.0 − (1.8 m pole + 0.134 m RS2+ phase-centre offset)
         assertEquals(2, c.averagedSamples)
+    }
+
+    @Test
+    fun save_externalBluetooth_recordsBluetoothProvenance() = runBlocking {
+        // The active transport when the capture starts is Bluetooth; the saved point must record
+        // EXTERNAL_BT provenance, not be mislabelled as TCP. A confirmed per-MAC model (RS2+) means no
+        // unconfirmed-model acknowledgment is required, so the save proceeds.
+        providerFlow.value = ProviderChoice.EXTERNAL_BT
+        val vm = vm(settings(source = LocationSourceType.EXTERNAL,
+            btAddress = "AA:BB:CC:DD:EE:FF",
+            btProfiles = mapOf("aa:bb:cc:dd:ee:ff" to app.surrealar.settings.model.ExternalReceiverProfile.REACH_RS2_PLUS.prefKey)))
+        vm.start(policy())
+        push(fix(provider = Provider.EXTERNAL_BT))
+        push(fix(provider = Provider.EXTERNAL_BT))
+        assertTrue("expected Complete, was ${vm.state.value}", vm.state.value is ObservationSession.State.Complete)
+        vm.save("BT corner", null, 0, "ic_pin")
+
+        val c = repo.store.single()
+        assertEquals("external_gnss", c.captureMethod)
+        assertEquals(app.surrealar.data.local.db.DbConstants.PROVIDER_EXTERNAL_BT, c.provider)
+        // The profile label still identifies the receiver (transport-independent).
+        assertEquals("Emlid Reach RS2+", c.sourceDevice)
     }
 
     @Test

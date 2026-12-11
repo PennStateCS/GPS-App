@@ -32,22 +32,23 @@ enum class LocationSourceType(val prefKey: String) {
 /**
  * Configured transport for an external GNSS receiver.
  *
- * **Only [TCP] has a working connection implementation** (`TcpNmeaSource`); it is the path used by
- * every Reach profile (RS2+/RS4/RS4 Pro). [BT], [USB], [RADIO] and [WIFI] are reserved for future
- * transports — no source adapter exists for them yet and the UI never offers them as active
- * options. They are kept as enum constants so older saved values (e.g. a legacy "bt") still parse
- * and so future migrations have stable tokens to target. Hence [DEFAULT] is [TCP].
+ * **[TCP] and [BT] have working connection implementations** — [TCP] via `TcpNmeaSource` (the path
+ * used by every Reach profile over Wi-Fi/Ethernet) and [BT] via `BluetoothRfcommNmeaSource`
+ * (Bluetooth Classic RFCOMM/SPP, paired-device only). [USB], [RADIO] and [WIFI] are reserved for
+ * future transports — no source adapter exists for them yet and the UI never offers them as active
+ * options. They are kept as enum constants so older saved values still parse and so future
+ * migrations have stable tokens to target. [DEFAULT] stays [TCP] (the first-offered transport).
  */
 enum class ExternalConnectionType(val prefKey: String) {
-    BT("bt"),          // Bluetooth connection — reserved, not implemented
-    TCP("tcp"),        // TCP/IP network connection — the only implemented transport
+    BT("bt"),          // Bluetooth Classic RFCOMM/SPP — implemented (BluetoothRfcommNmeaSource)
+    TCP("tcp"),        // TCP/IP network connection — implemented (TcpNmeaSource), the default
     USB("usb"),        // USB serial connection — reserved, not implemented
     RADIO("radio"),    // Radio (UHF/VHF) connection — reserved, not implemented
     WIFI("wifi");      // WiFi direct connection — reserved, not implemented
 
     companion object {
-        // TCP is the only implemented external transport, so it is the default for fresh installs
-        // and the fallback for unknown/missing stored values. Legacy "bt" still resolves to BT.
+        // TCP is the first-offered external transport, so it is the default for fresh installs and
+        // the fallback for unknown/missing stored values. Legacy "bt" still resolves to BT.
         val DEFAULT = TCP
 
         /** Resolves a persisted token (new prefKey or legacy enum name) to a value; unknown → [DEFAULT]. */

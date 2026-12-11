@@ -77,6 +77,8 @@ class ReceiverConnectionController(
     private val activeProvider: StateFlow<ProviderChoice> = MutableStateFlow(ProviderChoice.INTERNAL),
     /** ExternalAdapter.connectionState (null: not observed). */
     private val externalLink: StateFlow<ReconnectingNmeaAdapter.ConnectionState>? = null,
+    /** The Bluetooth ExternalAdapter.connectionState (null: not observed). The real BT link, for BT connection status. */
+    private val externalBtLink: StateFlow<ReconnectingNmeaAdapter.ConnectionState>? = null,
     /** ReceiverDeviceManager.deviceInfo: the only identification source. */
     private val deviceInfo: StateFlow<ReceiverDeviceInfo?> = MutableStateFlow(null),
     /** ActiveCaptureTracker.active. */
@@ -144,6 +146,10 @@ class ReceiverConnectionController(
         observe("externalTcpHost", { settings.externalTcpHost }) { v -> savedHost = v; publishTarget() }
         observe("externalTcpPort", { settings.externalTcpPort }) { v -> savedPort = v; publishTarget() }
         observe("externalTcpName", { settings.externalTcpName }) { v -> _state.update { it.copy(savedName = v?.takeIf { n -> n.isNotBlank() }) } }
+        observe("externalConnType", { settings.externalConnType }) { v -> _state.update { it.copy(connType = v) } }
+        observe("externalBtAddress", { settings.externalBtAddress }) { v -> _state.update { it.copy(savedBtAddress = v?.takeIf { a -> a.isNotBlank() }) } }
+        observe("externalBtName", { settings.externalBtName }) { v -> _state.update { it.copy(savedBtName = v?.takeIf { n -> n.isNotBlank() }) } }
+        observe("externalBtProfiles", { settings.externalBtProfiles }) { v -> _state.update { it.copy(btDeviceProfiles = v) } }
         observe("externalReceiverProfile", { settings.externalReceiverProfile }) { v -> _state.update { it.copy(profile = v) } }
         observe("externalReceiverProfileOrigin", { settings.externalReceiverProfileOrigin }) { v -> _state.update { it.copy(profileOrigin = v) } }
         observe("externalRecentReceivers", { settings.externalRecentReceivers }) { v -> _state.update { it.copy(recent = v) } }
@@ -155,6 +161,20 @@ class ReceiverConnectionController(
                 // The link (re)connected: the receiver at that address may be another unit (same hotspot IP).
                 if (v == ReconnectingNmeaAdapter.ConnectionState.CONNECTED && previous != null &&
                     previous != ReconnectingNmeaAdapter.ConnectionState.CONNECTED) fenceIdentity("link connected")
+            }
+        }
+        externalBtLink?.let { btLink ->
+            observe("externalBtLink", { btLink }) { v ->
+                val previous = _state.value.btLink
+                _state.update { it.copy(btLink = v) }
+                // The Bluetooth link (re)connected: the fix held right now came from before the drop. Fence it so a
+                // stale position from the previous connection is never presented as live during the reconnect window
+                // (the card and details sheet read this attributed fix). No device restart — Bluetooth cannot identify.
+                if (v == ReconnectingNmeaAdapter.ConnectionState.CONNECTED && previous != null &&
+                    previous != ReconnectingNmeaAdapter.ConnectionState.CONNECTED) {
+                    fencedFix = liveFix.value
+                    publishLiveSource()
+                }
             }
         }
         observe("captureActive", { captureActive }) { v -> _state.update { it.copy(captureActive = v) } }
@@ -187,11 +207,14 @@ class ReceiverConnectionController(
             synchronized(liveLock) {
                 val s = _state.value
                 val active = coordinator.activeExternalTarget?.let { ReceiverTarget(it.first.trim(), it.second) }
+                // The active transport's real link: the Bluetooth adapter while BT is active, otherwise TCP.
+                val activeLink = if (activeProvider.value == ProviderChoice.EXTERNAL_BT) externalBtLink?.value
+                    else externalLink?.value
                 _liveSource.value = LiveSourceRules.derive(LiveSourceRules.Input(
                     activeProvider = activeProvider.value,
                     fix = liveFix.value,
                     fencedFix = fencedFix,
-                    link = externalLink?.value,
+                    link = activeLink,
                     connectedEndpoint = connectedEndpoint,
                     endpointKnown = externalEndpoint != null,
                     activeExternalTarget = active,
@@ -200,6 +223,7 @@ class ReceiverConnectionController(
                     savedName = s.savedName,
                     attempt = s.attempt,
                     identity = s.identity,
+                    savedBtName = s.savedBtName,
                 ))
             }
         } catch (e: Exception) {
@@ -320,10 +344,12 @@ class ReceiverConnectionController(
      */
     suspend fun reconnectSaved(confirmCaptureStop: Boolean = false): ConnectStart {
         val source = read("locationSource") { settings.locationSource.first() }
+        if (source != LocationSourceType.EXTERNAL) return ConnectStart.NOTHING_SAVED
         val type = read("externalConnType") { settings.externalConnType.first() }
+        if (type == ExternalConnectionType.BT) return reconnectBluetoothSaved(confirmCaptureStop)
         val host = read("externalTcpHost") { settings.externalTcpHost.first() }
         val port = read("externalTcpPort") { settings.externalTcpPort.first() }
-        if (source != LocationSourceType.EXTERNAL || type != ExternalConnectionType.TCP || host.isNullOrBlank() || port == null) {
+        if (type != ExternalConnectionType.TCP || host.isNullOrBlank() || port == null) {
             return ConnectStart.NOTHING_SAVED
         }
         return start(ConnectRequest(host, port), confirmCaptureStop, forceReconnect = true)
@@ -561,6 +587,154 @@ class ReceiverConnectionController(
         }
     }
 
+    // ───────────────────────────── Bluetooth ─────────────────────────────
+
+    /** True when External Bluetooth is the active provider and streaming from [address] (case-insensitive). */
+    private fun isActiveBt(address: String): Boolean =
+        activeProvider.value == ProviderChoice.EXTERNAL_BT &&
+            coordinator.activeExternalBtAddress?.trim().equals(address, ignoreCase = true)
+
+    /**
+     * Connects a PAIRED (bonded) Bluetooth receiver: persists it ([SettingsRepository.setExternalBt], connection
+     * type Bluetooth, selected source External) and makes External Bluetooth the active provider. Unlike the TCP
+     * flow there is NO pre-connect probe — the Bluetooth RFCOMM adapter validates by connecting (it retries and
+     * reports its own connection state), so this keeps the flow simple and robust. A running capture is confirmed
+     * first ([ConnectStart.NEEDS_CAPTURE_CONFIRMATION]: call again with [confirmCaptureStop] = true). Returns at
+     * once; any running TCP test is superseded (it can never save or activate after this). [address] blank → INVALID.
+     */
+    fun connectBluetooth(address: String, name: String = "", confirmCaptureStop: Boolean = false): ConnectStart {
+        val addr = address.trim()
+        if (addr.isEmpty()) return ConnectStart.INVALID
+        val id: Int
+        synchronized(lock) {
+            if (captureActive.value && !confirmCaptureStop && !isActiveBt(addr)) return ConnectStart.NEEDS_CAPTURE_CONFIRMATION
+            id = beginExternalSwitch()
+            DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth receiver connect started attempt=$id")
+            job = scope.launch { commitBluetooth(id, addr, name.trim(), forceReconnect = false) }
+        }
+        return ConnectStart.STARTED
+    }
+
+    /**
+     * Reconnects the saved External Bluetooth receiver (re-activates it; if it is already the active target the
+     * adapter is told to reconnect). [ConnectStart.NOTHING_SAVED] when the saved source is not External Bluetooth or
+     * no address is saved. Called by [reconnectSaved] (Retry / automatic reconnect on opening Settings).
+     */
+    private suspend fun reconnectBluetoothSaved(confirmCaptureStop: Boolean): ConnectStart {
+        val address = read("externalBtAddress") { settings.externalBtAddress.first() }
+        if (address.isNullOrBlank()) return ConnectStart.NOTHING_SAVED
+        val name = read("externalBtName") { settings.externalBtName.first() }
+        val addr = address.trim()
+        val id: Int
+        synchronized(lock) {
+            if (captureActive.value && !confirmCaptureStop && !isActiveBt(addr)) return ConnectStart.NEEDS_CAPTURE_CONFIRMATION
+            id = beginExternalSwitch()
+            DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth receiver reconnect started attempt=$id")
+            job = scope.launch { commitBluetooth(id, addr, name?.trim().orEmpty(), forceReconnect = true) }
+        }
+        return ConnectStart.STARTED
+    }
+
+    /**
+     * Starts an External switch (Bluetooth): a new attempt id that supersedes any running TCP test and clears its
+     * attempt line. The device-GNSS guards ([lastActivationSeq]/[lastActivationExternal]) are set only when the switch
+     * actually activates, in [commitBluetooth] (item 6 parity). Must be called while holding [lock].
+     */
+    private fun beginExternalSwitch(): Int {
+        val id = ++attemptSeq
+        job?.cancel()
+        job = null
+        _state.update { it.copy(attempt = ConnectionAttempt.Idle) }
+        return id
+    }
+
+    /**
+     * Persists the Bluetooth receiver and activates it, unless superseded before it got here. One settings
+     * transaction order mirrors TCP: address/name → connection type Bluetooth → selected source External, then
+     * activate (and, for a reconnect of the already-active address, reconnect the adapter). Runs under [switchLock]
+     * and [NonCancellable] so a newer request cancelling this job never leaves a half-saved receiver.
+     */
+    private suspend fun commitBluetooth(id: Int, address: String, name: String, forceReconnect: Boolean) {
+        switchLock.withLock {
+            synchronized(lock) {
+                if (id != attemptSeq) {
+                    DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth connect ignored: superseded attempt=$id")
+                    return
+                }
+            }
+            withContext(NonCancellable) {
+                val saved = try {
+                    settings.setExternalBt(address, name)
+                    settings.setExternalConnType(ExternalConnectionType.BT)
+                    settings.setLocationSource(LocationSourceType.EXTERNAL)
+                    DiagnosticsLogger.i(DiagTags.GNSS, "External Bluetooth receiver settings saved attempt=$id")
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    DiagnosticsLogger.e(DiagTags.SETTINGS, "Settings save failed section=externalBt", e)
+                    _state.update { it.copy(selectionSaveError =
+                        "Couldn't save the Bluetooth receiver (${e.javaClass.simpleName}). Try selecting it again.") }
+                    false
+                }
+                if (saved) restoreBtProfile(address)
+                val activated = saved && synchronized(lock) {
+                    if (internalSeq > id) false
+                    else {
+                        val sameActive = isActiveBt(address)
+                        fenceIdentity("bluetooth receiver switched")
+                        coordinator.activateExternalBtProvider(address, reason = "settings-connect-bt #$id")
+                        if (forceReconnect && sameActive) coordinator.reconnectExternalBtProvider("reconnect saved bluetooth receiver #$id")
+                        lastActivationSeq = id
+                        lastActivationExternal = true
+                        _state.update { it.copy(selectionSaveError = null) }
+                        publishLiveSource()
+                        true
+                    }
+                }
+                if (saved && !activated) {
+                    DiagnosticsLogger.i(DiagTags.RECEIVER, "External Bluetooth not activated: device GNSS selected meanwhile attempt=$id")
+                }
+            }
+        }
+    }
+
+    /**
+     * Applies the receiver model for this Bluetooth device from [SettingsRepository.externalBtProfiles] (keyed by MAC),
+     * so its antenna phase-centre offset is right on reconnect. Bluetooth cannot self-identify, so the model is only ever
+     * a per-device user choice:
+     * - a device WITH a confirmed model gets exactly that profile (origin USER);
+     * - a device WITHOUT one is left [ReceiverSelectionState.btModelUnconfirmed] (derived from the per-MAC map, NOT from
+     *   the active profile), and the global profile is left UNTOUCHED. A capture over an unconfirmed device never trusts
+     *   the active profile: it forces the DEFAULT antenna offset and an explicit acknowledgment
+     *   (`CaptureViewModel.isUnconfirmedBtOccupation`), so the height is safe without a reset. Overwriting the shared
+     *   `externalReceiverProfile` here would silently clobber the profile a TCP receiver keeps (one global setting,
+     *   shared across transports) — the defect this no longer does.
+     * On a failed read of the stored map the active profile is left untouched (the capture-side acknowledgment gate is
+     * the backstop).
+     */
+    private suspend fun restoreBtProfile(address: String) {
+        try {
+            val map = read("externalBtProfiles") { settings.externalBtProfiles.first() } ?: return
+            // No confirmed model for this device: leave the global profile UNTOUCHED. The device is flagged unconfirmed
+            // from the per-MAC map (not the active profile), and a capture over it forces the DEFAULT antenna offset and
+            // an acknowledgment regardless of the active profile. Resetting the shared setting here would silently
+            // clobber the profile a TCP receiver keeps (one global setting, shared across transports).
+            val key = app.surrealar.settings.model.BtReceiverProfilesCodec.profileKeyFor(map, address) ?: return
+            val remembered = ExternalReceiverProfile.fromPrefKey(key)
+            val current = read("externalReceiverProfile") { settings.externalReceiverProfile.first() }
+            if (remembered != current) {
+                settings.setExternalReceiverProfile(remembered, ProfileOrigin.USER)
+                DiagnosticsLogger.i(DiagTags.RECEIVER,
+                    "Bluetooth receiver model restored for this device profile=${remembered.prefKey}")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DiagnosticsLogger.w(DiagTags.RECEIVER, "Bluetooth receiver model not restored", e)
+        }
+    }
+
     // ───────────────────────────── identity / profile ─────────────────────────────
 
     private fun reevaluateIdentity() {
@@ -647,9 +821,19 @@ class ReceiverConnectionController(
         }
     }
 
-    /** The user picked [profile] (selector / manual dialog): saved with origin USER. */
+    /**
+     * The user picked [profile] (selector / manual dialog): saved with origin USER. Over Bluetooth it is also
+     * remembered for the connected device (MAC) so it is restored on reconnect and the "model not confirmed" warning
+     * clears — Bluetooth receivers can't self-identify, so the model is a per-device user choice.
+     */
     suspend fun setProfileByUser(profile: ExternalReceiverProfile) {
-        switchLock.withLock { settings.setExternalReceiverProfile(profile, ProfileOrigin.USER) }
+        switchLock.withLock {
+            settings.setExternalReceiverProfile(profile, ProfileOrigin.USER)
+            val s = _state.value
+            if (s.connType == ExternalConnectionType.BT) {
+                s.savedBtAddress?.trim()?.takeIf { it.isNotEmpty() }?.let { settings.setExternalBtProfile(it, profile.prefKey) }
+            }
+        }
     }
 
     // ───────────────────────────── recent receivers ─────────────────────────────
@@ -667,7 +851,11 @@ class ReceiverConnectionController(
         }
     }
 
-    /** Adds what the receiver reported (model, serial, firmware, name) to its recent entry, when it changed. */
+    /**
+     * Adds what the receiver reported (model, serial, firmware, name) to its recent entry, when it changed. The stored
+     * profile key is corrected to the verified reported model ([ReceiverIdentityRules.recentProfileKey]) rather than
+     * inherited stale, so a reused endpoint can't keep a previous unit's antenna profile in its recent entry.
+     */
     private fun updateRecentIdentity(identity: ReceiverIdentity, s: ReceiverSelectionState) {
         val target = s.savedTarget ?: return
         val existing = s.recent.firstOrNull { it.endpointKey == RecentReceiver(target.host, target.port).endpointKey }
@@ -679,7 +867,7 @@ class ReceiverConnectionController(
                     val list = read("externalRecentReceivers") { settings.externalRecentReceivers.first() } ?: return@withLock
                     val entry = RecentReceiver(
                         host = target.host, port = target.port,
-                        profileKey = existing?.profileKey ?: s.profile.prefKey,
+                        profileKey = ReceiverIdentityRules.recentProfileKey(identity, existing?.profileKey, s.profile.prefKey),
                         name = identity.name, model = identity.reportedModel, serial = identity.serial,
                         firmware = identity.firmware, lastConnectedMs = existing?.lastConnectedMs ?: clockMs(),
                     )

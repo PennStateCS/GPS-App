@@ -142,12 +142,28 @@ class ReceiverCardBinder(
             failure.text = err
         }
 
-        // Mismatch banner.
+        // Mismatch banner — two cases. (1) TCP: the receiver reported a different model than the stored profile;
+        // "Use <model>" applies it, "Keep" dismisses. (2) Bluetooth: the receiver can't self-identify and its model
+        // was never confirmed for this paired device, so the banner warns (its antenna phase-centre offset may be
+        // wrong) and "Set model" opens the chooser. A real TCP mismatch takes precedence over the BT warning.
         val mm = m.mismatch
-        mismatchGroup.isVisible = mm != null
-        if (mm != null) {
-            mismatchText.text = ctx.getString(R.string.receiver_mismatch, mm.reportedModel, mm.currentProfile.label)
-            mismatchUse.text = ctx.getString(R.string.receiver_mismatch_use, mm.reportedProfile.shortLabel)
+        when {
+            mm != null -> {
+                mismatchGroup.isVisible = true
+                mismatchText.text = ctx.getString(R.string.receiver_mismatch, mm.reportedModel, mm.currentProfile.label)
+                mismatchUse.text = ctx.getString(R.string.receiver_mismatch_use, mm.reportedProfile.shortLabel)
+                mismatchUse.isVisible = true
+                mismatchKeep.isVisible = true
+            }
+            m.btModelUnconfirmed -> {
+                mismatchGroup.isVisible = true
+                mismatchText.text = ctx.getString(R.string.receiver_bt_model_unconfirmed)
+                mismatchUse.text = ctx.getString(R.string.receiver_bt_model_set)
+                mismatchUse.isVisible = true
+                // No "Keep": the model is genuinely unknown for this device, so it must be chosen, not dismissed.
+                mismatchKeep.isVisible = false
+            }
+            else -> mismatchGroup.isVisible = false
         }
 
         retry.isVisible = m.canRetry

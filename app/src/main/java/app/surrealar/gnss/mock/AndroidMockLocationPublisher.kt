@@ -144,6 +144,17 @@ class AndroidMockLocationPublisher(
                     pausedAfterUtc = fix.timeUtc
                     return@collect
                 }
+                if (fix.provider == Provider.REPLAY) {
+                    // A replayed NMEA log must never stand as the device's live location to other apps. Remove the test
+                    // provider (as for a stale link) so they fall back to the real GPS, rather than dropping only this
+                    // fix and leaving the last real receiver position frozen as the device location for the whole replay.
+                    if (providerAdded) {
+                        DiagnosticsLogger.i(DIAG, "Mock location paused: replay fix, test provider removed")
+                        teardownProvider()
+                    }
+                    pausedAfterUtc = fix.timeUtc
+                    return@collect
+                }
                 pausedAfterUtc?.let { pausedAt ->
                     // The switchboard clears fixStale just before the next fix; the frozen fix it is
                     // combined with then must not be republished (teardown reset the duplicate check).
@@ -152,6 +163,7 @@ class AndroidMockLocationPublisher(
                     DiagnosticsLogger.i(DIAG, "Mock location resumed: live fix from the receiver")
                 }
                 val drop = when {
+                    // REPLAY is handled above (test provider torn down); it never reaches here.
                     !isExternalFix(fix) -> "internal fix"
                     isStale(fix)        -> "stale (late vs stream)"
                     !isValid(fix)       -> "invalid coords"

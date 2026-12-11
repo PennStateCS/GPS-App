@@ -69,7 +69,14 @@ class DeveloperSettingsControllerTest {
         files = RawNmeaFiles { File(tmp.root, "rec") },
         metadata = { RawNmeaSourceMetadata(fileLabel = "Internal") },
         monoClockMs = { 0L },
-    ).also { it.watchSource(provider, MutableStateFlow(ConnectionState.DISCONNECTED), MutableStateFlow(null)) }
+    ).also {
+        it.watchSource(
+            provider,
+            tcpLinks = MutableStateFlow(ConnectionState.DISCONNECTED),
+            btLinks = MutableStateFlow(ConnectionState.DISCONNECTED),
+            profileKeys = MutableStateFlow(null),
+        )
+    }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()

@@ -22,6 +22,7 @@ internal object RawNmeaUiText {
     fun availability(a: RawNmeaAvailability): String = when (a) {
         is RawNmeaAvailability.Available -> when (a.origin) {
             RawNmeaOrigin.EXTERNAL_TCP -> "Source: external receiver over TCP (live raw NMEA available)"
+            RawNmeaOrigin.EXTERNAL_BT -> "Source: external receiver over Bluetooth (live raw NMEA available)"
             RawNmeaOrigin.INTERNAL -> "Source: tablet GNSS (live raw NMEA available)"
         }
         is RawNmeaAvailability.Unavailable -> a.reason
@@ -90,7 +91,7 @@ internal object RawNmeaUiText {
             s.termination == null -> "incomplete (interrupted)"
             else -> "INCOMPLETE (" + (runCatching { termination(RawNmeaTermination.valueOf(s.termination)) }.getOrDefault(s.termination)) + ")"
         }
-        val src = when (s.provider) { "EXTERNAL_TCP" -> "TCP"; "INTERNAL" -> "tablet GNSS"; else -> s.provider ?: "?" }
+        val src = when (s.provider) { "EXTERNAL_TCP" -> "TCP"; "EXTERNAL_BT" -> "Bluetooth"; "INTERNAL" -> "tablet GNSS"; else -> s.provider ?: "?" }
         return "${bytes(r.sizeBytes)} · $src · $state"
     }
 

@@ -1,5 +1,6 @@
 package app.surrealar.ui.settings.receiver
 
+import app.surrealar.domain.model.ExternalConnectionType
 import app.surrealar.domain.model.LocationSourceType
 import app.surrealar.gnss.source.SourceSettings.ProviderChoice
 import app.surrealar.receiver.selection.ConnectError
@@ -94,6 +95,11 @@ data class ReceiverCardModel(
     val batteryPercent: Int?,
     val batteryCharging: Boolean,
     val mismatch: ProfileMismatch?,
+    /**
+     * Bluetooth only: a receiver is saved but its model has not been confirmed for this device, so the shown model and
+     * antenna offset are not vouched for (Bluetooth can't self-identify). The card shows a "set the model" warning.
+     */
+    val btModelUnconfirmed: Boolean = false,
     /** A test, switch or failed switch of a receiver that is not the chip's state (null: none). */
     val attemptLine: CardAttempt?,
     /** Retry is offered when the saved receiver is not streaming. */
@@ -117,12 +123,17 @@ object ReceiverCardPresenter {
         capabilities: ReceiverCapabilities,
     ): ReceiverCardModel {
         val external = s.selectedSource == LocationSourceType.EXTERNAL
+        // Bluetooth is a separate, probe-less transport: its card has no TCP host/port, no HTTP identity/mismatch and
+        // no test-before-switch attempt line. (TCP is the default connType, so the TCP path below is unchanged.)
+        if (external && s.connType == ExternalConnectionType.BT) return presentBluetooth(s, fix, sky, battery, capabilities)
         val connection = connection(s, external)
         val streaming = connection == CardConnection.DeviceGnss || connection == CardConnection.Connected ||
             connection == CardConnection.Reconnecting
-        // The fix shown must come from the selected source (a stale device-GNSS fix never shows as the receiver's).
+        // The fix shown must come from the selected source and transport (a stale device-GNSS fix, a replay fix, or a
+        // fix from the other transport never shows as this receiver's). This path is TCP or device (Bluetooth is routed
+        // to presentBluetooth above), so external here means EXTERNAL_TCP exactly.
         val liveFix = fix?.takeIf { f ->
-            streaming && validLatLon(f) && (if (external) f.provider != Provider.INTERNAL else f.provider == Provider.INTERNAL)
+            streaming && validLatLon(f) && f.provider == (if (external) Provider.EXTERNAL_TCP else Provider.INTERNAL)
         }
         val used = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalUsed ?: liveFix?.satsUsed
         val visible = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalVisible ?: liveFix?.satsVisible ?: used
@@ -162,6 +173,83 @@ object ReceiverCardPresenter {
             busy = s.busy,
             selectionSaveError = s.selectionSaveError,
         )
+    }
+
+    /**
+     * The receiver card for the Bluetooth transport. The connection state comes from the Bluetooth adapter's REAL
+     * link state ([ReceiverSelectionState.btLink]), never merely from "EXTERNAL_BT is the selected provider": Connected
+     * only when the Bluetooth link is actually CONNECTED, Connecting during a first connect, Reconnecting while an
+     * active link is re-establishing itself, Selected when a device is saved but Bluetooth is not active, Unavailable
+     * when the active link is down or errored (and when nothing is saved). "Streaming" additionally requires a valid
+     * external position. No HTTP identity/mismatch and no probe attempt line apply.
+     */
+    private fun presentBluetooth(
+        s: ReceiverSelectionState,
+        fix: Fix?,
+        sky: SkySnapshot?,
+        battery: ReceiverBattery?,
+        capabilities: ReceiverCapabilities,
+    ): ReceiverCardModel {
+        val active = s.activeProvider == ProviderChoice.EXTERNAL_BT
+        val connected = active && s.btLink == ConnectionState.CONNECTED
+        val liveFix = fix?.takeIf { f -> connected && validLatLon(f) && f.provider == Provider.EXTERNAL_BT }
+        val connection = btConnection(s)
+        val used = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalUsed ?: liveFix?.satsUsed
+        val visible = sky?.takeIf { liveFix != null && it.totalVisible > 0 }?.totalVisible ?: liveFix?.satsVisible ?: used
+        // Bluetooth can't self-identify: the model is trusted only when the user confirmed it for THIS device
+        // (remembered by MAC). Otherwise it is unconfirmed — the card warns and the antenna offset is not vouched for.
+        val confirmed = s.btModelConfirmed
+        val modelOrigin = if (confirmed) ValueOrigin.SET_BY_USER else ValueOrigin.UNKNOWN
+        val showBattery = active && capabilities.hasBattery && battery != null
+        return ReceiverCardModel(
+            external = true,
+            receiverName = s.savedBtName ?: s.savedBtAddress,
+            target = null,
+            modelLabel = s.profile.label,
+            modelOrigin = modelOrigin,
+            connection = connection,
+            streaming = connection == CardConnection.Connected && liveFix != null,
+            fix = liveFix?.let { fixOf(it.rtkStatus) },
+            satsUsed = if (liveFix != null) used else null,
+            satsVisible = if (liveFix != null) visible else null,
+            batteryPercent = if (showBattery) battery!!.percent else null,
+            batteryCharging = showBattery && battery!!.isCharging,
+            mismatch = null,
+            btModelUnconfirmed = s.btModelUnconfirmed,
+            attemptLine = null,
+            canRetry = s.savedBtAddress != null && !s.busy && connection != CardConnection.Connected,
+            busy = s.busy,
+            selectionSaveError = s.selectionSaveError,
+        )
+    }
+
+    /**
+     * The connection chip state, Bluetooth-aware: the real Bluetooth link when the saved transport is Bluetooth,
+     * otherwise the TCP-oriented [connection]. Use this anywhere outside [present] that needs the link state for either
+     * transport (e.g. the receiver details page), so a streaming Bluetooth link is never shown as "Selected, not
+     * connected" just because the TCP-only path does not understand it.
+     */
+    fun connectionFor(s: ReceiverSelectionState): CardConnection {
+        val external = s.selectedSource == LocationSourceType.EXTERNAL
+        return if (external && s.connType == ExternalConnectionType.BT) btConnection(s) else connection(s, external)
+    }
+
+    /** The Bluetooth adapter's link state as a chip (shared by [present]'s Bluetooth path and [connectionFor]). */
+    fun btConnection(s: ReceiverSelectionState): CardConnection {
+        // Mirror the picker's row status ([ReceiverPickerRows.btStatus]) and the TCP card path ([activeLink]) so a
+        // Bluetooth receiver reads the same state on the card, the details page and the picker: Selected when it is
+        // the saved receiver but Bluetooth is not the active provider, otherwise the Bluetooth adapter's REAL link
+        // state. An automatic reconnect is its own Reconnecting state (never collapsed into a first-connect
+        // "Connecting"), and a down or errored active link is Unavailable, never a misleading "Connecting".
+        if (s.activeProvider != ProviderChoice.EXTERNAL_BT) {
+            return if (s.savedBtAddress != null) CardConnection.Selected else CardConnection.Unavailable
+        }
+        return when (s.btLink) {
+            ConnectionState.CONNECTED -> CardConnection.Connected
+            ConnectionState.CONNECTING -> CardConnection.Connecting
+            ConnectionState.RECONNECTING -> CardConnection.Reconnecting
+            else -> CardConnection.Unavailable
+        }
     }
 
     /**

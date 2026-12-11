@@ -60,8 +60,8 @@ class TcpNmeaSourceLifecycleTest {
     /** A loopback port nobody listens on (bound, then closed). */
     private fun closedPort(): Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
 
-    private val gga1 = "\$GNGGA,120000.00,4807.038,N,01131.000,E,4,08,0.9,545.4,M,46.9,M,1.0,0001"
-    private val gga2 = "\$GNGGA,120001.00,4807.038,N,01131.000,E,4,08,0.9,545.4,M,46.9,M,1.0,0001"
+    private val gga1 = "\$GNGGA,120000.00,4807.038,N,01131.000,E,4,08,0.9,545.4,M,46.9,M,1.0,0001*52"
+    private val gga2 = "\$GNGGA,120001.00,4807.038,N,01131.000,E,4,08,0.9,545.4,M,46.9,M,1.0,0001*53"
     private val gst1 = "\$GNGST,120000.00,0.5,,,,0.010,0.012,0.020"
 
     @Test
@@ -353,6 +353,30 @@ class TcpNmeaSourceLifecycleTest {
             registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = log, readTimeoutMs = 200)
         src.start()
         assertTrue(waitUntil(5_000) { log.lines.any { it.contains("carries no NMEA sentences") } })
+        assertTrue(waitUntil(2_000) { !src.isConnectionActive() })
+    }
+
+    /**
+     * Regression (§4): a continuous bad-checksum NMEA stream must trip the no-valid-NMEA deadline, just like a
+     * garbage stream — only a checksum-VALID sentence proves the receiver is alive (mirrors the Bluetooth gate).
+     */
+    @Test fun `a continuous bad-checksum NMEA stream ends the connection`() {
+        val server = loopbackServer()
+        thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { c ->
+                    val out = c.getOutputStream()
+                    // Well-framed GGA sentences but with a deliberately wrong checksum (real checksum is *52).
+                    val bad = ("\$GNGGA,120000.00,4807.038,N,01131.000,E,4,08,0.9,545.4,M,46.9,M,1.0,0001*00\r\n").toByteArray()
+                    repeat(400) { out.write(bad); out.flush(); Thread.sleep(5) }
+                }
+            }
+        }
+        val log = Lines()
+        val src = TcpNmeaSource(scope, endpoint = { "127.0.0.1" to server.localPort },
+            registry = DefaultNmeaRegistry.create(verifyChecksum = false), linkLog = log, readTimeoutMs = 200)
+        src.start()
+        assertTrue(waitUntil(5_000) { log.lines.any { it.contains("carries no valid NMEA") } })
         assertTrue(waitUntil(2_000) { !src.isConnectionActive() })
     }
 

@@ -69,6 +69,23 @@ class CaptureViewModel @Inject constructor(
         val compensatedOutput: app.surrealar.settings.model.CompensatedOutputSetting? = null,
         /** Phase 5: the receiver TCP port (null when not stored or unreadable: then the port is not watched). */
         val externalTcpPort: Int? = null,
+        /** The saved external transport (TCP / BT) at start; selects which receiver-identity change is watched. Null = unreadable. */
+        val externalConnType: app.surrealar.domain.model.ExternalConnectionType? = null,
+        /** The paired Bluetooth receiver address (MAC) at start, watched for a receiver switch over Bluetooth; null = none / TCP. */
+        val externalBtAddress: String? = null,
+        /**
+         * The active provider when the capture started — the transport that actually stamped the
+         * averaged fixes. Used so an external capture records its real transport provenance
+         * (EXTERNAL_TCP vs EXTERNAL_BT); null (older captures / unreadable) maps to EXTERNAL_TCP.
+         */
+        val activeProvider: app.surrealar.gnss.source.SourceSettings.ProviderChoice? = null,
+        /**
+         * The per-device Bluetooth receiver-model map (address(lowercase) → profile key) as it stood at capture start.
+         * A Bluetooth occupation is "unconfirmed" when the paired [externalBtAddress] has no entry here — the receiver
+         * model is unknown, so the save applies the DEFAULT antenna offset and asks for an acknowledgment. Null when the
+         * read failed (treated as unconfirmed: fail closed). See [isUnconfirmedBtOccupation] / [btUnconfirmedByConfig].
+         */
+        val btProfiles: Map<String, String>? = null,
     )
 
     private var startSnapshot: kotlinx.coroutines.Deferred<CaptureSettingsSnapshot>? = null
@@ -96,7 +113,26 @@ class CaptureViewModel @Inject constructor(
             compensatedOutput = if (app.surrealar.receiver.tilt.PositionReferencePolicy.appliesTo(profile))
                 readOrNull("compensatedOutput") { settingsRepository.compensatedNmeaOutput.first() } else null,
             externalTcpPort = readOrNull("externalTcpPort") { settingsRepository.externalTcpPort.first() },
+            externalConnType = readOrNull("externalConnType") { settingsRepository.externalConnType.first() },
+            externalBtAddress = readOrNull("externalBtAddress") { settingsRepository.externalBtAddress.first() }?.takeIf { it.isNotBlank() },
+            activeProvider = sourceSettings.activeProvider.value,
+            btProfiles = readOrNull("externalBtProfiles") { settingsRepository.externalBtProfiles.first() },
         )
+    }
+
+    /**
+     * True when the completed/running occupation actually averaged External **Bluetooth** fixes
+     * ([boundExternalProvider] — authoritative, unlike the live `activeProvider`, which may still read INTERNAL while
+     * the receiver finishes connecting) and the paired device has no confirmed model. The save then applies the DEFAULT
+     * antenna offset (never an inherited receiver's) and requires an acknowledgment. Fails **closed**: a Bluetooth
+     * occupation whose address or per-device map could not be read counts as unconfirmed, so a transient settings error
+     * can never let an unknown-model point save silently.
+     */
+    private fun isUnconfirmedBtOccupation(snap: CaptureSettingsSnapshot?): Boolean {
+        if (boundExternalProvider != Provider.EXTERNAL_BT) return false
+        val addr = snap?.externalBtAddress?.trim()?.takeIf { it.isNotEmpty() } ?: return true
+        val map = snap.btProfiles ?: return true
+        return app.surrealar.settings.model.BtReceiverProfilesCodec.profileKeyFor(map, addr) == null
     }
 
     /** The settings snapshot taken when the current capture started (read now if none was taken). */
@@ -212,6 +248,16 @@ class CaptureViewModel @Inject constructor(
      * offset (unchanged maths). Throws when the receiver settings could not be read.
      */
     fun externalAntennaOffsetM(snap: CaptureSettingsSnapshot?): Double {
+        // Unconfirmed Bluetooth model: the receiver model is unknown, so NEVER trust an inherited profile's phase-centre
+        // offset or a tilt-compensated pole-tip reduction (which would skip the pole height entirely). Apply the DEFAULT
+        // antenna reduction — pole height + the DEFAULT model's phase centre — the figure the user acknowledges. Checked
+        // before the pole-tip branch so an inherited RS4 profile can't route an unknown device down the pole-tip path.
+        if (isUnconfirmedBtOccupation(snap)) {
+            return app.surrealar.settings.model.AntennaSetup.resolve(
+                snap?.receiver ?: error("receiver settings unavailable"),
+                app.surrealar.settings.model.ExternalReceiverProfile.DEFAULT,
+            ).captureOffsetM
+        }
         if (occupationPositionReference() == io.github.pennstatecs.geokit.gnss.capture.EpochReference.POLE_TIP) return 0.0
         return app.surrealar.settings.model.AntennaSetup.resolve(
             snap?.receiver ?: error("receiver settings unavailable"),
@@ -221,12 +267,34 @@ class CaptureViewModel @Inject constructor(
     }
 
     /**
+     * The external transport this occupation actually averaged, for the stored provenance: [boundExternalProvider] when
+     * known (authoritative — set from the fixes that were averaged, so a Bluetooth capture that began while the live
+     * provider still read INTERNAL is not mislabelled TCP), else the start-snapshot's active provider, else TCP.
+     */
+    fun occupationExternalProvider(snap: CaptureSettingsSnapshot?): Provider =
+        boundExternalProvider
+            ?: if (snap?.activeProvider == app.surrealar.gnss.source.SourceSettings.ProviderChoice.EXTERNAL_BT)
+                Provider.EXTERNAL_BT else Provider.EXTERNAL_TCP
+
+    /**
+     * The receiver-model label to store for an external capture: the DEFAULT model's label for an unconfirmed Bluetooth
+     * occupation (the offset that was actually applied and acknowledged — never an inherited device's model), otherwise
+     * the start-snapshot profile label.
+     */
+    fun externalSourceDeviceLabel(snap: CaptureSettingsSnapshot?): String =
+        if (isUnconfirmedBtOccupation(snap)) app.surrealar.settings.model.ExternalReceiverProfile.DEFAULT.label
+        else snap?.externalProfileLabel?.takeIf { it.isNotBlank() } ?: "External GNSS"
+
+    /**
      * Capture method to store for an external capture: [CAPTURE_METHOD_POLE_TIP] for a receiver-compensated
      * pole-tip occupation, [CAPTURE_METHOD_REFERENCE_UNCONFIRMED] when the occupation's position reference is
      * unconfirmed ([unconfirmedReferenceWarning]; antenna reduction applied), else [default] (provenance; no
      * schema change).
      */
     suspend fun externalCaptureMethod(default: String): String = when {
+        // Unconfirmed Bluetooth model: the DEFAULT antenna reduction was applied (see externalAntennaOffsetM), so the
+        // point is not a pole-tip occupation and carries no RS4 reference semantics — store the plain external method.
+        isUnconfirmedBtOccupation(settingsAtStart()) -> default
         occupationPositionReference() == io.github.pennstatecs.geokit.gnss.capture.EpochReference.POLE_TIP -> CAPTURE_METHOD_POLE_TIP
         unconfirmedReferenceWarning() != null -> CAPTURE_METHOD_REFERENCE_UNCONFIRMED
         else -> default
@@ -275,6 +343,27 @@ class CaptureViewModel @Inject constructor(
             (captureDiag?.let { " capture=${it.id}" } ?: ""))
         referenceAcknowledged = true
         if (_saveError.value == REFERENCE_ACK_REQUIRED_ERROR) _saveError.value = null
+    }
+
+    /**
+     * Acknowledgment that the active Bluetooth receiver's model is unconfirmed for this device, remembered for the
+     * current occupation only ([start] clears it). Independent of the position-reference acknowledgment above: a
+     * Bluetooth receiver can't self-identify, so the antenna phase-centre offset is the default and the save says so.
+     */
+    private var modelAcknowledged = false
+
+    /** True when the completed Bluetooth occupation's receiver model is unconfirmed (the DEFAULT antenna offset applies). */
+    suspend fun unconfirmedBtModelCapture(): Boolean = isUnconfirmedBtOccupation(settingsAtStart())
+
+    /** True when saving first needs the user's acknowledgment that the Bluetooth receiver model is unconfirmed. */
+    suspend fun modelAcknowledgmentNeeded(): Boolean = !modelAcknowledged && unconfirmedBtModelCapture()
+
+    /** The user chose "Save with default offset" for the current unconfirmed-model occupation. */
+    fun acknowledgeUnconfirmedModel() {
+        if (!modelAcknowledged) DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture unconfirmed Bluetooth model acknowledged" +
+            (captureDiag?.let { " capture=${it.id}" } ?: ""))
+        modelAcknowledged = true
+        if (_saveError.value == MODEL_ACK_REQUIRED_ERROR) _saveError.value = null
     }
 
     /**
@@ -390,6 +479,7 @@ class CaptureViewModel @Inject constructor(
         val gate = if (internal) null else app.surrealar.receiver.tilt.CaptureReferenceGate(referenceNoValidEpochsMs, referenceLossMs)
         referenceGate = gate
         lastReferenceAdmitted = null
+        boundExternalProvider = null
         occupationStation = null
         pendingStation = null
         pendingStationEpochs = 0
@@ -397,6 +487,7 @@ class CaptureViewModel @Inject constructor(
         _positionReference.value = null
         _referenceWarning.value = null
         referenceAcknowledged = false
+        modelAcknowledged = false
         unknownProfileEtcSeen = false
         if (!internal) viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             val snap = try { snapForDatum?.await() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
@@ -410,6 +501,7 @@ class CaptureViewModel @Inject constructor(
         var sessionRef: ObservationSession? = null
         val sessionFixes = if (datum == null) heightGatedFixes
             else heightGatedFixes
+                .filter { admitProvider(it, sessionRef) }
                 .filter { admitExternalFix(it, datum.await().datum, sessionRef) }
                 .filter { admitSetup(it, sessionRef) }
                 .filter { admitReference(it, gate!!, snapForDatum, sessionRef) }
@@ -451,6 +543,36 @@ class CaptureViewModel @Inject constructor(
     }
 
     private var lastDatumDiscardLogMs = 0L
+
+    /**
+     * The external transport this occupation is bound to, set from the FIRST accepted external fix (not the live
+     * `activeProvider`, which may still be INTERNAL while the receiver connects). Once bound, a fix from the OTHER
+     * external transport is never averaged in: before anything is averaged the binding moves to the real transport (the
+     * provider settled after the dialog opened); after epochs are averaged a different transport stops the occupation.
+     * So one averaged point can never mix TCP and Bluetooth observations. Null = internal capture or not bound yet.
+     */
+    private var boundExternalProvider: io.github.pennstatecs.geokit.gnss.model.Provider? = null
+
+    /**
+     * Binds an external occupation to a single transport (see [boundExternalProvider]); the first external filter in the
+     * session chain. REPLAY / INTERNAL never reach an external session (modeFixes excludes them); this is the
+     * defence-in-depth that also stops TCP↔Bluetooth mixing in the reconnect/connect race window, independent of the
+     * `activeProvider` setting watcher.
+     */
+    private fun admitProvider(fix: Fix, owner: ObservationSession?): Boolean {
+        val p = fix.provider
+        if (p != Provider.EXTERNAL_TCP && p != Provider.EXTERNAL_BT) return false
+        val bound = boundExternalProvider
+        if (bound == null) { boundExternalProvider = p; return true }
+        if (p == bound) return true
+        val averaged = (owner?.state?.value as? ObservationSession.State.Capturing)?.samples ?: 0
+        if (averaged == 0 || owner !== session) {
+            boundExternalProvider = p   // nothing averaged yet: bind to the transport actually delivering fixes
+            return true
+        }
+        interrupt(INTERRUPT_SOURCE, SOURCE_CHANGED_MESSAGE, "external transport changed ${bound.name} → ${p.name}")
+        return false
+    }
 
     /**
      * Gate for an external occupation bound to [expected]: a fix is averaged only when the feed
@@ -692,21 +814,45 @@ class CaptureViewModel @Inject constructor(
                     }
                 }
             }
-            start.externalTcpHost?.let { h0 ->
-                launch {
-                    safeWatch("host") {
-                        settingsRepository.externalTcpHost.distinctUntilChanged().collect { h ->
-                            if (h != null && h != h0 && running()) interrupt(INTERRUPT_RECEIVER, RECEIVER_CHANGED_MESSAGE, "receiver host changed")
+            // Which receiver-identity change ends the occupation depends on the transport: host/port over TCP, the
+            // paired address (MAC) over Bluetooth. Gate by the saved connType so a stale value for the other transport
+            // (e.g. a leftover TCP host while capturing over Bluetooth) can never spuriously stop a valid capture. When
+            // the connType could not be read (null), watch BOTH — each watch fires only on a real change of its own
+            // field, so watching the extra one is harmless, while dropping the right one would let two receivers mix.
+            val connType = start.externalConnType
+            val watchTcp = connType != app.surrealar.domain.model.ExternalConnectionType.BT
+            val watchBt = connType != app.surrealar.domain.model.ExternalConnectionType.TCP
+            if (watchTcp) {
+                start.externalTcpHost?.let { h0 ->
+                    launch {
+                        safeWatch("host") {
+                            settingsRepository.externalTcpHost.distinctUntilChanged().collect { h ->
+                                if (h != null && h != h0 && running()) interrupt(INTERRUPT_RECEIVER, RECEIVER_CHANGED_MESSAGE, "receiver host changed")
+                            }
+                        }
+                    }
+                }
+                // Phase 5: the receiver port (another stream, or another receiver behind the same host).
+                start.externalTcpPort?.let { p0 ->
+                    launch {
+                        safeWatch("port") {
+                            settingsRepository.externalTcpPort.distinctUntilChanged().collect { p ->
+                                if (p != null && p != p0 && running()) interrupt(INTERRUPT_RECEIVER, RECEIVER_CHANGED_MESSAGE, "receiver port changed")
+                            }
                         }
                     }
                 }
             }
-            // Phase 5: the receiver port (another stream, or another receiver behind the same host).
-            start.externalTcpPort?.let { p0 ->
-                launch {
-                    safeWatch("port") {
-                        settingsRepository.externalTcpPort.distinctUntilChanged().collect { p ->
-                            if (p != null && p != p0 && running()) interrupt(INTERRUPT_RECEIVER, RECEIVER_CHANGED_MESSAGE, "receiver port changed")
+            if (watchBt) {
+                // Bluetooth: switching to a different paired receiver (different MAC) mid-occupation stops the capture —
+                // two Bluetooth receivers must never be averaged into one point (the TCP host/port watch's sibling).
+                start.externalBtAddress?.let { a0 ->
+                    launch {
+                        safeWatch("btAddress") {
+                            settingsRepository.externalBtAddress.distinctUntilChanged().collect { a ->
+                                if (!a.isNullOrBlank() && a != a0 && running())
+                                    interrupt(INTERRUPT_RECEIVER, RECEIVER_CHANGED_MESSAGE, "bluetooth receiver changed")
+                            }
                         }
                     }
                 }
@@ -873,6 +1019,14 @@ class CaptureViewModel @Inject constructor(
             _saveError.value = REFERENCE_ACK_REQUIRED_ERROR
             return
         }
+        // Unconfirmed Bluetooth model: the antenna phase-centre offset is the default (no per-device confirmation), so
+        // the height reduction is assumed. Never saved without the user's explicit acknowledgment (the dialog asks).
+        if (modelAcknowledgmentNeeded()) {
+            DiagnosticsLogger.w(DiagTags.CAPTURE, "Capture save blocked: unconfirmed Bluetooth model not acknowledged" +
+                (captureDiag?.let { " capture=${it.id}" } ?: ""))
+            _saveError.value = MODEL_ACK_REQUIRED_ERROR
+            return
+        }
         _saveError.value = null
         val finished = completed.result
         // Everything below comes from the settings as they were when the capture started.
@@ -881,7 +1035,9 @@ class CaptureViewModel @Inject constructor(
         val src = snap?.locationSource ?: settingsRepository.locationSource.first()
         val provider = when (src) {
             LocationSourceType.INTERNAL  -> Provider.INTERNAL
-            LocationSourceType.EXTERNAL  -> Provider.EXTERNAL_TCP
+            // Record the real external transport that stamped the averaged fixes (boundExternalProvider), so a
+            // Bluetooth capture that began while the live provider still read INTERNAL is not mislabelled as TCP.
+            LocationSourceType.EXTERNAL  -> occupationExternalProvider(snap)
             LocationSourceType.SIMULATOR -> Provider.OTHER
         }
 
@@ -1011,7 +1167,24 @@ class CaptureViewModel @Inject constructor(
         }
 
         /** The [referenceWarning] for an external capture started with [snap] (null snapshot = profile unreadable). */
+        /**
+         * True when the capture is configured for External Bluetooth with no confirmed model for the paired device,
+         * judged from the start snapshot's configured transport (reliable at start, unlike the live `activeProvider`).
+         * An unconfirmed Bluetooth device has no vouched-for RS4 reference semantics, so the reference workflow is
+         * suppressed in favour of the model acknowledgment. Fails closed (unreadable address/map → unconfirmed).
+         */
+        internal fun btUnconfirmedByConfig(snap: CaptureSettingsSnapshot?): Boolean {
+            if (snap?.externalConnType != app.surrealar.domain.model.ExternalConnectionType.BT) return false
+            val addr = snap.externalBtAddress?.trim()?.takeIf { it.isNotEmpty() } ?: return true
+            val map = snap.btProfiles ?: return true
+            return app.surrealar.settings.model.BtReceiverProfilesCodec.profileKeyFor(map, addr) == null
+        }
+
         internal fun referenceWarningFor(snap: CaptureSettingsSnapshot?): String? {
+            // Unconfirmed Bluetooth model: the model (hence any RS4 reference policy) is unknown — the capture falls back
+            // to the DEFAULT model and the model acknowledgment, so an inherited RS4 profile must not raise a reference
+            // warning here (it would ask the wrong question and apply no reduction).
+            if (btUnconfirmedByConfig(snap)) return null
             // Unreadable profile: no standing warning up front (RS2+ streams carry no ETC); admitReference raises
             // PROFILE_UNREADABLE_WARNING once ETC shows an IMU receiver.
             val profile = snap?.externalProfile ?: return null
@@ -1040,6 +1213,25 @@ class CaptureViewModel @Inject constructor(
 
         /** Title of the acknowledgment dialog shown on Save for an unconfirmed reference. */
         const val REFERENCE_ACK_TITLE = "Position reference not confirmed"
+
+        /** [saveError] when [save] was called for an unconfirmed Bluetooth model that was not acknowledged. */
+        const val MODEL_ACK_REQUIRED_ERROR = "Can't save yet: confirm the receiver model for this Bluetooth device (model not confirmed)."
+
+        /** Title of the acknowledgment dialog shown on Save for an unconfirmed Bluetooth model. */
+        const val MODEL_ACK_TITLE = "Receiver model not confirmed"
+
+        /**
+         * Body of the acknowledgment dialog for an unconfirmed Bluetooth model. States that the model is assumed (a
+         * Bluetooth receiver can't self-identify), what offset was applied, and how to record the exact height. Claims
+         * nothing about accuracy.
+         */
+        fun modelAckMessage(): String =
+            "This Bluetooth receiver's model hasn't been confirmed for this device, and a Bluetooth receiver can't " +
+            "report its own model. The point is saved using the default antenna offset " +
+            "(${app.surrealar.settings.model.ExternalReceiverProfile.DEFAULT.label}); if this receiver's antenna " +
+            "phase-centre offset differs, the saved height is off by that difference.\n\n" +
+            "To record the exact height, set this receiver's model in Settings → Receiver (it is remembered for " +
+            "this device), then capture again."
 
         /**
          * Body of the acknowledgment dialog for [warning] (one of [RS4_OUTPUT_UNKNOWN_WARNING] /

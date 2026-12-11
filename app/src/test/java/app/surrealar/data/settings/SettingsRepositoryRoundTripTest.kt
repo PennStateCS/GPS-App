@@ -163,6 +163,21 @@ class SettingsRepositoryRoundTripTest {
     }
 
     @Test
+    fun `bluetooth per-device profiles default empty, round-trip, and remember by MAC`() = runBlocking {
+        assertEquals(emptyMap<String, String>(), repo.externalBtProfiles.first())
+        repo.setExternalBtProfile("AA:BB:CC:DD:EE:FF", ExternalReceiverProfile.REACH_RS4.prefKey)
+        repo.setExternalBtProfile("11:22:33:44:55:66", ExternalReceiverProfile.REACH_RS2_PLUS.prefKey)
+        assertEquals(
+            mapOf("aa:bb:cc:dd:ee:ff" to "reach_rs4", "11:22:33:44:55:66" to "reach_rs2_plus"),
+            repo.externalBtProfiles.first())
+        // A second write for the same device (case-insensitive) replaces its model, leaving others untouched.
+        repo.setExternalBtProfile("aa:bb:cc:dd:ee:ff", ExternalReceiverProfile.REACH_RS4_PRO.prefKey)
+        assertEquals(
+            mapOf("aa:bb:cc:dd:ee:ff" to "reach_rs4_pro", "11:22:33:44:55:66" to "reach_rs2_plus"),
+            repo.externalBtProfiles.first())
+    }
+
+    @Test
     fun `tcp host and port persist`() = runBlocking {
         repo.setExternalTcp("192.168.1.25", 9001, "field-unit")
         assertEquals("192.168.1.25", repo.externalTcpHost.first())

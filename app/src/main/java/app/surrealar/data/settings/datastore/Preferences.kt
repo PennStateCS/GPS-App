@@ -39,6 +39,15 @@ object SettingsKeys {
     val EXTERNAL_TCP_HOST = stringPreferencesKey("external_tcp_host")
     val EXTERNAL_TCP_PORT = intPreferencesKey("external_tcp_port")
     val EXTERNAL_TCP_NAME = stringPreferencesKey("external_tcp_name")
+    /** Bluetooth RFCOMM/SPP transport: the paired receiver's address (MAC) and a friendly name. */
+    val EXTERNAL_BT_ADDRESS = stringPreferencesKey("external_bt_address")
+    val EXTERNAL_BT_NAME = stringPreferencesKey("external_bt_name")
+    /**
+     * Per-Bluetooth-device receiver model memory, JSON object {address(lowercase): profileKey}; see
+     * BtReceiverProfilesCodec. Bluetooth receivers can't self-identify (no HTTP), so the model/antenna offset the user
+     * confirms is remembered per paired device and restored on reconnect.
+     */
+    val EXTERNAL_BT_PROFILES = stringPreferencesKey("external_bt_profiles")
     val EXTERNAL_RECEIVER_PROFILE = stringPreferencesKey("external_receiver_profile")
     /** Phase 4 WP C: Emlid Flow "compensated NMEA output" as declared by the user (RS4 / RS4 Pro). */
     val EXTERNAL_COMPENSATED_NMEA_OUTPUT = stringPreferencesKey("external_compensated_nmea_output")
@@ -180,9 +189,13 @@ class SettingsLocalDataSource(private val dataStore: DataStore<Preferences>) {
     val externalTcpHost: Flow<String?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_TCP_HOST] }
     val externalTcpPort: Flow<Int?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_TCP_PORT] }
     val externalTcpName: Flow<String?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_TCP_NAME] }
+    val externalBtAddress: Flow<String?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_BT_ADDRESS] }
+    val externalBtName: Flow<String?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_BT_NAME] }
     val externalReceiverProfileRaw: Flow<String?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_RECEIVER_PROFILE] }
     val externalCompensatedNmeaOutputRaw: Flow<String?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_COMPENSATED_NMEA_OUTPUT] }
     val externalRecentReceiversRaw: Flow<String?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_RECENT_RECEIVERS] }
+    val externalBtProfilesRaw: Flow<String?> = dataStore.data.map { it[SettingsKeys.EXTERNAL_BT_PROFILES] }
+    suspend fun setExternalBtProfiles(json: String) { dataStore.edit { it[SettingsKeys.EXTERNAL_BT_PROFILES] = json } }
     /** The stored origin token and whether a profile is stored at all, from one snapshot. */
     val externalReceiverProfileOriginRaw: Flow<Pair<String?, Boolean>> = dataStore.data.map {
         it[SettingsKeys.EXTERNAL_RECEIVER_PROFILE_ORIGIN] to (it[SettingsKeys.EXTERNAL_RECEIVER_PROFILE] != null)

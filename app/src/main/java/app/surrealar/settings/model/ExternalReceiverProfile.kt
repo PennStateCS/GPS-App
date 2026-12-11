@@ -96,7 +96,7 @@ enum class ExternalReceiverProfile(
         hint = "Configure Emlid Flow → Position Streaming 1 as a TCP server with NMEA format.",
         vendor = ReceiverVendor.EMLID,
         accuracyClass = AccuracyClass.SURVEY_MULTIBAND,
-        emlidModel = EmlidReachModel.RS4_PRO,    // unknown (null): user enters it
+        emlidModel = EmlidReachModel.RS4_PRO,    // 95 mm (L1), per Emlid specs
         capabilities = ReceiverCapabilities.ALL,
         extraParsers = ::emlidParsers,
     );

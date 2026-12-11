@@ -317,7 +317,10 @@ class AddCoordinateDialogFragment(
             sectionInternal?.visibility = View.GONE
             sectionExternal?.visibility = View.VISIBLE
             if (isExternalMode) {
-                if (activeProvider != SourceSettings.ProviderChoice.EXTERNAL_TCP) {
+                // Either external transport is already streaming; only show "waiting" when neither is active yet.
+                val externalActive = activeProvider == SourceSettings.ProviderChoice.EXTERNAL_TCP ||
+                    activeProvider == SourceSettings.ProviderChoice.EXTERNAL_BT
+                if (!externalActive) {
                     DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture waiting for external receiver data activeProvider=$activeProvider")
                     showExternalWaiting()
                 }
@@ -375,7 +378,10 @@ class AddCoordinateDialogFragment(
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 fixSwitchboard.currentFix.collect { fix ->
                     if (!modeResolved) return@collect
-                    val matchesMode = fix != null && (fix.provider == Provider.INTERNAL) == !isExternalMode
+                    // A replay fix is never the capture's live fix (it is never averaged into a saved point either);
+                    // it must not show as the external-mode live position.
+                    val matchesMode = fix != null && fix.provider != Provider.REPLAY &&
+                        (fix.provider == Provider.INTERNAL) == !isExternalMode
                     if (!matchesMode) {
                         if (fix != null) logCaptureIgnore("wrong-provider")
                         showExternalWaiting()
@@ -729,6 +735,9 @@ class AddCoordinateDialogFragment(
     /** True while the unconfirmed-reference acknowledgment dialog is open (one at a time). */
     private var referenceAckDialogShowing = false
 
+    /** True while the unconfirmed-Bluetooth-model acknowledgment dialog is open (one at a time). */
+    private var modelAckDialogShowing = false
+
     /** Timeout suffix naming epochs excluded for an invalid receiver vertical accuracy (e.g. 999 m), if any. */
     private fun sessionExcludedSuffix(): String {
         val counts = captureVm.sessionRejectionCounts()
@@ -785,6 +794,12 @@ class AddCoordinateDialogFragment(
                     captureVm.unconfirmedReferenceWarning()?.let { showUnconfirmedReferenceDialog(it) }
                     return@launch
                 }
+                // Unconfirmed Bluetooth model (no per-device confirmation): ask first; "Save with default offset"
+                // acknowledges (this occupation only) and saves again. Independent of the reference ack above.
+                if (isExternalMode && captureVm.modelAcknowledgmentNeeded()) {
+                    showUnconfirmedModelDialog()
+                    return@launch
+                }
                 // Settings as they were when this capture STARTED (antenna height edited mid-capture
                 // must not change a point measured with the old pole).
                 val snap = captureVm.settingsAtStart()
@@ -803,24 +818,27 @@ class AddCoordinateDialogFragment(
                 // (never subtracted twice); otherwise the unchanged pole height + phase-centre offset.
                 val antennaHeightM = if (isExternalMode) captureVm.externalAntennaOffsetM(snap)
                     else receiver.internalAntennaHeightM
-                // Receiver identity: the selected profile's label (e.g. "Emlid Reach RS4"), the same
-                // stable value the Capture screen stores.
-                val sourceDevice = if (!isExternalMode) "Internal GPS" else
-                    snap?.externalProfileLabel?.takeIf { it.isNotBlank() } ?: "External GNSS"
+                // Receiver identity: the selected profile's label (e.g. "Emlid Reach RS4"), the same stable value the
+                // Capture screen stores. An unconfirmed Bluetooth model stores the DEFAULT label (the offset applied).
+                val sourceDevice = if (!isExternalMode) "Internal GPS" else captureVm.externalSourceDeviceLabel(snap)
 
+                // The real external transport that stamped the averaged fixes (boundExternalProvider), so a Bluetooth
+                // capture that began while the live provider still read INTERNAL is not mislabelled as TCP. The datum
+                // does not depend on the transport (storedDatumEpsg ignores it), only the stored provenance does.
+                val externalProvider = captureVm.occupationExternalProvider(snap)
                 // Record the datum the averaged position is in (internal GNSS → WGS84; external per
                 // Settings → Coordinates → External receiver datum) so it is converted correctly later.
                 val coordSettings = snap?.coordinateSystemSettings
                     ?: app.surrealar.settings.model.CoordinateSystemSettings()
                 val datumEpsg = coordinateSystemService.storedDatumEpsg(
-                    if (isExternalMode) Provider.EXTERNAL_TCP else Provider.INTERNAL, coordSettings)
+                    if (isExternalMode) externalProvider else Provider.INTERNAL, coordSettings)
                 val coordinate = CoordinateFactory.fromCaptureResult(
                     id            = UUID.randomUUID().toString(),
                     name          = name,
                     note          = note,
                     color         = DEFAULT_COORDINATE_COLOR,
                     iconId        = legacyIcon,
-                    provider      = if (isExternalMode) Provider.EXTERNAL_TCP else Provider.INTERNAL,
+                    provider      = if (isExternalMode) externalProvider else Provider.INTERNAL,
                     result        = completedState.result,
                     captureMethod = if (isExternalMode) captureVm.externalCaptureMethod(CaptureMethod.EXTERNAL_GNSS.storageValue)
                         else CaptureMethod.INTERNAL_GPS.storageValue,
@@ -919,6 +937,37 @@ class AddCoordinateDialogFragment(
             }
             .setNeutralButton(R.string.capture_reference_open_settings) { _, _ ->
                 DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture discarded to open receiver settings (position reference unconfirmed)")
+                val activity = activity as? app.surrealar.MainActivity
+                captureVm.cancel()
+                dismissAllowingStateLoss()
+                activity?.openReceiverDetails()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /**
+     * Save-time acknowledgment for an unconfirmed Bluetooth receiver model ([CaptureViewModel.modelAcknowledgmentNeeded]).
+     * A Bluetooth receiver can't self-identify, so without a per-device confirmation the antenna phase-centre offset is
+     * the default (not vouched for). "Save with default offset" acknowledges for this occupation and saves; "Open
+     * receiver settings" discards the result and opens Settings → Receiver to set the model (it is remembered per
+     * device); "Cancel" keeps the dialog and the completed result. The capture itself is NOT discarded unless the user
+     * leaves to set the model (the applied offset does not depend on the model choice until a new capture).
+     */
+    private fun showUnconfirmedModelDialog() {
+        if (!isAdded || modelAckDialogShowing) return   // a double tap on Save must not open two dialogs / save twice
+        modelAckDialogShowing = true
+        DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture save needs acknowledgment: Bluetooth receiver model unconfirmed")
+        MaterialAlertDialogBuilder(requireContext())
+            .setOnDismissListener { modelAckDialogShowing = false }
+            .setTitle(CaptureViewModel.MODEL_ACK_TITLE)
+            .setMessage(CaptureViewModel.modelAckMessage())
+            .setPositiveButton(R.string.capture_model_save_default) { _, _ ->
+                captureVm.acknowledgeUnconfirmedModel()
+                handleSave()
+            }
+            .setNeutralButton(R.string.capture_reference_open_settings) { _, _ ->
+                DiagnosticsLogger.i(DiagTags.CAPTURE, "Capture discarded to open receiver settings (Bluetooth model unconfirmed)")
                 val activity = activity as? app.surrealar.MainActivity
                 captureVm.cancel()
                 dismissAllowingStateLoss()

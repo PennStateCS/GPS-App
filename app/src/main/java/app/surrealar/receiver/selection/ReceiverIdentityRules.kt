@@ -18,6 +18,17 @@ object ReceiverIdentityRules {
         ExternalReceiverProfile.fromEmlidModel(model)
 
     /**
+     * The profile key to store in a recent entry for [identity]: the verified reported model's profile when the
+     * receiver named one ([ReceiverIdentity.recognizedProfile]), otherwise the key the entry was connected with
+     * ([existingKey], else [activeKey]). The verified model is trusted over a stale stored key so a reused endpoint
+     * (a different unit at the same host:port) cannot keep the previous receiver's antenna profile in its recent
+     * entry. An unverified or indistinguishable model (e.g. an RS2, which can't be told from an RS2+) keeps the
+     * connected-with key — nothing trustworthy says to change it.
+     */
+    fun recentProfileKey(identity: ReceiverIdentity?, existingKey: String?, activeKey: String): String =
+        identity?.recognizedProfile?.prefKey ?: existingKey ?: activeKey
+
+    /**
      * What the receiver at [savedHost] reported, or null when nothing applies: the external source is not active,
      * there is no device info, the info is for another host (a stale poll from the previous receiver), or it reports
      * nothing identifying (a failed poll).

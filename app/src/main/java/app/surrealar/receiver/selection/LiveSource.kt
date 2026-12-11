@@ -21,11 +21,13 @@ enum class LiveSourceKind {
 
 /** The external receiver that produced [LiveSourceState.fix]. */
 data class LiveExternalSource(
-    /** The endpoint the external adapter is connected to (== the saved receiver). */
-    val target: ReceiverTarget,
-    /** The saved display name for that endpoint (null when none). */
+    /** The TCP endpoint the external adapter is connected to (== the saved receiver). Null over Bluetooth, which has
+     *  no host:port — a paired BT device is identified by its MAC, carried in [name], not a [ReceiverTarget]. */
+    val target: ReceiverTarget?,
+    /** The saved display name for that endpoint / paired device (null when none). */
     val name: String?,
-    /** What that receiver reported (fresh, verified for this host); null when it reported nothing (yet). */
+    /** What that receiver reported (fresh, verified for this host); null when it reported nothing (yet), and always
+     *  null over Bluetooth (a BT receiver cannot self-identify over the NMEA link). */
     val identity: ReceiverIdentity?,
 )
 
@@ -97,6 +99,8 @@ object LiveSourceRules {
         val savedName: String?,
         val attempt: ConnectionAttempt,
         val identity: ReceiverIdentity?,
+        /** The saved display name of the paired Bluetooth receiver (used only over EXTERNAL_BT; BT has no target). */
+        val savedBtName: String? = null,
     )
 
     fun derive(i: Input): LiveSourceState {
@@ -137,6 +141,29 @@ object LiveSourceRules {
                     }
                 }
             }
+            ProviderChoice.EXTERNAL_BT -> {
+                // Bluetooth has no host:port target: a paired receiver is identified by its MAC, and the BT adapter
+                // only ever connects to the one saved device, so attribution is by the BT link plus an EXTERNAL_BT
+                // fix — never TCP endpoint/target matching (which would stay "Connecting" forever, as the target is
+                // always null). A BT receiver can't self-identify over NMEA, so there is no identity.
+                val externalFix = fix != null && fix.provider == Provider.EXTERNAL_BT
+                when {
+                    i.link != ConnectionState.CONNECTED -> linkTransition = when (i.link) {
+                        ConnectionState.RECONNECTING, ConnectionState.ERROR -> SourceTransition.Reconnecting(null)
+                        else -> SourceTransition.Connecting(null)
+                    }
+                    !externalFix -> linkTransition = SourceTransition.WaitingForPosition(null)
+                    else -> {
+                        kind = LiveSourceKind.EXTERNAL
+                        liveFix = fix
+                        external = LiveExternalSource(
+                            target = null,
+                            name = i.savedBtName?.takeIf { it.isNotBlank() },
+                            identity = null,
+                        )
+                    }
+                }
+            }
         }
 
         val transition: SourceTransition? = when (val a = i.attempt) {
@@ -145,7 +172,9 @@ object LiveSourceRules {
             else -> linkTransition
                 ?: (a as? ConnectionAttempt.Failed)?.takeIf { kind != LiveSourceKind.EXTERNAL }
                     ?.let { SourceTransition.ConnectFailed(it.target, it.error) }
-                ?: if (i.activeProvider != ProviderChoice.EXTERNAL_TCP && i.selectedSource == LocationSourceType.EXTERNAL)
+                ?: if (i.activeProvider != ProviderChoice.EXTERNAL_TCP &&
+                    i.activeProvider != ProviderChoice.EXTERNAL_BT &&
+                    i.selectedSource == LocationSourceType.EXTERNAL)
                     SourceTransition.ExternalNotActive(i.savedTarget) else null
         }
         return LiveSourceState(kind, liveFix, external, transition)

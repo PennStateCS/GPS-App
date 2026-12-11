@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -311,6 +312,129 @@ class ReceiverConnectionControllerTest {
         runCurrent()
         assertEquals(ConnectStart.ALREADY_ACTIVE, c.reconnectSaved())
         assertEquals(1, probe.tcpCalls)
+    }
+
+    // ── Bluetooth (Part V: no probe; persist + activate EXTERNAL_BT) ────────────
+
+    @Test fun `connectBluetooth persists the paired receiver and activates Bluetooth without any probe`() = runTest {
+        val c = controller()
+        assertEquals(ConnectStart.STARTED, c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach RS2+"))
+        runCurrent()
+        assertEquals("no TCP probe runs for Bluetooth", 0, probe.tcpCalls)
+        assertEquals(ProviderChoice.EXTERNAL_BT, provider.value)
+        assertEquals("AA:BB:CC:DD:EE:FF", coordinator.activeExternalBtAddress)
+        assertEquals("AA:BB:CC:DD:EE:FF", settings.btAddress.value)
+        assertEquals("Reach RS2+", settings.btName.value)
+        assertEquals(ExternalConnectionType.BT, settings.connType.value)
+        assertEquals(LocationSourceType.EXTERNAL, settings.source.value)
+        assertEquals(listOf("bt=AA:BB:CC:DD:EE:FF", "connType=BT", "source=EXTERNAL"), settings.writes.toList())
+        // The selection state reflects the saved Bluetooth receiver.
+        assertEquals("AA:BB:CC:DD:EE:FF", c.state.value.savedBtAddress)
+        assertEquals(ExternalConnectionType.BT, c.state.value.connType)
+    }
+
+    @Test fun `a blank Bluetooth address is rejected`() = runTest {
+        val c = controller()
+        assertEquals(ConnectStart.INVALID, c.connectBluetooth("   "))
+        runCurrent()
+        assertEquals(emptyList<String>(), settings.writes.toList())
+    }
+
+    @Test fun `switching to Bluetooth during a capture needs confirmation, then connects`() = runTest {
+        workingExternal()
+        capture.value = true
+        val c = controller()
+        assertEquals(ConnectStart.NEEDS_CAPTURE_CONFIRMATION, c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach"))
+        assertEquals(emptyList<String>(), settings.writes.toList())
+        assertEquals(ProviderChoice.EXTERNAL_TCP, provider.value)
+
+        assertEquals(ConnectStart.STARTED, c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach", confirmCaptureStop = true))
+        runCurrent()
+        assertEquals(ProviderChoice.EXTERNAL_BT, provider.value)
+    }
+
+    @Test fun `reconnectSaved for a saved Bluetooth receiver activates Bluetooth, and reconnects when already active`() = runTest {
+        settings.source.value = LocationSourceType.EXTERNAL
+        settings.connType.value = ExternalConnectionType.BT
+        settings.btAddress.value = "AA:BB:CC:DD:EE:FF"
+        settings.btName.value = "Reach RS4 Pro"
+        val c = controller()
+        assertEquals(ConnectStart.STARTED, c.reconnectSaved())
+        runCurrent()
+        assertEquals(ProviderChoice.EXTERNAL_BT, provider.value)
+        assertEquals("AA:BB:CC:DD:EE:FF", coordinator.activeExternalBtAddress)
+        reconnects.clear()
+
+        // Already the active Bluetooth target: reconnectSaved tells the adapter to reconnect.
+        assertEquals(ConnectStart.STARTED, c.reconnectSaved())
+        runCurrent()
+        assertTrue("adapter reconnect requested", reconnects.any { it.contains("reconnect saved bluetooth", ignoreCase = true) })
+    }
+
+    // ── Bluetooth per-device model (can't self-identify; remembered by MAC) ─────
+
+    @Test fun `setProfileByUser over Bluetooth records the model for this device and confirms it`() = runTest {
+        val c = controller()
+        c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
+        runCurrent()
+        assertTrue("model unknown until the user sets it", c.state.value.btModelUnconfirmed)
+
+        c.setProfileByUser(ExternalReceiverProfile.REACH_RS4)
+        runCurrent()
+        assertEquals(ExternalReceiverProfile.REACH_RS4, settings.profile.value)
+        assertEquals(ProfileOrigin.USER, settings.origin.value)
+        assertEquals("remembered by MAC (lower-cased)", "reach_rs4", settings.btProfiles.value["aa:bb:cc:dd:ee:ff"])
+        assertFalse("now confirmed for this device", c.state.value.btModelUnconfirmed)
+    }
+
+    @Test fun `setProfileByUser over TCP records no per-device Bluetooth model`() = runTest {
+        workingExternal()
+        val c = controller()
+        c.setProfileByUser(ExternalReceiverProfile.REACH_RS4)
+        runCurrent()
+        assertEquals(ExternalReceiverProfile.REACH_RS4, settings.profile.value)
+        assertEquals(ProfileOrigin.USER, settings.origin.value)
+        assertEquals("no per-device write for TCP", emptyMap<String, String>(), settings.btProfiles.value)
+    }
+
+    @Test fun `connecting a Bluetooth device restores its remembered model over an inherited profile`() = runTest {
+        settings.btProfiles.value = mapOf("aa:bb:cc:dd:ee:ff" to ExternalReceiverProfile.REACH_RS4.prefKey)
+        settings.profile.value = ExternalReceiverProfile.REACH_RS2_PLUS   // left active by an earlier receiver
+        val c = controller()
+        c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
+        runCurrent()
+        assertEquals("the per-device model wins over whatever was active",
+            ExternalReceiverProfile.REACH_RS4, settings.profile.value)
+        assertEquals(ProfileOrigin.USER, settings.origin.value)
+        assertFalse(c.state.value.btModelUnconfirmed)
+    }
+
+    @Test fun `connecting a Bluetooth device with no remembered model and the default active keeps the default, unconfirmed`() = runTest {
+        settings.profile.value = ExternalReceiverProfile.REACH_RS2_PLUS   // == DEFAULT: nothing to reset
+        val c = controller()
+        c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
+        runCurrent()
+        assertEquals("connecting never guesses a model", ExternalReceiverProfile.DEFAULT, settings.profile.value)
+        assertTrue(c.state.value.btModelUnconfirmed)
+        assertEquals("connecting records nothing on its own", emptyMap<String, String>(), settings.btProfiles.value)
+    }
+
+    @Test fun `connecting a Bluetooth device with no remembered model leaves a TCP receiver's profile untouched`() = runTest {
+        // The external receiver profile is ONE setting shared by TCP and Bluetooth. A previous TCP receiver left RS4
+        // active (the user's choice, origin USER). Connecting an unconfirmed Bluetooth device must NOT overwrite it:
+        // doing so would silently change the TCP receiver's antenna offset on the next TCP reconnect. The device is
+        // still flagged unconfirmed from the per-MAC map, and a capture over it forces the default offset + an
+        // acknowledgment (CaptureViewModel), so the height is safe without clobbering the shared setting.
+        settings.profile.value = ExternalReceiverProfile.REACH_RS4
+        settings.origin.value = ProfileOrigin.USER
+        val c = controller()
+        c.connectBluetooth("AA:BB:CC:DD:EE:FF", "Reach")
+        runCurrent()
+        assertEquals("the TCP receiver's profile is preserved, not clobbered",
+            ExternalReceiverProfile.REACH_RS4, settings.profile.value)
+        assertEquals("and its user origin is preserved", ProfileOrigin.USER, settings.origin.value)
+        assertTrue("the Bluetooth device is still unconfirmed (no per-MAC model)", c.state.value.btModelUnconfirmed)
+        assertEquals("connecting records nothing on its own", emptyMap<String, String>(), settings.btProfiles.value)
     }
 
     // ── Emlid-only HTTP ───────────────────────────────────────────────────────
