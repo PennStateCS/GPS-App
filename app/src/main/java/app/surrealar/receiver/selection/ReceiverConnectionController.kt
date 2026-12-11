@@ -851,7 +851,11 @@ class ReceiverConnectionController(
         }
     }
 
-    /** Adds what the receiver reported (model, serial, firmware, name) to its recent entry, when it changed. */
+    /**
+     * Adds what the receiver reported (model, serial, firmware, name) to its recent entry, when it changed. The stored
+     * profile key is corrected to the verified reported model ([ReceiverIdentityRules.recentProfileKey]) rather than
+     * inherited stale, so a reused endpoint can't keep a previous unit's antenna profile in its recent entry.
+     */
     private fun updateRecentIdentity(identity: ReceiverIdentity, s: ReceiverSelectionState) {
         val target = s.savedTarget ?: return
         val existing = s.recent.firstOrNull { it.endpointKey == RecentReceiver(target.host, target.port).endpointKey }
@@ -863,7 +867,7 @@ class ReceiverConnectionController(
                     val list = read("externalRecentReceivers") { settings.externalRecentReceivers.first() } ?: return@withLock
                     val entry = RecentReceiver(
                         host = target.host, port = target.port,
-                        profileKey = existing?.profileKey ?: s.profile.prefKey,
+                        profileKey = ReceiverIdentityRules.recentProfileKey(identity, existing?.profileKey, s.profile.prefKey),
                         name = identity.name, model = identity.reportedModel, serial = identity.serial,
                         firmware = identity.firmware, lastConnectedMs = existing?.lastConnectedMs ?: clockMs(),
                     )
