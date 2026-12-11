@@ -155,4 +155,20 @@ object ReceiverPickerRows {
 
     private fun same(a: ReceiverTarget, b: ReceiverTarget) = a.port == b.port && norm(a.host) == norm(b.host)
     private fun norm(h: String) = h.trim().lowercase(Locale.ROOT)
+
+    /** A short, privacy-preserving form of a Bluetooth address: only the last two octets (e.g. "…EE:FF"). */
+    fun shortBtAddress(address: String): String {
+        val octets = address.split(":").filter { it.isNotBlank() }
+        return if (octets.size >= 2) "…" + octets.takeLast(2).joinToString(":") else address
+    }
+
+    /**
+     * The meaningful subtitle for a bonded Bluetooth device row: the model the user confirmed for this device, else a
+     * plain "paired" label — never the raw MAC address. A short masked address suffix ([shortBtAddress]) is appended
+     * only to tell apart two paired devices that share the same name.
+     */
+    fun btRowSubtitle(confirmedModelLabel: String?, pairedLabel: String, address: String, disambiguate: Boolean): String {
+        val base = confirmedModelLabel?.takeIf { it.isNotBlank() } ?: pairedLabel
+        return if (disambiguate) "$base · ${shortBtAddress(address)}" else base
+    }
 }

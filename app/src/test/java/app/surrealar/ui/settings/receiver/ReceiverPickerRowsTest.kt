@@ -142,4 +142,25 @@ class ReceiverPickerRowsTest {
         assertTrue(ReceiverPickerRows.autoScan(connected(ExternalReceiverProfile.REACH_RS2_PLUS)))
         assertFalse(ReceiverPickerRows.autoScan(connected(ExternalReceiverProfile.GENERIC_NMEA_TCP)))
     }
+
+    @Test fun `the short Bluetooth address exposes only the last two octets`() {
+        assertEquals("…EE:FF", ReceiverPickerRows.shortBtAddress("AA:BB:CC:DD:EE:FF"))
+        assertEquals("…EE:FF", ReceiverPickerRows.shortBtAddress("DD:EE:FF"))
+        assertEquals("a value with no octets is returned unchanged", "unknown", ReceiverPickerRows.shortBtAddress("unknown"))
+    }
+
+    @Test fun `a Bluetooth row subtitle is the confirmed model or Paired, never the full MAC, with a suffix only to disambiguate`() {
+        // Confirmed model wins; nothing is disambiguated when the name is unique.
+        assertEquals("Emlid Reach RS2+",
+            ReceiverPickerRows.btRowSubtitle("Emlid Reach RS2+", "Paired", BT_ADDR, disambiguate = false))
+        // No confirmed model: a plain "Paired" label, not the address.
+        assertEquals("Paired", ReceiverPickerRows.btRowSubtitle(null, "Paired", BT_ADDR, disambiguate = false))
+        assertEquals("Paired", ReceiverPickerRows.btRowSubtitle("  ", "Paired", BT_ADDR, disambiguate = false))
+        // Same-named devices get only a short masked suffix (never the full MAC).
+        assertEquals("Paired · …EE:FF", ReceiverPickerRows.btRowSubtitle(null, "Paired", BT_ADDR, disambiguate = true))
+        assertEquals("Emlid Reach RS2+ · …EE:FF",
+            ReceiverPickerRows.btRowSubtitle("Emlid Reach RS2+", "Paired", BT_ADDR, disambiguate = true))
+        assertFalse("the full MAC is never shown",
+            ReceiverPickerRows.btRowSubtitle(null, "Paired", BT_ADDR, disambiguate = true).contains("AA:BB"))
+    }
 }

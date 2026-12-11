@@ -406,6 +406,9 @@
     <string name="bt_open_app_settings">Open app settings</string>
     <string name="bt_open_settings">Bluetooth settings</string>
     <string name="bt_show_all_paired">Show all paired devices</string>
+    <string name="bt_show_receivers_only">Show receivers only</string>
+    <string name="bt_pair_another">Pair another receiver</string>
+    <string name="bt_paired">Paired</string>
     <string name="picker_status_in_use">In use</string>
     <string name="picker_status_connected">Connected</string>
     <string name="picker_status_connecting">Connecting…</string>

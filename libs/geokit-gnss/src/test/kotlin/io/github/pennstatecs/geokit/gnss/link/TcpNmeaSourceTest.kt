@@ -50,7 +50,7 @@ class TcpNmeaSourceTest {
     }
 
     @Test fun `sentences reach onLine and become fixes, other lines are ignored`() {
-        val gga = "\$GNGGA,172424.80,4118.4448800,N,07601.0300517,W,4,22,0.8,395.539,M,-33.145,M,1.0,0001"
+        val gga = "\$GNGGA,172424.80,4118.4448800,N,07601.0300517,W,4,22,0.8,395.539,M,-33.145,M,1.0,0001*68"
         val server = ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())
         thread(isDaemon = true) {
             runCatching {

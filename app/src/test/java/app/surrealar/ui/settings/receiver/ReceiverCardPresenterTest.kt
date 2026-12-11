@@ -94,11 +94,32 @@ class ReceiverCardPresenterTest {
         assertNull(m.fix)
     }
 
-    @Test fun `an active Bluetooth receiver whose link dropped to reconnecting shows Connecting, never a misleading Connected`() {
-        // §15: a BT fix may still be momentarily present, but the real link is down — the card must not read Connected.
+    @Test fun `an active Bluetooth receiver whose link dropped to reconnecting shows Reconnecting, never a misleading Connected`() {
+        // §15/§2: a BT fix may still be momentarily present, but the real link is down — the card must not read
+        // Connected or stream. The automatic reconnect is shown as its own Reconnecting state (not a first-connect
+        // "Connecting"), matching the TCP path so the card and details chips read the same for either transport.
         val m = present(bluetooth(active = true, btLink = ConnectionState.RECONNECTING), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+        assertEquals(CardConnection.Reconnecting, m.connection)
+        assertFalse(m.streaming)
+    }
+
+    @Test fun `an active Bluetooth receiver still making its first connection shows Connecting`() {
+        val m = present(bluetooth(active = true, btLink = ConnectionState.CONNECTING), f = null)
         assertEquals(CardConnection.Connecting, m.connection)
         assertFalse(m.streaming)
+    }
+
+    @Test fun `an active Bluetooth link that is down or errored shows Unavailable and offers retry, never Connecting`() {
+        // §2: consistent with the picker row status and the TCP card path — a down/errored active link is Unavailable,
+        // not a misleading "Connecting". (The reconnect adapter normally shows RECONNECTING; ERROR/DISCONNECTED are the
+        // down states.)
+        for (down in listOf(ConnectionState.ERROR, ConnectionState.DISCONNECTED, ConnectionState.CANCELLED)) {
+            val m = present(bluetooth(active = true, btLink = down), fix(Provider.EXTERNAL_BT, RtkStatus.FIX))
+            assertEquals("btLink=$down", CardConnection.Unavailable, m.connection)
+            assertFalse("btLink=$down", m.streaming)
+            assertNull("no live fix while unavailable (btLink=$down)", m.fix)
+            assertTrue("retry offered while unavailable (btLink=$down)", m.canRetry)
+        }
     }
 
     @Test fun `a Bluetooth receiver with no confirmed model is unconfirmed and its model origin is unknown`() {

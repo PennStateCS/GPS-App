@@ -93,7 +93,10 @@ if a concurrent `stop()`/new `start()` closed the owner between the generation c
 ownership, the fresh socket is closed immediately instead of leaking. Because cleanup always targets
 the session's **own** owner, a superseded session whose cancellation runs late can only ever close its
 own (already-closed) socket — it can never close the socket of a newer session, even under rapid
-receiver switching. `SocketOwner.close()` is idempotent.
+receiver switching. `SocketOwner.close()` is idempotent. The closer is launched with
+`CoroutineStart.ATOMIC`, so its `finally` (the `owner.close()`) runs even when the parent is cancelled
+before the child is dispatched — a very fast `stop()`/scope cancel under load can no longer skip the
+cleanup and leak the in-flight `connect()`'s socket (and the thread blocked in it).
 
 ### 3b. Stream-validity tiers (a live link must carry real NMEA)
 
@@ -107,6 +110,9 @@ receiver":
   refreshes this clock, so the link is correctly declared dead and reconnected — it can no longer look
   healthy forever. Valid **no-fix** NMEA (e.g. a quality-0 GGA) *does* refresh it: valid NMEA without a
   position is successful transport streaming, so the lack of an RTK fix never triggers a reconnect.
+  This is enforced identically on both transports: the TCP dead-link deadline gates on
+  `NmeaFraming.check == VALID` exactly as the Bluetooth read loop does, so neither can be held open by a
+  continuous bad-checksum or garbage-`$` stream.
 
 Fusion input is unchanged: every `$`-prefixed line is still handed to the (off-limits) fuser exactly
 as before — `NmeaFraming` gates only the app-side health decision, never what the fuser parses (the
@@ -163,6 +169,14 @@ Settings or Emlid Flow, never here). `initialTransport(state)` opens the sheet o
 and `connectedTransport` / `btStatus` derive each row's status (and the toggle's "connected" a11y label)
 from the real link state, never from `EXTERNAL_BT`/`EXTERNAL_TCP` merely being the *selected* provider.
 There is no longer a separate Bluetooth dialog — the former `BluetoothReceiverDialog` is removed.
+
+The Bluetooth paired list is operator-focused rather than address-centric: **"Pair another receiver"**
+(opens Android Bluetooth settings; the bonded list refreshes on return via `onResume`) is always offered,
+not only when nothing is paired; each row's subtitle is the model the operator confirmed for that device,
+otherwise "Paired", with a short masked address suffix (last two octets) added **only** to disambiguate
+two paired devices of the same name — the raw MAC is never shown; and the likely-receivers filter is
+reversible (**"Show all paired devices" ↔ "Show receivers only"**). The subtitle/address logic is pure and
+unit-tested in `ReceiverPickerRows`.
 
 Switching the transport tab is **presentation only**: it re-renders the list and never disconnects the
 active source. The two adapters live in independent scopes (§6), so a live Bluetooth link keeps

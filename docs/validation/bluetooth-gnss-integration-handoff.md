@@ -106,7 +106,8 @@ published control point and compare, plus stationary repeatability.
   (not driven blindly over adb); the core BT stream is already hardware-verified end-to-end.
 - Process constraints (must hold): do **not** merge into `main`, do **not** force-push or rewrite
   shared history, do **not** disturb the Phase 2 placement branch / PR #52. NMEA parsing/fusion and
-  the receiver connect loop stayed off-limits (additive work only).
+  the receiver connect loop stayed off-limits (additive work only; see the 2026-12-11 pass for the one
+  operator-authorized exception).
 
 ## Production-hardening pass (2026-12-05)
 
@@ -294,6 +295,46 @@ Run on the Samsung SM-X940 with a paired Emlid Reach (RS2 and/or RS4 Pro), app i
 8. **Surveying accuracy (§8).** Occupy a published control point at RTK FIX and compare; record
    stationary repeatability. No cm-level claim until this is done.
 
+## Final Bluetooth corrections (2026-12-11)
+
+A focused final correction pass on the areas an end-to-end review still flagged. Additive; off-limits code
+untouched except one explicitly operator-authorized one-line fix (last bullet). **Automated verification
+only** — the UI changes still want an on-device operator look (see the hardware-verification doc).
+
+- **Connection-state presentation (card + details).** `ReceiverCardPresenter.btConnection()` collapsed an
+  active-but-reconnecting Bluetooth link (and a down/errored one) into "Connecting". It now mirrors the
+  canonical mapping already used by the picker (`ReceiverPickerRows.btStatus`) and the TCP card path
+  (`activeLink`): Selected / Connecting / Reconnecting / Connected / Unavailable. The card and the
+  receiver-details chip (`connectionFor`) now read the same state as the picker and the toolbar for either
+  transport, and the §15 guarantee is preserved (a reconnecting link is Reconnecting — never a misleading
+  Connected or streaming). Regression tests updated/added in `ReceiverCardPresenterTest`.
+- **Receiver picker refinements (`BluetoothPickerSection`).** (a) "Pair another receiver" (opens Android
+  Bluetooth settings) is always offered from the paired list, not only when nothing is paired; the bonded
+  list already refreshes on return (`onResume`). (b) The row subtitle is no longer the raw MAC — it shows the
+  model the operator confirmed for that device, else "Paired", with a short masked suffix (last two octets)
+  added only to disambiguate same-named devices; this also closes a full-MAC display/accessibility leak.
+  (c) "Show all paired devices" is reversible via "Show receivers only". The pure subtitle/address logic is
+  unit-tested in `ReceiverPickerRows`; the unified picker, Material 3, theming and tablet layout are
+  unchanged, and switching/browsing a transport still never disconnects the active receiver.
+- **No-valid-NMEA deadline parity (TCP).** `TcpNmeaSource` refreshed its dead-link deadline on any
+  `$`-prefixed line without checking the checksum, so a continuous bad-checksum or garbage-`$` stream could
+  hold a dead TCP link open indefinitely. It now refreshes only on a checksum-VALID sentence
+  (`NmeaFraming.check == VALID`), matching the Bluetooth read loop; a malformed/bad-checksum `$`-line is still
+  delivered downstream (raw recording, stats) exactly as before — only the health decision changed. This
+  brings the code in line with what architecture §3b already described. New regression test in
+  `TcpNmeaSourceLifecycleTest`; the existing TCP test fixtures were given their real NMEA checksums.
+- **Bluetooth connect-cancel cleanup race (one-line, operator-authorized 2026-12-11).** The in-flight-connect
+  cancellation closer in `BluetoothRfcommNmeaSource` launched non-atomically, so a fast `stop()`/scope cancel
+  under load could cancel it before its body ran, skip the `finally`, and leave the connecting socket (and its
+  blocked thread) unclosed — a rare leak that made `BluetoothRfcommNmeaSourceLifecycleTest`'s cancel test
+  flaky (~1 in 3). It is now launched with `CoroutineStart.ATOMIC` so the `finally`/`owner.close()` always
+  runs. This touches the receiver-connect loop (normally off-limits) and was changed only with explicit
+  operator approval for this minimal fix.
+
+Automated verification: `:libs:geokit-gnss:test` and `:app:testDebugUnitTest` green (2633 tests), including the
+new/updated regressions above; the previously-flaky BT cancel test is now deterministic across repeated runs.
+Not re-verified on hardware this pass.
+
 ## Final handoff determination
 
 **MERGE-READY WITH DOCUMENTED NONBLOCKING LIMITATIONS — pending on-device operator acceptance; still a draft PR, do NOT merge.**
@@ -321,6 +362,10 @@ Run on the Samsung SM-X940 with a paired Emlid Reach (RS2 and/or RS4 Pro), app i
   (§6), plus the seven independent-review follow-ups. The unified receiver picker (§12–§28) is built and
   on-device verified (2026-12-06), and the BT live-source attribution (§22) is now resolved
   (`LiveSource.resolve` has a dedicated `EXTERNAL_BT` branch). No spec-requested UX item remains open.
+- The 2026-12-11 final correction pass (section above) completed the remaining BT connection-state mapping
+  (card/details Reconnecting vs Connecting) and receiver-picker refinements, brought the TCP no-valid-NMEA
+  deadline to checksum parity with Bluetooth, and fixed a rare BT connect-cancel socket-leak race (one-line,
+  operator-authorized). All automated checks remain green; these UI changes are not yet re-verified on hardware.
 - On-device on the keyed P0 build (2026-12-06, SM-X940): the Home map renders with the real Maps key
   (`MAP_LOADED`), and a live Bluetooth fix is attributed as `EXTERNAL_BT` on Home with a live external
   RS4 Pro toolbar/Field Status at RTK Float. Still operator-pending: the explicit §5 capture→Save
@@ -330,7 +375,8 @@ Run on the Samsung SM-X940 with a paired Emlid Reach (RS2 and/or RS4 Pro), app i
   claim, the outdoor control-point check). These need the physical receivers + tablet and an operator;
   they were not driven blindly over adb.
 - Process constraints held throughout: no merge, no force-push / history rewrite, Phase 2 / PR #52
-  untouched, and NMEA parsing/fusion + the receiver connect loop stayed off-limits (additive work only).
+  untouched, and NMEA parsing/fusion + the receiver connect loop stayed off-limits (additive work only),
+  except one explicitly operator-authorized one-line Bluetooth cancellation-cleanup fix on 2026-12-11.
 
 ## Going-public note (carried forward, not a merge blocker for this PR)
 The geokit-gnss `reach_nmea_*` fixtures still contain apparent real site coordinates and should be

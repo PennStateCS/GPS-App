@@ -17,9 +17,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import app.surrealar.R
 import app.surrealar.receiver.selection.ReceiverSelectionState
+import app.surrealar.settings.model.ExternalReceiverProfile
 import app.surrealar.util.DiagnosticsLogger
 import app.surrealar.util.diagnostics.DiagTags
 import com.google.android.material.button.MaterialButton
+import java.util.Locale
 
 /**
  * Renders the Bluetooth paired-receiver section of the unified receiver picker ([ReceiverPickerSheet]). It only lists
@@ -36,6 +38,7 @@ object BluetoothPickerSection {
     interface Callbacks {
         fun onDevice(address: String, name: String)
         fun onShowAll()
+        fun onShowReceiversOnly()
         fun onRequestPermission()
         fun onOpenAppSettings()
         fun onOpenBluetoothSettings()
@@ -125,17 +128,33 @@ object BluetoothPickerSection {
             showingAll -> {
                 showStatus(context.getString(R.string.bt_select_hint))
                 shown = sorted
+                // The list was filtered to likely receivers before "show all": let the user return to it.
+                if (others.isNotEmpty()) {
+                    showAll.apply {
+                        setText(R.string.bt_show_receivers_only); isVisible = true
+                        setOnClickListener { callbacks.onShowReceiversOnly() }
+                    }
+                }
             }
             else -> {
                 showStatus(context.getString(R.string.bt_select_hint))
                 shown = likely
                 if (others.isNotEmpty()) {
-                    showAll.apply { isVisible = true; setOnClickListener { callbacks.onShowAll() } }
+                    showAll.apply {
+                        setText(R.string.bt_show_all_paired); isVisible = true
+                        setOnClickListener { callbacks.onShowAll() }
+                    }
                 }
             }
         }
+        // Pairing a new receiver is always reachable from the list, not only when nothing is paired yet.
+        showAction(R.string.bt_pair_another) { callbacks.onOpenBluetoothSettings() }
+
+        val duplicateNames = shown.groupingBy { nameOf(it) }.eachCount().filterValues { it > 1 }.keys
         val inflater = LayoutInflater.from(rows.context)
-        shown.forEach { device -> rows.addView(deviceRow(inflater, rows, device, state, statusLabel, callbacks)) }
+        shown.forEach { device ->
+            rows.addView(deviceRow(inflater, rows, device, state, nameOf(device) in duplicateNames, statusLabel, callbacks))
+        }
     }
 
     private fun deviceRow(
@@ -143,18 +162,29 @@ object BluetoothPickerSection {
         parent: ViewGroup,
         device: BluetoothDevice,
         state: ReceiverSelectionState,
+        duplicateName: Boolean,
         statusLabel: (PickerRowStatus) -> String,
         callbacks: Callbacks,
     ): View {
         val name = nameOf(device)
         val address = device.address
+        // Meaningful subtitle instead of the raw MAC: the model the user confirmed for this device, else "Paired";
+        // a short masked address suffix is added only to tell apart two paired devices with the same name.
+        val confirmedLabel = ExternalReceiverProfile.entries
+            .firstOrNull { it.prefKey == state.btDeviceProfiles[address.lowercase(Locale.ROOT)] }?.label
+        val subtitle = ReceiverPickerRows.btRowSubtitle(
+            confirmedModelLabel = confirmedLabel,
+            pairedLabel = parent.context.getString(R.string.bt_paired),
+            address = address,
+            disambiguate = duplicateName,
+        )
         val v = inflater.inflate(R.layout.item_receiver_picker_row, parent, false)
         v.findViewById<ImageView>(R.id.image_picker_row).setImageResource(R.drawable.ic_bluetooth_24)
         v.findViewById<TextView>(R.id.text_picker_row_title).text = name
-        v.findViewById<TextView>(R.id.text_picker_row_subtitle).apply { text = address; isVisible = true }
+        v.findViewById<TextView>(R.id.text_picker_row_subtitle).apply { text = subtitle; isVisible = true }
         val status = ReceiverPickerRows.btStatus(state, address)?.let { statusLabel(it) }
         v.findViewById<TextView>(R.id.text_picker_row_status).apply { text = status; isVisible = status != null }
-        v.contentDescription = listOfNotNull(name, address, status).joinToString(", ")
+        v.contentDescription = listOfNotNull(name, subtitle, status).joinToString(", ")
         v.setOnClickListener { callbacks.onDevice(address, name) }
         return v
     }

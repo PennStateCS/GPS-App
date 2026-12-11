@@ -178,9 +178,10 @@ object ReceiverCardPresenter {
     /**
      * The receiver card for the Bluetooth transport. The connection state comes from the Bluetooth adapter's REAL
      * link state ([ReceiverSelectionState.btLink]), never merely from "EXTERNAL_BT is the selected provider": Connected
-     * only when the Bluetooth link is actually CONNECTED, Connecting while EXTERNAL_BT is active but the link has not
-     * reached CONNECTED, Selected when a device is saved but Bluetooth is not active, Unavailable otherwise. "Streaming"
-     * additionally requires a valid external position. No HTTP identity/mismatch and no probe attempt line apply.
+     * only when the Bluetooth link is actually CONNECTED, Connecting during a first connect, Reconnecting while an
+     * active link is re-establishing itself, Selected when a device is saved but Bluetooth is not active, Unavailable
+     * when the active link is down or errored (and when nothing is saved). "Streaming" additionally requires a valid
+     * external position. No HTTP identity/mismatch and no probe attempt line apply.
      */
     private fun presentBluetooth(
         s: ReceiverSelectionState,
@@ -235,11 +236,18 @@ object ReceiverCardPresenter {
 
     /** The Bluetooth adapter's link state as a chip (shared by [present]'s Bluetooth path and [connectionFor]). */
     fun btConnection(s: ReceiverSelectionState): CardConnection {
-        val active = s.activeProvider == ProviderChoice.EXTERNAL_BT
-        return when {
-            active && s.btLink == ConnectionState.CONNECTED -> CardConnection.Connected
-            active -> CardConnection.Connecting
-            s.savedBtAddress != null -> CardConnection.Selected
+        // Mirror the picker's row status ([ReceiverPickerRows.btStatus]) and the TCP card path ([activeLink]) so a
+        // Bluetooth receiver reads the same state on the card, the details page and the picker: Selected when it is
+        // the saved receiver but Bluetooth is not the active provider, otherwise the Bluetooth adapter's REAL link
+        // state. An automatic reconnect is its own Reconnecting state (never collapsed into a first-connect
+        // "Connecting"), and a down or errored active link is Unavailable, never a misleading "Connecting".
+        if (s.activeProvider != ProviderChoice.EXTERNAL_BT) {
+            return if (s.savedBtAddress != null) CardConnection.Selected else CardConnection.Unavailable
+        }
+        return when (s.btLink) {
+            ConnectionState.CONNECTED -> CardConnection.Connected
+            ConnectionState.CONNECTING -> CardConnection.Connecting
+            ConnectionState.RECONNECTING -> CardConnection.Reconnecting
             else -> CardConnection.Unavailable
         }
     }

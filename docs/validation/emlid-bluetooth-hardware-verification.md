@@ -80,3 +80,8 @@ coordinates recorded here).
   reconnection after the receiver is powered off/on or moved out of range and back; tilt (ETC) handling
   on the RS4 Pro at an outdoor FIX; and independent surveying-accuracy checks. Tracked in the Part VII
   on-device matrix.
+- **Pending on-device (operator) — 2026-12-11 UI corrections:** the receiver card/details connection
+  states (Reconnecting shown distinctly from Connecting, and a down link as Unavailable) during a real BT
+  drop/reconnect; the refined Bluetooth picker (always-available "Pair another receiver", model/"Paired"
+  subtitles in place of the MAC, and "Show all paired devices" ↔ "Show receivers only"); checked across
+  portrait/landscape and light/dark. Automated tests cover the logic; the on-device look is unconfirmed.

@@ -10,6 +10,8 @@ import io.github.pennstatecs.geokit.gnss.log.NmeaDebugSampler
 import io.github.pennstatecs.geokit.gnss.model.Fix
 import io.github.pennstatecs.geokit.gnss.model.FixProvenance
 import io.github.pennstatecs.geokit.gnss.model.Provider
+import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaFrameStatus
+import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaFraming
 import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaRegistry
 import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.CancellationException
@@ -302,7 +304,20 @@ public class TcpNmeaSource(
                         }
                         continue
                     }
-                    lastValidSentenceMs = arrivalMs
+                    // Only a checksum-VALID sentence proves the receiver is alive and refreshes the no-valid-NMEA
+                    // deadline; a malformed or bad-checksum $-line is still delivered downstream (raw recording,
+                    // stats) below, exactly as before, but it must not hold a dead link open. Mirrors the Bluetooth
+                    // read loop's strict NmeaFraming.check == VALID gate so a continuous bad-checksum or garbage-$
+                    // stream trips the deadline on either transport.
+                    if (NmeaFraming.check(clean) == NmeaFrameStatus.VALID) {
+                        lastValidSentenceMs = arrivalMs
+                    } else if (arrivalMs - lastValidSentenceMs >= invalidStreamLimitMs) {
+                        linkLog.logOnChange(TAG_RECEIVER, RETRY + "invalidstream", true, LinkLogLevel.WARN) {
+                            "External receiver TCP stream carries no valid NMEA, reconnecting host=$host port=$port " +
+                                "discarded=${lines.discardedRecords}"
+                        }
+                        break
+                    }
                     run {
                         if (!firstDataLogged) {
                             firstDataLogged = true

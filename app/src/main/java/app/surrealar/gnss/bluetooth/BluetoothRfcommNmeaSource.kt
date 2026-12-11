@@ -19,6 +19,7 @@ import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaFraming
 import io.github.pennstatecs.geokit.gnss.nmea.parse.NmeaRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -333,7 +334,10 @@ public class BluetoothRfcommNmeaSource(
             // is idempotent and, by closing the socket, unblocks an in-flight connect() or read().
             // Because each attempt's socket is handed to [owner] BEFORE the blocking connect (below),
             // stop()/job cancellation abort an in-flight connect too, not only a blocked read.
-            closer = CoroutineScope(coroutineContext).launch {
+            // ATOMIC start: the cleanup body must begin even if the parent is cancelled before this child is
+            // dispatched, or a very fast stop()/scope cancellation (seen under load) could cancel it pre-start,
+            // skip the finally, and leave the in-flight connect()'s socket (and its blocked thread) unclosed.
+            closer = CoroutineScope(coroutineContext).launch(start = CoroutineStart.ATOMIC) {
                 try { awaitCancellation() } finally { owner.close() }
             }
 

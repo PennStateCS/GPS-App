@@ -249,6 +249,11 @@ class ReceiverPickerSheet : BottomSheetDialogFragment() {
             lastBtKey = null
             render(deps.connection.state.value)
         }
+        override fun onShowReceiversOnly() {
+            btShowAll = false
+            lastBtKey = null
+            render(deps.connection.state.value)
+        }
         override fun onRequestPermission() {
             btPermissionAsked = true
             requestConnect.launch(Manifest.permission.BLUETOOTH_CONNECT)
